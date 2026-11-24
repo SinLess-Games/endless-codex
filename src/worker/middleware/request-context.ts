@@ -60,6 +60,9 @@ export function requestContextMiddleware(
       await next();
       // Hono may already have handled a downstream Error. Do not return a late success.
       deadline.throwIfAborted();
+      // Raw Response handlers can bypass Hono prepared headers.
+      c.header("X-Request-Id", requestId);
+      c.header("Cache-Control", "no-store");
     } catch (error) {
       // Hono's onError handles Error instances, not arbitrary rejected values.
       c.res = renderHttpError(c, error);

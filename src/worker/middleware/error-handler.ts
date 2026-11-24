@@ -7,8 +7,6 @@ export function renderHttpError(c: Context<WorkerAppEnv>, error: unknown): Respo
   const signal = c.get("deadline")?.signal;
   const { status, body } = serializeError(signal?.aborted ? signal.reason : error, requestId);
 
-  c.header("X-Request-Id", requestId);
-  c.header("Cache-Control", "no-store");
   // Construct a fresh response, rather than inheriting a failed handler's headers/body.
   // Keep the known method Allow header only; future security middleware must wrap this.
   const headers = new Headers({
@@ -19,5 +17,9 @@ export function renderHttpError(c: Context<WorkerAppEnv>, error: unknown): Respo
   if (status === 405 && c.get("allowReadMethods")) {
     headers.set("Allow", "GET, HEAD");
   }
-  return new Response(JSON.stringify(body), { status, headers });
+  const response = new Response(JSON.stringify(body), { status, headers });
+  // Hono merges old response headers in its setter unless the prior response is cleared.
+  c.res = undefined;
+  c.res = response;
+  return response;
 }

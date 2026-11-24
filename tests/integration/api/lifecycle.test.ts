@@ -85,6 +85,8 @@ describe("HTTP request lifecycle", () => {
     const app = createApp(() => 20);
     app.get("/api/test-late", async (c) => {
       await new Promise<void>((resolve) => setTimeout(resolve, 40));
+      c.header("Set-Cookie", "private=secret");
+      c.header("Location", "/private");
       return c.text("late success");
     });
     const pending = app.request("/api/test-late", undefined, {});
@@ -92,6 +94,8 @@ describe("HTTP request lifecycle", () => {
     const res = await pending;
     expect(res.status).toBe(504);
     expect(await res.text()).not.toContain("late success");
+    expect(res.headers.has("Set-Cookie")).toBe(false);
+    expect(res.headers.has("Location")).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -130,6 +134,32 @@ describe("HTTP request lifecycle", () => {
     const res = await pending;
     expect(res.status).toBe(499);
     expect(httpErrorResponseSchema.parse(await res.json()).error.code).toBe("CLIENT_CANCELLED");
+  });
+
+  it("does not retain failed handler headers on a sanitized error", async () => {
+    const app = createApp();
+    app.get("/api/test-headers", (c) => {
+      c.res = new Response("private", {
+        headers: { "Set-Cookie": "private=secret", Location: "/private" },
+      });
+      throw new Error("private");
+    });
+    const res = await app.request("/api/test-headers", undefined, {});
+    expect(res.status).toBe(500);
+    expect(res.headers.has("Set-Cookie")).toBe(false);
+    expect(res.headers.has("Location")).toBe(false);
+    expect(await res.text()).not.toContain("private");
+  });
+
+  it("enforces correlation and no-store even for a raw Response", async () => {
+    const app = createApp();
+    app.get("/api/test-raw", () => new Response("ok", {
+      headers: { "Cache-Control": "public", "X-Request-Id": "untrusted" },
+    }));
+    const res = await app.request("/api/test-raw", undefined, {});
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(res.headers.get("X-Request-Id")).not.toBe("untrusted");
+    expect(res.headers.get("X-Request-Id")).toBeTruthy();
   });
 
   it("disposes the timer after a normal response", async () => {
