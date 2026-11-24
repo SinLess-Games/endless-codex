@@ -288,15 +288,30 @@ export default defineConfig(
         {
           patterns: [
             {
-              regex: "^(?!(?:zod|@/shared(?:/[^/]+)+|\\.\\./\\.\\./\\.\\./package\\.json)$).+",
+              regex: "^(?!(?:zod|@/shared(?:/[A-Za-z0-9_-]+)+|\\.\\./\\.\\./\\.\\./package\\.json)$).+",
               message: "Shared modules may import only Zod, @/shared modules and package metadata.",
             },
           ],
         },
       ],
       "no-restricted-globals": [
-        "error", "window", "document", "localStorage", "sessionStorage",
-        "process", "navigator", "fetch", "crypto", "console", "Buffer",
+        "error",
+        "window",
+        "document",
+        "localStorage",
+        "sessionStorage",
+        "process",
+        "navigator",
+        "fetch",
+        "crypto",
+        "console",
+        "Buffer",
+      ],
+      "no-restricted-syntax": [
+        "error",
+        { selector: "ImportExpression", message: "Use static shared imports so boundaries can be checked." },
+        { selector: "TSImportEqualsDeclaration", message: "Use standard shared ES module imports." },
+        { selector: "CallExpression[callee.name='require']", message: "Use standard shared ES module imports." },
       ],
     },
   },
