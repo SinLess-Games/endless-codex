@@ -1,11 +1,13 @@
 import type { Context } from "hono";
-import { serializeError } from "@/worker/lib/errors/serialize";
+import { normalizeError, serializeError } from "@/worker/lib/errors/serialize";
 import type { WorkerAppEnv } from "@/worker/types";
 
 export function renderHttpError(c: Context<WorkerAppEnv>, error: unknown): Response {
   const requestId = c.get("requestId") ?? crypto.randomUUID();
   const signal = c.get("deadline")?.signal;
-  const { status, body } = serializeError(signal?.aborted ? signal.reason : error, requestId);
+  const normalized = normalizeError(signal?.aborted ? signal.reason : error);
+  c.set("errorCode", normalized.code);
+  const { status, body } = serializeError(normalized, requestId);
 
   // Construct a fresh response, rather than inheriting a failed handler's headers/body.
   // Keep the known method Allow header only; future security middleware must wrap this.

@@ -1,0 +1,170 @@
+import { APPLICATION_VERSION, SERVICE_NAME } from "@/shared/constants/application";
+import { API_PATHS } from "@/shared/constants/api";
+import type { AppEnvironment, LogLevel } from "@/worker/config/environment";
+import { ERROR_CATALOG, type ErrorCode } from "@/worker/lib/errors/catalog";
+
+const severity = { trace: 1, debug: 5, info: 9, warn: 13, error: 17, fatal: 21 } as const;
+const methods = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE"]);
+const routes = new Set<string>([
+  API_PATHS.legacy,
+  API_PATHS.infrastructureHealth,
+  API_PATHS.health,
+  API_PATHS.version,
+]);
+
+export type RouteGroup = "system" | "trpc" | "unmatched";
+export type RequestOutcome = "success" | "client_error" | "server_error" | "cancelled" | "deadline";
+export type LogRecord = Readonly<Record<string, string | number | boolean>>;
+export type LogSink = (record: LogRecord) => void;
+
+export interface TraceIdentity {
+  readonly traceId: string;
+  readonly spanId: string;
+}
+
+export interface RequestDimensions {
+  readonly method: string;
+  readonly route?: string;
+  readonly routeGroup: RouteGroup;
+}
+
+export interface RequestMeasurement {
+  readonly status: number;
+  readonly durationMs: number;
+  readonly errorCode?: ErrorCode;
+}
+
+export interface RequestLogger {
+  started(): void;
+  completed(measurement: RequestMeasurement): void;
+}
+
+export function resolveDimensions(path: string, method: string): RequestDimensions {
+  return {
+    method: methods.has(method) ? method : "_OTHER",
+    route: routes.has(path) ? path : undefined,
+    routeGroup: routes.has(path)
+      ? "system"
+      : path === API_PATHS.trpc || path.startsWith(`${API_PATHS.trpc}/`)
+        ? "trpc"
+        : "unmatched",
+  };
+}
+
+export function requestOutcome(status: number, errorCode?: ErrorCode): RequestOutcome {
+  if (errorCode === "CLIENT_CANCELLED" || status === 499) return "cancelled";
+  if (errorCode === "DEADLINE_EXCEEDED" || status === 504) return "deadline";
+  if (status >= 500) return "server_error";
+  if (status >= 400) return "client_error";
+  return "success";
+}
+
+export const consoleSink: LogSink = (record) => {
+  switch (record.level) {
+    case "fatal":
+    case "error":
+      console.error(record);
+      break;
+    case "warn":
+      console.warn(record);
+      break;
+    case "debug":
+    case "trace":
+      console.debug(record);
+      break;
+    default:
+      console.log(record);
+  }
+};
+
+/**
+ * Privacy by construction: no free-form message, metadata, request, error,
+ * URL, header, user identity, or arbitrary attribute is accepted by this API.
+ */
+export function createRequestLogger(options: {
+  requestId: string;
+  environment: AppEnvironment;
+  level: LogLevel;
+  dimensions: RequestDimensions;
+  trace?: TraceIdentity;
+  sink?: LogSink;
+}): RequestLogger {
+  const { requestId, environment, level, dimensions, trace, sink = consoleSink } = options;
+  const common: Record<string, string | number | boolean> = {
+    service: SERVICE_NAME,
+    version: APPLICATION_VERSION,
+    environment,
+    "service.name": SERVICE_NAME,
+    "service.version": APPLICATION_VERSION,
+    "deployment.environment.name": environment,
+    requestId,
+    method: dimensions.method,
+    routeGroup: dimensions.routeGroup,
+    "http.request.method": dimensions.method,
+  };
+  if (dimensions.route) {
+    common.route = dimensions.route;
+    common["http.route"] = dimensions.route;
+  }
+  if (trace) {
+    common.traceId = trace.traceId;
+    common.spanId = trace.spanId;
+  }
+
+  function emit(
+    event: string,
+    eventLevel: LogLevel,
+    fields: LogRecord = {},
+    measurement = false,
+  ) {
+    if (!measurement && severity[eventLevel] < severity[level]) return;
+    try {
+      sink(Object.freeze({
+        ...common,
+        ...fields,
+        timestamp: new Date().toISOString(),
+        event,
+        level: eventLevel,
+        severityNumber: severity[eventLevel],
+      }));
+    } catch {
+      // Telemetry failure must not break or alter the application response.
+    }
+  }
+
+  return Object.freeze({
+    started() {
+      emit("http.request.started", "debug");
+    },
+    completed({ status, durationMs, errorCode }: RequestMeasurement) {
+      const safeStatus = Number.isInteger(status) && status >= 100 && status <= 599
+        ? status
+        : 500;
+      const safeDuration = Number.isFinite(durationMs) ? Math.max(0, durationMs) : 0;
+      const safeCode = errorCode && Object.hasOwn(ERROR_CATALOG, errorCode) ? errorCode : undefined;
+      const outcome = requestOutcome(safeStatus, safeCode);
+      const fields: Record<string, string | number> = {
+        status: safeStatus,
+        durationMs: safeDuration,
+        outcome,
+        "http.response.status_code": safeStatus,
+        // Log measurement, not an OTLP histogram instrument.
+        "http.server.request.duration": safeDuration / 1000,
+      };
+      if (safeCode) fields.errorCode = safeCode;
+      if (safeStatus >= 500) fields["error.type"] = String(safeStatus);
+
+      // One measurement for each completed API invocation, independent of LOG_LEVEL.
+      // Platform sampling, termination and export loss can still reduce completeness.
+      emit("http.request.measurement", "info", fields, true);
+      if (outcome !== "success") {
+        const diagnosticLevel = outcome === "server_error" || outcome === "deadline"
+          ? "error"
+          : "warn";
+        emit("http.request.failed", diagnosticLevel, fields);
+      } else {
+        emit("http.request.completed", "debug", fields);
+      }
+    },
+  });
+}

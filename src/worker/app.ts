@@ -1,16 +1,20 @@
 import { Hono } from "hono";
 import { API_PATHS } from "@/shared/constants/api";
 import { MethodNotSupportedError, ResourceNotFoundError } from "@/worker/lib/errors/app-error";
+import type { LogSink } from "@/worker/lib/observability/logger";
 import { renderHttpError } from "@/worker/middleware/error-handler";
 import { isApiPath, requestContextMiddleware } from "@/worker/middleware/request-context";
 import { createHealthResponse } from "@/worker/routes/health";
 import { createVersionResponse } from "@/worker/routes/version";
 import type { WorkerAppEnv } from "@/worker/types";
 
-export function createApp(selectTimeout?: (path: string, method: string) => number) {
+export function createApp(
+  selectTimeout?: (path: string, method: string) => number,
+  sink?: LogSink,
+) {
   const app = new Hono<WorkerAppEnv>();
 
-  app.use("*", requestContextMiddleware(selectTimeout));
+  app.use("*", requestContextMiddleware(selectTimeout, sink));
 
   app.get(API_PATHS.legacy, (c) => c.json({ name: "Cloudflare" }));
   app.get(API_PATHS.infrastructureHealth, (c) => c.json(createHealthResponse()));

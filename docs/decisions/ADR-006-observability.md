@@ -8,12 +8,12 @@ Endless Codex shares a Cloudflare Worker backend between its React web applicati
 
 ## Decision
 
-Use Cloudflare-native logs, metrics and trace support initially; provider-independent OpenTelemetry-compatible conventions allow later Grafana/OTLP. Default INFO production and DEBUG development. Structured HTTP/procedure logs with correlation IDs, timing and redaction. Separate durable audit records, never sampled.
+Use Cloudflare-native logs, metrics and trace support initially; provider-independent OpenTelemetry-compatible conventions allow Grafana/OTLP. User-approved extension (Phase 2.4): Grafana Cloud is the external observability destination; Loki for logs, Tempo for traces, Prometheus-compatible metrics in Grafana Cloud Metrics, and Faro for browser real-user monitoring. Default INFO production and DEBUG development. Structured HTTP/procedure logs with correlation IDs, timing and redaction. Separate durable audit records, never sampled.
 
 ## Consequences
 
-Never log credentials, full bodies or secrets. Minimize raw IP retention; use low-cardinality metrics. Retention, sampling rates and external exporters remain undecided.
+Never log credentials, full bodies or secrets. Minimize raw IP retention; use low-cardinality metrics. Retention and production sampling remain subject to review. Native platform metadata may contain URLs independently of application redaction; external export and tracing activation require staging privacy verification.
 
 ## Implementation scope
 
-2.1: log configuration. 2.4: diagnostic logger. Durable audit persistence, exporters and alerts later.
+2.1: log configuration. 2.4: diagnostic logger. 2.4: native log emission, measurement events, optional native span adapter and Grafana activation configuration. Faro SDK installation/lockfile and consent integration, native trace export activation, Grafana provisioning and durable audit persistence remain pending. tRPC procedure telemetry follows in 2.6.

@@ -1,5 +1,6 @@
 import { API_VERSION, VERSIONED_API_ROOT } from "@/shared/constants/api";
 import type { WorkerConfig } from "@/worker/config/environment";
+import type { RequestLogger, TraceIdentity } from "@/worker/lib/observability/logger";
 import type { RequestDeadline } from "@/worker/lib/request/deadline";
 
 export interface RequestContext {
@@ -12,6 +13,8 @@ export interface RequestContext {
   readonly apiVersion: typeof API_VERSION | null;
   readonly deadline: RequestDeadline;
   readonly signal: AbortSignal;
+  readonly logger: RequestLogger;
+  readonly trace?: TraceIdentity;
 }
 
 export function resolveApiVersion(path: string): RequestContext["apiVersion"] {

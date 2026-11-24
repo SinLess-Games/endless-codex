@@ -9,7 +9,7 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 | 2.1       | Shared constants, strict contracts, environment parser, boundaries, focused tests | Implemented; runtime verification pending |
 | 2.2       | Hono app, versioned HTTP routes, JSON 404, API-first asset routing                | Implemented; runtime verification pending |
 | 2.3       | Request IDs, isolated context, error mapping, deadlines and cancellation          | Implemented; runtime verification pending |
-| 2.4       | Structured logs and observability                                                 | Pending                                   |
+| 2.4       | Structured logs and observability                                                 | Implemented; Grafana/Faro activation and runtime verification pending |
 | 2.5       | CORS, security headers, body limits, native rate limiting                         | Pending                                   |
 | 2.6       | tRPC context, adapter, root router, system procedures and batch bounds            | Pending                                   |
 | 2.7       | Fail-closed auth and authorization interfaces                                     | Pending                                   |
@@ -34,6 +34,10 @@ The Node-based request harness covers HTTP route behavior and environment isolat
 
 See [request lifecycle](../architecture/request-lifecycle.md) and [error catalog](../api/error-codes.md). The Node harness adds deadline, cancellation, error mapping and lifecycle regression tests. Actual Worker disconnection behavior, type generation and full verification remain pending.
 
+## Phase 2.4 verification
+
+See [observability architecture](../architecture/observability.md) and [Grafana Cloud activation runbook](../operations/grafana-cloud.md). Structured request measurements and native span annotation are implemented. External export, Prometheus-compatible derived metrics configuration and Faro SDK integration are pending; the base Worker does not export to Grafana or enable native tracing. Full tests and runtime verification remain pending.
+
 ## Phase 2 acceptance
 
 - [ ] Versioned routes, tRPC adapter and validated system procedures work in the Worker.
@@ -43,7 +47,7 @@ See [request lifecycle](../architecture/request-lifecycle.md) and [error catalog
 - [ ] Typecheck, lint, formatting, production build, unit and Worker integration tests pass.
 - [ ] Initial coverage targets are satisfied; Wrangler dry run succeeds; PR reviewed.
 
-No database, real authentication, AI gameplay, offline storage, frontend tRPC integration, production provisioning or deployment is part of Phase 2.3.
+No database, real authentication, AI gameplay, offline storage, frontend tRPC integration, production provisioning or deployment is part of Phase 2.4.
 
 ## References
 
