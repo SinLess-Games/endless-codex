@@ -21,6 +21,8 @@ export default defineConfig(
     "**/.turbo/**",
     "**/target/**",
     "**/gen/**",
+    "**/.output/**",
+    "**/.temp/**",
     "**/playwright-report/**",
     "**/test-results/**",
     "**/*.tsbuildinfo",
@@ -49,6 +51,7 @@ export default defineConfig(
       "no-debugger": "error",
       "no-var": "error",
       "prefer-const": "error",
+      "no-duplicate-imports": "error",
       eqeqeq: ["error", "always"],
     },
   },
@@ -72,14 +75,18 @@ export default defineConfig(
     },
 
     rules: {
+      // --------------------------------------------------------
       // Code quality
+      // --------------------------------------------------------
       "no-debugger": "error",
       "no-var": "error",
       "prefer-const": "error",
-      eqeqeq: ["error", "always"],
       "no-duplicate-imports": "error",
+      eqeqeq: ["error", "always"],
 
+      // --------------------------------------------------------
       // TypeScript
+      // --------------------------------------------------------
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-non-null-assertion": "warn",
 
@@ -134,21 +141,7 @@ export default defineConfig(
       },
     },
 
-    plugins: {
-      reactHooks,
-      "react-refresh": reactRefresh,
-    },
-
     rules: {
-      ...reactHooks.configs.recommended.rules,
-
-      "react-refresh/only-export-components": [
-        "warn",
-        {
-          allowConstantExport: true,
-        },
-      ],
-
       "no-console": [
         "warn",
         {
@@ -156,6 +149,8 @@ export default defineConfig(
         },
       ],
 
+      // Prevent frontend code from importing backend runtime code.
+      // Type-only imports remain permitted for tRPC.
       "no-restricted-imports": [
         "error",
         {
@@ -171,6 +166,57 @@ export default defineConfig(
                 "Frontend code may only import types from the Worker. Use tRPC for runtime communication.",
             },
           ],
+        },
+      ],
+    },
+  },
+
+  // ============================================================
+  // React Hooks
+  //
+  // Use the official flat configuration so ESLint registers
+  // the plugin and its recommended rules together.
+  // ============================================================
+  {
+    name: "endless-codex/react-hooks",
+
+    files: [
+      "src/ui/**/*.{ts,tsx}",
+      "src/components/**/*.{ts,tsx}",
+      "src/hooks/**/*.{ts,tsx}",
+      "src/lib/**/*.{ts,tsx}",
+    ],
+
+    extends: [reactHooks.configs.flat.recommended],
+
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
+    },
+  },
+
+  // ============================================================
+  // React Fast Refresh
+  // ============================================================
+  {
+    name: "endless-codex/react-refresh",
+
+    files: [
+      "src/ui/**/*.{ts,tsx}",
+      "src/components/**/*.{ts,tsx}",
+      "src/hooks/**/*.{ts,tsx}",
+      "src/lib/**/*.{ts,tsx}",
+    ],
+
+    plugins: {
+      "react-refresh": reactRefresh,
+    },
+
+    rules: {
+      "react-refresh/only-export-components": [
+        "warn",
+        {
+          allowConstantExport: true,
         },
       ],
     },
@@ -271,6 +317,24 @@ export default defineConfig(
 
     rules: {
       "no-console": "off",
+    },
+  },
+
+  // ============================================================
+  // TypeScript-specific testing overrides
+  // ============================================================
+  {
+    name: "endless-codex/testing-typescript",
+
+    files: [
+      "**/*.test.{ts,tsx}",
+      "**/*.spec.{ts,tsx}",
+      "**/__tests__/**/*.{ts,tsx}",
+      "tests/**/*.{ts,tsx}",
+      "e2e/**/*.{ts,tsx}",
+    ],
+
+    rules: {
       "@typescript-eslint/no-non-null-assertion": "off",
     },
   },
