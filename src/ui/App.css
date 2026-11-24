@@ -1,23 +1,28 @@
-#root {
+.starter-screen {
 	max-width: 1280px;
 	margin: 0 auto;
 	padding: 2rem;
 	text-align: center;
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
 }
 
-.logo {
+.starter-screen .logo {
 	height: 6em;
 	padding: 1.5em;
 	will-change: filter;
 	transition: filter 300ms;
 }
-.logo:hover {
+.starter-screen .logo:hover {
 	filter: drop-shadow(0 0 2em #646cffaa);
 }
-.logo.react:hover {
+.starter-screen .logo.react:hover {
 	filter: drop-shadow(0 0 2em #61dafbaa);
 }
-.logo.cloudflare:hover {
+.starter-screen .logo.cloudflare:hover {
 	filter: drop-shadow(0 0 2em #f6821faa);
 }
 
@@ -31,15 +36,28 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	a:nth-of-type(2) .logo {
+	.starter-screen a:nth-of-type(2) .logo {
 		animation: logo-spin infinite 20s linear;
 	}
 }
 
-.card {
+.starter-screen .card {
 	padding: 2em;
 }
 
-.read-the-docs {
+.starter-screen .read-the-docs {
 	color: #888;
+}
+
+.starter-screen button {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.6rem 1.2rem;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  cursor: pointer;
+}
+.starter-screen button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }

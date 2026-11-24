@@ -1,10 +1,10 @@
 [package]
-name = "app"
+name = "endless-codex"
 version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
+description = "Endless Codex desktop application"
+authors = ["SinLess Games"]
 license = ""
-repository = ""
+repository = "https://github.com/SinLess-Games/endless-codex"
 edition = "2024"
 rust-version = "1.90"
 
