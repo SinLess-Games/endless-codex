@@ -21,7 +21,11 @@ describe("Worker configuration", () => {
 
   it("rejects malformed configuration without revealing values", () => {
     expect(() => readWorkerConfig(null)).toThrow("Invalid Worker configuration object.");
-    expect(() => readWorkerConfig({ APP_ENV: "private-secret" })).toThrow(/^Invalid Worker configuration: APP_ENV\.$/);
-    expect(() => readWorkerConfig({ LOG_LEVEL: 1 })).toThrow(/^Invalid Worker configuration: LOG_LEVEL\.$/);
+    expect(() => readWorkerConfig({ APP_ENV: "private-secret" })).toThrow(
+      /^Invalid Worker configuration: APP_ENV\.$/,
+    );
+    expect(() => readWorkerConfig({ LOG_LEVEL: 1 })).toThrow(
+      /^Invalid Worker configuration: LOG_LEVEL\.$/,
+    );
   });
 });

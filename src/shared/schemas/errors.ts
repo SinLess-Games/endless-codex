@@ -17,7 +17,10 @@ export const errorCategorySchema = z.enum([
 const safeDetailSchema = z.union([z.string().max(256), z.number(), z.boolean(), z.null()]);
 
 export const apiErrorSchema = z.strictObject({
-  code: z.string().max(80).regex(/^[A-Z][A-Z0-9_]*$/),
+  code: z
+    .string()
+    .max(80)
+    .regex(/^[A-Z][A-Z0-9_]*$/),
   category: errorCategorySchema,
   message: z.string().min(1).max(512),
   requestId: requestIdSchema,

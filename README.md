@@ -15,20 +15,20 @@ Open http://localhost:5173. The current starter screen demonstrates the Hono GET
 
 ## Commands
 
-| Command | Purpose |
-| --- | --- |
-| pnpm dev | Start frontend and local Worker development |
-| pnpm typecheck | Type-check project references |
-| pnpm build | Type-check and build |
-| pnpm lint | Run ESLint |
-| pnpm test:foundation | Run focused shared contract and environment tests |
-| pnpm format:check | Check formatting |
-| pnpm check | Build, lint and perform a Wrangler deployment dry run |
-| pnpm cf:typegen | Regenerate Worker types (cf-typegen is an alias) |
-| pnpm preview | Preview the built application |
-| pnpm tauri:dev | Start desktop development |
-| pnpm tauri:build | Build the desktop application |
-| pnpm tauri:info | Inspect the native toolchain |
+| Command              | Purpose                                               |
+| -------------------- | ----------------------------------------------------- |
+| pnpm dev             | Start frontend and local Worker development           |
+| pnpm typecheck       | Type-check project references                         |
+| pnpm build           | Type-check and build                                  |
+| pnpm lint            | Run ESLint                                            |
+| pnpm test:foundation | Run focused shared contract and environment tests     |
+| pnpm format:check    | Check formatting                                      |
+| pnpm check           | Build, lint and perform a Wrangler deployment dry run |
+| pnpm cf:typegen      | Regenerate Worker types (cf-typegen is an alias)      |
+| pnpm preview         | Preview the built application                         |
+| pnpm tauri:dev       | Start desktop development                             |
+| pnpm tauri:build     | Build the desktop application                         |
+| pnpm tauri:info      | Inspect the native toolchain                          |
 
 On NixOS, use an environment providing the required native libraries, including liblzma where necessary. No root Nix shell is currently checked in.
 

@@ -4,18 +4,18 @@
 
 One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and legacy GET /api/ behavior are preserved. All ten architecture decisions are accepted; see [ADRs](../decisions/README.md). Numerical defaults are adjustable and are not Cloudflare platform limits.
 
-| Milestone | Deliverables | Status in this branch |
-| --- | --- | --- |
-| 2.1 | Shared constants, strict contracts, environment parser, boundaries, focused tests | Implemented; runtime verification pending |
-| 2.2 | Hono app, versioned HTTP routes, JSON 404, API-first asset routing | Pending |
-| 2.3 | Request IDs, isolated context, error mapping, deadlines and cancellation | Pending |
-| 2.4 | Structured logs and observability | Pending |
-| 2.5 | CORS, security headers, body limits, native rate limiting | Pending |
-| 2.6 | tRPC context, adapter, root router, system procedures and batch bounds | Pending |
-| 2.7 | Fail-closed auth and authorization interfaces | Pending |
-| 2.8 | Cache policies and request memoization | Pending |
-| 2.9 | Backend integration/security tests, coverage and quality gates | Pending |
-| 2.10 | Documentation, build and review | Pending |
+| Milestone | Deliverables                                                                      | Status in this branch                     |
+| --------- | --------------------------------------------------------------------------------- | ----------------------------------------- |
+| 2.1       | Shared constants, strict contracts, environment parser, boundaries, focused tests | Implemented; runtime verification pending |
+| 2.2       | Hono app, versioned HTTP routes, JSON 404, API-first asset routing                | Pending                                   |
+| 2.3       | Request IDs, isolated context, error mapping, deadlines and cancellation          | Pending                                   |
+| 2.4       | Structured logs and observability                                                 | Pending                                   |
+| 2.5       | CORS, security headers, body limits, native rate limiting                         | Pending                                   |
+| 2.6       | tRPC context, adapter, root router, system procedures and batch bounds            | Pending                                   |
+| 2.7       | Fail-closed auth and authorization interfaces                                     | Pending                                   |
+| 2.8       | Cache policies and request memoization                                            | Pending                                   |
+| 2.9       | Backend integration/security tests, coverage and quality gates                    | Pending                                   |
+| 2.10      | Documentation, build and review                                                   | Pending                                   |
 
 ## Initial API contract
 

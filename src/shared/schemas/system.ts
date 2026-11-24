@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { API_VERSION, MAX_PING_MESSAGE_LENGTH } from "@/shared/constants/api";
 import { SERVICE_NAME } from "@/shared/constants/application";
-import { applicationVersionSchema, requestIdSchema, timestampSchema } from "@/shared/schemas/common";
+import {
+  applicationVersionSchema,
+  requestIdSchema,
+  timestampSchema,
+} from "@/shared/schemas/common";
 
 export const healthResponseSchema = z.strictObject({
   status: z.literal("ok"),
@@ -18,9 +22,11 @@ export const versionResponseSchema = z.strictObject({
 
 const pingMessageSchema = z.string().max(MAX_PING_MESSAGE_LENGTH);
 
-export const pingInputSchema = z.strictObject({
-  message: pingMessageSchema.optional(),
-}).optional();
+export const pingInputSchema = z
+  .strictObject({
+    message: pingMessageSchema.optional(),
+  })
+  .optional();
 
 export const pingResponseSchema = z.strictObject({
   message: pingMessageSchema.nullable(),

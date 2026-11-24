@@ -7,9 +7,7 @@ import "./index.css";
 const rootElement = document.getElementById("root");
 
 if (!rootElement) {
-  throw new Error(
-    "Endless Codex failed to initialize: root element not found.",
-  );
+  throw new Error("Endless Codex failed to initialize: root element not found.");
 }
 
 createRoot(rootElement).render(

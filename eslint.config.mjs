@@ -288,7 +288,8 @@ export default defineConfig(
         {
           patterns: [
             {
-              regex: "^(?!(?:zod|@/shared(?:/[A-Za-z0-9_-]+)+|\\.\\./\\.\\./\\.\\./package\\.json)$).+",
+              regex:
+                "^(?!(?:zod|@/shared(?:/[A-Za-z0-9_-]+)+|\\.\\./\\.\\./\\.\\./package\\.json)$).+",
               message: "Shared modules may import only Zod, @/shared modules and package metadata.",
             },
           ],
@@ -309,9 +310,18 @@ export default defineConfig(
       ],
       "no-restricted-syntax": [
         "error",
-        { selector: "ImportExpression", message: "Use static shared imports so boundaries can be checked." },
-        { selector: "TSImportEqualsDeclaration", message: "Use standard shared ES module imports." },
-        { selector: "CallExpression[callee.name='require']", message: "Use standard shared ES module imports." },
+        {
+          selector: "ImportExpression",
+          message: "Use static shared imports so boundaries can be checked.",
+        },
+        {
+          selector: "TSImportEqualsDeclaration",
+          message: "Use standard shared ES module imports.",
+        },
+        {
+          selector: "CallExpression[callee.name='require']",
+          message: "Use standard shared ES module imports.",
+        },
       ],
     },
   },
@@ -325,13 +335,29 @@ export default defineConfig(
           patterns: [
             {
               group: [
-                "@/ui", "@/ui/**", "@/components", "@/components/**",
-                "@/hooks", "@/hooks/**", "@/lib", "@/lib/**",
-                "**/ui", "**/ui/**", "**/components", "**/components/**",
-                "**/hooks", "**/hooks/**",
-                "react", "react/**", "react-dom", "react-dom/**",
-                "@tauri-apps/*", "@tauri-apps/**", "@tanstack/react-query",
-                "@trpc/client", "@trpc/tanstack-react-query",
+                "@/ui",
+                "@/ui/**",
+                "@/components",
+                "@/components/**",
+                "@/hooks",
+                "@/hooks/**",
+                "@/lib",
+                "@/lib/**",
+                "**/ui",
+                "**/ui/**",
+                "**/components",
+                "**/components/**",
+                "**/hooks",
+                "**/hooks/**",
+                "react",
+                "react/**",
+                "react-dom",
+                "react-dom/**",
+                "@tauri-apps/*",
+                "@tauri-apps/**",
+                "@tanstack/react-query",
+                "@trpc/client",
+                "@trpc/tanstack-react-query",
               ],
               message: "Worker runtime code must not depend on frontend modules.",
             },
