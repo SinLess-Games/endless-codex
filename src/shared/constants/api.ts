@@ -1,0 +1,13 @@
+export const API_VERSION = "v1" as const;
+export const API_ROOT = "/api" as const;
+export const VERSIONED_API_ROOT = `${API_ROOT}/${API_VERSION}` as const;
+
+export const API_PATHS = {
+  legacy: `${API_ROOT}/`,
+  infrastructureHealth: `${API_ROOT}/health`,
+  health: `${VERSIONED_API_ROOT}/health`,
+  version: `${VERSIONED_API_ROOT}/version`,
+  trpc: `${VERSIONED_API_ROOT}/trpc`,
+} as const;
+
+export const MAX_PING_MESSAGE_LENGTH = 256;

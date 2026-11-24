@@ -65,7 +65,8 @@
     "tauri": "tauri",
     "tauri:dev": "__NV_DISABLE_EXPLICIT_SYNC=1 pnpm exec tauri dev",
     "tauri:build": "tauri build",
-    "tauri:info": "tauri info"
+    "tauri:info": "tauri info",
+    "test:foundation": "vitest run --config vitest.foundation.config.ts"
   },
   "type": "module"
 }

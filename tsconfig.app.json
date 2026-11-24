@@ -9,6 +9,7 @@
 
     /* Bundler mode */
     "moduleResolution": "bundler",
+    "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "moduleDetection": "force",
@@ -25,5 +26,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src/ui", "src/components", "src/lib", "src/hooks"]
+  "include": ["src/ui", "src/components", "src/lib", "src/hooks", "src/shared"]
 }
