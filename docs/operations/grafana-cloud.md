@@ -34,9 +34,9 @@ Use separate cancelled/deadline outcome queries. Logs are subject to loss/sampli
 
 ### Recording-rule template
 
-Review [Loki recording rules](../../config/observability/loki-recording-rules.example.yaml). These are candidate low-cardinality rules for observed request rate, server error rate (including deadlines), cancellations and p95 duration in milliseconds. Validate the stream selector, JSON body shape and queries in Explore before installing them via the Loki ruler with remote write to Grafana Cloud Metrics. In a shared stack, isolate environments using a verified label or a separate rule group and metric names before recording. Do not install a second rule set with the same series labels.
+Review [Loki recording rules](../../config/observability/loki-recording-rules.example.yaml). These are candidate low-cardinality rules for observed request rate, server error rate (including deadlines), cancellations and p95 duration in milliseconds. Validate the stream selector, JSON body shape and queries in Explore before installing them via the Loki ruler with remote write to Grafana Cloud Metrics. The template extracts only the needed fields and groups recorded series by ec_env (the parsed environment), avoiding per-request IDs and other high-cardinality labels. Verify environment mapping and isolation before recording in a shared stack. Do not install a second rule set with the same series labels.
 
-Once recorded, query the series using PromQL, e.g. `endless_codex:http_requests_per_second:rate5m` or `endless_codex:http_request_duration_ms:p95_5m`. Missing series indicate missing observations, not zero requests. Do not combine these counts with Tempo-derived counts. Cloudflare metrics remain the platform source of truth.
+Once recorded, query the series using PromQL, e.g. `endless_codex:http_requests_per_second:rate5m{ec_env="production"}` or `endless_codex:http_request_duration_ms:p95_5m{ec_env="production"}`. Missing series indicate missing observations, not zero requests. Do not combine these counts with Tempo-derived counts. Cloudflare metrics remain the platform source of truth.
 
 ## 3. Faro (policy implemented; SDK integration pending)
 
