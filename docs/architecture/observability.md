@@ -22,3 +22,5 @@ Cloudflare-generated logs and spans can contain additional metadata outside our 
 Service name endless-codex, release version from package.json, deployment.environment.name, http.request.method, http.route only for recognized static routes, http.response.status_code, error.type for 5xx, traceId/spanId when returned by native runtime. Metrics query grouping: service, environment, route group, method, status/outcome. No correlation IDs, arbitrary paths, exception text or user IDs in labels. Future procedure instrumentation should use reviewed router names and preserve native tRPC envelopes.
 
 See [ADR-006](../decisions/ADR-006-observability.md) and [OpenTelemetry HTTP conventions](https://opentelemetry.io/docs/specs/semconv/http/).
+
+Operator credential ownership and an optional external Alloy/Cloudflare exporter template are documented in the [activation runbook](../operations/grafana-cloud.md). The Worker never handles Grafana credentials for native export. The Faro build adapter validates public Vite configuration independently of the SDK; it does not activate telemetry.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { resolveFaroBuildPolicy } from "@/lib/observability/faro-config";
 import { resolveFaroPolicy, sanitizeFaroMeasurement } from "@/lib/observability/faro-policy";
 
 const options = {
@@ -60,5 +61,28 @@ describe("Faro privacy policy (SDK-independent)", () => {
     expect(sanitizeFaroMeasurement(input, policy, false)).toBeNull();
     expect(sanitizeFaroMeasurement(input, null, true)).toBeNull();
     expect(sanitizeFaroMeasurement({ ...input, payload: { type: "unknown" } }, policy, true)).toBeNull();
+  });
+});
+
+describe("public Faro build configuration", () => {
+  const config = { VITE_FARO_ENABLED: "true", VITE_FARO_URL: options.url, MODE: "development" };
+
+  it("defaults environment from Vite mode", () => {
+    expect(resolveFaroBuildPolicy(config, true, "web")?.app.environment).toBe("development");
+  });
+
+  it("supports an explicit staging build environment", () => {
+    expect(
+      resolveFaroBuildPolicy({ ...config, VITE_FARO_ENVIRONMENT: "staging" }, true, "web")?.app
+        .environment,
+    ).toBe("staging");
+  });
+
+  it("rejects invalid environment and missing permission", () => {
+    expect(
+      resolveFaroBuildPolicy({ ...config, VITE_FARO_ENVIRONMENT: "private" }, true, "web"),
+    ).toBeNull();
+    expect(resolveFaroBuildPolicy(config, false, "web")).toBeNull();
+    expect(resolveFaroBuildPolicy(config, true, "desktop")).toBeNull();
   });
 });

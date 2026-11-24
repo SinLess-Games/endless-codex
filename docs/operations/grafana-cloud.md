@@ -2,6 +2,18 @@
 
 No live configuration or deployment is authorized by this PR. Use a non-production stack/environment first and verify data exposure, cost and retention before approval.
 
+## Configuration ownership
+
+| Location | Purpose |
+| --- | --- |
+| .env.example | Public Faro enabled flag, collector URL and optional environment |
+| .dev.vars.example | Local Worker APP_ENV and LOG_LEVEL; no Grafana credentials |
+| config/observability/grafana.env.example | Optional external operator/collector configuration; ignored real copy |
+| Cloudflare Observability > Destinations | Native OTLP endpoint and secret Authorization header |
+| config/observability/grafana-worker.example.json | Dual persistence/export configuration, activated after staging review |
+
+The standard OTLP base endpoint and headers are supplied by Grafana Cloud. Do not add server tokens to Worker bindings for native exports, and do not source operator credentials into Vite. The operator template documents optional direct Loki/Tempo API credentials for separate tooling only; those fields are not read by the application.
+
 ## 1. Loki and Tempo
 
 In Grafana Cloud, open Connections > OpenTelemetry (OTLP) and obtain the stack-specific OTLP base URL and authorization header. Create a least-privilege write token for logs/traces; use the exact header supplied by your stack. In Cloudflare Observability > Destinations create separate destinations named grafana-logs and grafana-traces. Append /v1/logs and /v1/traces to the Grafana OTLP base URL. Store the authorization header only in the destination configuration, never in Git, VITE_*, or browser code. No Worker-level token is needed.
@@ -38,6 +50,12 @@ Review [Loki recording rules](../../config/observability/loki-recording-rules.ex
 
 Once recorded, query the series using PromQL, e.g. `endless_codex:http_requests_per_second:rate5m{ec_env="production"}` or `endless_codex:http_request_duration_ms:p95_5m{ec_env="production"}`. Missing series indicate missing observations, not zero requests. Do not combine these counts with Tempo-derived counts. Cloudflare metrics remain the platform source of truth.
 
+### Optional platform metrics via external Alloy
+
+For Cloudflare account/zone/Worker analytics beyond observed application events, the official Grafana Cloudflare integration documents a separate Cloudflare Prometheus exporter and an Alloy scrape/remote-write pipeline. Its current prerequisites include a Cloudflare Business or Enterprise subscription for the Account Analytics: Read permission. Confirm eligibility and scope before creating a token. See the [integration guide](https://grafana.com/docs/grafana-cloud/observe-and-act/monitor-infrastructure/integrations/integration-reference/integration-cloudflare/).
+
+Review [the Alloy template](../../config/observability/cloudflare-metrics.example.alloy). Run Alloy outside the Worker, on an operator-managed host or cluster. Supply the four required exporter address/remote-write variables via that host's secret manager; provision the exporter separately and use its supported authentication configuration. Keep its scrape endpoint private. Do not run both a duplicate exporter/rule pipeline and the same dashboards without checking series ownership. The template has not been run or deployed.
+
 ## 3. Faro (policy implemented; SDK integration pending)
 
 Create a Grafana Frontend Observability application and obtain its public collector URL. Do not use the server OTLP authorization token. Install @grafana/faro-web-sdk and @grafana/faro-web-tracing with pnpm, verifying SDK versions and committing the generated lockfile together. Integrate before React initialization (once, not inside a StrictMode component), only in a browser with explicit telemetry permission. Start disabled. Review and restrict instrumentations, sanitize URLs, disable console capture, omit user data, redact error messages/stacks, and drop any events that cannot be sanitized before transmission. Prefer an allowlist of performance measurements. Verify the SDK's version-specific privacy hooks and session settings; do not ship a raw SDK default configuration.
@@ -68,7 +86,7 @@ if (policy) {
 
 Wire revocation to SDK transport pause, clear any buffered data using the reviewed SDK API, and verify no sends after revocation; an already transmitted record cannot be recalled by this hook. Inspect actual network payloads, request metadata and Grafana-side processing, as browser requests still reveal transport IP/user-agent to the receiver. Never send a server secret. SDK-generated browser/session metadata is intentionally stripped by the policy, so built-in session or page dashboards may be incomplete. Review collector requirements in staging rather than weakening the policy silently.
 
-Public configuration names are documented in .env.example: VITE_FARO_URL and VITE_FARO_ENABLED (default false); these do not activate anything today. Restrict the collector origin via CSP only after it is known. Validate Tauri webview support separately; no packaged desktop telemetry by default. Configure trace propagation only to intended API origins; extend CORS with approved W3C headers in 2.5 if needed. Cloudflare native propagation has limitations, so prove browser-to-Worker trace continuity in staging instead of claiming it works automatically. Do not load an unpinned remote CDN script as a workaround.
+The SDK-independent resolveFaroBuildPolicy adapter accepts these fields and Vite MODE, and fails closed on invalid environments or absent consent. Public configuration names are documented in .env.example: VITE_FARO_URL, VITE_FARO_ENABLED (default false), and optional VITE_FARO_ENVIRONMENT; these do not activate anything today. Restrict the collector origin via CSP only after it is known. Validate Tauri webview support separately; no packaged desktop telemetry by default. Configure trace propagation only to intended API origins; extend CORS with approved W3C headers in 2.5 if needed. Cloudflare native propagation has limitations, so prove browser-to-Worker trace continuity in staging instead of claiming it works automatically. Do not load an unpinned remote CDN script as a workaround.
 
 ## Verification checklist
 

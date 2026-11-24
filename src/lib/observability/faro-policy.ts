@@ -1,6 +1,12 @@
 import { APPLICATION_VERSION, SERVICE_NAME } from "@/shared/constants/application";
 
-type FrontendEnvironment = "development" | "test" | "staging" | "production";
+export type FrontendEnvironment = "development" | "test" | "staging" | "production";
+
+const environments = new Set<string>(["development", "test", "staging", "production"]);
+
+function isFrontendEnvironment(value: unknown): value is FrontendEnvironment {
+  return typeof value === "string" && environments.has(value);
+}
 
 export interface FaroPolicyOptions {
   readonly enabled: unknown;
@@ -25,6 +31,7 @@ export function resolveFaroPolicy(options: FaroPolicyOptions): FaroPolicy | null
     options.enabled !== "true" ||
     options.consent !== true ||
     options.platform !== "web" ||
+    !isFrontendEnvironment(options.environment) ||
     typeof options.url !== "string" ||
     options.url.length > 2048
   ) {

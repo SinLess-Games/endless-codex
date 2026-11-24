@@ -202,3 +202,8 @@ dist
 playwright-report/
 test-results/
 playwright/.cache/
+
+# External observability credentials (never bundled or committed)
+/config/observability/grafana.env
+/config/observability/grafana.env.*
+!/config/observability/grafana.env.example

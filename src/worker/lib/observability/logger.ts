@@ -1,5 +1,6 @@
 import { APPLICATION_VERSION, SERVICE_NAME } from "@/shared/constants/application";
 import { API_PATHS } from "@/shared/constants/api";
+import { requestIdSchema } from "@/shared/schemas/common";
 import type { AppEnvironment, LogLevel } from "@/worker/config/environment";
 import { ERROR_CATALOG, type ErrorCode } from "@/worker/lib/errors/catalog";
 
@@ -122,20 +123,24 @@ export function createRequestLogger(options: {
   sink?: LogSink;
 }): RequestLogger {
   const { requestId, environment, level, sink = consoleSink } = options;
+  const safeEnvironment = ["development", "test", "staging", "production"].includes(environment)
+    ? environment
+    : "production";
+  const safeLevel = Object.hasOwn(severity, level) ? level : "info";
   const dimensions = safeDimensions(options.dimensions);
   const trace = safeTraceIdentity(options.trace);
   const common: Record<string, string | number | boolean> = {
     service: SERVICE_NAME,
     version: APPLICATION_VERSION,
-    environment,
+    environment: safeEnvironment,
     "service.name": SERVICE_NAME,
     "service.version": APPLICATION_VERSION,
-    "deployment.environment.name": environment,
-    requestId,
+    "deployment.environment.name": safeEnvironment,
     method: dimensions.method,
     routeGroup: dimensions.routeGroup,
     "http.request.method": dimensions.method,
   };
+  if (requestIdSchema.safeParse(requestId).success) common.requestId = requestId;
   if (dimensions.route) {
     common.route = dimensions.route;
     common["http.route"] = dimensions.route;
@@ -151,7 +156,7 @@ export function createRequestLogger(options: {
     fields: LogRecord = {},
     measurement = false,
   ) {
-    if (!measurement && severity[eventLevel] < severity[level]) return;
+    if (!measurement && severity[eventLevel] < severity[safeLevel]) return;
     try {
       sink(Object.freeze({
         ...common,

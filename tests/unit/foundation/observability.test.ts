@@ -97,6 +97,23 @@ describe("structured request telemetry", () => {
     expect(JSON.stringify(records)).not.toContain("private");
   });
 
+  it("omits invalid correlation IDs and normalizes unexpected environment and level values", () => {
+    const records: LogRecord[] = [];
+    const logger = createRequestLogger({
+      requestId: "private-token",
+      environment: "private-env" as unknown as "production",
+      level: "private-level" as unknown as "info",
+      dimensions: resolveDimensions("/api/", "GET"),
+      sink: (entry) => records.push(entry),
+    });
+    logger.started();
+    logger.completed({ status: 200, durationMs: 1 });
+    expect(records).toHaveLength(1);
+    expect(records[0]?.requestId).toBeUndefined();
+    expect(records[0]?.environment).toBe("production");
+    expect(JSON.stringify(records)).not.toContain("private");
+  });
+
   it("does not propagate sink failures", () => {
     const logger = createRequestLogger({
       requestId: "id",
