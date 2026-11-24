@@ -8,7 +8,7 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 | --------- | --------------------------------------------------------------------------------- | ----------------------------------------- |
 | 2.1       | Shared constants, strict contracts, environment parser, boundaries, focused tests | Implemented; runtime verification pending |
 | 2.2       | Hono app, versioned HTTP routes, JSON 404, API-first asset routing                | Implemented; runtime verification pending |
-| 2.3       | Request IDs, isolated context, error mapping, deadlines and cancellation          | Pending                                   |
+| 2.3       | Request IDs, isolated context, error mapping, deadlines and cancellation          | Implemented; runtime verification pending |
 | 2.4       | Structured logs and observability                                                 | Pending                                   |
 | 2.5       | CORS, security headers, body limits, native rate limiting                         | Pending                                   |
 | 2.6       | tRPC context, adapter, root router, system procedures and batch bounds            | Pending                                   |
@@ -30,6 +30,10 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 
 The Node-based request harness covers HTTP route behavior and environment isolation. Actual Worker runtime, Cloudflare asset routing, generated type freshness and production build checks remain pending until executed. See [HTTP API v1](../api/v1/system.md) for local smoke checks. The version route remains no-store until public cache policy is implemented in 2.8.
 
+## Phase 2.3 verification
+
+See [request lifecycle](../architecture/request-lifecycle.md) and [error catalog](../api/error-codes.md). The Node harness adds deadline, cancellation, error mapping and lifecycle regression tests. Actual Worker disconnection behavior, type generation and full verification remain pending.
+
 ## Phase 2 acceptance
 
 - [ ] Versioned routes, tRPC adapter and validated system procedures work in the Worker.
@@ -39,7 +43,7 @@ The Node-based request harness covers HTTP route behavior and environment isolat
 - [ ] Typecheck, lint, formatting, production build, unit and Worker integration tests pass.
 - [ ] Initial coverage targets are satisfied; Wrangler dry run succeeds; PR reviewed.
 
-No database, real authentication, AI gameplay, offline storage, frontend tRPC integration, production provisioning or deployment is part of Phase 2.2.
+No database, real authentication, AI gameplay, offline storage, frontend tRPC integration, production provisioning or deployment is part of Phase 2.3.
 
 ## References
 

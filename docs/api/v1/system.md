@@ -11,7 +11,7 @@ Implemented in Phase 2.2; runtime verification is pending. The API is versioned 
 
 GET health returns status "ok", service "endless-codex", application version and an ISO timestamp. This is not database or external service readiness. GET version returns service, version and apiVersion "v1". Both validate responses using the shared Zod contracts.
 
-API responses have server-generated X-Request-Id and Cache-Control: no-store. Client-supplied correlation IDs are not trusted. Unknown API routes (including unsupported major versions) return 404; unsupported methods on implemented routes return 405 with Allow: GET, HEAD. Errors follow the shared HTTP envelope and never include exception details. Configuration failures return a sanitized 500. No CORS authorization or tRPC routes are exposed yet.
+API responses have server-generated X-Request-Id and Cache-Control: no-store. Client-supplied correlation IDs are not trusted. Unknown API routes (including unsupported major versions) return 404; unsupported methods on implemented routes return 405 with Allow: GET, HEAD. Errors follow the shared HTTP envelope and never include exception details. Configuration failures return a sanitized 500. No CORS authorization or tRPC routes are exposed yet. See [HTTP error codes](../error-codes.md) for Phase 2.3 mappings and [request lifecycle](../../architecture/request-lifecycle.md) for deadlines and cooperative cancellation.
 
 ## Local smoke checks
 

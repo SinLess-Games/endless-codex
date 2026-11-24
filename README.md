@@ -53,8 +53,8 @@ See [AGENTS.md](AGENTS.md) for Cloudflare-specific engineering instructions.
 
 ## Backend foundation planning
 
-See [Phase 2 roadmap](docs/roadmap/phase-02.md) and [architecture decisions](docs/decisions/README.md). Phase 2.2 wires the Hono application and validates its per-request configuration. Run `pnpm test:foundation` for the Node-based contract and HTTP tests. This harness does not exercise the actual Cloudflare asset router; verify that separately using local development and the Worker dry run.
+See [Phase 2 roadmap](docs/roadmap/phase-02.md) and [architecture decisions](docs/decisions/README.md). Phases 2.2 and 2.3 wire Hono, validate per-request configuration, and implement centralized typed errors and cooperative request deadlines. Run `pnpm test:foundation` for the Node-based contract and HTTP tests. This harness does not exercise the actual Cloudflare asset router; verify that separately using local development and the Worker dry run.
 
 The parser accepts optional `APP_ENV` and `LOG_LEVEL` bindings, defaults to production/info, and rejects invalid values without disclosing them. To opt into local development defaults, copy `.dev.vars.example` to `.dev.vars` only if it does not already exist, or merge the two non-secret fields into your existing ignored file. No required runtime bindings were added to Wrangler; regenerate types with `pnpm cf:typegen` if your local binding configuration changes. Do not put secrets in `VITE_*` variables.
 
-See [HTTP API v1](docs/api/v1/system.md) for routes and smoke checks. CORS, rate limiting, tRPC, authentication and advanced request lifecycle policies are later milestones. The application version comes from package.json.
+See [HTTP API v1](docs/api/v1/system.md) for routes and smoke checks. See [request lifecycle](docs/architecture/request-lifecycle.md) and [error codes](docs/api/error-codes.md). CORS, rate limiting, tRPC, authentication, logging and durable jobs remain later milestones. Run `pnpm cf:typegen` to refresh generated runtime types after the request-signal compatibility flag change. The application version comes from package.json.
