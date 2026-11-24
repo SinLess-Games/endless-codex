@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { API_PATHS } from "@/shared/constants/api";
 import { APPLICATION_VERSION } from "@/shared/constants/application";
+import { applicationVersionSchema } from "@/shared/schemas/common";
 import { apiErrorSchema } from "@/shared/schemas/errors";
 import {
   healthResponseSchema,
@@ -48,6 +49,13 @@ describe("shared API contracts", () => {
         apiVersion: "v2",
       }).success,
     ).toBe(false);
+  });
+
+  it("rejects numeric prerelease identifiers with leading zeroes", () => {
+    expect(applicationVersionSchema.safeParse("1.2.3-01").success).toBe(false);
+    expect(applicationVersionSchema.safeParse("1.2.3-alpha.01").success).toBe(false);
+    expect(applicationVersionSchema.safeParse("1.2.3-alpha.0+001").success).toBe(true);
+    expect(applicationVersionSchema.safeParse("1.2.3-01alpha").success).toBe(true);
   });
 
   it("bounds ping input without coercing values", () => {

@@ -7,7 +7,7 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 | Milestone | Deliverables                                                                      | Status in this branch                     |
 | --------- | --------------------------------------------------------------------------------- | ----------------------------------------- |
 | 2.1       | Shared constants, strict contracts, environment parser, boundaries, focused tests | Implemented; runtime verification pending |
-| 2.2       | Hono app, versioned HTTP routes, JSON 404, API-first asset routing                | Pending                                   |
+| 2.2       | Hono app, versioned HTTP routes, JSON 404, API-first asset routing                | Implemented; runtime verification pending |
 | 2.3       | Request IDs, isolated context, error mapping, deadlines and cancellation          | Pending                                   |
 | 2.4       | Structured logs and observability                                                 | Pending                                   |
 | 2.5       | CORS, security headers, body limits, native rate limiting                         | Pending                                   |
@@ -26,6 +26,10 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 - Proposed 1 MiB JSON body, maximum 10 procedures per batch, 256-character ping message, 600-second preflight cache.
 - Default private API responses no-store; health no-store. Public version caching may be enabled separately for non-personalized HTTP metadata.
 
+## Phase 2.2 verification
+
+The Node-based request harness covers HTTP route behavior and environment isolation. Actual Worker runtime, Cloudflare asset routing, generated type freshness and production build checks remain pending until executed. See [HTTP API v1](../api/v1/system.md) for local smoke checks. The version route remains no-store until public cache policy is implemented in 2.8.
+
 ## Phase 2 acceptance
 
 - [ ] Versioned routes, tRPC adapter and validated system procedures work in the Worker.
@@ -35,7 +39,7 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 - [ ] Typecheck, lint, formatting, production build, unit and Worker integration tests pass.
 - [ ] Initial coverage targets are satisfied; Wrangler dry run succeeds; PR reviewed.
 
-No database, real authentication, AI gameplay, offline storage, frontend tRPC integration, production provisioning or deployment is part of Phase 2.1.
+No database, real authentication, AI gameplay, offline storage, frontend tRPC integration, production provisioning or deployment is part of Phase 2.2.
 
 ## References
 

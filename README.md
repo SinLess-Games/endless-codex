@@ -11,7 +11,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open http://localhost:5173. The current starter screen demonstrates the Hono GET /api/ endpoint. The tRPC files are placeholders; persistence and authentication are not yet configured.
+Open http://localhost:5173. The starter screen uses the legacy Hono GET /api/ endpoint. Versioned liveness and version endpoints are implemented; tRPC, persistence and authentication are not yet wired.
 
 ## Commands
 
@@ -21,7 +21,7 @@ Open http://localhost:5173. The current starter screen demonstrates the Hono GET
 | pnpm typecheck       | Type-check project references                         |
 | pnpm build           | Type-check and build                                  |
 | pnpm lint            | Run ESLint                                            |
-| pnpm test:foundation | Run focused shared contract and environment tests     |
+| pnpm test:foundation | Run focused shared contract and HTTP application tests     |
 | pnpm format:check    | Check formatting                                      |
 | pnpm check           | Build, lint and perform a Wrangler deployment dry run |
 | pnpm cf:typegen      | Regenerate Worker types (cf-typegen is an alias)      |
@@ -53,4 +53,8 @@ See [AGENTS.md](AGENTS.md) for Cloudflare-specific engineering instructions.
 
 ## Backend foundation planning
 
-See [Phase 2 roadmap](docs/roadmap/phase-02.md) and [architecture decisions](docs/decisions/README.md). Phase 2.1 introduces shared API contracts and a Worker-only configuration parser; HTTP/tRPC routing and runtime enforcement are not wired yet. The parser accepts optional APP_ENV and LOG_LEVEL fields from a binding-like object, defaults to production/info and rejects invalid values without disclosing them. No Wrangler bindings have been changed; local or deployed binding configuration and generated types must be added together when this parser is wired in Phase 2.2. Use the shared application version exported from package.json rather than duplicating version strings.
+See [Phase 2 roadmap](docs/roadmap/phase-02.md) and [architecture decisions](docs/decisions/README.md). Phase 2.2 wires the Hono application and validates its per-request configuration. Run `pnpm test:foundation` for the Node-based contract and HTTP tests. This harness does not exercise the actual Cloudflare asset router; verify that separately using local development and the Worker dry run.
+
+The parser accepts optional `APP_ENV` and `LOG_LEVEL` bindings, defaults to production/info, and rejects invalid values without disclosing them. To opt into local development defaults, copy `.dev.vars.example` to `.dev.vars` only if it does not already exist, or merge the two non-secret fields into your existing ignored file. No required runtime bindings were added to Wrangler; regenerate types with `pnpm cf:typegen` if your local binding configuration changes. Do not put secrets in `VITE_*` variables.
+
+See [HTTP API v1](docs/api/v1/system.md) for routes and smoke checks. CORS, rate limiting, tRPC, authentication and advanced request lifecycle policies are later milestones. The application version comes from package.json.

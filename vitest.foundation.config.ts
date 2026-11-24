@@ -9,6 +9,6 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["tests/unit/foundation/**/*.test.ts"],
+    include: ["tests/unit/foundation/**/*.test.ts", "tests/integration/api/**/*.test.ts"],
   },
 });

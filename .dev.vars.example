@@ -1,2 +1,6 @@
 # Local Worker secrets belong in .dev.vars (ignored by Git).
 # No Worker secrets are currently required.
+
+# Optional non-secret local Worker configuration. Copy to .dev.vars if needed.
+APP_ENV=development
+LOG_LEVEL=debug
