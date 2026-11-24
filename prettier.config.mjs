@@ -1,9 +1,8 @@
-import type { Config } from "prettier";
-
 /**
  * Shared formatting rules for Endless Codex.
  * https://prettier.io/docs/options
  */
+/** @type {import('prettier').Config} */
 const config = {
   printWidth: 100,
   tabWidth: 2,
@@ -35,6 +34,6 @@ const config = {
       },
     },
   ],
-} satisfies Config;
+};
 
 export default config;

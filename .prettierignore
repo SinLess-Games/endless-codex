@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.wrangler/
+playwright-report/
+test-results/
+src-tauri/target/
+src-tauri/gen/
+worker-configuration.d.ts
+pnpm-lock.yaml
+src-tauri/Cargo.lock

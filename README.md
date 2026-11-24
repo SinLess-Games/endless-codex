@@ -1,105 +1,50 @@
-# React + Vite + Hono + Cloudflare Workers
+# Endless Codex
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/templates/tree/main/vite-react-template)
-
-> [!NOTE]
-> This template is no longer maintained. For new projects, use [`react-starter-template`](https://github.com/cloudflare/templates/tree/main/react-starter-template) instead.
-
-This template provides a minimal setup for building a React application with TypeScript and Vite, designed to run on Cloudflare Workers. It features hot module replacement, ESLint integration, and the flexibility of Workers deployments.
-
-![React + TypeScript + Vite + Cloudflare Workers](https://imagedelivery.net/wSMYJvS3Xw-n339CbDyDIA/fc7b4b62-442b-4769-641b-ad4422d74300/public)
-
-<!-- dash-content-start -->
-
-🚀 Supercharge your web development with this powerful stack:
-
-- [**React**](https://react.dev/) - A modern UI library for building interactive interfaces
-- [**Vite**](https://vite.dev/) - Lightning-fast build tooling and development server
-- [**Hono**](https://hono.dev/) - Ultralight, modern backend framework
-- [**Cloudflare Workers**](https://developers.cloudflare.com/workers/) - Edge computing platform for global deployment
-
-### ✨ Key Features
-
-- 🔥 Hot Module Replacement (HMR) for rapid development
-- 📦 TypeScript support out of the box
-- 🛠️ ESLint configuration included
-- ⚡ Zero-config deployment to Cloudflare's global network
-- 🎯 API routes with Hono's elegant routing
-- 🔄 Full-stack development setup
-- 🔎 Built-in Observability to monitor your Worker
-
-Get started in minutes with local development or deploy directly via the Cloudflare dashboard. Perfect for building modern, performant web applications at the edge.
-
-<!-- dash-content-end -->
-
-## Getting Started
-
-To start a new project with this template, run:
-
-```bash
-npm create cloudflare@latest -- --template=cloudflare/templates/vite-react-template
-```
-
-A live deployment of this template is available at:
-[https://react-vite-template.templates.workers.dev](https://react-vite-template.templates.workers.dev)
+Endless Codex is an early-stage web and desktop application built with React, Vite, Cloudflare Workers, Hono and Tauri.
 
 ## Development
 
-On NixOS, enter the project shell before running the Tauri CLI so its native
-binding can find liblzma:
+Install Node.js and pnpm (the workspace uses pnpm 11+ build approvals). For desktop development, install Rust 1.90 or newer and the [Tauri system prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
-nix-shell
-pnpm exec tauri info
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-This shell fixes the CLI library path; building a Tauri application also
-requires the Rust and Linux system dependencies listed in the
-[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+Open http://localhost:5173. The current starter screen demonstrates the Hono GET /api/ endpoint. The tRPC files are placeholders; persistence and authentication are not yet configured.
 
-Install dependencies:
+## Commands
 
-```bash
-npm install
-```
+| Command | Purpose |
+| --- | --- |
+| pnpm dev | Start frontend and local Worker development |
+| pnpm typecheck | Type-check project references |
+| pnpm build | Type-check and build |
+| pnpm lint | Run ESLint |
+| pnpm format:check | Check formatting |
+| pnpm check | Build, lint and perform a Wrangler deployment dry run |
+| pnpm cf:typegen | Regenerate Worker types (cf-typegen is an alias) |
+| pnpm preview | Preview the built application |
+| pnpm tauri:dev | Start desktop development |
+| pnpm tauri:build | Build the desktop application |
+| pnpm tauri:info | Inspect the native toolchain |
 
-Start the development server with:
+On NixOS, use an environment providing the required native libraries, including liblzma where necessary. No root Nix shell is currently checked in.
 
-```bash
-npm run dev
-```
+## Architecture
 
-Your application will be available at [http://localhost:5173](http://localhost:5173).
+- src/ui: React frontend and global styles.
+- src/components/ui: shared shadcn-style components.
+- src/lib: frontend utilities and planned tRPC integration.
+- src/worker: Hono Worker and planned tRPC routers.
+- src-tauri: native desktop shell.
 
-## Production
+The web application uses same-origin API calls. Packaged desktop API routing and CORS still need implementation and verification. The desktop CSP permits connections to the planned production origin, but that alone does not configure an API client.
 
-Build your project for production:
+## Environment and deployment
 
-```bash
-npm run build
-```
+Copy example environment files only when needed. Never put secrets into VITE_* variables or commit .env or .dev.vars files.
 
-Preview your build locally:
+The intended production Worker is endless-codex, with custom domain https://endless-codex.com. The domain must be available in the target Cloudflare account before deployment. No production deployment is implied by this configuration. Run pnpm deploy only after explicit approval and confirmation of the target account and domain.
 
-```bash
-npm run preview
-```
-
-Deploy your project to Cloudflare Workers:
-
-```bash
-npm run build && npm run deploy
-```
-
-Monitor your workers:
-
-```bash
-npx wrangler tail
-```
-
-## Additional Resources
-
-- [Cloudflare Workers Documentation](https://developers.cloudflare.com/workers/)
-- [Vite Documentation](https://vitejs.dev/guide/)
-- [React Documentation](https://reactjs.org/)
-- [Hono Documentation](https://hono.dev/)
+See [AGENTS.md](AGENTS.md) for Cloudflare-specific engineering instructions.
