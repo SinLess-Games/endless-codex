@@ -51,6 +51,38 @@ export function resolveDimensions(path: string, method: string): RequestDimensio
   };
 }
 
+// Revalidate at the emission boundary, even if a caller bypasses resolveDimensions.
+export function safeDimensions(dimensions: RequestDimensions): RequestDimensions {
+  const method = methods.has(dimensions.method) ? dimensions.method : "_OTHER";
+  if (dimensions.route && routes.has(dimensions.route)) {
+    return { method, route: dimensions.route, routeGroup: "system" };
+  }
+  return {
+    method,
+    routeGroup: dimensions.routeGroup === "trpc" ? "trpc" : "unmatched",
+  };
+}
+
+export function safeMeasurement(measurement: RequestMeasurement): RequestMeasurement {
+  const { status, durationMs, errorCode } = measurement;
+  return {
+    status: Number.isInteger(status) && status >= 100 && status <= 599 ? status : 500,
+    durationMs: Number.isFinite(durationMs) ? Math.max(0, durationMs) : 0,
+    errorCode: errorCode && Object.hasOwn(ERROR_CATALOG, errorCode) ? errorCode : undefined,
+  };
+}
+
+export function safeTraceIdentity(trace?: TraceIdentity): TraceIdentity | undefined {
+  const valid = (value: unknown, length: number): value is string =>
+    typeof value === "string" &&
+    value.length === length &&
+    /^[0-9a-f]+$/.test(value) &&
+    /[1-9a-f]/.test(value);
+  return trace && valid(trace.traceId, 32) && valid(trace.spanId, 16)
+    ? Object.freeze({ traceId: trace.traceId, spanId: trace.spanId })
+    : undefined;
+}
+
 export function requestOutcome(status: number, errorCode?: ErrorCode): RequestOutcome {
   if (errorCode === "CLIENT_CANCELLED" || status === 499) return "cancelled";
   if (errorCode === "DEADLINE_EXCEEDED" || status === 504) return "deadline";
@@ -89,7 +121,9 @@ export function createRequestLogger(options: {
   trace?: TraceIdentity;
   sink?: LogSink;
 }): RequestLogger {
-  const { requestId, environment, level, dimensions, trace, sink = consoleSink } = options;
+  const { requestId, environment, level, sink = consoleSink } = options;
+  const dimensions = safeDimensions(options.dimensions);
+  const trace = safeTraceIdentity(options.trace);
   const common: Record<string, string | number | boolean> = {
     service: SERVICE_NAME,
     version: APPLICATION_VERSION,
@@ -137,11 +171,8 @@ export function createRequestLogger(options: {
       emit("http.request.started", "debug");
     },
     completed({ status, durationMs, errorCode }: RequestMeasurement) {
-      const safeStatus = Number.isInteger(status) && status >= 100 && status <= 599
-        ? status
-        : 500;
-      const safeDuration = Number.isFinite(durationMs) ? Math.max(0, durationMs) : 0;
-      const safeCode = errorCode && Object.hasOwn(ERROR_CATALOG, errorCode) ? errorCode : undefined;
+      const { status: safeStatus, durationMs: safeDuration, errorCode: safeCode } =
+        safeMeasurement({ status, durationMs, errorCode });
       const outcome = requestOutcome(safeStatus, safeCode);
       const fields: Record<string, string | number> = {
         status: safeStatus,

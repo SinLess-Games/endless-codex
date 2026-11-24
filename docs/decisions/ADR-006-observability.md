@@ -16,4 +16,4 @@ Never log credentials, full bodies or secrets. Minimize raw IP retention; use lo
 
 ## Implementation scope
 
-2.1: log configuration. 2.4: diagnostic logger. 2.4: native log emission, measurement events, optional native span adapter and Grafana activation configuration. Faro SDK installation/lockfile and consent integration, native trace export activation, Grafana provisioning and durable audit persistence remain pending. tRPC procedure telemetry follows in 2.6.
+2.1: log configuration. 2.4: diagnostic logger. 2.4: native log emission, measurement events, optional native span adapter, dual persistence, Grafana activation configuration, Loki recording-rule template and Faro consent/measurement policy. Faro SDK installation/lockfile and runtime consent integration, native trace export activation, Grafana provisioning and durable audit persistence remain pending. tRPC procedure telemetry follows in 2.6.

@@ -36,7 +36,7 @@ See [request lifecycle](../architecture/request-lifecycle.md) and [error catalog
 
 ## Phase 2.4 verification
 
-See [observability architecture](../architecture/observability.md) and [Grafana Cloud activation runbook](../operations/grafana-cloud.md). Structured request measurements and native span annotation are implemented. External export, Prometheus-compatible derived metrics configuration and Faro SDK integration are pending; the base Worker does not export to Grafana or enable native tracing. Full tests and runtime verification remain pending.
+See [observability architecture](../architecture/observability.md) and [Grafana Cloud activation runbook](../operations/grafana-cloud.md). Structured request measurements and native span annotation are implemented. Dual retention is explicit, candidate Loki recording rules and the SDK-independent Faro privacy policy are implemented. External export, recording-rule installation and Faro SDK/consent wiring are pending; the base Worker does not export to Grafana or enable native tracing. Full tests and runtime verification remain pending.
 
 ## Phase 2 acceptance
 

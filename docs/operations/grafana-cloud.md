@@ -6,7 +6,7 @@ No live configuration or deployment is authorized by this PR. Use a non-producti
 
 In Grafana Cloud, open Connections > OpenTelemetry (OTLP) and obtain the stack-specific OTLP base URL and authorization header. Create a least-privilege write token for logs/traces; use the exact header supplied by your stack. In Cloudflare Observability > Destinations create separate destinations named grafana-logs and grafana-traces. Append /v1/logs and /v1/traces to the Grafana OTLP base URL. Store the authorization header only in the destination configuration, never in Git, VITE_*, or browser code. No Worker-level token is needed.
 
-Review [the example observability block](../../config/observability/grafana-worker.example.json). Merge only its observability block into wrangler.json once both destinations exist and staging privacy checks are approved. The example uses full log sampling and 5% trace sampling as proposed starting points, not approved production settings. Base configuration keeps traces disabled and omits destination names. Do not deploy with nonexistent destination names. Native metadata may contain full URLs; inspect and redact or use a controlled collector if necessary. Set retention/persist policy explicitly before launch to manage duplicate storage costs.
+Review [the example observability block](../../config/observability/grafana-worker.example.json). Merge only its observability block into wrangler.json once both destinations exist and staging privacy checks are approved. The example uses full log sampling and 5% trace sampling as proposed starting points, not approved production settings. Base configuration keeps traces disabled and omits destination names. Do not deploy with nonexistent destination names. Native metadata may contain full URLs; inspect and redact or use a controlled collector if necessary. Both signals explicitly set persist: true, so Cloudflare retains its copy even after export is enabled. Review retention and duplicate ingestion/storage cost before launch.
 
 Install the Grafana Cloudflare Workers integration dashboard. After an explicitly authorized staging deployment, generate benign test traffic; check Loki for structured request events and Tempo for native spans. Find the actual ingested label/attribute mapping before saving dashboard queries. Never add IDs or raw URLs as indexed labels.
 
@@ -32,11 +32,43 @@ quantile_over_time(0.95, {service_name="endless-codex"} | json | event="http.req
 
 Use separate cancelled/deadline outcome queries. Logs are subject to loss/sampling and must not drive billing.
 
-## 3. Faro (pending SDK integration)
+### Recording-rule template
+
+Review [Loki recording rules](../../config/observability/loki-recording-rules.example.yaml). These are candidate low-cardinality rules for observed request rate, server error rate (including deadlines), cancellations and p95 duration in milliseconds. Validate the stream selector, JSON body shape and queries in Explore before installing them via the Loki ruler with remote write to Grafana Cloud Metrics. In a shared stack, isolate environments using a verified label or a separate rule group and metric names before recording. Do not install a second rule set with the same series labels.
+
+Once recorded, query the series using PromQL, e.g. `endless_codex:http_requests_per_second:rate5m` or `endless_codex:http_request_duration_ms:p95_5m`. Missing series indicate missing observations, not zero requests. Do not combine these counts with Tempo-derived counts. Cloudflare metrics remain the platform source of truth.
+
+## 3. Faro (policy implemented; SDK integration pending)
 
 Create a Grafana Frontend Observability application and obtain its public collector URL. Do not use the server OTLP authorization token. Install @grafana/faro-web-sdk and @grafana/faro-web-tracing with pnpm, verifying SDK versions and committing the generated lockfile together. Integrate before React initialization (once, not inside a StrictMode component), only in a browser with explicit telemetry permission. Start disabled. Review and restrict instrumentations, sanitize URLs, disable console capture, omit user data, redact error messages/stacks, and drop any events that cannot be sanitized before transmission. Prefer an allowlist of performance measurements. Verify the SDK's version-specific privacy hooks and session settings; do not ship a raw SDK default configuration.
 
-Public configuration names reserved for later implementation: VITE_FARO_URL and VITE_FARO_ENABLED (default false); these do not activate anything today. Restrict the collector origin via CSP only after it is known. Validate Tauri webview support separately; no packaged desktop telemetry by default. Configure trace propagation only to intended API origins; extend CORS with approved W3C headers in 2.5 if needed. Cloudflare native propagation has limitations, so prove browser-to-Worker trace continuity in staging instead of claiming it works automatically. Do not load an unpinned remote CDN script as a workaround.
+The checked-in `src/lib/observability/faro-policy.ts` rejects non-Grafana HTTPS collectors, requires explicit consent and web platform, and reconstructs only bounded Web Vitals measurements and trusted app metadata. It deliberately discards logs, exceptions, spans, events, user/session identifiers, URLs and attribution. This is a conservative first profile, not full RUM. It is unit-testable but is not an installed Faro SDK or connected telemetry source.
+
+When the package registry is available, install the reviewed version with `pnpm add @grafana/faro-web-sdk` (and add `@grafana/faro-web-tracing` later only after trace payload and propagation review). Commit the real generated lockfile. The following is an integration example to adapt to the installed SDK types and the future consent service; do not copy an always-true consent callback:
+
+```ts
+import { initializeFaro, WebVitalsInstrumentation } from "@grafana/faro-web-sdk";
+import { resolveFaroPolicy, sanitizeFaroMeasurement } from "@/lib/observability/faro-policy";
+
+// Call once on explicit opt-in, not inside a StrictMode effect.
+// options must be built from trusted build config and real consent/platform state.
+const policy = resolveFaroPolicy(options);
+if (policy) {
+  initializeFaro({
+    url: policy.url,
+    app: policy.app,
+    instrumentations: [new WebVitalsInstrumentation()],
+    beforeSend: (item) => {
+      const safe = sanitizeFaroMeasurement(item, policy, hasTelemetryConsent());
+      return safe ? { type: item.type, payload: safe.payload, meta: safe.meta } : null;
+    },
+  });
+}
+```
+
+Wire revocation to SDK transport pause, clear any buffered data using the reviewed SDK API, and verify no sends after revocation; an already transmitted record cannot be recalled by this hook. Inspect actual network payloads, request metadata and Grafana-side processing, as browser requests still reveal transport IP/user-agent to the receiver. Never send a server secret. SDK-generated browser/session metadata is intentionally stripped by the policy, so built-in session or page dashboards may be incomplete. Review collector requirements in staging rather than weakening the policy silently.
+
+Public configuration names are documented in .env.example: VITE_FARO_URL and VITE_FARO_ENABLED (default false); these do not activate anything today. Restrict the collector origin via CSP only after it is known. Validate Tauri webview support separately; no packaged desktop telemetry by default. Configure trace propagation only to intended API origins; extend CORS with approved W3C headers in 2.5 if needed. Cloudflare native propagation has limitations, so prove browser-to-Worker trace continuity in staging instead of claiming it works automatically. Do not load an unpinned remote CDN script as a workaround.
 
 ## Verification checklist
 

@@ -12,10 +12,12 @@
     "enabled": true,
     "logs": {
       "enabled": true,
-      "invocation_logs": false
+      "invocation_logs": false,
+      "persist": true
     },
     "traces": {
-      "enabled": false
+      "enabled": false,
+      "persist": true
     }
   },
   "upload_source_maps": true,

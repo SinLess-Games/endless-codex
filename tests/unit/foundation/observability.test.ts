@@ -80,6 +80,23 @@ describe("structured request telemetry", () => {
     expect(records[0]?.errorCode).toBeUndefined();
   });
 
+  it("revalidates dimensions and trace IDs at the sink boundary", () => {
+    const records: LogRecord[] = [];
+    const logger = createRequestLogger({
+      requestId: "id",
+      environment: "production",
+      level: "info",
+      dimensions: { route: "/api/private", method: "private", routeGroup: "system" },
+      trace: { traceId: "private", spanId: "private" },
+      sink: (entry) => records.push(entry),
+    });
+    logger.completed({ status: 200, durationMs: 5 });
+    expect(records[0]).toMatchObject({ method: "_OTHER", routeGroup: "unmatched" });
+    expect(records[0]?.route).toBeUndefined();
+    expect(records[0]?.traceId).toBeUndefined();
+    expect(JSON.stringify(records)).not.toContain("private");
+  });
+
   it("does not propagate sink failures", () => {
     const logger = createRequestLogger({
       requestId: "id",
@@ -118,6 +135,25 @@ describe("structured request telemetry", () => {
     expect(span.setStatus).toHaveBeenCalledWith({ code: "error" });
     expect(span.updateName).toHaveBeenCalledWith("_OTHER unmatched");
     expect(JSON.stringify(span.setAttributes.mock.calls)).not.toContain("private-token");
+  });
+
+  it("validates span attributes and marks cancellation explicitly", () => {
+    const span = { setAttributes: vi.fn(), updateName: vi.fn(), setStatus: vi.fn() };
+    const ctx = { tracing: { getActiveSpan: () => span } };
+    const trace = createRequestTrace(ctx as unknown as ExecutionContext, {
+      route: "/api/private", method: "private", routeGroup: "system",
+    });
+    trace.finish({
+      status: 499, durationMs: 0,
+      errorCode: "private" as unknown as Parameters<typeof trace.finish>[0]["errorCode"],
+    });
+    expect(span.setStatus).toHaveBeenCalledWith({ code: "error" });
+    expect(span.setAttributes).toHaveBeenLastCalledWith({
+      "http.response.status_code": 499,
+      "endless.request.outcome": "cancelled",
+      "error.type": "499",
+    });
+    expect(JSON.stringify(span.setAttributes.mock.calls)).not.toContain("private");
   });
 
   it("does not throw when a runtime tracing adapter fails", () => {
