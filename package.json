@@ -60,14 +60,22 @@
   },
   "private": true,
   "scripts": {
-    "build": "tsc -b && vite build",
-    "cf-typegen": "wrangler types",
-    "check": "tsc && vite build && wrangler deploy --dry-run",
-    "deploy": "wrangler deploy",
     "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "pnpm build && vite preview",
+    "typecheck": "tsc -b --pretty false",
     "lint": "eslint .",
-    "preview": "npm run build && vite preview",
-    "tauri:dev": "__NV_DISABLE_EXPLICIT_SYNC=1 pnpm exec tauri dev"
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "pnpm build && pnpm lint && wrangler deploy --dry-run",
+    "cf:typegen": "wrangler types",
+    "cf-typegen": "wrangler types",
+    "deploy": "wrangler deploy",
+    "tauri": "tauri",
+    "tauri:dev": "__NV_DISABLE_EXPLICIT_SYNC=1 pnpm exec tauri dev",
+    "tauri:build": "tauri build",
+    "tauri:info": "tauri info"
   },
   "type": "module"
 }

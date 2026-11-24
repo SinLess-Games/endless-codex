@@ -1,0 +1,283 @@
+import js from "@eslint/js";
+import prettier from "eslint-config-prettier";
+import reactHooks from "eslint-plugin-react-hooks";
+import reactRefresh from "eslint-plugin-react-refresh";
+import { defineConfig, globalIgnores } from "eslint/config";
+import globals from "globals";
+import tseslint from "typescript-eslint";
+
+export default defineConfig(
+  // ============================================================
+  // Global ignores
+  // ============================================================
+  globalIgnores([
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/coverage/**",
+    "**/.cache/**",
+    "**/.vite/**",
+    "**/.wrangler/**",
+    "**/.turbo/**",
+    "**/target/**",
+    "**/gen/**",
+    "**/playwright-report/**",
+    "**/test-results/**",
+    "**/*.tsbuildinfo",
+    "worker-configuration.d.ts",
+  ]),
+
+  // ============================================================
+  // JavaScript
+  // ============================================================
+  {
+    name: "endless-codex/javascript",
+
+    files: ["**/*.{js,mjs,cjs}"],
+
+    extends: [js.configs.recommended],
+
+    languageOptions: {
+      ecmaVersion: "latest",
+    },
+
+    linterOptions: {
+      reportUnusedDisableDirectives: "warn",
+    },
+
+    rules: {
+      "no-debugger": "error",
+      "no-var": "error",
+      "prefer-const": "error",
+      eqeqeq: ["error", "always"],
+    },
+  },
+
+  // ============================================================
+  // TypeScript
+  // ============================================================
+  {
+    name: "endless-codex/typescript",
+
+    files: ["**/*.{ts,tsx,mts,cts}"],
+
+    extends: [js.configs.recommended, ...tseslint.configs.recommended],
+
+    languageOptions: {
+      ecmaVersion: "latest",
+    },
+
+    linterOptions: {
+      reportUnusedDisableDirectives: "warn",
+    },
+
+    rules: {
+      // Code quality
+      "no-debugger": "error",
+      "no-var": "error",
+      "prefer-const": "error",
+      eqeqeq: ["error", "always"],
+      "no-duplicate-imports": "error",
+
+      // TypeScript
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/no-non-null-assertion": "warn",
+
+      "@typescript-eslint/consistent-type-imports": [
+        "error",
+        {
+          prefer: "type-imports",
+          fixStyle: "inline-type-imports",
+        },
+      ],
+
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrorsIgnorePattern: "^_",
+          destructuredArrayIgnorePattern: "^_",
+          ignoreRestSiblings: true,
+        },
+      ],
+
+      "@typescript-eslint/ban-ts-comment": [
+        "error",
+        {
+          "ts-expect-error": "allow-with-description",
+          "ts-ignore": true,
+          "ts-nocheck": true,
+          "ts-check": false,
+          minimumDescriptionLength: 10,
+        },
+      ],
+    },
+  },
+
+  // ============================================================
+  // Frontend: React, Vite, shadcn and Tauri webview
+  // ============================================================
+  {
+    name: "endless-codex/frontend",
+
+    files: [
+      "src/ui/**/*.{ts,tsx}",
+      "src/components/**/*.{ts,tsx}",
+      "src/hooks/**/*.{ts,tsx}",
+      "src/lib/**/*.{ts,tsx}",
+    ],
+
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+      },
+    },
+
+    plugins: {
+      reactHooks,
+      "react-refresh": reactRefresh,
+    },
+
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+
+      "react-refresh/only-export-components": [
+        "warn",
+        {
+          allowConstantExport: true,
+        },
+      ],
+
+      "no-console": [
+        "warn",
+        {
+          allow: ["warn", "error"],
+        },
+      ],
+
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["node:*"],
+              message: "Node.js APIs must not be imported into the frontend.",
+            },
+            {
+              group: ["@/worker", "@/worker/**", "**/worker", "**/worker/**"],
+              allowTypeImports: true,
+              message:
+                "Frontend code may only import types from the Worker. Use tRPC for runtime communication.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  // ============================================================
+  // shadcn UI components
+  // ============================================================
+  {
+    name: "endless-codex/shadcn",
+
+    files: ["src/components/ui/**/*.tsx"],
+
+    rules: {
+      // Generated shadcn components may export variant helpers
+      // alongside React components.
+      "react-refresh/only-export-components": "off",
+    },
+  },
+
+  // ============================================================
+  // Backend: Cloudflare Workers, Hono and tRPC
+  // ============================================================
+  {
+    name: "endless-codex/worker",
+
+    files: ["src/worker/**/*.{ts,tsx}"],
+
+    languageOptions: {
+      globals: {
+        ...globals.worker,
+      },
+    },
+
+    rules: {
+      // Worker logs are useful for Cloudflare observability.
+      "no-console": "off",
+
+      // Prevent accidental usage of browser-only globals.
+      "no-restricted-globals": [
+        "error",
+        {
+          name: "window",
+          message: "Cloudflare Workers do not have a browser window.",
+        },
+        {
+          name: "document",
+          message: "Cloudflare Workers do not have a browser DOM.",
+        },
+        {
+          name: "localStorage",
+          message: "Use an appropriate Worker storage binding instead.",
+        },
+        {
+          name: "sessionStorage",
+          message: "Use an appropriate server-side session mechanism instead.",
+        },
+      ],
+    },
+  },
+
+  // ============================================================
+  // Node.js tooling and configuration
+  // ============================================================
+  {
+    name: "endless-codex/tooling",
+
+    files: [
+      "*.config.{js,ts,mjs,mts,cjs,cts}",
+      "**/*.config.{js,ts,mjs,mts,cjs,cts}",
+      "scripts/**/*.{js,ts,mjs,mts,cjs,cts}",
+    ],
+
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+
+    rules: {
+      "no-console": "off",
+    },
+  },
+
+  // ============================================================
+  // Testing: Vitest and Playwright
+  // ============================================================
+  {
+    name: "endless-codex/testing",
+
+    files: [
+      "**/*.test.{js,ts,tsx}",
+      "**/*.spec.{js,ts,tsx}",
+      "**/__tests__/**/*.{js,ts,tsx}",
+      "tests/**/*.{js,ts,tsx}",
+      "e2e/**/*.{js,ts,tsx}",
+    ],
+
+    rules: {
+      "no-console": "off",
+      "@typescript-eslint/no-non-null-assertion": "off",
+    },
+  },
+
+  // ============================================================
+  // Prettier compatibility
+  // Must remain last.
+  // ============================================================
+  prettier,
+);
