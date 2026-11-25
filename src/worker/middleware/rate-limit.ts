@@ -11,7 +11,11 @@ type RateLimitBindings = {
   HEALTH_RATE_LIMITER?: RateLimitBinding;
 };
 
-const healthPaths = new Set<string>([API_PATHS.infrastructureHealth, API_PATHS.health]);
+const healthPaths = new Set<string>([
+  API_PATHS.infrastructureHealth,
+  API_PATHS.health,
+  API_PATHS.detailedHealth,
+]);
 
 /**
  * ADR-002: 60/min anonymous, 120/min health. Native counters are approximate
