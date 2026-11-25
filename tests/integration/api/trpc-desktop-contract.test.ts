@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { API_PATHS, API_VERSION } from "@/shared/constants/api";
-import { APPLICATION_VERSION } from "@/shared/constants/application";
+import { APPLICATION_VERSION, MINIMUM_CLIENT_VERSION, PRODUCTION_ORIGIN } from "@/shared/constants/application";
+import { resolveTrpcUrl } from "@/ui/lib/trpc";
 import { PingResponseDto, VersionResponseDto } from "@/shared/dto";
 import { createApp } from "@/worker/app";
 
 describe("desktop API v1 compatibility contract", () => {
+  it("uses relative requests on the web and the hosted API in packaged Tauri", () => {
+    expect(resolveTrpcUrl(false)).toBe(API_PATHS.trpc);
+    expect(resolveTrpcUrl(true)).toBe(`${PRODUCTION_ORIGIN}${API_PATHS.trpc}`);
+  });
+
   it("keeps the API major version independent of the application release", () => {
     expect(API_VERSION).toBe("v1");
     expect(API_PATHS.trpc).toBe("/api/v1/trpc");
@@ -18,7 +24,8 @@ describe("desktop API v1 compatibility contract", () => {
     const version = VersionResponseDto.parse(payload.result.data);
     expect(version.apiVersion).toBe(API_VERSION);
     expect(version.applicationVersion).toBe(APPLICATION_VERSION);
-    expect(version.minimumClientVersion).toBeTruthy();
+    expect(version.minimumClientVersion).toBe(MINIMUM_CLIENT_VERSION);
+    expect(version.minimumClientVersion).toBe("0.1.0");
   });
 
   it("retains the v1 ping response shape consumed by older clients", async () => {
