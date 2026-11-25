@@ -6,7 +6,8 @@ import type { RequestDeadline } from "@/worker/lib/request/deadline";
 export interface RequestContext {
   readonly requestId: string;
   readonly request: Request;
-  readonly env: Env;
+  /** Real Workers bind Env; the Node Hono test harness can omit bindings. */
+  readonly env: Readonly<Partial<Env>>;
   readonly executionCtx: ExecutionContext | undefined;
   readonly config: WorkerConfig;
   readonly startedAt: number;
