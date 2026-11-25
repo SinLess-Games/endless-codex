@@ -28,6 +28,24 @@ Other scripts: `pnpm dev` (web app and local Worker), `pnpm preview`, `pnpm cf:t
 
 Toolchain versions are pinned. `package.json` sets `engines` (Node.js 22.x, pnpm 10.34.9) and `packageManager` (`pnpm@10.34.9`), `.nvmrc` is `22`, and `rust-toolchain.toml` pins Rust 1.90. CI reads these pins instead of hard-coding versions.
 
+## Cloudflare Worker development
+
+This project uses **one Cloudflare Worker**, not a separate Node server. The authoritative deployment configuration is `wrangler.json`, with `src/worker/index.ts` as the entry point. Keep the Worker/Hono request lifecycle, `src/worker/config/`, `src/worker/middleware/`, `src/worker/trpc/`, and approved ADRs aligned. Never assume an accepted ADR proves that a feature is live.
+
+Before **any** Workers, KV, R2, D1, Durable Objects, Queues, Vectorize, Workers AI, Workflows, or Agents SDK change:
+
+1. Read the relevant **current official Cloudflare documentation** starting at [Workers docs](https://developers.cloudflare.com/workers/) and [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/). For platform-specific resources, use the relevant product documentation.
+2. Check the product's current `/platform/limits/` page, especially [Workers limits](https://developers.cloudflare.com/workers/platform/limits/); distinguish plan and CPU-time limits from this application's own request deadlines and the 1 MiB API body policy.
+3. Consult official Durable Objects or Workflows best practices if applicable; do not introduce stateful resources, persistence, migrations, or paid services without reviewing consistency, cost, quotas, retries, and lifecycle.
+4. Check [Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) for imported Node APIs. This repository currently pins compatibility date `2025-10-08` and flags `nodejs_compat` and `enable_request_signal`; do not infer support from local Node alone or silently advance those settings.
+5. If you change Wrangler bindings, regenerate `worker-configuration.d.ts` with `pnpm cf:typegen`, inspect the diff, and commit the generated types. Never hand-write the generated `Env` interface.
+6. Verify in the appropriate environment: `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test:foundation`, `pnpm build`, and `pnpm exec wrangler deploy --dry-run`. A Node Hono harness and a dry run do **not** prove production Worker behavior. Use the Cloudflare local [development tools](https://developers.cloudflare.com/workers/local-development/) and DevTools/Local Explorer when debugging Worker bindings or request behavior.
+7. Do not deploy, publish, change DNS or destinations, provision resources, or alter live data without explicit owner approval and a specified target. In particular, `pnpm deploy` is a real deployment; `--dry-run` is not.
+
+**Bindings and rate limiting:** `wrangler.json` defines `ANONYMOUS_RATE_LIMITER` and `HEALTH_RATE_LIMITER` with account-scoped numeric-string `namespace_id` values. Per [Cloudflare's rate-limit binding documentation](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), these values define counter-sharing namespaces through configuration; do not invent a separate namespace creation step. Confirm identifiers do not collide with other applications in the same account before activation. Counters are approximate and location-local; use trusted edge identity only, and do not mistake local mocks for live enforcement. See ADR-002 and ADR-013.
+
+**Secrets and observability:** Store Worker secrets in Cloudflare secret bindings or ignored local `.dev.vars`, not `wrangler.json` public `vars`, `VITE_*`, source code, logs, or committed files. Keep Cloudflare observability and Grafana export intentionally separate; review external destinations for raw platform metadata, privacy, sampling, retention, and cost before enabling them. Grafana Cloud Loki/Tempo destinations are not active in the base configuration, and Faro consent/instrumentation is not wired to the React entry point. Read [observability architecture](docs/architecture/observability.md), [ADR-006](docs/decisions/ADR-006-observability.md), and [Grafana activation](docs/operations/grafana-cloud.md).
+
 ## Branches and commits
 
 - Branch from `master`. Name the branch `<type>/<issue number>-<short-name>`.
