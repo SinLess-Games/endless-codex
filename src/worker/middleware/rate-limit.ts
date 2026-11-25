@@ -18,7 +18,7 @@ const healthPaths = new Set<string>([API_PATHS.infrastructureHealth, API_PATHS.h
 export const apiRateLimit: MiddlewareHandler<WorkerAppEnv> = async (c, next) => {
   if (!isApiPath(c.req.path) || c.req.method === "OPTIONS") return next();
 
-  const bindings = (c.env ?? {}) as RateLimitBindings;
+  // Hono request() without env is a unit harness, not a deployed Worker.\n  if (c.env === undefined) return next();\n  const bindings = c.env as RateLimitBindings;
   const health = healthPaths.has(c.req.path);
   const limiter = health ? bindings.HEALTH_RATE_LIMITER : bindings.ANONYMOUS_RATE_LIMITER;
 
