@@ -289,7 +289,7 @@ export default defineConfig(
           patterns: [
             {
               regex:
-                "^(?!(?:zod|@/shared(?:/[A-Za-z0-9_-]+)+|\\.\\./\\.\\./\\.\\./package\\.json)$).+",
+                "^(?!(?:zod|@/shared(?:/[A-Za-z0-9_.-]+)+|\\./[A-Za-z0-9_.-]+|\\.\\./\\.\\./\\.\\./package\\.json)$).+",
               message: "Shared modules may import only Zod, @/shared modules and package metadata.",
             },
           ],
