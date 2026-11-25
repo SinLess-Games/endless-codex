@@ -1,3 +1,4 @@
+import { TEST_WORKER_ENV } from "../../helpers/worker-env";
 import { describe, expect, it } from "vitest";
 import { createApp } from "@/worker/app";
 import { MAX_API_BODY_BYTES } from "@/worker/middleware/body-limit";
@@ -11,7 +12,7 @@ describe("Phase 2.5 API body limits", () => {
       method: "POST",
       headers,
       body: "x".repeat(MAX_API_BODY_BYTES + 1),
-    });
+    }, TEST_WORKER_ENV);
     expect(response.status).toBe(413);
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   });
@@ -21,12 +22,12 @@ describe("Phase 2.5 API body limits", () => {
       method: "POST",
       headers,
       body: "{}",
-    });
+    }, TEST_WORKER_ENV);
     expect(response.status).toBe(405);
   });
 
   it("does not affect GET health checks", async () => {
-    const response = await createApp().request(url);
+    const response = await createApp().request(url, undefined, TEST_WORKER_ENV);
     expect(response.status).toBe(200);
   });
 });

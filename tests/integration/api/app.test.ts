@@ -1,3 +1,4 @@
+import { TEST_WORKER_ENV } from "../../helpers/worker-env";
 import { describe, expect, it } from "vitest";
 import { API_PATHS } from "@/shared/constants/api";
 import { APPLICATION_VERSION, SERVICE_NAME } from "@/shared/constants/application";
@@ -9,7 +10,7 @@ import worker from "@/worker/index";
 
 describe("Hono HTTP foundation (Node request harness)", () => {
   it("preserves the Worker entry point and legacy API response", async () => {
-    const response = await worker.request(API_PATHS.legacy, undefined, {});
+    const response = await worker.request(API_PATHS.legacy, undefined, TEST_WORKER_ENV);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ name: "Cloudflare" });
     expect(response.headers.get("Cache-Control")).toBe("no-store");
@@ -18,7 +19,7 @@ describe("Hono HTTP foundation (Node request harness)", () => {
   it.each([API_PATHS.infrastructureHealth, API_PATHS.health])(
     "validates liveness response at %s",
     async (path) => {
-      const response = await createApp().request(path, undefined, {});
+      const response = await createApp().request(path, undefined, TEST_WORKER_ENV);
       expect(response.status).toBe(200);
       const body = healthResponseSchema.parse(await response.json());
       expect(body.service).toBe(SERVICE_NAME);
@@ -30,7 +31,7 @@ describe("Hono HTTP foundation (Node request harness)", () => {
   );
 
   it("returns validated application and API version metadata", async () => {
-    const response = await createApp().request(API_PATHS.version, undefined, {});
+    const response = await createApp().request(API_PATHS.version, undefined, TEST_WORKER_ENV);
     expect(response.status).toBe(200);
     expect(versionResponseSchema.parse(await response.json())).toEqual({
       service: SERVICE_NAME,
@@ -43,7 +44,7 @@ describe("Hono HTTP foundation (Node request harness)", () => {
   it.each(["/api", "/api/v1/missing", "/api/v2/health"])(
     "returns a correlated JSON 404 at %s",
     async (path) => {
-      const response = await createApp().request(path, undefined, {});
+      const response = await createApp().request(path, undefined, TEST_WORKER_ENV);
       expect(response.status).toBe(404);
       expect(response.headers.get("Content-Type")).toContain("application/json");
       const body = httpErrorResponseSchema.parse(await response.json());
@@ -54,7 +55,7 @@ describe("Hono HTTP foundation (Node request harness)", () => {
   );
 
   it("rejects unsupported HTTP methods on known routes", async () => {
-    const response = await createApp().request(API_PATHS.health, { method: "POST" }, {});
+    const response = await createApp().request(API_PATHS.health, { method: "POST" }, TEST_WORKER_ENV);
     expect(response.status).toBe(405);
     expect(response.headers.get("Allow")).toBe("GET, HEAD");
     expect(httpErrorResponseSchema.parse(await response.json()).error.code).toBe(
@@ -63,13 +64,13 @@ describe("Hono HTTP foundation (Node request harness)", () => {
   });
 
   it("supports HEAD without sending a response body", async () => {
-    const response = await createApp().request(API_PATHS.health, { method: "HEAD" }, {});
+    const response = await createApp().request(API_PATHS.health, { method: "HEAD" }, TEST_WORKER_ENV);
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("");
   });
 
   it("uses a plain non-API fallback rather than the API error contract", async () => {
-    const response = await createApp().request("/missing", undefined, {});
+    const response = await createApp().request("/missing", undefined, TEST_WORKER_ENV);
     expect(response.status).toBe(404);
     expect(await response.text()).toBe("Not Found");
     expect(response.headers.has("X-Request-Id")).toBe(false);
@@ -98,7 +99,7 @@ describe("Hono HTTP foundation (Node request harness)", () => {
         { headers: { "X-Request-Id": "untrusted" } },
         { APP_ENV: "development", SECRET: "private" },
       ),
-      app.request("/api/test-config", undefined, {}),
+      app.request("/api/test-config", { headers: { "cf-connecting-ip": "192.0.2.2" } }, { APP_ENV: "production", ANONYMOUS_RATE_LIMITER: { limit: async () => ({ success: true }) } } as never),
     ]);
     expect(await dev.json()).toEqual({ environment: "development", logLevel: "debug" });
     expect(await prod.json()).toEqual({ environment: "production", logLevel: "info" });
@@ -111,7 +112,7 @@ describe("Hono HTTP foundation (Node request harness)", () => {
     app.get("/api/test-failure", () => {
       throw new Error("private-exception-content");
     });
-    const response = await app.request("/api/test-failure", undefined, {});
+    const response = await app.request("/api/test-failure", undefined, TEST_WORKER_ENV);
     expect(response.status).toBe(500);
     const text = await response.text();
     expect(text).not.toContain("private-exception-content");
@@ -123,7 +124,7 @@ describe("Hono HTTP foundation (Node request harness)", () => {
 
 describe("tRPC HTTP integration", () => {
   it("serves a typed ping procedure through Hono", async () => {
-    const response = await createApp().request("/api/v1/trpc/system.ping");
+    const response = await createApp().request("/api/v1/trpc/system.ping", undefined, TEST_WORKER_ENV);
     expect(response.status).toBe(200);
     const body = (await response.json()) as {
       result: { data: { message: string; timestamp: string } };
@@ -134,7 +135,7 @@ describe("tRPC HTTP integration", () => {
   });
 
   it("serves version metadata", async () => {
-    const response = await createApp().request("/api/v1/trpc/system.version");
+    const response = await createApp().request("/api/v1/trpc/system.version", undefined, TEST_WORKER_ENV);
     expect(response.status).toBe(200);
     const body = (await response.json()) as { result: { data: { apiVersion: string } } };
     expect(body.result.data.apiVersion).toBe("v1");

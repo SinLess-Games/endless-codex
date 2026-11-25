@@ -1,3 +1,4 @@
+import { TEST_WORKER_ENV } from "../../helpers/worker-env";
 import { describe, expect, it } from "vitest";
 import { API_PATHS, API_VERSION } from "@/shared/constants/api";
 import {
@@ -22,7 +23,7 @@ describe("desktop API v1 compatibility contract", () => {
   });
 
   it("serves a stable, parseable version handshake for desktop clients", async () => {
-    const response = await createApp().request("/api/v1/trpc/system.version", undefined, {});
+    const response = await createApp().request("/api/v1/trpc/system.version", undefined, TEST_WORKER_ENV);
     expect(response.status).toBe(200);
     const payload = (await response.json()) as { result: { data: unknown } };
     const version = VersionResponseDto.parse(payload.result.data);
@@ -33,7 +34,7 @@ describe("desktop API v1 compatibility contract", () => {
   });
 
   it("retains the v1 ping response shape consumed by older clients", async () => {
-    const response = await createApp().request("/api/v1/trpc/system.ping", undefined, {});
+    const response = await createApp().request("/api/v1/trpc/system.ping", undefined, TEST_WORKER_ENV);
     expect(response.status).toBe(200);
     const payload = (await response.json()) as { result: { data: unknown } };
     const ping = PingResponseDto.parse(payload.result.data);
@@ -44,8 +45,8 @@ describe("desktop API v1 compatibility contract", () => {
   it("preserves infrastructure liveness separately from the versioned API", async () => {
     const app = createApp();
     const [infrastructure, versioned] = await Promise.all([
-      app.request("/api/health", undefined, {}),
-      app.request("/api/v1/health", undefined, {}),
+      app.request("/api/health", undefined, TEST_WORKER_ENV),
+      app.request("/api/v1/health", undefined, TEST_WORKER_ENV),
     ]);
     expect(infrastructure.status).toBe(200);
     expect(versioned.status).toBe(200);

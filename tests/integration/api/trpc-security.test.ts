@@ -1,3 +1,4 @@
+import { TEST_WORKER_ENV } from "../../helpers/worker-env";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "@/worker/app";
 import { MAX_API_BODY_BYTES } from "@/worker/middleware/body-limit";
@@ -9,24 +10,18 @@ describe("tRPC security regressions", () => {
     "allows exact packaged Tauri origins (%s) for preflight and POST",
     async (origin) => {
       const app = createApp();
-      const preflight = await app.request(
-        ping,
-        {
+      const preflight = await app.request(ping, {
           method: "OPTIONS",
           headers: {
             Origin: origin,
             "Access-Control-Request-Method": "POST",
             "Access-Control-Request-Headers": "Content-Type",
           },
-        },
-        {},
-      );
+        }, TEST_WORKER_ENV);
       expect(preflight.status).toBe(204);
       expect(preflight.headers.get("Access-Control-Allow-Origin")).toBe(origin);
 
-      const request = await app.request(
-        ping,
-        {
+      const request = await app.request(ping, {
           method: "POST",
           headers: {
             Origin: origin,
@@ -34,9 +29,7 @@ describe("tRPC security regressions", () => {
             "Content-Type": "application/json",
           },
           body: "{}",
-        },
-        {},
-      );
+        }, TEST_WORKER_ENV);
       // Query-only procedure rejects POST at tRPC, not the CSRF boundary.
       expect(request.status).toBe(405);
       expect(request.headers.get("Access-Control-Allow-Origin")).toBe(origin);
@@ -44,9 +37,7 @@ describe("tRPC security regressions", () => {
   );
 
   it("still rejects lookalike desktop origins", async () => {
-    const response = await createApp().request(
-      ping,
-      {
+    const response = await createApp().request(ping, {
         method: "POST",
         headers: {
           Origin: "http://tauri.localhost.evil.example",
@@ -54,9 +45,7 @@ describe("tRPC security regressions", () => {
           "Content-Type": "application/json",
         },
         body: "{}",
-      },
-      {},
-    );
+      }, TEST_WORKER_ENV);
     expect(response.status).toBe(403);
     expect(response.headers.has("Access-Control-Allow-Origin")).toBe(false);
   });
@@ -64,11 +53,7 @@ describe("tRPC security regressions", () => {
   it.each(["{", '{"unexpected":"private-probe"}'])(
     "rejects invalid system input: %s",
     async (input) => {
-      const response = await createApp().request(
-        `${ping}?input=${encodeURIComponent(input)}`,
-        undefined,
-        {},
-      );
+      const response = await createApp().request(`${ping}?input=${encodeURIComponent(input)}`, undefined, TEST_WORKER_ENV);
       expect(response.status).toBe(400);
       const body = await response.text();
       expect(body).not.toContain("private-probe");
@@ -77,42 +62,32 @@ describe("tRPC security regressions", () => {
   );
 
   it.each(["PUT", "DELETE"])("rejects unsupported tRPC method %s", async (method) => {
-    const response = await createApp().request(ping, { method }, {});
+    const response = await createApp().request(ping, { method }, TEST_WORKER_ENV);
     expect(response.status).toBe(405);
     expect(await response.text()).not.toContain("stack");
   });
 
   it("does not grant CORS access to an untrusted origin", async () => {
-    const response = await createApp().request(
-      ping,
-      {
+    const response = await createApp().request(ping, {
         headers: { Origin: "https://untrusted.example" },
-      },
-      {},
-    );
+      }, TEST_WORKER_ENV);
     expect(response.headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
 
   it("rejects an untrusted preflight", async () => {
-    const response = await createApp().request(
-      ping,
-      {
+    const response = await createApp().request(ping, {
         method: "OPTIONS",
         headers: {
           Origin: "https://untrusted.example",
           "Access-Control-Request-Method": "POST",
         },
-      },
-      {},
-    );
+      }, TEST_WORKER_ENV);
     expect(response.status).toBe(403);
     expect(response.headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
 
   it("rejects cross-site POST requests before tRPC dispatch", async () => {
-    const response = await createApp().request(
-      ping,
-      {
+    const response = await createApp().request(ping, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -120,23 +95,17 @@ describe("tRPC security regressions", () => {
           Origin: "https://untrusted.example",
         },
         body: "{}",
-      },
-      {},
-    );
+      }, TEST_WORKER_ENV);
     expect(response.status).toBe(403);
     expect(await response.text()).not.toContain("pong");
   });
 
   it("enforces the API request body limit", async () => {
-    const response = await createApp().request(
-      ping,
-      {
+    const response = await createApp().request(ping, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: "x".repeat(MAX_API_BODY_BYTES + 1),
-      },
-      {},
-    );
+      }, TEST_WORKER_ENV);
     expect(response.status).toBe(413);
   });
 

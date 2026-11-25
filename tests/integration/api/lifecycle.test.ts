@@ -1,3 +1,4 @@
+import { TEST_WORKER_ENV } from "../../helpers/worker-env";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HTTPException } from "hono/http-exception";
 import { httpErrorResponseSchema } from "@/shared/schemas/errors";
@@ -19,7 +20,7 @@ describe("HTTP request lifecycle", () => {
         frozen: Object.isFrozen(ctx),
       });
     });
-    const res = await app.request("/api/v1/test-context", undefined, {});
+    const res = await app.request("/api/v1/test-context", undefined, TEST_WORKER_ENV);
     expect(await res.json()).toEqual({
       requestId: res.headers.get("X-Request-Id"),
       apiVersion: "v1",
@@ -34,7 +35,7 @@ describe("HTTP request lifecycle", () => {
     app.get("/api/test-conflict", () => {
       throw new ConflictError("private");
     });
-    const res = await app.request("/api/test-conflict", undefined, {});
+    const res = await app.request("/api/test-conflict", undefined, TEST_WORKER_ENV);
     expect(res.status).toBe(409);
     expect(httpErrorResponseSchema.parse(await res.json()).error.code).toBe("CONFLICT");
   });
@@ -51,7 +52,7 @@ describe("HTTP request lifecycle", () => {
       ["/api/test-exception", 401],
       ["/api/test-rejection", 500],
     ] as const) {
-      const res = await app.request(path, undefined, {});
+      const res = await app.request(path, undefined, TEST_WORKER_ENV);
       expect(res.status).toBe(status);
       const text = await res.text();
       expect(text).not.toContain("private");
@@ -72,7 +73,7 @@ describe("HTTP request lifecycle", () => {
       signal.throwIfAborted();
       return c.text("late success");
     });
-    const pending = app.request("/api/test-timeout", undefined, {});
+    const pending = app.request("/api/test-timeout", undefined, TEST_WORKER_ENV);
     await vi.advanceTimersByTimeAsync(20);
     const res = await pending;
     expect(res.status).toBe(504);
@@ -89,7 +90,7 @@ describe("HTTP request lifecycle", () => {
       c.header("Location", "/private");
       return c.text("late success");
     });
-    const pending = app.request("/api/test-late", undefined, {});
+    const pending = app.request("/api/test-late", undefined, TEST_WORKER_ENV);
     await vi.advanceTimersByTimeAsync(40);
     const res = await pending;
     expect(res.status).toBe(504);
@@ -108,7 +109,7 @@ describe("HTTP request lifecycle", () => {
     });
     const client = new AbortController();
     client.abort("private");
-    const res = await app.request("/api/test-disconnect", { signal: client.signal }, {});
+    const res = await app.request("/api/test-disconnect", { signal: client.signal }, TEST_WORKER_ENV);
     expect(res.status).toBe(499);
     expect(handler).not.toHaveBeenCalled();
     expect(httpErrorResponseSchema.parse(await res.json()).error.code).toBe("CLIENT_CANCELLED");
@@ -130,7 +131,7 @@ describe("HTTP request lifecycle", () => {
       await cancelled;
       return c.text("late success");
     });
-    const pending = app.request("/api/test-disconnect", { signal: client.signal }, {});
+    const pending = app.request("/api/test-disconnect", { signal: client.signal }, TEST_WORKER_ENV);
     await entered;
     client.abort("private");
     const res = await pending;
@@ -146,7 +147,7 @@ describe("HTTP request lifecycle", () => {
       });
       throw new Error("private");
     });
-    const res = await app.request("/api/test-headers", undefined, {});
+    const res = await app.request("/api/test-headers", undefined, TEST_WORKER_ENV);
     expect(res.status).toBe(500);
     expect(res.headers.has("Set-Cookie")).toBe(false);
     expect(res.headers.has("Location")).toBe(false);
@@ -162,7 +163,7 @@ describe("HTTP request lifecycle", () => {
           headers: { "Cache-Control": "public", "X-Request-Id": "untrusted" },
         }),
     );
-    const res = await app.request("/api/test-raw", undefined, {});
+    const res = await app.request("/api/test-raw", undefined, TEST_WORKER_ENV);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect(res.headers.get("X-Request-Id")).not.toBe("untrusted");
     expect(res.headers.get("X-Request-Id")).toBeTruthy();
@@ -170,7 +171,7 @@ describe("HTTP request lifecycle", () => {
 
   it("disposes the timer after a normal response", async () => {
     vi.useFakeTimers();
-    const res = await createApp().request("/api/v1/health", undefined, {});
+    const res = await createApp().request("/api/v1/health", undefined, TEST_WORKER_ENV);
     expect(res.status).toBe(200);
     expect(vi.getTimerCount()).toBe(0);
   });

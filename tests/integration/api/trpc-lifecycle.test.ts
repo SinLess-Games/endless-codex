@@ -1,3 +1,4 @@
+import { TEST_WORKER_ENV } from "../../helpers/worker-env";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { trpcServer } from "@hono/trpc-server";
@@ -15,11 +16,7 @@ describe("tRPC request lifecycle regressions", () => {
     const client = new AbortController();
     client.abort("private cancellation reason");
 
-    const response = await createApp().request(
-      "/api/v1/trpc/system.ping",
-      { signal: client.signal },
-      {},
-    );
+    const response = await createApp().request("/api/v1/trpc/system.ping", { signal: client.signal }, TEST_WORKER_ENV);
 
     expect(response.status).toBe(499);
     const body = await response.text();
@@ -49,7 +46,7 @@ describe("tRPC request lifecycle regressions", () => {
       }),
     );
 
-    const pending = app.request(`${API_PATHS.trpc}/slow`, undefined, {});
+    const pending = app.request(`${API_PATHS.trpc}/slow`, undefined, TEST_WORKER_ENV);
     await vi.advanceTimersByTimeAsync(40);
     const response = await pending;
     expect(response.status).toBe(504);
@@ -86,7 +83,7 @@ describe("tRPC request lifecycle regressions", () => {
       }),
     );
 
-    const pending = app.request(`${API_PATHS.trpc}/slow`, { signal: client.signal }, {});
+    const pending = app.request(`${API_PATHS.trpc}/slow`, { signal: client.signal }, TEST_WORKER_ENV);
     await enteredProcedure;
     client.abort("private client reason");
     const response = await pending;
@@ -100,8 +97,8 @@ describe("tRPC request lifecycle regressions", () => {
   it("isolates request IDs across concurrent single and batched calls", async () => {
     const app = createApp();
     const [single, batch] = await Promise.all([
-      app.request("/api/v1/trpc/system.ping", undefined, {}),
-      app.request("/api/v1/trpc/system.ping,system.version?batch=1&input=%7B%7D", undefined, {}),
+      app.request("/api/v1/trpc/system.ping", undefined, TEST_WORKER_ENV),
+      app.request("/api/v1/trpc/system.ping,system.version?batch=1&input=%7B%7D", undefined, TEST_WORKER_ENV),
     ]);
 
     expect(single.status).toBe(200);

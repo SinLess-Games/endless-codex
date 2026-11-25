@@ -1,3 +1,4 @@
+import { TEST_WORKER_ENV } from "../../helpers/worker-env";
 import { QueryClient } from "@tanstack/react-query";
 import { createTRPCClient, httpBatchLink } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
@@ -17,7 +18,7 @@ function createTestClient() {
     links: [
       httpBatchLink({
         url: "http://localhost/api/v1/trpc",
-        fetch: (input, init) => app.request(new Request(input, init), undefined, {}),
+        fetch: (input, init) => app.request(new Request(input, init), undefined, TEST_WORKER_ENV),
       }),
     ],
   });
