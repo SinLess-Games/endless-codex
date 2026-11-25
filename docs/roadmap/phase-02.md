@@ -54,6 +54,12 @@ This is a gap checklist, not a claim that Grafana ingestion or browser instrumen
 - [ ] Add integration tests for signal correlation and transport failure, plus measured instrumentation overhead budgets with baseline comparison.
 - [ ] Run full typecheck, lint, format, unit/integration tests, production build, Wrangler typegen if bindings change, and Worker dry run before marking complete.
 
+## Phase 2.5 security implementation and verification
+
+CORS allowlisting, cross-site origin screening, defensive API headers, a 1 MiB request-body limit and native rate-limiting middleware are committed. The Wrangler configuration now declares two native rate-limit bindings: `ANONYMOUS_RATE_LIMITER` (60 requests/60 seconds, namespace 1001) and `HEALTH_RATE_LIMITER` (120 requests/60 seconds, namespace 1002). Namespace IDs are account-scoped identifiers; confirm they do not collide with other applications before activation. Limits are approximate and location-local. IP-based quotas can affect users sharing an address; authenticated user quotas and per-procedure batch accounting belong to later milestones.
+
+**Not verified:** After changing Wrangler bindings, run `pnpm cf:typegen` and review the generated `worker-configuration.d.ts`. Run `pnpm test:foundation`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm build`, and a Wrangler dry run. Review the request pipeline against real Worker runtime behavior, including origin-less desktop requests, preflight, missing IP metadata, and rate-limit errors. Do not mark 2.5 complete without those results. No deployment or WAF provisioning is authorized.
+
 ## Phase 2 acceptance
 
 - [ ] Versioned routes, tRPC adapter and validated system procedures work in the Worker.
