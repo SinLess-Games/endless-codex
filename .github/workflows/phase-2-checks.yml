@@ -49,7 +49,7 @@ jobs:
           import subprocess
           from pathlib import Path
 
-          paths = subprocess.check_output(["git", "diff", "--name-only", "-z"]).decode().split("\\0")
+          paths = subprocess.check_output(["git", "diff", "--name-only", "-z"]).decode().split(chr(0))
           for path in paths:
               if path and Path(path).is_file():
                   print("EC_FORMATTED_FILE " + json.dumps({"path": path, "content": Path(path).read_text(encoding="utf-8")}))
