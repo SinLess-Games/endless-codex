@@ -4,6 +4,7 @@ import { MethodNotSupportedError, ResourceNotFoundError } from "@/worker/lib/err
 import type { LogSink } from "@/worker/lib/observability/logger";
 import { renderHttpError } from "@/worker/middleware/error-handler";
 import { isApiPath, requestContextMiddleware } from "@/worker/middleware/request-context";
+import { apiSecurityHeaders } from "@/worker/middleware/security-headers";
 import { createHealthResponse } from "@/worker/routes/health";
 import { createVersionResponse } from "@/worker/routes/version";
 import type { WorkerAppEnv } from "@/worker/types";
@@ -15,6 +16,7 @@ export function createApp(
   const app = new Hono<WorkerAppEnv>();
 
   app.use("*", requestContextMiddleware(selectTimeout, sink));
+  app.use("*", apiSecurityHeaders);
 
   app.get(API_PATHS.legacy, (c) => c.json({ name: "Cloudflare" }));
   app.get(API_PATHS.infrastructureHealth, (c) => c.json(createHealthResponse()));
