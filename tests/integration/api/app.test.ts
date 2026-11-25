@@ -40,7 +40,7 @@ describe("Hono HTTP foundation (Node request harness)", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
 
-  it.each(["/api", "/api/v1/missing", "/api/v2/health", "/api/v1/trpc/system.ping"])(
+  it.each(["/api", "/api/v1/missing", "/api/v2/health"])(
     "returns a correlated JSON 404 at %s",
     async (path) => {
       const response = await createApp().request(path, undefined, {});
@@ -118,5 +118,24 @@ describe("Hono HTTP foundation (Node request harness)", () => {
     expect(httpErrorResponseSchema.parse(JSON.parse(text)).error.code).toBe(
       "INTERNAL_SERVER_ERROR",
     );
+  });
+});
+
+
+describe("tRPC HTTP integration", () => {
+  it("serves a typed ping procedure through Hono", async () => {
+    const response = await createApp().request("/api/v1/trpc/system.ping");
+    expect(response.status).toBe(200);
+    const body = await response.json() as { result: { data: { message: string; timestamp: string } } };
+    expect(body.result.data.message).toBe("pong");
+    expect(Number.isFinite(Date.parse(body.result.data.timestamp))).toBe(true);
+    expect(response.headers.get("X-Request-Id")).toBeTruthy();
+  });
+
+  it("serves version metadata", async () => {
+    const response = await createApp().request("/api/v1/trpc/system.version");
+    expect(response.status).toBe(200);
+    const body = await response.json() as { result: { data: { apiVersion: string } } };
+    expect(body.result.data.apiVersion).toBe("v1");
   });
 });
