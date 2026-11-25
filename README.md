@@ -38,6 +38,12 @@ pnpm tauri:build  # package the desktop app
 pnpm preview      # preview the production frontend build
 ```
 
+## Native packages
+
+Tauri 2 package checks are configured for **Windows, Linux, macOS, Android and iOS**. Windows uses NSIS/MSI, Linux uses Debian/AppImage, macOS uses a universal DMG, and Android uses a debug APK for device testing. The iOS CI target validates an **unsigned simulator** build only; an installable iPhone IPA requires Apple Developer signing/provisioning.
+
+See [Tauri packaging and signing](docs/operations/tauri-packaging.md) for prerequisites, local `pnpm tauri:desktop:*` and `pnpm tauri:android:*`/`pnpm tauri:ios:*` commands, GitHub Actions artifacts and verification. The packaging workflow does not publish releases or deploy services. Mobile gameplay and responsive UI still require separate validation.
+
 ## Checks
 
 ```bash
