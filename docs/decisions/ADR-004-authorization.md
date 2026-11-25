@@ -16,4 +16,4 @@ Resource membership and ownership require trusted server-side state. Example rol
 
 ## Implementation scope
 
-2.7: interfaces and denial tests. Phase 6: policy data, role definitions and enforcement; later domain-specific access checks.
+Phase 2.7 has been reassigned to database foundation. Phase 6: authorization interfaces, deny-by-default tests, policy data, role definitions and enforcement; later domain-specific access checks. The accepted authorization model is unchanged.
