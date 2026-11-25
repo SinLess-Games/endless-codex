@@ -16,4 +16,4 @@ Cache is not authority. Never publicly cache private data; do not use KV for imm
 
 ## Implementation scope
 
-2.8: headers, request memoization, key/invalidation conventions. Phase 3: client cache; Phase 5+: storage; Phase 9: offline synchronization.
+Phase 2.8 has been reassigned to detailed health and dependency readiness. Backend cache headers beyond existing conservative defaults, request memoization and key/invalidation conventions are **deferred to a future milestone (not yet numbered)**. Phase 3: client cache; Phase 5+: storage; Phase 9: offline synchronization. This ADR remains an accepted target architecture, not evidence of implementation.
