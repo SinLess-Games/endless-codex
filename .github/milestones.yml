@@ -1,0 +1,36 @@
+# Canonical milestone list. The sync workflow creates or updates these
+# idempotently by title and does not delete milestones missing from this file.
+#
+# due_on accepts YYYY-MM-DD or a full ISO-8601 timestamp. Omit or use null
+# for no due date.
+#
+# TODO: set due dates once Phase 2 scheduling is agreed.
+
+milestones:
+  - title: "Phase 2: Backend foundation"
+    state: open
+    due_on: null
+    description: >
+      One Hono/tRPC Worker, API v1, React and Tauri clients. Covers roadmap
+      milestones 2.1 through 2.10 in docs/roadmap/phase-02.md. No database,
+      real authentication, AI gameplay, offline storage, or production
+      deployment is in scope.
+
+# Assign issues and PRs to a milestone by label. The first matching rule
+# wins. An issue or PR that already has a milestone is never changed.
+# Every label listed here must exist in .github/labels.yml.
+assign_by_label:
+  - milestone: "Phase 2: Backend foundation"
+    labels:
+      - "area: api"
+      - "area: trpc"
+      - "area: auth"
+      - "area: campaigns"
+      - "area: characters"
+      - "area: inventory"
+      - "area: dungeon-master"
+      - "area: settings"
+      - "area: security"
+      - "area: errors"
+      - "area: observability"
+      - "area: shared"

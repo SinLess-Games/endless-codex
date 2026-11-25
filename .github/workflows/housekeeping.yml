@@ -1,0 +1,659 @@
+name: Housekeeping
+
+on:
+  issues:
+    types: [opened, reopened, labeled, milestoned]
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review, labeled]
+  push:
+    branches:
+      - master
+      - feature/phase-2-backend-foundation
+  schedule:
+    # Weekly, Monday 09:17 UTC (02:17 or 03:17 America/Denver).
+    - cron: '17 9 * * 1'
+  workflow_dispatch:
+
+# Single consolidated workflow for repository housekeeping:
+#   assign                 issue and PR assignees and reviewers
+#   label                  path-based PR labels (.github/labeler.yml)
+#   assign-milestone       milestone by label for one issue or PR
+#   sync-labels            labels from .github/labels.yml
+#   sync-milestones        milestones from .github/milestones.yml
+#   security-scan          dependency audit and verified secret scan
+#   link-issues            auto-linked issue block in the PR body
+#   require-linked-issue   fails unless the PR links an issue or has no-issue
+#
+# Forking is disabled on this private repository, so pull_request is used
+# and pull_request_target is never used. No step checks out and executes
+# pull request code with write permissions. Event data is read inside
+# github-script through the context object and is never interpolated into
+# scripts. Only GITHUB_TOKEN is used.
+permissions: {}
+
+jobs:
+  assign:
+    name: Assign and request reviewers
+    if: >-
+      (github.event_name == 'issues' || github.event_name == 'pull_request') &&
+      contains(fromJSON('["opened", "reopened", "ready_for_review"]'), github.event.action)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: auto-assign-${{ github.repository }}-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Check out default branch config
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/auto-assign.yml
+          persist-credentials: false
+
+      - name: Parse auto-assign config
+        env:
+          CONFIG_PATH: .github/auto-assign.yml
+          CONFIG_JSON: ${{ runner.temp }}/auto-assign.json
+        run: |
+          ruby -ryaml -rjson -e 'puts JSON.generate(YAML.load_file(ARGV[0]) || {})' \
+            "${CONFIG_PATH}" > "${CONFIG_JSON}"
+
+      - name: Apply assignees and reviewers
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          CONFIG_JSON: ${{ runner.temp }}/auto-assign.json
+        with:
+          script: |
+            const fs = require('fs');
+            const config = JSON.parse(fs.readFileSync(process.env.CONFIG_JSON, 'utf8'));
+
+            const asList = (value) =>
+              (Array.isArray(value) ? value : value ? [value] : [])
+                .map((item) => String(item || '').replace(/^@/, '').trim())
+                .filter((item) => item && !item.toUpperCase().startsWith('TODO'));
+
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const isPull = Boolean(context.payload.pull_request);
+            const issue = context.payload.issue || context.payload.pull_request;
+            const number = issue.number;
+            const author = issue.user && issue.user.login;
+            const authorType = issue.user && issue.user.type;
+            const existingAssignees = new Set(
+              (issue.assignees || []).map((person) => person.login.toLowerCase())
+            );
+
+            const assignees = new Set();
+            if (isPull && author && authorType !== 'Bot') {
+              assignees.add(author);
+            }
+            for (const login of asList(
+              isPull ? config.pull_request_assignees : config.issue_assignees
+            )) {
+              assignees.add(login);
+            }
+
+            const toAssign = [...assignees].filter(
+              (login) => !existingAssignees.has(login.toLowerCase())
+            );
+            if (toAssign.length) {
+              await github.rest.issues.addAssignees({
+                owner,
+                repo,
+                issue_number: number,
+                assignees: toAssign,
+              });
+              core.info(`Assigned: ${toAssign.join(', ')}`);
+            } else {
+              core.info('No new assignees to add.');
+            }
+
+            const shouldRequestReview =
+              isPull &&
+              !context.payload.pull_request.draft &&
+              ['opened', 'reopened', 'ready_for_review'].includes(context.payload.action);
+            if (!shouldRequestReview) {
+              core.info('Skipping reviewer requests.');
+              return;
+            }
+
+            const reviewers = asList(config.reviewers).filter(
+              (login) => login.toLowerCase() !== String(author || '').toLowerCase()
+            );
+            const teams = asList(config.teams);
+            if (!reviewers.length && !teams.length) {
+              core.info('No reviewers or teams configured. See TODO in .github/auto-assign.yml.');
+              return;
+            }
+
+            await github.rest.pulls.requestReviewers({
+              owner,
+              repo,
+              pull_number: number,
+              reviewers,
+              team_reviewers: teams,
+            });
+            core.info(
+              `Requested reviewers: ${[...reviewers, ...teams.map((team) => `team:${team}`)].join(', ') || '(none)'}`
+            );
+
+  label:
+    name: Label pull request by path
+    if: >-
+      github.event_name == 'pull_request' &&
+      contains(fromJSON('["opened", "reopened", "synchronize", "ready_for_review"]'), github.event.action)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: label-pr-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Apply path-based labels
+        uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        with:
+          configuration-path: .github/labeler.yml
+          sync-labels: true
+          dot: true
+
+  assign-milestone:
+    name: Assign milestone by label
+    # Runs after the labeler so path labels count. Labels added with
+    # GITHUB_TOKEN do not start new workflow runs, so this job reads the
+    # current labels from the API instead of the event payload.
+    needs: [label]
+    if: >-
+      always() &&
+      (github.event_name == 'issues' || github.event_name == 'pull_request') &&
+      contains(fromJSON('["opened", "reopened", "labeled", "synchronize", "ready_for_review"]'), github.event.action)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: assign-milestone-${{ github.repository }}-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Check out default branch config
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/milestones.yml
+          persist-credentials: false
+
+      - name: Parse milestone config
+        env:
+          CONFIG_PATH: .github/milestones.yml
+          CONFIG_JSON: ${{ runner.temp }}/milestones.json
+        run: |
+          if [ -f "${CONFIG_PATH}" ]; then
+            ruby -ryaml -rjson -e 'puts JSON.generate(YAML.load_file(ARGV[0]) || {})' \
+              "${CONFIG_PATH}" > "${CONFIG_JSON}"
+          else
+            echo '{}' > "${CONFIG_JSON}"
+          fi
+
+      - name: Set milestone when none is set
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          CONFIG_JSON: ${{ runner.temp }}/milestones.json
+        with:
+          script: |
+            const fs = require('fs');
+            const config = JSON.parse(fs.readFileSync(process.env.CONFIG_JSON, 'utf8'));
+            const rules = config.assign_by_label || [];
+            if (!rules.length) {
+              core.info('No assign_by_label rules on the default branch.');
+              return;
+            }
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const item = context.payload.issue || context.payload.pull_request;
+            const number = item.number;
+
+            // Read fresh state: the labeler job may have just added labels.
+            const { data: current } = await github.rest.issues.get({
+              owner,
+              repo,
+              issue_number: number,
+            });
+            if (current.milestone) {
+              core.info(`#${number} already has milestone "${current.milestone.title}"; leaving it.`);
+              return;
+            }
+            const labels = new Set((current.labels || []).map((l) => (typeof l === 'string' ? l : l.name)));
+            const rule = rules.find((r) => (r.labels || []).map(String).some((name) => labels.has(name)));
+            if (!rule) {
+              core.info(`#${number} has no label that maps to a milestone.`);
+              return;
+            }
+            const title = String(rule.milestone || '').trim();
+            const milestones = await github.paginate(github.rest.issues.listMilestones, {
+              owner,
+              repo,
+              state: 'open',
+              per_page: 100,
+            });
+            const milestone = milestones.find((m) => m.title === title);
+            if (!milestone) {
+              core.warning(`Milestone "${title}" is not open or does not exist. Run sync-milestones.`);
+              return;
+            }
+            await github.rest.issues.update({
+              owner,
+              repo,
+              issue_number: number,
+              milestone: milestone.number,
+            });
+            core.info(`Set milestone "${title}" on #${number}.`);
+
+  sync-labels:
+    name: Sync repository labels from config
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: sync-labels-${{ github.repository }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out label config
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/labels.yml
+          persist-credentials: false
+
+      - name: Sync labels
+        uses: EndBug/label-sync@52074158190acb45f3077f9099fea818aa43f97a # v2.3.3
+        with:
+          config-file: .github/labels.yml
+          delete-other-labels: false
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  sync-milestones:
+    name: Create or update milestones from config
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: sync-milestones-${{ github.repository }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Check out milestone config
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/milestones.yml
+          persist-credentials: false
+
+      - name: Parse milestone config
+        env:
+          CONFIG_PATH: .github/milestones.yml
+          CONFIG_JSON: ${{ runner.temp }}/milestones.json
+        run: |
+          ruby -ryaml -rjson -e 'puts JSON.generate(YAML.load_file(ARGV[0]) || {})' \
+            "${CONFIG_PATH}" > "${CONFIG_JSON}"
+
+      - name: Sync milestones and backfill by label
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          CONFIG_JSON: ${{ runner.temp }}/milestones.json
+        with:
+          script: |
+            const fs = require('fs');
+            const config = JSON.parse(fs.readFileSync(process.env.CONFIG_JSON, 'utf8'));
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const desired = config.milestones || [];
+            const rules = config.assign_by_label || [];
+
+            const normalizeDueOn = (value) => {
+              if (value === null || value === undefined || value === '') return null;
+              if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
+                return `${value}T00:00:00Z`;
+              }
+              return String(value);
+            };
+
+            const dueEqual = (existing, wanted) => {
+              if (!existing && !wanted) return true;
+              if (!existing || !wanted) return false;
+              return new Date(existing).getTime() === new Date(wanted).getTime();
+            };
+
+            const existing = await github.paginate(github.rest.issues.listMilestones, {
+              owner,
+              repo,
+              state: 'all',
+              per_page: 100,
+            });
+            const byTitle = new Map(existing.map((item) => [item.title, item]));
+
+            for (const item of desired) {
+              const title = (item.title || '').trim();
+              if (!title) {
+                core.warning('Skipping a milestone with an empty title.');
+                continue;
+              }
+              const state = item.state === 'closed' ? 'closed' : 'open';
+              const description = item.description == null ? '' : String(item.description);
+              const due_on = normalizeDueOn(item.due_on);
+              const current = byTitle.get(title);
+              if (!current) {
+                const created = await github.rest.issues.createMilestone({
+                  owner,
+                  repo,
+                  title,
+                  state,
+                  description,
+                  due_on,
+                });
+                byTitle.set(title, created.data);
+                core.info(`Created milestone: ${title}`);
+                continue;
+              }
+              const same =
+                current.state === state &&
+                (current.description || '') === description &&
+                dueEqual(current.due_on, due_on);
+              if (same) {
+                core.info(`Unchanged milestone: ${title}`);
+                continue;
+              }
+              const updated = await github.rest.issues.updateMilestone({
+                owner,
+                repo,
+                milestone_number: current.number,
+                title,
+                state,
+                description,
+                due_on,
+              });
+              byTitle.set(title, updated.data);
+              core.info(`Updated milestone: ${title}`);
+            }
+
+            // Backfill open issues and PRs (the issues API returns both) that
+            // have no milestone. First matching rule wins. An existing
+            // milestone is never overridden.
+            const handled = new Set();
+            for (const rule of rules) {
+              const milestoneTitle = String(rule.milestone || '').trim();
+              const milestone = byTitle.get(milestoneTitle);
+              if (!milestone || milestone.state !== 'open') {
+                core.warning(`assign_by_label refers to a missing or closed milestone: ${milestoneTitle}`);
+                continue;
+              }
+              for (const label of (rule.labels || []).map(String)) {
+                const items = await github.paginate(github.rest.issues.listForRepo, {
+                  owner,
+                  repo,
+                  state: 'open',
+                  milestone: 'none',
+                  labels: label,
+                  per_page: 100,
+                });
+                for (const item of items) {
+                  if (handled.has(item.number)) continue;
+                  handled.add(item.number);
+                  if (item.milestone) continue;
+                  await github.rest.issues.update({
+                    owner,
+                    repo,
+                    issue_number: item.number,
+                    milestone: milestone.number,
+                  });
+                  core.info(`Set milestone "${milestoneTitle}" on #${item.number}.`);
+                }
+              }
+            }
+
+  security-scan:
+    name: security-scan
+    # Runs on every pull_request event type so a later event can never
+    # replace a failed result with a skipped one.
+    if: >-
+      github.event_name == 'pull_request' ||
+      github.event_name == 'push' ||
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: security-scan-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+    env:
+      TRUFFLEHOG_VERSION: 3.100.1
+      # sha256 of trufflehog_3.100.1_linux_amd64.tar.gz from the v3.100.1
+      # release checksums file. Update both values together.
+      TRUFFLEHOG_SHA256: b2460688116f29ce33f1afe16d14fef3fa3db928e74ba55a6c9fed392c60ad69
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10
+
+      - name: Audit dependencies (high and critical)
+        # Reads pnpm-lock.yaml only. Nothing is installed or executed.
+        run: |
+          set -euo pipefail
+          if [ ! -f pnpm-lock.yaml ]; then
+            echo "::error::pnpm-lock.yaml not found."
+            exit 1
+          fi
+          pnpm audit --audit-level high
+
+      - name: Install trufflehog (checksum verified)
+        run: |
+          set -euo pipefail
+          archive="trufflehog_${TRUFFLEHOG_VERSION}_linux_amd64.tar.gz"
+          url="https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}/${archive}"
+          dest="${RUNNER_TEMP}/trufflehog"
+          mkdir -p "${dest}"
+          curl -fsSL --retry 3 -o "${dest}/${archive}" "${url}"
+          echo "${TRUFFLEHOG_SHA256}  ${dest}/${archive}" | sha256sum --check --strict
+          tar -xzf "${dest}/${archive}" -C "${dest}" trufflehog
+          echo "${dest}" >> "${GITHUB_PATH}"
+
+      - name: Scan full git history for verified secrets
+        # Results go to a file. Only detector, file, line and commit are
+        # printed; secret values and file contents never reach the log.
+        run: |
+          set -euo pipefail
+          results="${RUNNER_TEMP}/trufflehog-results.jsonl"
+          status=0
+          trufflehog git "file://${GITHUB_WORKSPACE}" \
+            --only-verified \
+            --fail \
+            --no-update \
+            --json \
+            > "${results}" 2> "${RUNNER_TEMP}/trufflehog.log" || status=$?
+          count=$(grep -c '"DetectorName"' "${results}" || true)
+          if [ "${count}" -gt 0 ]; then
+            echo "::error::trufflehog found ${count} verified secret(s). Rotate them, then remove them from history."
+            jq -r '"- " + (.DetectorName // "unknown") + " in " + (.SourceMetadata.Data.Git.file // "?") + ":" + ((.SourceMetadata.Data.Git.line // 0) | tostring) + " (commit " + ((.SourceMetadata.Data.Git.commit // "?")[0:12]) + ")"' "${results}"
+            exit 1
+          fi
+          if [ "${status}" -ne 0 ]; then
+            echo "::error::trufflehog exited with status ${status} without reporting findings."
+            exit "${status}"
+          fi
+          echo "No verified secrets found in full history."
+
+  link-issues:
+    name: Link issues in PR body
+    if: >-
+      github.event_name == 'pull_request' &&
+      contains(fromJSON('["opened", "edited", "reopened"]'), github.event.action)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: link-issues-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      issues: read
+      pull-requests: write
+    steps:
+      - name: Maintain auto-linked block
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const START = '<!-- auto-linked -->';
+            const END = '<!-- /auto-linked -->';
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const pr = context.payload.pull_request;
+            const number = pr.number;
+            const branch = String((pr.head && pr.head.ref) || '');
+            const title = String(pr.title || '');
+            const body = String(pr.body || '').replace(/\r\n/g, '\n');
+
+            // Strip the existing block so it is rebuilt, not re-read.
+            const blockRe = new RegExp(`\\n*${START}[\\s\\S]*?${END}\\n*`, 'g');
+            const userBody = body.replace(blockRe, '\n').trimEnd();
+
+            const closingRe = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)\b/gi;
+            const refRe = /(?:^|[^\w&/])#(\d+)\b/g;
+            const alreadyClosing = new Set();
+            for (const m of userBody.matchAll(closingRe)) alreadyClosing.add(Number(m[1]));
+
+            // Branch names like 12-foo, feat/12-foo, issue-12, gh-12, fix/foo-12.
+            const branchNums = new Set();
+            const branchMatch =
+              branch.match(/(?:^|\/)(?:issue|issues|gh)?[-_]?(\d+)(?:[-_]|$)/i) ||
+              branch.match(/[-_](\d+)$/);
+            if (branchMatch) branchNums.add(Number(branchMatch[1]));
+
+            const mentioned = new Set();
+            for (const m of `${title}\n${userBody}`.matchAll(refRe)) mentioned.add(Number(m[1]));
+
+            const isIssue = async (n) => {
+              if (!n || n === number) return false;
+              try {
+                const { data } = await github.rest.issues.get({ owner, repo, issue_number: n });
+                return !data.pull_request;
+              } catch (error) {
+                if (error.status === 404 || error.status === 410) return false;
+                throw error;
+              }
+            };
+
+            const closes = [];
+            for (const n of [...branchNums].slice(0, 5)) {
+              if (alreadyClosing.has(n)) continue;
+              if (await isIssue(n)) closes.push(n);
+            }
+            const related = [];
+            for (const n of [...mentioned].slice(0, 20)) {
+              if (alreadyClosing.has(n) || closes.includes(n)) continue;
+              if (await isIssue(n)) related.push(n);
+            }
+
+            const lines = [
+              ...closes.map((n) => `Closes #${n}`),
+              ...related.map((n) => `Related to #${n}`),
+            ];
+            const block = lines.length ? `${START}\n${lines.join('\n')}\n${END}` : '';
+            const next = block ? `${userBody}\n\n${block}\n` : `${userBody}\n`;
+
+            if (next.trim() === body.trim()) {
+              core.info('Auto-linked block is already up to date.');
+              return;
+            }
+            await github.rest.pulls.update({ owner, repo, pull_number: number, body: next });
+            core.info(lines.length ? `Updated block: ${lines.join(', ')}` : 'Removed empty auto-linked block.');
+
+  require-linked-issue:
+    name: require-linked-issue
+    # Runs after link-issues (when it runs) and on every pull_request event
+    # type, so the latest result always reflects the current PR.
+    needs: [link-issues]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: require-linked-issue-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      issues: read
+      pull-requests: read
+    steps:
+      - name: Check for a linked issue or the no-issue label
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const number = context.payload.pull_request.number;
+
+            // Fresh read: link-issues may have just edited the body.
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
+            const labels = (pr.labels || []).map((l) => l.name);
+            if (labels.includes('no-issue')) {
+              core.info('PR has the no-issue label.');
+              return;
+            }
+
+            const body = String(pr.body || '');
+            const closingRe =
+              /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:[\w.-]+\/[\w.-]+#\d+|#\d+|https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+)/i;
+            if (closingRe.test(body)) {
+              core.info('PR body has a closing issue reference.');
+              return;
+            }
+            // "Related to #123" links without closing (see CONTRIBUTING.md).
+            const relatedRe =
+              /\brelated\s+to\s*:?\s+(?:[\w.-]+\/[\w.-]+#\d+|#\d+|https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+)/i;
+            if (relatedRe.test(body)) {
+              core.info('PR body has a "Related to" issue reference.');
+              return;
+            }
+
+            // Also accept issues linked through the Development sidebar.
+            const result = await github.graphql(
+              `query($owner: String!, $repo: String!, $number: Int!) {
+                repository(owner: $owner, name: $repo) {
+                  pullRequest(number: $number) {
+                    closingIssuesReferences(first: 1) { totalCount }
+                  }
+                }
+              }`,
+              { owner, repo, number }
+            );
+            const linked = result.repository.pullRequest.closingIssuesReferences.totalCount;
+            if (linked > 0) {
+              core.info(`PR has ${linked} linked issue(s).`);
+              return;
+            }
+
+            core.setFailed(
+              'Link an issue: add "Closes #<number>" or "Related to #<number>" to the PR body, link one in the Development ' +
+                'sidebar, or add the no-issue label if this PR intentionally has no issue.'
+            );

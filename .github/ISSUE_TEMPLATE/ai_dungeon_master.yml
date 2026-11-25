@@ -1,0 +1,43 @@
+name: AI Dungeon Master
+description: Report a problem with, or suggest a change to, the AI Dungeon Master.
+title: 'dm: '
+labels: ['area: dungeon-master']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for AI Dungeon Master behavior: narration, rules adjudication, prompts, safety and response quality. Do not paste API keys or private campaign data.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Type
+      options:
+        - Bug or wrong behavior
+        - Rules or adjudication error
+        - Narrative or tone issue
+        - Safety or content concern
+        - Feature or improvement
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened, or what should change?
+    validations:
+      required: true
+  - type: textarea
+    id: prompt
+    attributes:
+      label: Player input and DM response
+      description: The player action and the DM reply, if relevant. Redact personal data.
+      render: text
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+  - type: input
+    id: ruleset
+    attributes:
+      label: Ruleset or campaign setting
+      placeholder: e.g. D&D 3.5 SRD

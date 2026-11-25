@@ -1,0 +1,130 @@
+# Canonical label set for SinLess-Games/endless-codex (29 labels).
+# 11 base labels, 17 area labels and the no-issue label.
+# Area names and globs come from Lead Coder's 11:14 PM MT survey of
+# feature/phase-2-backend-foundation (ede90b7). Path globs live in
+# .github/labeler.yml.
+#
+# GitHub default labels not listed here (documentation, duplicate, invalid,
+# question, wontfix) are left in place because the sync job sets
+# delete-other-labels: false. Labels from earlier drafts (area: ui,
+# area: components, area: worker, area: middleware) were never synced and
+# are not part of this set.
+
+# --- Base labels (11) ---
+- name: bug
+  color: 'd73a4a'
+  description: Something isn't working
+
+- name: enhancement
+  color: 'a2eeef'
+  description: New feature or request
+
+- name: hotfix
+  color: 'b60205'
+  description: Urgent production or release fix
+
+- name: good first issue
+  color: '7057ff'
+  description: Good for newcomers
+
+- name: help wanted
+  color: '008672'
+  description: Extra attention is needed
+
+- name: priority high
+  color: 'd93f0b'
+  description: High priority work
+
+- name: priority low
+  color: 'c5def5'
+  description: Low priority work
+
+- name: web
+  color: '1d76db'
+  description: Vite and React web frontend
+
+- name: desktop
+  color: '0e8a16'
+  description: Tauri desktop app
+
+- name: iOS
+  color: '5319e7'
+  description: Tauri iOS app
+
+- name: Android
+  color: '3ddc84'
+  description: Tauri Android app
+
+# --- Linking ---
+- name: no-issue
+  color: 'ededed'
+  description: PR intentionally has no linked issue (skips require-linked-issue)
+
+# --- Area labels (17) ---
+- name: 'area: api'
+  color: '0052cc'
+  description: Worker entry, HTTP routes, env config and request lifecycle
+
+- name: 'area: trpc'
+  color: '0052cc'
+  description: tRPC server setup and client wiring
+
+- name: 'area: auth'
+  color: '0052cc'
+  description: Auth router and sign-in flows
+
+- name: 'area: campaigns'
+  color: '0052cc'
+  description: Campaign API
+
+- name: 'area: characters'
+  color: '0052cc'
+  description: Character API
+
+- name: 'area: inventory'
+  color: '0052cc'
+  description: Inventory and equipment API
+
+- name: 'area: dungeon-master'
+  color: '0052cc'
+  description: AI Dungeon Master API
+
+- name: 'area: settings'
+  color: '0052cc'
+  description: User settings API
+
+- name: 'area: security'
+  color: '0052cc'
+  description: CORS, CSRF origin checks, security headers, body limits, rate limiting
+
+- name: 'area: errors'
+  color: '0052cc'
+  description: Error catalog, serialization and the error handler
+
+- name: 'area: observability'
+  color: '0052cc'
+  description: Logging, tracing, metrics, Faro and Grafana/Loki config
+
+- name: 'area: shared'
+  color: '0052cc'
+  description: Shared DTOs, zod schemas and constants
+
+- name: 'area: ui-components'
+  color: '0052cc'
+  description: shadcn UI primitives and helpers
+
+- name: 'area: tests'
+  color: '0052cc'
+  description: Test harness, helpers and performance baseline
+
+- name: 'area: ci'
+  color: '0052cc'
+  description: GitHub Actions workflows and repository automation
+
+- name: 'area: tooling'
+  color: '0052cc'
+  description: Build, lint, format, TypeScript and package setup
+
+- name: 'area: docs'
+  color: '0052cc'
+  description: Docs, ADRs, roadmap and agent guides
