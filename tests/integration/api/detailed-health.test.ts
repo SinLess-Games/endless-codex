@@ -32,7 +32,7 @@ describe("Phase 2.8 public detailed health", () => {
   it("reports a working read-only D1 and existing KV marker", async () => {
     const first = vi.fn(async () => ({ ready: 1 }));
     const prepare = vi.fn(() => ({ first }));
-    const get = vi.fn(async () => "up");
+    const get = vi.fn(async (_key: string) => "up");
     const response = await request({ DB: { prepare }, KV: { get } });
     expect(response.status).toBe(200);
     const body = await response.json() as {
@@ -46,7 +46,7 @@ describe("Phase 2.8 public detailed health", () => {
     expect(body.checks.kv.durationMs).toEqual(expect.any(Number));
     expect(prepare).toHaveBeenCalledWith("SELECT 1 AS ready");
     expect(get).toHaveBeenCalledTimes(1);
-    expect(get.mock.calls[0]?.[0]).not.toContain("secret");
+    expect(get).toHaveBeenCalledWith("__endless_codex_health__");
   });
 
   it("marks a missing KV health marker as unknown, not healthy", async () => {
@@ -86,6 +86,15 @@ describe("Phase 2.8 public detailed health", () => {
     expect(put).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
     expect(ack).not.toHaveBeenCalled();
+  });
+
+  it("bounds a hanging D1 probe and classifies it as unhealthy", async () => {
+    const response = await request({
+      DB: { prepare: () => ({ first: () => new Promise(() => {}) }) },
+    });
+    expect(response.status).toBe(503);
+    const body = await response.json() as { checks: { database: { status: string } } };
+    expect(body.checks.database.status).toBe("unhealthy");
   });
 
   it("handles malformed configured dependency bindings as unhealthy", async () => {
