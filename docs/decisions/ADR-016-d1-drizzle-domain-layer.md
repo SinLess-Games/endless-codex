@@ -40,6 +40,7 @@ Retain ADR-003's hybrid authentication model (HttpOnly web cookies and secure Ta
 Phase 2.7 must add the Drizzle runtime and D1 binding after environment decisions, a minimal typed schema, reviewed migrations, repository adapters, isolated local D1 integration tests, and error handling. Regenerate Wrangler types after adding a D1 binding. Verify migrations and database behavior locally; production provisioning, connectivity, migration and data changes require separate explicit approval. No D1 instance has been provisioned or deployed by this ADR.
 
 References:
+
 - [Cloudflare D1 limits](https://developers.cloudflare.com/d1/platform/limits/)
 - [Workers database connectivity](https://developers.cloudflare.com/workers/databases/connecting-to-databases/)
 - [D1 nested migration layouts](https://developers.cloudflare.com/changelog/post/2026-06-04-migrations-pattern/)
