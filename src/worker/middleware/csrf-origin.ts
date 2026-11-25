@@ -8,7 +8,7 @@ const safeMethods = new Set(["GET", "HEAD", "OPTIONS"]);
 const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /**
- * Interim browser CSRF guard until Phase 2.7 session-bound tokens (#4).
+ * Interim browser CSRF guard until Phase 6 session-bound tokens (#4).
  *
  * A missing Origin used to fall through and allow the request. Unsafe API
  * methods now need a positive same-origin or allowlisted-origin signal.
@@ -46,7 +46,7 @@ const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
  *   and does not pass through this middleware. A blanket non-browser bypass
  *   would reopen the hole, so curl and the Hono test harness must send one
  *   of the signals above. Non-browsers can forge Origin and Sec-Fetch-Site;
- *   that is outside browser CSRF. Phase 2.7 tokens, plus SameSite cookies,
+ *   that is outside browser CSRF. Phase 6 tokens, plus SameSite cookies,
  *   are what will bind cookie sessions. Bearer clients can be exempted then
  *   because they do not rely on ambient cookies.
  */
