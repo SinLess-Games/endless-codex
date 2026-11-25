@@ -6,3 +6,9 @@ LOG_LEVEL=debug
 # Configure Grafana OTLP authorization in Cloudflare Observability > Destinations.
 # See config/observability/grafana.env.example for OPTIONAL operator/collector credentials.
 # Never put Grafana tokens in VITE_* or send them to the frontend.
+
+# Optional direct Prometheus Remote Write transport (not wired to a producer yet).
+# Do not enable or populate real credentials until staging approval.
+# PROMETHEUS_REMOTE_WRITE_URL=https://<instance>.grafana.net/api/prom/push
+# PROMETHEUS_USERNAME=
+# PROMETHEUS_PASSWORD=
