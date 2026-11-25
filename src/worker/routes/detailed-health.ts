@@ -75,15 +75,14 @@ export async function createDetailedHealthResponse(
   let queues: DetailedHealthComponent = { status: "not_configured" };
 
   if (bindings.DB !== undefined) {
-    database =
-      hasMethod(bindings.DB, "prepare")
-        ? await probe(async () => {
-            const statement = bindings.DB?.prepare("SELECT 1 AS ready");
-            if (!statement || !hasMethod(statement, "first")) throw new Error("D1 unavailable");
-            const result = await statement.first();
-            if (result === null || result === undefined) throw new Error("D1 empty response");
-          })
-        : { status: "unhealthy" };
+    database = hasMethod(bindings.DB, "prepare")
+      ? await probe(async () => {
+          const statement = bindings.DB?.prepare("SELECT 1 AS ready");
+          if (!statement || !hasMethod(statement, "first")) throw new Error("D1 unavailable");
+          const result = await statement.first();
+          if (result === null || result === undefined) throw new Error("D1 empty response");
+        })
+      : { status: "unhealthy" };
   }
 
   if (bindings.KV !== undefined) {
@@ -94,9 +93,10 @@ export async function createDetailedHealthResponse(
       const result = await probe(async () => {
         marker = await bindings.KV?.get(HEALTH_MARKER_KEY);
       });
-      kv = result.status === "ok" && (marker === null || marker === undefined)
-        ? { ...result, status: "unknown" }
-        : result;
+      kv =
+        result.status === "ok" && (marker === null || marker === undefined)
+          ? { ...result, status: "unknown" }
+          : result;
     }
   }
 
