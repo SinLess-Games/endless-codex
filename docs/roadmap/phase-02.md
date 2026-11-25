@@ -2,7 +2,7 @@
 
 ## Scope
 
-One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and legacy GET /api/ behavior are preserved. Architecture decisions ADR-001 through ADR-015 are recorded; see [ADRs](../decisions/README.md). Numerical defaults are adjustable and are not Cloudflare platform limits.
+One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and legacy GET /api/ behavior are preserved. Architecture decisions ADR-001 through ADR-016 are recorded; see [ADRs](../decisions/README.md). Numerical defaults are adjustable and are not Cloudflare platform limits.
 
 | Milestone | Deliverables                                                              | Status in this branch                                         |
 | --------- | ------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -62,17 +62,17 @@ CORS allowlisting, cross-site origin screening, defensive API headers, a 1 MiB r
 
 ## Phase 2.7: Database foundation (revised scope, 2026-11-25)
 
-Phase 2.7 now covers database setup instead of authentication and authorization. **Cloudflare D1 is the selected database**, accessed through a Worker D1 binding; **Drizzle ORM with the D1 SQLite dialect is the planned type-safe ORM**, building on the existing `drizzle-kit` dependency. No D1 instance, binding UUID, schema, migration, or live resource has been created by this planning change. Drizzle runtime integration is not implemented.
+Phase 2.7 now covers database setup instead of authentication and authorization. **Cloudflare D1 is the selected database**, accessed through a Worker D1 binding; **Drizzle ORM with the D1 SQLite dialect and a separate domain/application layer is the selected architecture (ADR-016)**, building on the existing `drizzle-kit` dependency. No D1 instance, binding UUID, schema, migration, or live resource has been created by this planning change. Drizzle runtime integration is not implemented.
 
 ### Proposed deliverables
 
 - Document the chosen Cloudflare D1 binding and Drizzle ORM architecture, review D1 pricing, data location, per-database size/throughput limits, backups and restore strategy. D1 is SQLite-based, not PostgreSQL.
-- Define a minimal, reviewed persistence schema, table ownership and typed database access boundaries for later user/session and game data. Do not invent full campaign or gameplay models prematurely.
+- Define a minimal, reviewed relational schema and typed repository ports. Keep domain entities, RPG rules, and use cases independent of Drizzle/D1; implement explicit persistence in infrastructure adapters. Do not invent full campaign or gameplay models prematurely.
 - Configure Drizzle schema generation and reviewed SQL migrations, using D1's local-first Wrangler migration tooling. Use explicit `--local` and `--remote` targets, and configure `migrations_dir`/`migrations_pattern` if necessary for generated files. Document staging/production migration review and restore procedures; never run remote migrations incidentally in CI.
 - Use a D1 Worker binding rather than database credentials in `VITE_*` or frontend code. Record actual D1 database IDs only after authorized provisioning, segregate local/staging/production bindings, and run `pnpm cf:typegen` after modifying Wrangler bindings.
 - Add tests for schema constraints, migration reproducibility, validation, query failures and test data isolation. Verify actual connectivity against an authorized non-production database before calling the integration ready.
 
-**Acceptance:** D1/Drizzle architecture recorded in an ADR, a reviewed schema and migrations, a typed adapter with failure handling, passing isolated D1 integration tests, and verified authorized staging connectivity. Provisioning, paid resources, and live changes require separate approval.
+**Acceptance:** D1/Drizzle/domain-layer architecture recorded in ADR-016, a reviewed schema and migrations, a typed adapter with failure handling, passing isolated D1 integration tests, and verified authorized staging connectivity. Provisioning, paid resources, and live changes require separate approval.
 
 **Authentication remains the approved hybrid design (ADR-003):** HttpOnly web sessions with CSRF protection and short-lived Tauri bearer tokens with rotating refresh tokens in native secure storage. Authentication/authorization interfaces, deny-by-default enforcement and session-bound CSRF move to the Phase 6 authentication workstream (and related later desktop integration), not into database setup. Issue #4 remains open. No cookie authentication or protected domain endpoints may ship before those controls exist.
 
