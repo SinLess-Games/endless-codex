@@ -28,6 +28,15 @@ export function createApp(
   app.use("*", apiBodyLimit);
   app.use("*", apiRateLimit);
 
+  // Reject unsupported HTTP methods before the tRPC content-type parser.
+  app.use(`${API_PATHS.trpc}/*`, async (c, next) => {
+    if (c.req.method !== "GET" && c.req.method !== "POST") {
+      c.header("Allow", "GET, POST");
+      return c.json({ error: "Method not supported" }, 405);
+    }
+    await next();
+  });
+
   app.use(
     `${API_PATHS.trpc}/*`,
     trpcServer({
