@@ -2,41 +2,41 @@
 
 ## Scope
 
-One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and legacy GET /api/ behavior are preserved. All ten architecture decisions are accepted; see [ADRs](../decisions/README.md). Numerical defaults are adjustable and are not Cloudflare platform limits.
+One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and legacy GET /api/ behavior are preserved. Architecture decisions ADR-001 through ADR-015 are recorded; see [ADRs](../decisions/README.md). Numerical defaults are adjustable and are not Cloudflare platform limits.
 
-| Milestone | Deliverables                                                                      | Status in this branch                                                 |
-| --------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| 2.1       | Shared constants, strict contracts, environment parser, boundaries, focused tests | Implemented; runtime verification pending                             |
-| 2.2       | Hono app, versioned HTTP routes, JSON 404, API-first asset routing                | Implemented; runtime verification pending                             |
-| 2.3       | Request IDs, isolated context, error mapping, deadlines and cancellation          | Implemented; runtime verification pending                             |
-| 2.4       | Structured logs and observability                                                 | Implemented; Grafana/Faro activation and runtime verification pending |
-| 2.5       | CORS, security headers, body limits, native rate limiting                         | Pending                                                               |
-| 2.6       | tRPC context, adapter, root router, system procedures and batch bounds            | Pending                                                               |
-| 2.7       | Fail-closed auth and authorization interfaces                                     | Pending                                                               |
-| 2.8       | Cache policies and request memoization                                            | Pending                                                               |
-| 2.9       | Backend integration/security tests, coverage and quality gates                    | Pending                                                               |
-| 2.10      | Documentation, build and review                                                   | Pending                                                               |
+| Milestone | Deliverables                                                                | Status in this branch                                           |
+| --------- | --------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| 2.1       | Shared constants, strict contracts, environment parser, boundaries, tests   | Implemented; CI Node tests passed; live Worker not verified     |
+| 2.2       | Hono app, versioned HTTP routes, JSON 404, API-first assets                 | Implemented; CI Node tests passed; live Worker not verified     |
+| 2.3       | Request context, typed errors, deadlines, cooperative cancellation          | Implemented; CI Node tests passed; disconnect unverified live   |
+| 2.4       | Structured logging, native spans, Grafana/Faro foundations                  | Implemented in part; external telemetry not activated           |
+| 2.5       | CORS, security headers, body limits, native rate limiting                   | Implemented; CI Node tests passed; live Worker not verified     |
+| 2.6       | tRPC context, adapter, system procedures, batch bounds, web client          | Implemented; CI Node tests passed; packaged Tauri unverified    |
+| 2.7       | Fail-closed auth and authorization interfaces                               | Pending                                                         |
+| 2.8       | Cache policies and request memoization                                      | Pending                                                         |
+| 2.9       | Backend integration/security tests, coverage and quality gates              | Partly tested; coverage and Worker integration pending          |
+| 2.10      | Documentation, build, security and release review                           | In progress                                                     |
 
 ## Initial API contract
 
 - GET /api/ retains its current response until the starter UI is replaced.
 - GET /api/health is infrastructure liveness; GET /api/v1/health and GET /api/v1/version are versioned endpoints.
-- GET/POST /api/v1/trpc/* serves system.health, system.version and system.ping initially; other domain routers do not expose fictional behavior.
+- GET/POST /api/v1/trpc/* routes supported tRPC procedures; only `system.version` and `system.ping` are registered. Neither is a mutation; no domain routers are mounted.
 - OPTIONS /api/* supports permitted preflight. Desktop production uses https://endless-codex.com/api/v1/trpc after frontend wiring and origin verification.
-- Proposed 1 MiB JSON body, maximum 10 procedures per batch, 256-character ping message, 600-second preflight cache.
+- Enforced 1 MiB API request body, maximum 10 procedures per tRPC batch and 600-second preflight cache. Current system procedures accept optional strict empty-object input.
 - Default private API responses no-store; health no-store. Public version caching may be enabled separately for non-personalized HTTP metadata.
 
 ## Phase 2.2 verification
 
-The Node-based request harness covers HTTP route behavior and environment isolation. Actual Worker runtime, Cloudflare asset routing, generated type freshness and production build checks remain pending until executed. See [HTTP API v1](../api/v1/system.md) for local smoke checks. The version route remains no-store until public cache policy is implemented in 2.8.
+The Node-based request harness covers HTTP route behavior and environment isolation. The 2026-11-25 GitHub Actions run passed Cloudflare type generation/freshness, TypeScript, lint, formatting, tests and build. Actual deployed Worker behavior and Cloudflare asset routing remain unverified. See [HTTP API v1](../api/v1/system.md) for local smoke checks. The version route remains no-store until public cache policy is implemented in 2.8.
 
 ## Phase 2.3 verification
 
-See [request lifecycle](../architecture/request-lifecycle.md) and [error catalog](../api/error-codes.md). The Node harness adds deadline, cancellation, error mapping and lifecycle regression tests. Actual Worker disconnection behavior, type generation and full verification remain pending.
+See [request lifecycle](../architecture/request-lifecycle.md) and [error catalog](../api/error-codes.md). The Node harness adds deadline, cancellation, error mapping and lifecycle regression tests. CI covered type generation and full Node-harness checks. Actual Worker disconnection behavior and platform-specific cancellation remain unverified.
 
 ## Phase 2.4 verification
 
-See [observability architecture](../architecture/observability.md) and [Grafana Cloud activation runbook](../operations/grafana-cloud.md). Structured request measurements and native span annotation are implemented. Dual retention is explicit, candidate Loki recording rules and the SDK-independent Faro privacy policy are implemented. A bounded direct Prometheus Remote Write transport and mock tests are added; durable aggregation, scheduling, secret binding and live ingestion remain pending. External export, recording-rule installation and Faro SDK/consent wiring are pending; the base Worker does not export to Grafana or enable native tracing. Full tests and runtime verification remain pending.
+See [observability architecture](../architecture/observability.md) and [Grafana Cloud activation runbook](../operations/grafana-cloud.md). Structured request measurements and native span annotation are implemented. Dual retention is explicit, candidate Loki recording rules and the SDK-independent Faro privacy policy are implemented. A bounded direct Prometheus Remote Write transport and mock tests are added; durable aggregation, scheduling, secret binding and live ingestion remain pending. Faro SDK dependencies are declared in `package.json`, but SDK initialization, consent UI wiring, external export, and recording-rule installation remain pending. The base Worker does not export to Grafana or enable native tracing. CI passed the Node-harness tests; live telemetry and trace propagation are unverified.
 
 ## Phase 2.4 remaining implementation checklist (2026-11-24)
 
@@ -44,30 +44,37 @@ This is a gap checklist, not a claim that Grafana ingestion or browser instrumen
 
 - [ ] Verify OpenTelemetry-compatible naming, bounded attributes and consistent service/environment/release metadata across log, trace and metric signals.
 - [ ] Confirm end-to-end correlation from consented Faro browser telemetry through API request IDs to native traces and Loki logs; never trust inbound trace context as authentication.
-- [ ] Complete Faro SDK installation and consent-gated initialization, Core Web Vitals (LCP, INP, CLS), safe exception capture and browser trace propagation.
+- [ ] Wire the already-declared Faro SDK dependencies to explicit consent-gated initialization; verify Core Web Vitals (LCP, INP, CLS), privacy-safe telemetry, and separately reviewed trace propagation. Do not enable raw exception capture without a privacy review.
 - [ ] Validate staging Loki logs, Tempo traces and Prometheus-compatible metrics against the documented signal flow; do not misrepresent log-derived measurements as native Prometheus metrics.
 - [ ] Review Pyroscope support per runtime; do not introduce unsupported continuous profiling into Workers. Add profiling only for supported targets.
-- [ ] Add k6 API performance baselines and regression thresholds without running load tests against production.
+- [x] Add a local-only k6 API baseline and regression thresholds (`tests/performance/api-baseline.js`). The baseline has not been executed.
 - [ ] Test allowlisted telemetry schemas, redaction, bounded metric cardinality, error versus cancellation classification and privacy/consent boundaries.
 - [ ] Verify bounded exporter buffering, retries, flush/drop behavior where supported, non-blocking failure behavior and failure diagnostics without recursive telemetry.
 - [ ] Validate optional configuration and ensure missing credentials disable only the affected exporter; keep secrets out of VITE_* and committed files.
 - [ ] Add integration tests for signal correlation and transport failure, plus measured instrumentation overhead budgets with baseline comparison.
-- [ ] Run full typecheck, lint, format, unit/integration tests, production build, Wrangler typegen if bindings change, and Worker dry run before marking complete.
+- [x] CI on commit `f8a6f6f` passed typecheck, lint, format, 184 unit/API harness tests, production build, Wrangler typegen, and dry run. Revalidate later documentation and code commits; this is not a live Worker or telemetry integration test.
 
 ## Phase 2.5 security implementation and verification
 
-CORS allowlisting, cross-site origin screening, defensive API headers, a 1 MiB request-body limit and native rate-limiting middleware are committed. The Wrangler configuration now declares two native rate-limit bindings: `ANONYMOUS_RATE_LIMITER` (60 requests/60 seconds, namespace 1001) and `HEALTH_RATE_LIMITER` (120 requests/60 seconds, namespace 1002). Namespace IDs are account-scoped identifiers; confirm they do not collide with other applications before activation. Limits are approximate and location-local. IP-based quotas can affect users sharing an address; authenticated user quotas and per-procedure batch accounting belong to later milestones.
+CORS allowlisting, cross-site origin screening, defensive API headers, a 1 MiB request-body limit and native rate-limiting middleware are committed. The Wrangler configuration now declares two native rate-limit bindings: `ANONYMOUS_RATE_LIMITER` (60 requests/60 seconds, namespace 1001) and `HEALTH_RATE_LIMITER` (120 requests/60 seconds, namespace 1002). Namespace IDs are account-scoped identifiers; confirm they do not collide with other applications before activation. Limits are approximate and location-local. IP-based quotas can affect users sharing an address; the middleware counts each procedure in a tRPC batch, while authenticated per-user quotas belong to later milestones.
 
-**Not verified:** After changing Wrangler bindings, run `pnpm cf:typegen` and review the generated `worker-configuration.d.ts`. Run `pnpm test:foundation`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm build`, and a Wrangler dry run. Review the request pipeline against real Worker runtime behavior, including origin-less desktop requests, preflight, missing IP metadata, and rate-limit errors. Do not mark 2.5 complete without those results. No deployment or WAF provisioning is authorized.
+**Verification:** The CI run on commit `f8a6f6f` passed generated binding type checks, 184 Node-harness tests, typecheck, lint, format, build and a Wrangler dry run. Still **not verified**: real Worker request behavior, desktop WebView origins, preflight, missing IP metadata, rate-limit errors and namespace collision checks. The configured numeric IDs are not separately provisioned namespaces (see ADR-013). No deployment or WAF provisioning is authorized.
+
+## Phase 2.6 remaining release-readiness checks
+
+- Validate actual Worker behavior in an authorized non-production environment: versioned routes, SPA/API routing, rate-limit bindings and namespace uniqueness, preflight, 1 MiB body enforcement, error sanitization, correlation IDs, timeouts, and cancellation.
+- Check a packaged desktop build on the intended Windows, Linux and macOS targets: hosted tRPC URL, WebView `Origin`, preflight headers, CORS, CSP `connect-src`, successful `system.version` handshake and error handling. The Node Hono harness cannot establish packaged WebView compatibility.
+- Keep cookie authentication disabled pending Phase 2.7 session-bound CSRF and authorization. The current origin guard is interim protection, not an authentication boundary.
+- Recheck GitHub Actions for the newest commit and complete security/manual review. CI does not cover packaged Tauri, live Cloudflare behavior, Playwright, Rust tests or ADR-010 coverage thresholds.
 
 ## Phase 2 acceptance
 
-- [ ] Versioned routes, tRPC adapter and validated system procedures work in the Worker.
-- [ ] Unknown API routes return JSON; static SPA fallback does not intercept API requests.
-- [ ] CORS, request limits, batch enforcement, auth denial and sanitized errors are tested.
-- [ ] Request isolation, cancellation, deadlines, logging and cache policies are tested.
-- [ ] Typecheck, lint, formatting, production build, unit and Worker integration tests pass.
-- [ ] Initial coverage targets are satisfied; Wrangler dry run succeeds; PR reviewed.
+- [x] Versioned routes, tRPC adapter and validated system procedures pass the Node Hono harness; actual deployed Worker verification remains outstanding.
+- [x] Unknown API routes return JSON in the request harness; Cloudflare asset-routing behavior remains unverified live.
+- [x] CORS, request limits, batch enforcement and sanitized errors have Node-harness tests; auth denial awaits Phase 2.7.
+- [x] Request isolation, cancellation, deadlines and logging have Node-harness tests; caching policy awaits Phase 2.8.
+- [x] Typecheck, lint, formatting, production build and Node unit/API integration harness passed on `f8a6f6f`; real Worker integration remains outstanding.
+- [ ] Wrangler dry run passed on `f8a6f6f`, but coverage targets, latest-head checks, packaged Tauri and security review remain outstanding.
 
 No database, real authentication, AI gameplay, offline storage, frontend tRPC integration, production provisioning or deployment is part of Phase 2.4.
 
