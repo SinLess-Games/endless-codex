@@ -4,16 +4,16 @@ on:
   pull_request:
     branches: [master]
     paths:
-      - ".github/workflows/tauri-packages.yml"
-      - "src-tauri/**"
-      - "src/ui/**"
-      - "src/shared/**"
-      - "src/components/**"
-      - "src/lib/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "rust-toolchain.toml"
-      - "vite.config.ts"
+      - '.github/workflows/tauri-packages.yml'
+      - 'src-tauri/**'
+      - 'src/ui/**'
+      - 'src/shared/**'
+      - 'src/components/**'
+      - 'src/lib/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'rust-toolchain.toml'
+      - 'vite.config.ts'
   workflow_dispatch:
 
 permissions:
@@ -193,9 +193,26 @@ jobs:
       - name: Generate iOS native project
         run: pnpm exec tauri ios init --ci --skip-targets-install
 
-      # Simulator validation is possible without Apple device certificates.
-      # It is not an installable iPhone IPA; provisioning is a separate gate.
+      - name: Build frontend assets for the simulator
+        run: pnpm build
+
+      # Tauri's -- separator passes arguments to Cargo, not xcodebuild.
+      # Build the generated Xcode simulator project directly to disable
+      # code signing without injecting invalid Cargo command-line arguments.
+      # This is not an installable iPhone IPA.
       - name: Compile iOS arm64 simulator application without signing
-        env:
-          CODE_SIGNING_ALLOWED: "NO"
-        run: pnpm exec tauri ios build --target aarch64-sim --ci -- CODE_SIGNING_ALLOWED=NO
+        run: |
+          xcodebuild \
+            -workspace src-tauri/gen/apple/endless-codex.xcodeproj/project.xcworkspace \
+            -scheme endless-codex_iOS \
+            -configuration release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -arch arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Check iOS simulator application bundle exists
+        run: |
+          find "$HOME/Library/Developer/Xcode/DerivedData" -path '*/Build/Products/release-iphonesimulator/Endless Codex.app' -type d -print -quit | grep -q .
