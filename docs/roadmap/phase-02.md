@@ -4,18 +4,18 @@
 
 One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and legacy GET /api/ behavior are preserved. Architecture decisions ADR-001 through ADR-015 are recorded; see [ADRs](../decisions/README.md). Numerical defaults are adjustable and are not Cloudflare platform limits.
 
-| Milestone | Deliverables                                                                | Status in this branch                                           |
-| --------- | --------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| 2.1       | Shared constants, strict contracts, environment parser, boundaries, tests   | Implemented; CI Node tests passed; live Worker not verified     |
-| 2.2       | Hono app, versioned HTTP routes, JSON 404, API-first assets                 | Implemented; CI Node tests passed; live Worker not verified     |
-| 2.3       | Request context, typed errors, deadlines, cooperative cancellation          | Implemented; CI Node tests passed; disconnect unverified live   |
-| 2.4       | Structured logging, native spans, Grafana/Faro foundations                  | Implemented in part; external telemetry not activated           |
-| 2.5       | CORS, security headers, body limits, native rate limiting                   | Implemented; CI Node tests passed; live Worker not verified     |
-| 2.6       | tRPC context, adapter, system procedures, batch bounds, web client          | Implemented; CI Node tests passed; packaged Tauri unverified    |
-| 2.7       | Fail-closed auth and authorization interfaces                               | Pending                                                         |
-| 2.8       | Cache policies and request memoization                                      | Pending                                                         |
-| 2.9       | Backend integration/security tests, coverage and quality gates              | Partly tested; coverage and Worker integration pending          |
-| 2.10      | Documentation, build, security and release review                           | In progress                                                     |
+| Milestone | Deliverables                                                              | Status in this branch                                         |
+| --------- | ------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| 2.1       | Shared constants, strict contracts, environment parser, boundaries, tests | Implemented; CI Node tests passed; live Worker not verified   |
+| 2.2       | Hono app, versioned HTTP routes, JSON 404, API-first assets               | Implemented; CI Node tests passed; live Worker not verified   |
+| 2.3       | Request context, typed errors, deadlines, cooperative cancellation        | Implemented; CI Node tests passed; disconnect unverified live |
+| 2.4       | Structured logging, native spans, Grafana/Faro foundations                | Implemented in part; external telemetry not activated         |
+| 2.5       | CORS, security headers, body limits, native rate limiting                 | Implemented; CI Node tests passed; live Worker not verified   |
+| 2.6       | tRPC context, adapter, system procedures, batch bounds, web client        | Implemented; CI Node tests passed; packaged Tauri unverified  |
+| 2.7       | Fail-closed auth and authorization interfaces                             | Pending                                                       |
+| 2.8       | Cache policies and request memoization                                    | Pending                                                       |
+| 2.9       | Backend integration/security tests, coverage and quality gates            | Partly tested; coverage and Worker integration pending        |
+| 2.10      | Documentation, build, security and release review                         | In progress                                                   |
 
 ## Initial API contract
 
