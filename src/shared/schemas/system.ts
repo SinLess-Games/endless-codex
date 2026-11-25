@@ -14,6 +14,24 @@ export const healthResponseSchema = z.strictObject({
   timestamp: timestampSchema,
 });
 
+export const detailedHealthComponentSchema = z.strictObject({
+  status: z.enum(["ok", "degraded", "unhealthy", "unknown", "not_configured"]),
+  durationMs: z.number().int().nonnegative().max(10_000).optional(),
+});
+
+export const detailedHealthResponseSchema = z.strictObject({
+  status: z.enum(["healthy", "degraded", "unhealthy"]),
+  service: z.literal(SERVICE_NAME),
+  version: applicationVersionSchema,
+  timestamp: timestampSchema,
+  checks: z.strictObject({
+    runtime: detailedHealthComponentSchema,
+    database: detailedHealthComponentSchema,
+    kv: detailedHealthComponentSchema,
+    queues: detailedHealthComponentSchema,
+  }),
+});
+
 export const versionResponseSchema = z.strictObject({
   service: z.literal(SERVICE_NAME),
   version: applicationVersionSchema,
@@ -35,6 +53,8 @@ export const pingResponseSchema = z.strictObject({
 });
 
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
+export type DetailedHealthResponse = z.infer<typeof detailedHealthResponseSchema>;
+export type DetailedHealthComponent = z.infer<typeof detailedHealthComponentSchema>;
 export type VersionResponse = z.infer<typeof versionResponseSchema>;
 export type PingInput = z.input<typeof pingInputSchema>;
 export type PingResponse = z.infer<typeof pingResponseSchema>;
