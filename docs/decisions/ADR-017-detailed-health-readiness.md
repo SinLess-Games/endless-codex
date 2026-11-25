@@ -9,6 +9,7 @@ Endless Codex already exposes lightweight infrastructure liveness at `GET /api/h
 ## Decision
 
 Provide **unauthenticated** `GET /api/v1/health/detailed` with a strictly typed, small, non-cacheable response:
+
 - Overall status `healthy`, `degraded`, or `unhealthy`; service/version and timestamp.
 - Allowlisted component labels `runtime`, `database`, `kv`, and `queues`; each reports `ok`, `degraded`, `unhealthy`, `unknown`, or `not_configured` with bounded elapsed time only when actually measured.
 - Never expose environment variables, binding names, Cloudflare IDs, queue or namespace names, KV keys or values, credentials, URLs, exception messages, internal hosts, stack traces, personally identifiable data, or private telemetry.
