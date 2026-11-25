@@ -30,7 +30,7 @@ export const apiCors: MiddlewareHandler<WorkerAppEnv> = async (c, next) => {
     if (requestedHeaders && requestedHeaders.split(",").some((header) =>
       !["content-type", "authorization", "x-csrf-token"].includes(header.trim().toLowerCase())
     )) return c.json({ error: "Forbidden" }, 403);
-    c.header("Access-Control-Allow-Origin", origin);
+    c.header("Access-Control-Allow-Origin", origin!);
     c.header("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS");
     c.header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-CSRF-Token");
     c.header("Access-Control-Max-Age", "600");
