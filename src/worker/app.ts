@@ -4,6 +4,7 @@ import { MethodNotSupportedError, ResourceNotFoundError } from "@/worker/lib/err
 import type { LogSink } from "@/worker/lib/observability/logger";
 import { renderHttpError } from "@/worker/middleware/error-handler";
 import { csrfOriginGuard } from "@/worker/middleware/csrf-origin";
+import { apiCors } from "@/worker/middleware/cors";
 import { isApiPath, requestContextMiddleware } from "@/worker/middleware/request-context";
 import { apiSecurityHeaders } from "@/worker/middleware/security-headers";
 import { createHealthResponse } from "@/worker/routes/health";
@@ -18,6 +19,7 @@ export function createApp(
 
   app.use("*", requestContextMiddleware(selectTimeout, sink));
   app.use("*", apiSecurityHeaders);
+  app.use("*", apiCors);
   app.use("*", csrfOriginGuard);
 
   app.get(API_PATHS.legacy, (c) => c.json({ name: "Cloudflare" }));
@@ -25,7 +27,7 @@ export function createApp(
   app.get(API_PATHS.health, (c) => c.json(createHealthResponse()));
   app.get(API_PATHS.version, (c) => c.json(createVersionResponse()));
 
-  // Future CORS middleware must precede these handlers.
+  // CORS middleware precedes these method handlers.
   for (const path of [
     API_PATHS.legacy,
     API_PATHS.infrastructureHealth,
