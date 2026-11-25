@@ -1,4 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Hono } from "hono";
+import { trpcServer } from "@hono/trpc-server";
+import { API_PATHS } from "@/shared/constants/api";
+import { httpErrorResponseSchema } from "@/shared/schemas/errors";
+import { requestContextMiddleware } from "@/worker/middleware/request-context";
+import { publicProcedure, router } from "@/worker/trpc/trpc";
+import type { WorkerAppEnv } from "@/worker/types";
 import { createApp } from "@/worker/app";
 
 afterEach(() => vi.useRealTimers());
@@ -20,18 +27,67 @@ describe("tRPC request lifecycle regressions", () => {
     expect(body).not.toContain("private cancellation reason");
   });
 
-  it("prevents a late tRPC success when the request deadline expires", async () => {
+  it("rejects a genuinely slow tRPC procedure instead of returning late success", async () => {
     vi.useFakeTimers();
-    const app = createApp(() => 20);
-    const pending = app.request("/api/v1/trpc/system.ping", undefined, {});
-    await vi.advanceTimersByTimeAsync(20);
-    const response = await pending;
+    const testRouter = router({
+      slow: publicProcedure.query(async () => {
+        await new Promise<void>((resolve) => setTimeout(resolve, 40));
+        return { message: "private-late-success" };
+      }),
+    });
+    const app = new Hono<WorkerAppEnv>();
+    app.use("*", requestContextMiddleware(() => 20));
+    app.use(`${API_PATHS.trpc}/*`, trpcServer({
+      router: testRouter,
+      endpoint: API_PATHS.trpc,
+      createContext: (_opts, c) => c.get("requestContext"),
+    }));
 
-    // A fast procedure may finish before the deadline; either result is
-    // acceptable, but a completed response must not leak a private error.
-    expect([200, 504]).toContain(response.status);
-    expect(await response.text()).not.toContain("private");
+    const pending = app.request(`${API_PATHS.trpc}/slow`, undefined, {});
+    await vi.advanceTimersByTimeAsync(40);
+    const response = await pending;
+    expect(response.status).toBe(504);
+    const body = await response.text();
+    expect(body).not.toContain("private-late-success");
+    expect(httpErrorResponseSchema.parse(JSON.parse(body)).error.code).toBe(
+      "DEADLINE_EXCEEDED",
+    );
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("rejects late tRPC responses following a client disconnect", async () => {
+    const client = new AbortController();
+    let entered!: () => void;
+    const enteredProcedure = new Promise<void>((resolve) => { entered = resolve; });
+    const testRouter = router({
+      slow: publicProcedure.query(async ({ ctx }) => {
+        const aborted = new Promise<void>((resolve) => {
+          ctx.signal.addEventListener("abort", () => resolve(), { once: true });
+        });
+        entered();
+        await aborted;
+        return { message: "private-late-success" };
+      }),
+    });
+    const app = new Hono<WorkerAppEnv>();
+    app.use("*", requestContextMiddleware());
+    app.use(`${API_PATHS.trpc}/*`, trpcServer({
+      router: testRouter,
+      endpoint: API_PATHS.trpc,
+      createContext: (_opts, c) => c.get("requestContext"),
+    }));
+
+    const pending = app.request(`${API_PATHS.trpc}/slow`, { signal: client.signal }, {});
+    await enteredProcedure;
+    client.abort("private client reason");
+    const response = await pending;
+    expect(response.status).toBe(499);
+    const body = await response.text();
+    expect(body).not.toContain("private-late-success");
+    expect(body).not.toContain("private client reason");
+    expect(httpErrorResponseSchema.parse(JSON.parse(body)).error.code).toBe(
+      "CLIENT_CANCELLED",
+    );
   });
 
   it("isolates request IDs across concurrent single and batched calls", async () => {
