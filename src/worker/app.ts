@@ -3,6 +3,7 @@ import { API_PATHS } from "@/shared/constants/api";
 import { MethodNotSupportedError, ResourceNotFoundError } from "@/worker/lib/errors/app-error";
 import type { LogSink } from "@/worker/lib/observability/logger";
 import { renderHttpError } from "@/worker/middleware/error-handler";
+import { csrfOriginGuard } from "@/worker/middleware/csrf-origin";
 import { isApiPath, requestContextMiddleware } from "@/worker/middleware/request-context";
 import { apiSecurityHeaders } from "@/worker/middleware/security-headers";
 import { createHealthResponse } from "@/worker/routes/health";
@@ -17,6 +18,7 @@ export function createApp(
 
   app.use("*", requestContextMiddleware(selectTimeout, sink));
   app.use("*", apiSecurityHeaders);
+  app.use("*", csrfOriginGuard);
 
   app.get(API_PATHS.legacy, (c) => c.json({ name: "Cloudflare" }));
   app.get(API_PATHS.infrastructureHealth, (c) => c.json(createHealthResponse()));
