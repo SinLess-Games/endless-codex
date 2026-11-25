@@ -6,6 +6,7 @@ export const API_PATHS = {
   legacy: `${API_ROOT}/`,
   infrastructureHealth: `${API_ROOT}/health`,
   health: `${VERSIONED_API_ROOT}/health`,
+  detailedHealth: `${VERSIONED_API_ROOT}/health/detailed`,
   version: `${VERSIONED_API_ROOT}/version`,
   trpc: `${VERSIONED_API_ROOT}/trpc`,
 } as const;
