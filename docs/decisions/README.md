@@ -18,3 +18,4 @@ Accepted decisions specify target behavior, not proof of implementation. See the
 - [ADR-014: Origin check now, CSRF tokens in Phase 6](ADR-014-csrf-origin.md)
 - [ADR-015: Repository housekeeping automation](ADR-015-housekeeping.md)
 - [ADR-016: Cloudflare D1 with Drizzle and a separate domain layer](ADR-016-d1-drizzle-domain-layer.md)
+- [ADR-017: Public detailed health and dependency readiness](ADR-017-detailed-health-readiness.md)
