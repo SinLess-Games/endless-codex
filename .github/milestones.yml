@@ -34,3 +34,8 @@ assign_by_label:
       - 'area: errors'
       - 'area: observability'
       - 'area: shared'
+      - 'area: ui-components'
+      - 'area: tests'
+      - 'area: ci'
+      - 'area: tooling'
+      - 'area: docs'
