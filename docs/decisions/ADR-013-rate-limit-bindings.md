@@ -1,6 +1,6 @@
-# ADR-013: Workers rate-limit bindings with placeholder namespaces
+# ADR-013: Workers rate-limit bindings and account-unique namespaces
 
-**Status:** Accepted configuration. The namespace IDs are placeholders, not provisioned production resources.
+**Status:** Accepted configuration. The numeric namespace IDs are configuration-defined values that require an account-wide uniqueness check before activation.
 
 ## Context
 
@@ -15,12 +15,12 @@ Declare two [Workers rate limiting bindings](https://developers.cloudflare.com/w
 
 The limiter key is the `cf-connecting-ip` header. The middleware does not read `X-Forwarded-For`. A tRPC batch adds one unit per procedure name. More than 10 names, or an empty name, returns 400 before the binding is called. A rejected limit returns 429 and `Retry-After: 60`. If `c.env` is missing, the Node harness skips the binding. If the binding is missing, development and test continue, and production and staging return 503. A thrown binding error returns 503.
 
-`1001` and `1002` are placeholder namespace IDs. Tim must create the Cloudflare rate limiting namespaces and replace both values before these bindings enforce real quotas.
+Cloudflare documents `namespace_id` as an integer identifier defined in the Wrangler rate-limit binding configuration, unique within the Cloudflare account. These are not separately provisioned namespaces like KV. The current values `1001` and `1002` are example choices; verify they are distinct from the identifiers used by other Workers in the same account before deployment. Replace them with suitable account-unique numbers if necessary.
 
 ## Consequences
 
-Counters stay location-local and approximate, as ADR-002 says. A deploy that leaves the placeholders in place does not create those namespaces. If the IDs are not real namespaces for the account, production and staging fail closed with 503 when the binding cannot limit. If those IDs already belong to another application in the account, counts would land in the wrong namespace, so Tim has to confirm the replacements. Authenticated per-user quotas are still later work.
+Counters stay location-local and approximate, as ADR-002 says. A namespace ID collision with another Worker can cause unintended shared counting, so confirm account-wide uniqueness. In production and staging, a missing or failing binding returns 503, but an arbitrary valid namespace number does not require a separate creation step. Authenticated per-user quotas are still later work.
 
 ## Implementation scope
 
-The two bindings and the middleware are on this branch. WAF rules, Durable Object quotas, and real namespace IDs are not.
+The two configured bindings and middleware are on this branch. Account-wide namespace uniqueness, live rate-limit behavior, WAF rules, and Durable Object quotas are not verified or provisioned by this PR.
