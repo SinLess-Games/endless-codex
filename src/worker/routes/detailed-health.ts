@@ -80,7 +80,8 @@ export async function createDetailedHealthResponse(
         ? await probe(async () => {
             const statement = bindings.DB?.prepare("SELECT 1 AS ready");
             if (!statement || !hasMethod(statement, "first")) throw new Error("D1 unavailable");
-            await statement.first();
+            const result = await statement.first();
+            if (result === null || result === undefined) throw new Error("D1 empty response");
           })
         : { status: "unhealthy" };
   }
@@ -93,7 +94,7 @@ export async function createDetailedHealthResponse(
       const result = await probe(async () => {
         marker = await bindings.KV?.get(HEALTH_MARKER_KEY);
       });
-      kv = result.status === "ok" && marker === null
+      kv = result.status === "ok" && (marker === null || marker === undefined)
         ? { ...result, status: "unknown" }
         : result;
     }
