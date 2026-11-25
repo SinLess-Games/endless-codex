@@ -1,8 +1,9 @@
 import type { MiddlewareHandler } from "hono";
+import { PRODUCTION_ORIGIN, SUPPORTED_TAURI_ORIGINS } from "@/shared/constants/application";
 import { isApiPath } from "@/worker/middleware/request-context";
 import type { WorkerAppEnv } from "@/worker/types";
 
-const productionOrigins = new Set(["https://endless-codex.com"]);
+const productionOrigins = new Set<string>([PRODUCTION_ORIGIN, ...SUPPORTED_TAURI_ORIGINS]);
 const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 function allowedOrigin(origin: string, requestUrl: string, environment: string): boolean {
