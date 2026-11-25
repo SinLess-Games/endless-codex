@@ -50,10 +50,10 @@ When testing, only use accounts and data you own, and stop as soon as you have c
 
 ## Supported versions
 
-| Version | Supported |
-| --- | --- |
-| Latest code on `master` | Yes |
-| Latest release | Yes |
-| Older releases | No |
+| Version                 | Supported |
+| ----------------------- | --------- |
+| Latest code on `master` | Yes       |
+| Latest release          | Yes       |
+| Older releases          | No        |
 
 Security fixes land on `master` and ship in the next release. Please confirm the issue still reproduces on the latest code before reporting.

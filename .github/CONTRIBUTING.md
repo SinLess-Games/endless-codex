@@ -12,14 +12,14 @@ Thanks for helping build Endless Codex, an AI-driven text RPG for web, desktop a
 
 Open every issue with one of the issue forms. Blank issues are turned off.
 
-| Form | Use it for |
-| --- | --- |
-| `bug_report` | Something is broken or behaves differently than documented |
-| `feature_request` | A new feature or an improvement to an existing one |
-| `ai_dungeon_master` | AI Dungeon Master behavior, prompts, narration or rulings |
-| `game_content` | Rules, spells, monsters, items, settings and other game data |
-| `documentation` | Missing, wrong or unclear docs |
-| `accessibility` | Anything that makes the game harder to use with assistive tech, keyboard, screen readers, contrast or motion |
+| Form                | Use it for                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `bug_report`        | Something is broken or behaves differently than documented                                                   |
+| `feature_request`   | A new feature or an improvement to an existing one                                                           |
+| `ai_dungeon_master` | AI Dungeon Master behavior, prompts, narration or rulings                                                    |
+| `game_content`      | Rules, spells, monsters, items, settings and other game data                                                 |
+| `documentation`     | Missing, wrong or unclear docs                                                                               |
+| `accessibility`     | Anything that makes the game harder to use with assistive tech, keyboard, screen readers, contrast or motion |
 
 - Search open and closed issues first so you don't file a duplicate.
 - Fill in every required field. The form adds the starting labels for you.
@@ -81,13 +81,13 @@ Labels are defined in [`labels.yml`](labels.yml) and synced to the repository au
 
 ### Base labels
 
-| Group | Labels | Who applies them |
-| --- | --- | --- |
-| Type | `bug`, `enhancement`, `hotfix` | The issue form, or you |
-| Priority | `priority high`, `priority low` | Maintainers during triage |
-| Community | `good first issue`, `help wanted` | Maintainers |
-| Platform | `web`, `desktop`, `iOS`, `Android` | Automatic on PRs, by changed paths |
-| Process | `no-issue` | Maintainers only, to skip the linked-issue check |
+| Group     | Labels                             | Who applies them                                 |
+| --------- | ---------------------------------- | ------------------------------------------------ |
+| Type      | `bug`, `enhancement`, `hotfix`     | The issue form, or you                           |
+| Priority  | `priority high`, `priority low`    | Maintainers during triage                        |
+| Community | `good first issue`, `help wanted`  | Maintainers                                      |
+| Platform  | `web`, `desktop`, `iOS`, `Android` | Automatic on PRs, by changed paths               |
+| Process   | `no-issue`                         | Maintainers only, to skip the linked-issue check |
 
 Only use `hotfix` for an urgent fix to production or a release.
 

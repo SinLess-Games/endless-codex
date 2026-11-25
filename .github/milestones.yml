@@ -7,7 +7,7 @@
 # TODO: set due dates once Phase 2 scheduling is agreed.
 
 milestones:
-  - title: "Phase 2: Backend foundation"
+  - title: 'Phase 2: Backend foundation'
     state: open
     due_on: null
     description: >
@@ -20,17 +20,17 @@ milestones:
 # wins. An issue or PR that already has a milestone is never changed.
 # Every label listed here must exist in .github/labels.yml.
 assign_by_label:
-  - milestone: "Phase 2: Backend foundation"
+  - milestone: 'Phase 2: Backend foundation'
     labels:
-      - "area: api"
-      - "area: trpc"
-      - "area: auth"
-      - "area: campaigns"
-      - "area: characters"
-      - "area: inventory"
-      - "area: dungeon-master"
-      - "area: settings"
-      - "area: security"
-      - "area: errors"
-      - "area: observability"
-      - "area: shared"
+      - 'area: api'
+      - 'area: trpc'
+      - 'area: auth'
+      - 'area: campaigns'
+      - 'area: characters'
+      - 'area: inventory'
+      - 'area: dungeon-master'
+      - 'area: settings'
+      - 'area: security'
+      - 'area: errors'
+      - 'area: observability'
+      - 'area: shared'
