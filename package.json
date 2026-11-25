@@ -51,6 +51,11 @@
     "wrangler": "4.166.0"
   },
   "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": "22.x",
+    "pnpm": "10.34.9"
+  },
   "pnpm": {
     "overrides": {
       "sharp": "0.35.5",
