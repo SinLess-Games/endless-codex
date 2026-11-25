@@ -17,3 +17,5 @@ Accepted decisions specify target behavior, not proof of implementation. See the
 - [ADR-013: Workers rate-limit bindings with placeholder namespaces](ADR-013-rate-limit-bindings.md)
 - [ADR-014: Origin check now, CSRF tokens in Phase 6](ADR-014-csrf-origin.md)
 - [ADR-015: Repository housekeeping automation](ADR-015-housekeeping.md)
+
+- [ADR-016: Cloudflare D1 with Drizzle and a separate domain layer](ADR-016-d1-drizzle-domain-layer.md)
