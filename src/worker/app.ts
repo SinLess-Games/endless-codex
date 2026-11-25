@@ -5,6 +5,7 @@ import type { LogSink } from "@/worker/lib/observability/logger";
 import { renderHttpError } from "@/worker/middleware/error-handler";
 import { csrfOriginGuard } from "@/worker/middleware/csrf-origin";
 import { apiCors } from "@/worker/middleware/cors";
+import { apiBodyLimit } from "@/worker/middleware/body-limit";
 import { isApiPath, requestContextMiddleware } from "@/worker/middleware/request-context";
 import { apiSecurityHeaders } from "@/worker/middleware/security-headers";
 import { createHealthResponse } from "@/worker/routes/health";
@@ -21,6 +22,7 @@ export function createApp(
   app.use("*", apiSecurityHeaders);
   app.use("*", apiCors);
   app.use("*", csrfOriginGuard);
+  app.use("*", apiBodyLimit);
 
   app.get(API_PATHS.legacy, (c) => c.json({ name: "Cloudflare" }));
   app.get(API_PATHS.infrastructureHealth, (c) => c.json(createHealthResponse()));
