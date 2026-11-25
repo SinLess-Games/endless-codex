@@ -120,10 +120,7 @@ export function createRepositories(db: AppDatabase): {
         .from(characterInventory)
         .innerJoin(
           characters,
-          and(
-            eq(characterInventory.characterId, characters.id),
-            isNull(characters.deletedAt),
-          ),
+          and(eq(characterInventory.characterId, characters.id), isNull(characters.deletedAt)),
         )
         .innerJoin(
           campaigns,
