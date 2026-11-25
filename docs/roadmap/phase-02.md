@@ -12,8 +12,8 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 | 2.4       | Structured logging, native spans, Grafana/Faro foundations                | Implemented in part; external telemetry not activated         |
 | 2.5       | CORS, security headers, body limits, native rate limiting                 | Implemented; CI Node tests passed; live Worker not verified   |
 | 2.6       | tRPC context, adapter, system procedures, batch bounds, web client        | Implemented; CI Node tests passed; packaged Tauri unverified  |
-| 2.7       | Cloudflare D1 setup, Drizzle schema/migrations and typed data access       | Schema and adapters committed; D1/CI validation pending       |
-| 2.8       | Detailed health and dependency readiness endpoint                         | Initial endpoint/tests committed; CI/runtime checks pending    |
+| 2.7       | Cloudflare D1 setup, Drizzle schema/migrations and typed data access      | Schema and adapters committed; D1/CI validation pending       |
+| 2.8       | Detailed health and dependency readiness endpoint                         | Initial endpoint/tests committed; CI/runtime checks pending   |
 | 2.9       | Backend integration/security tests, coverage and quality gates            | Partly tested; coverage and Worker integration pending        |
 | 2.10      | Documentation, build, security and release review                         | In progress                                                   |
 
@@ -90,7 +90,6 @@ Phase 2.7 now covers database setup instead of authentication and authorization.
 ## Phase 2.8: Detailed health and dependency readiness (revised scope, 2026-11-25)
 
 **Issue #6 status:** A public `GET /api/v1/health/detailed` handler, strict response schema, D1/KV read-only probes, Queues unknown-state handling, health-rate-limit integration, initial tests and API documentation have been committed on PR #2. Existing liveness endpoints are unchanged. D1/KV/Queues production bindings have not been added; actual platform integration and latest CI checks are not yet confirmed. Do not interpret a missing binding as a successful health check. The first tests use the Node Hono request harness and simulated bindings, not an actual D1/KV/Queue deployment.
-
 
 Phase 2.8 replaces the previously planned caching milestone with a **detailed health endpoint** governed by [ADR-017](../decisions/ADR-017-detailed-health-readiness.md). Phase 2.2's existing lightweight `GET /api/health` and `GET /api/v1/health` stay as infrastructure liveness checks; they must not start failing when optional dependencies are unavailable. Existing response contracts and monitoring integrations remain backward-compatible.
 
