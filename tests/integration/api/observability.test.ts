@@ -35,7 +35,7 @@ describe("HTTP observability", () => {
         body: "private-body",
       }, { APP_ENV: "test", SECRET: "private-binding" });
     expect(JSON.stringify(records)).not.toContain("private-");
-    expect(records[0]).toMatchObject({ routeGroup: "unmatched", status: 404 });
+    expect(records.find((record) => record.event === "http.request.measurement")).toMatchObject({ routeGroup: "unmatched", status: 404 });
   });
 
   it("logs sanitized handler errors once, without messages or stacks", async () => {
