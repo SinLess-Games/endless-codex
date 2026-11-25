@@ -1,8 +1,9 @@
 import type { MiddlewareHandler } from "hono";
+import { PRODUCTION_ORIGIN, SUPPORTED_TAURI_ORIGINS } from "@/shared/constants/application";
 import { isApiPath } from "@/worker/middleware/request-context";
 import type { WorkerAppEnv } from "@/worker/types";
 
-const productionOrigin = "https://endless-codex.com";
+const desktopOrigins = new Set<string>(SUPPORTED_TAURI_ORIGINS);
 const safeMethods = new Set(["GET", "HEAD", "OPTIONS"]);
 const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -14,11 +15,14 @@ export const csrfOriginGuard: MiddlewareHandler<WorkerAppEnv> = async (c, next) 
   if (!isApiPath(c.req.path) || safeMethods.has(c.req.method)) return next();
 
   const site = c.req.header("sec-fetch-site");
-  if (site === "cross-site") return c.json({ error: "Forbidden" }, 403);
-
   const origin = c.req.header("origin");
+  // Packaged Tauri webviews are cross-site relative to the hosted API.
+  // Preserve the cross-site browser rejection for every other origin.
+  if (site === "cross-site" && (origin === undefined || !desktopOrigins.has(origin))) {
+    return c.json({ error: "Forbidden" }, 403);
+  }
   if (origin !== undefined) {
-    const allowed = new Set([productionOrigin]);
+    const allowed = new Set<string>([PRODUCTION_ORIGIN, ...SUPPORTED_TAURI_ORIGINS]);
     const env = c.get("config")?.environment;
     if (env === "development" || env === "test") {
       try {
