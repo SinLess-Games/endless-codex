@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { trpcServer } from "@hono/trpc-server";
+import { appRouter } from "@/worker/trpc/root";
 import { API_PATHS } from "@/shared/constants/api";
 import { MethodNotSupportedError, ResourceNotFoundError } from "@/worker/lib/errors/app-error";
 import type { LogSink } from "@/worker/lib/observability/logger";
@@ -25,6 +27,12 @@ export function createApp(
   app.use("*", csrfOriginGuard);
   app.use("*", apiBodyLimit);
   app.use("*", apiRateLimit);
+
+  app.use(`${API_PATHS.trpc}/*`, trpcServer({
+    router: appRouter,
+    endpoint: API_PATHS.trpc,
+    createContext: (_opts, c) => c.get("requestContext"),
+  }));
 
   app.get(API_PATHS.legacy, (c) => c.json({ name: "Cloudflare" }));
   app.get(API_PATHS.infrastructureHealth, (c) => c.json(createHealthResponse()));
