@@ -15,7 +15,7 @@ describe("Phase 2.8 public detailed health", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(response.headers.get("X-Request-Id")).toBeTruthy();
-    const body = await response.json() as {
+    const body = (await response.json()) as {
       status: string;
       checks: Record<string, { status: string; durationMs?: number }>;
     };
@@ -26,7 +26,13 @@ describe("Phase 2.8 public detailed health", () => {
       kv: { status: "not_configured" },
       queues: { status: "not_configured" },
     });
-    expect(Object.keys(body).sort()).toEqual(["checks", "service", "status", "timestamp", "version"]);
+    expect(Object.keys(body).sort()).toEqual([
+      "checks",
+      "service",
+      "status",
+      "timestamp",
+      "version",
+    ]);
   });
 
   it("reports a working read-only D1 and existing KV marker", async () => {
@@ -35,7 +41,7 @@ describe("Phase 2.8 public detailed health", () => {
     const get = vi.fn(async (_key: string) => "up");
     const response = await request({ DB: { prepare }, KV: { get } });
     expect(response.status).toBe(200);
-    const body = await response.json() as {
+    const body = (await response.json()) as {
       status: string;
       checks: Record<string, { status: string; durationMs?: number }>;
     };
@@ -52,7 +58,7 @@ describe("Phase 2.8 public detailed health", () => {
   it("marks a missing KV health marker as unknown, not healthy", async () => {
     const response = await request({ KV: { get: async () => null } });
     expect(response.status).toBe(200);
-    const body = await response.json() as { status: string; checks: { kv: { status: string } } };
+    const body = (await response.json()) as { status: string; checks: { kv: { status: string } } };
     expect(body.status).toBe("degraded");
     expect(body.checks.kv.status).toBe("unknown");
   });
@@ -60,7 +66,13 @@ describe("Phase 2.8 public detailed health", () => {
   it("marks a failed D1 probe unhealthy, never leaking failure details", async () => {
     const failure = "private-d1-database-id and credential";
     const response = await request({
-      DB: { prepare: () => ({ first: async () => { throw new Error(failure); } }) },
+      DB: {
+        prepare: () => ({
+          first: async () => {
+            throw new Error(failure);
+          },
+        }),
+      },
     });
     expect(response.status).toBe(503);
     const body = await response.text();
@@ -77,7 +89,7 @@ describe("Phase 2.8 public detailed health", () => {
       QUEUE: { send, ack },
     });
     expect(response.status).toBe(200);
-    const body = await response.json() as {
+    const body = (await response.json()) as {
       status: string;
       checks: { queues: { status: string } };
     };
@@ -93,14 +105,14 @@ describe("Phase 2.8 public detailed health", () => {
       DB: { prepare: () => ({ first: () => new Promise(() => {}) }) },
     });
     expect(response.status).toBe(503);
-    const body = await response.json() as { checks: { database: { status: string } } };
+    const body = (await response.json()) as { checks: { database: { status: string } } };
     expect(body.checks.database.status).toBe("unhealthy");
   });
 
   it("handles malformed configured dependency bindings as unhealthy", async () => {
     const response = await request({ DB: {}, KV: {} });
     expect(response.status).toBe(503);
-    const body = await response.json() as {
+    const body = (await response.json()) as {
       checks: { database: { status: string }; kv: { status: string } };
     };
     expect(body.checks.database.status).toBe("unhealthy");
@@ -115,7 +127,7 @@ describe("Phase 2.8 public detailed health", () => {
       bindings,
     );
     expect(result.status).toBe(200);
-    expect((await result.json() as { status: string }).status).toBe("ok");
+    expect(((await result.json()) as { status: string }).status).toBe("ok");
   });
 
   it("does not expose detailed health to unsupported HTTP methods", async () => {
