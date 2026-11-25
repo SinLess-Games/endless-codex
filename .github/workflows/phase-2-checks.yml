@@ -86,6 +86,8 @@ jobs:
         with:
           path: node_modules
           key: node-modules-${{ runner.os }}-node22-pnpm10-${{ hashFiles('pnpm-lock.yaml') }}
+          # Preserve reusable dependencies even when a later lint/format/test gate fails.
+          save-always: true
 
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile --prefer-offline
