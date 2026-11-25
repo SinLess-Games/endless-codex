@@ -1,0 +1,201 @@
+name: Tauri cross-platform package checks
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - ".github/workflows/tauri-packages.yml"
+      - "src-tauri/**"
+      - "src/ui/**"
+      - "src/shared/**"
+      - "src/components/**"
+      - "src/lib/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "rust-toolchain.toml"
+      - "vite.config.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# These are unsigned/test builds. No release, store upload, deployment or signing
+# credentials are used. macOS/Windows installers require signing before public
+# distribution. iPhone device IPAs require Apple provisioning and signing.
+jobs:
+  desktop:
+    name: Package ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            label: windows-x64
+            bundles: nsis,msi
+          - runner: ubuntu-22.04
+            label: linux-x64
+            bundles: deb,appimage
+          - runner: macos-15
+            label: macos-universal
+            bundles: dmg
+
+    steps:
+      - name: Check out proposed changes
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install Linux packaging libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install pinned Rust
+        run: |
+          rustup toolchain install 1.90 --profile minimal
+          rustup default 1.90
+          rustc --version
+
+      - name: Install macOS universal Rust targets
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Install locked application dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build unsigned desktop packages
+        if: runner.os != 'macOS'
+        run: pnpm exec tauri build --ci --no-sign --bundles ${{ matrix.bundles }}
+
+      - name: Build unsigned universal macOS DMG
+        if: runner.os == 'macOS'
+        run: pnpm exec tauri build --ci --no-sign --target universal-apple-darwin --bundles dmg
+
+      - name: Preserve installer artifacts (not a public release)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: endless-codex-${{ matrix.label }}
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          path: |
+            src-tauri/target/**/bundle/nsis/*.exe
+            src-tauri/target/**/bundle/msi/*.msi
+            src-tauri/target/**/bundle/deb/*.deb
+            src-tauri/target/**/bundle/appimage/*.AppImage
+            src-tauri/target/**/bundle/dmg/*.dmg
+
+  android:
+    name: Android arm64 debug APK
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out proposed changes
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install Linux native build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install pinned Rust and Android target
+        run: |
+          rustup toolchain install 1.90 --profile minimal
+          rustup default 1.90
+          rustup target add aarch64-linux-android
+
+      - name: Configure preinstalled Android SDK and NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${ANDROID_HOME:-}"
+          test -d "$ANDROID_HOME/ndk"
+          ndk_path="$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -n "$ndk_path"
+          echo "NDK_HOME=$ndk_path" >> "$GITHUB_ENV"
+          java -version
+
+      - name: Install locked application dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Android native project
+        run: pnpm exec tauri android init --ci --skip-targets-install
+
+      # The Android debug variant uses its debug keystore and is suitable for
+      # local adb install testing. A Play Store AAB needs a separate upload key.
+      - name: Build Android arm64 test APK
+        run: pnpm exec tauri android build --ci --debug --apk --target aarch64
+
+      - name: Preserve Android APK (test signing only)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: endless-codex-android-arm64-debug
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+
+  ios-simulator:
+    name: iOS arm64 simulator compile (not a device IPA)
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out proposed changes
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install pinned Rust and iOS simulator target
+        run: |
+          rustup toolchain install 1.90 --profile minimal
+          rustup default 1.90
+          rustup target add aarch64-apple-ios-sim
+          xcodebuild -version
+
+      - name: Ensure CocoaPods is available
+        run: command -v pod || brew install cocoapods
+
+      - name: Install locked application dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate iOS native project
+        run: pnpm exec tauri ios init --ci --skip-targets-install
+
+      # Simulator validation is possible without Apple device certificates.
+      # It is not an installable iPhone IPA; provisioning is a separate gate.
+      - name: Compile iOS arm64 simulator application without signing
+        env:
+          CODE_SIGNING_ALLOWED: "NO"
+        run: pnpm exec tauri ios build --target aarch64-sim --ci -- CODE_SIGNING_ALLOWED=NO
