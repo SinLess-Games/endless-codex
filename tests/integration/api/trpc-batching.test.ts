@@ -8,6 +8,14 @@ describe("tRPC batch protection", () => {
     expect(response.status).toBe(400);
   });
 
+  it.each(["system.ping,", ",system.ping", "system.ping,,system.version"])(
+    "rejects malformed procedure path %s",
+    async (procedures) => {
+      const response = await createApp().request(`/api/v1/trpc/${procedures}?batch=1`);
+      expect(response.status).toBe(400);
+    },
+  );
+
   it("charges a batch by procedure count using the native limiter", async () => {
     const limit = vi.fn(async () => ({ success: true }));
     const response = await createApp().request(
