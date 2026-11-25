@@ -1,0 +1,45 @@
+import type { MiddlewareHandler } from "hono";
+import { isApiPath } from "@/worker/middleware/request-context";
+import type { WorkerAppEnv } from "@/worker/types";
+
+const productionOrigins = new Set(["https://endless-codex.com"]);
+const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function allowedOrigin(origin: string, requestUrl: string, environment: string): boolean {
+  if (productionOrigins.has(origin)) return true;
+  if (environment !== "development" && environment !== "test") return false;
+  try {
+    const supplied = new URL(origin);
+    const target = new URL(requestUrl);
+    return supplied.origin === target.origin && localHosts.has(supplied.hostname) &&
+      (supplied.protocol === "http:" || supplied.protocol === "https:");
+  } catch {
+    return false;
+  }
+}
+
+export const apiCors: MiddlewareHandler<WorkerAppEnv> = async (c, next) => {
+  if (!isApiPath(c.req.path)) return next();
+  const origin = c.req.header("origin");
+  const permitted = origin !== undefined && allowedOrigin(origin, c.req.url, c.get("config")?.environment ?? "production");
+  if (c.req.method === "OPTIONS" && c.req.header("access-control-request-method")) {
+    if (!permitted) return c.json({ error: "Forbidden" }, 403);
+    const method = c.req.header("access-control-request-method")?.toUpperCase();
+    if (!["GET", "HEAD", "POST"].includes(method ?? "")) return c.json({ error: "Forbidden" }, 403);
+    const requestedHeaders = c.req.header("access-control-request-headers");
+    if (requestedHeaders && requestedHeaders.split(",").some((header) =>
+      !["content-type", "authorization", "x-csrf-token"].includes(header.trim().toLowerCase())
+    )) return c.json({ error: "Forbidden" }, 403);
+    c.header("Access-Control-Allow-Origin", origin);
+    c.header("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS");
+    c.header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-CSRF-Token");
+    c.header("Access-Control-Max-Age", "600");
+    c.header("Vary", "Origin");
+    return c.body(null, 204);
+  }
+  await next();
+  if (permitted) {
+    c.header("Access-Control-Allow-Origin", origin);
+    c.header("Vary", "Origin");
+  }
+};
