@@ -81,15 +81,16 @@ Labels are defined in [`labels.yml`](labels.yml) and synced to the repository au
 
 ### Base labels
 
-| Group     | Labels                             | Who applies them                                 |
-| --------- | ---------------------------------- | ------------------------------------------------ |
-| Type      | `bug`, `enhancement`, `hotfix`     | The issue form, or you                           |
-| Priority  | `priority high`, `priority low`    | Maintainers during triage                        |
-| Community | `good first issue`, `help wanted`  | Maintainers                                      |
-| Platform  | `web`, `desktop`, `iOS`, `Android` | Automatic on PRs, by changed paths               |
-| Process   | `no-issue`                         | Maintainers only, to skip the linked-issue check |
+| Group        | Labels                             | Who applies them                                                                |
+| ------------ | ---------------------------------- | ------------------------------------------------------------------------------- |
+| Type         | `bug`, `enhancement`, `hotfix`     | The issue form, or you                                                          |
+| Priority     | `priority high`, `priority low`    | Maintainers during triage                                                       |
+| Community    | `good first issue`, `help wanted`  | Maintainers                                                                     |
+| Platform     | `web`, `desktop`, `iOS`, `Android` | Automatic on PRs, by changed paths                                              |
+| Process      | `no-issue`                         | Maintainers only, to skip the linked-issue check                                |
+| Housekeeping | `stale`, `pinned`                  | The stale workflow adds `stale`. Maintainers add `pinned` to keep an item open. |
 
-Only use `hotfix` for an urgent fix to production or a release.
+Only use `hotfix` for an urgent fix to production or a release. The stale workflow adds `stale` after a quiet period and closes the item if it stays quiet. Comment, push a commit, or remove `stale` to keep it open. `pinned`, `priority high`, `hotfix`, and `area: security` never go stale. Issues labeled `good first issue` or `help wanted` never go stale. Draft pull requests and anything with a milestone are left alone.
 
 ### Area labels
 

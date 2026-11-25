@@ -1,5 +1,5 @@
-# Canonical label set for SinLess-Games/endless-codex (29 labels).
-# 11 base labels, 17 area labels and the no-issue label.
+# Canonical label set for SinLess-Games/endless-codex (31 labels).
+# 11 base labels, 17 area labels, the no-issue label, plus stale and pinned.
 # Area names and globs come from Lead Coder's 11:14 PM MT survey of
 # feature/phase-2-backend-foundation (ede90b7). Path globs live in
 # .github/labeler.yml.
@@ -59,6 +59,15 @@
 - name: no-issue
   color: 'ededed'
   description: PR intentionally has no linked issue (skips require-linked-issue)
+
+# --- Stale workflow ---
+- name: stale
+  color: 'cfd3d7'
+  description: Quiet issue or pull request that may be closed
+
+- name: pinned
+  color: 'fbca04'
+  description: Never mark this issue or pull request stale
 
 # --- Area labels (17) ---
 - name: 'area: api'

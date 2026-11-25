@@ -1,0 +1,65 @@
+name: Stale issues and pull requests
+
+on:
+  schedule:
+    # Daily, 08:23 UTC (01:23 or 02:23 America/Denver).
+    - cron: '23 8 * * *'
+  workflow_dispatch:
+
+# Marks quiet issues and pull requests as stale, then closes them if they
+# stay quiet. Uses the workflow GITHUB_TOKEN only. No repository secrets.
+# stale and pinned live in .github/labels.yml. The sync-labels job in
+# housekeeping.yml creates them on the repository.
+permissions: {}
+
+jobs:
+  stale:
+    name: Mark and close stale issues and pull requests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: stale-${{ github.repository }}
+      cancel-in-progress: true
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Mark stale issues and pull requests
+        uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
+        with:
+          repo-token: ${{ github.token }}
+          # Issues get more time than pull requests. A small project often
+          # leaves an idea open while a pull request goes quiet sooner.
+          days-before-issue-stale: 60
+          days-before-issue-close: 14
+          days-before-pr-stale: 30
+          days-before-pr-close: 14
+          stale-issue-label: stale
+          stale-pr-label: stale
+          exempt-draft-pr: true
+          exempt-all-milestones: true
+          # One daily pass covers a small backlog. This job does not request
+          # the actions cache permission the action uses to resume mid-run.
+          operations-per-run: 100
+          exempt-issue-labels: 'priority high,hotfix,area: security,pinned,good first issue,help wanted'
+          exempt-pr-labels: 'priority high,hotfix,area: security,pinned'
+          stale-issue-message: >-
+            This issue has been quiet for 60 days, so it is marked stale. If
+            you still want it open, leave a comment or remove the stale label
+            and the timer starts over. Otherwise it will close in 14 days.
+            Adding the pinned label, or a milestone, also keeps it open.
+          stale-pr-message: >-
+            This pull request has been quiet for 30 days, so it is marked
+            stale. If you are still working on it, leave a comment, push a
+            commit, or remove the stale label and the timer starts over.
+            Otherwise it will close in 14 days. A maintainer can add the
+            pinned label to keep it open.
+          close-issue-message: >-
+            Closing this issue because it stayed stale with no new activity.
+            If it still matters, comment and reopen it. A maintainer can add
+            the pinned label so it stays open next time.
+          close-pr-message: >-
+            Closing this pull request because it stayed stale with no new
+            activity. If you are still working on it, comment and reopen it,
+            or open a fresh pull request. A maintainer can add the pinned
+            label so it stays open next time.
