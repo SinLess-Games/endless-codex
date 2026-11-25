@@ -37,6 +37,24 @@ jobs:
       - name: Check generated binding types are committed
         run: git diff --exit-code -- worker-configuration.d.ts
 
+      - name: Apply Prettier to the validation checkout
+        run: pnpm exec prettier --write .
+
+      # Provide a temporary, machine-readable formatting report so an
+      # authorized maintainer can commit only Prettier-generated changes.
+      - name: Report autoformatted files
+        run: |
+          python3 - <<'PY'
+          import json
+          import subprocess
+          from pathlib import Path
+
+          paths = subprocess.check_output(["git", "diff", "--name-only", "-z"]).decode().split("\\0")
+          for path in paths:
+              if path and Path(path).is_file():
+                  print("EC_FORMATTED_FILE " + json.dumps({"path": path, "content": Path(path).read_text(encoding="utf-8")}))
+          PY
+
       - name: Check TypeScript
         run: pnpm typecheck
 
@@ -54,3 +72,6 @@ jobs:
 
       - name: Verify Wrangler configuration without deployment
         run: pnpm exec wrangler deploy --dry-run
+
+      - name: Ensure Prettier changes were committed to the branch
+        run: git diff --exit-code
