@@ -18,7 +18,7 @@ describe("Phase 2.5 native rate limiting", () => {
     );
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBe("60");
-    expect(limit).toHaveBeenCalledWith({ key: "192.0.2.1" });
+    expect(limit).toHaveBeenCalledWith({ key: "192.0.2.1", delta: 1 });
   });
 
   it("rejects production requests when native bindings are absent", async () => {
