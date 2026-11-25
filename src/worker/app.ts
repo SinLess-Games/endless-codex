@@ -12,6 +12,7 @@ import { apiRateLimit } from "@/worker/middleware/rate-limit";
 import { isApiPath, requestContextMiddleware } from "@/worker/middleware/request-context";
 import { apiSecurityHeaders } from "@/worker/middleware/security-headers";
 import { createHealthResponse } from "@/worker/routes/health";
+import { createDetailedHealthResponse } from "@/worker/routes/detailed-health";
 import { createVersionResponse } from "@/worker/routes/version";
 import type { WorkerAppEnv } from "@/worker/types";
 
@@ -49,6 +50,10 @@ export function createApp(
   app.get(API_PATHS.legacy, (c) => c.json({ name: "Cloudflare" }));
   app.get(API_PATHS.infrastructureHealth, (c) => c.json(createHealthResponse()));
   app.get(API_PATHS.health, (c) => c.json(createHealthResponse()));
+  app.get(API_PATHS.detailedHealth, async (c) => {
+    const result = await createDetailedHealthResponse(c.env);
+    return c.json(result, result.status === "unhealthy" ? 503 : 200);
+  });
   app.get(API_PATHS.version, (c) => c.json(createVersionResponse()));
 
   // CORS middleware precedes these method handlers.
@@ -56,6 +61,7 @@ export function createApp(
     API_PATHS.legacy,
     API_PATHS.infrastructureHealth,
     API_PATHS.health,
+    API_PATHS.detailedHealth,
     API_PATHS.version,
   ]) {
     app.all(path, (c) => {
