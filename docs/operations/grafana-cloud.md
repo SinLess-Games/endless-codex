@@ -50,6 +50,16 @@ Review [Loki recording rules](../../config/observability/loki-recording-rules.ex
 
 Once recorded, query the series using PromQL, e.g. `endless_codex:http_requests_per_second:rate5m{ec_env="production"}` or `endless_codex:http_request_duration_ms:p95_5m{ec_env="production"}`. Missing series indicate missing observations, not zero requests. Do not combine these counts with Tempo-derived counts. Cloudflare metrics remain the platform source of truth.
 
+### Direct Remote Write transport (Phase 2.4)
+
+The Worker-only module `src/worker/lib/observability/prometheus-remote-write.ts` accepts pre-aggregated, timestamp-ordered series and sends bounded Prometheus Remote Write 1.0 protobuf/Snappy batches via HTTPS Basic authentication. It has no runtime wiring, global counters, scrape endpoint, or live credentials. The transport reports retryable failures (network, timeout, HTTP 429 and 5xx) or rejected responses without logging secrets. It uses literal-only raw Snappy blocks, not an optimized compressor.
+
+Reserve PROMETHEUS_REMOTE_WRITE_URL, PROMETHEUS_USERNAME and PROMETHEUS_PASSWORD for the future producer; copy the ingestion URL and instance ID from Grafana Cloud and create a narrowly scoped metrics:write access policy token. Use ignored local .dev.vars and Cloudflare secrets for the enabled producer. Never use VITE_* or commit credentials. Native logs/traces still use Cloudflare Destinations and need no Worker token.
+
+Before wiring the transport, choose a durable aggregation and delivery strategy with a single ordered writer per series, bounded retry/backoff and queue retention, exporter health metrics, privacy-reviewed metric names/values, and cost controls. Do not transmit per-request counter increments as cumulative Prometheus samples or buffer state in Worker globals. The existing Loki rules remain the request measurement path until direct metrics are verified; do not duplicate the same series across pipelines. The module tests use mock transport only. No binding, cron, queue, deployment, or live ingestion is enabled by this change.
+
+References: [Remote Write specification](https://prometheus.io/docs/specs/prw/remote_write_spec/) and [Grafana Cloud metrics integration](https://grafana.com/docs/grafana-cloud/send-data/metrics/metrics-prometheus/prometheus-config-examples/integration-guide/).
+
 ### Optional platform metrics via external Alloy
 
 For Cloudflare account/zone/Worker analytics beyond observed application events, the official Grafana Cloudflare integration documents a separate Cloudflare Prometheus exporter and an Alloy scrape/remote-write pipeline. Its current prerequisites include a Cloudflare Business or Enterprise subscription for the Account Analytics: Read permission. Confirm eligibility and scope before creating a token. See the [integration guide](https://grafana.com/docs/grafana-cloud/observe-and-act/monitor-infrastructure/integrations/integration-reference/integration-cloudflare/).
