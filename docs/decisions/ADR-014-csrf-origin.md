@@ -1,10 +1,10 @@
-# ADR-014: Origin check now, CSRF tokens in Phase 2.7
+# ADR-014: Origin check now, CSRF tokens in Phase 6
 
 **Status:** Accepted as a temporary guard. Session-bound CSRF tokens are not implemented.
 
 ## Context
 
-ADR-003 calls for HttpOnly cookie sessions on the web, with CSRF defense, and for bearer tokens on desktop. Cookie authentication is not implemented. The guard is `csrfOriginGuard` in `src/worker/middleware/csrf-origin.ts`. Commit `90a4887` closes the hole where an unsafe API request with no `Origin` header continued. The file comments still say this is not a substitute for session-bound tokens. Phase 2.7 tokens and `SameSite` cookies remain tracked in [issue #4](https://github.com/SinLess-Games/endless-codex/issues/4).
+ADR-003 calls for HttpOnly cookie sessions on the web, with CSRF defense, and for bearer tokens on desktop. Cookie authentication is not implemented. The guard is `csrfOriginGuard` in `src/worker/middleware/csrf-origin.ts`. Commit `90a4887` closes the hole where an unsafe API request with no `Origin` header continued. The file comments still say this is not a substitute for session-bound tokens. Phase 6 tokens and `SameSite` cookies remain tracked in [issue #4](https://github.com/SinLess-Games/endless-codex/issues/4).
 
 ## Decision
 
@@ -17,7 +17,7 @@ The allowlist is `https://endless-codex.com`, `tauri://localhost`, and `http://t
 - If `Origin` is absent and `Sec-Fetch-Site` is `same-origin`, the request continues.
 - If `Origin` is absent and fetch metadata is not `same-origin`, a `Referer` whose origin is allowlisted is accepted, including a cross-site Tauri `Referer`. Any other unsafe request is 403.
 
-There is no missing-`Origin` exemption for curl or other non-browser clients. Those clients can forge `Origin` and `Sec-Fetch-Site`, which is outside this browser check. Phase 2.7 still adds session-bound CSRF tokens before cookie authentication is trusted. Bearer clients can be exempted then because they do not rely on ambient cookies.
+There is no missing-`Origin` exemption for curl or other non-browser clients. Those clients can forge `Origin` and `Sec-Fetch-Site`, which is outside this browser check. Phase 6 still adds session-bound CSRF tokens before cookie authentication is trusted. Bearer clients can be exempted then because they do not rely on ambient cookies.
 
 ## Consequences
 
@@ -25,4 +25,4 @@ A POST, PUT, PATCH, or DELETE with no `Origin` is rejected unless `Sec-Fetch-Sit
 
 ## Implementation scope
 
-The origin and `Referer` guard, and the tests added in `90a4887`, are on this branch. Tokens and cookie `SameSite` belong to Phase 2.7 and issue #4.
+The origin and `Referer` guard, and the tests added in `90a4887`, are on this branch. Tokens and cookie `SameSite` belong to Phase 6 and issue #4.
