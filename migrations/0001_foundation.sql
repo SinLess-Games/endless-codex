@@ -52,7 +52,6 @@ CREATE TABLE `items` (
   `created_at` integer DEFAULT (unixepoch() * 1000) NOT NULL,
   `updated_at` integer DEFAULT (unixepoch() * 1000) NOT NULL
 );
-CREATE UNIQUE INDEX `items_name_unique_idx` ON `items` (`name`);
 
 CREATE TABLE `character_inventory` (
   `id` text PRIMARY KEY NOT NULL,
