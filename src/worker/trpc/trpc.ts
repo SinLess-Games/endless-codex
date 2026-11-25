@@ -30,7 +30,7 @@ const t = initTRPC.context<RequestContext>().create({
     // Never spread error.cause or shape.data: both may include sensitive
     // implementation details or validation payloads.
     const code = error.code;
-    const message = safeMessages[code] ?? "Request failed";
+    const message = (safeMessages as Readonly<Record<string, string>>)[code] ?? "Request failed";
     return {
       message,
       code: shape.code,
