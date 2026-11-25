@@ -74,6 +74,8 @@
     "format:check": "prettier --check .",
     "check": "pnpm build && pnpm lint && wrangler deploy --dry-run",
     "cf:typegen": "wrangler types",
+    "db:generate": "drizzle-kit generate --config drizzle.config.ts",
+    "db:check": "drizzle-kit check --config drizzle.config.ts",
     "cf-typegen": "pnpm cf:typegen",
     "deploy": "wrangler deploy",
     "tauri": "tauri",
