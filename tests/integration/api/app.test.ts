@@ -55,7 +55,11 @@ describe("Hono HTTP foundation (Node request harness)", () => {
   );
 
   it("rejects unsupported HTTP methods on known routes", async () => {
-    const response = await createApp().request(API_PATHS.health, { method: "POST" }, TEST_WORKER_ENV);
+    const response = await createApp().request(
+      API_PATHS.health,
+      { method: "POST" },
+      TEST_WORKER_ENV,
+    );
     expect(response.status).toBe(405);
     expect(response.headers.get("Allow")).toBe("GET, HEAD");
     expect(httpErrorResponseSchema.parse(await response.json()).error.code).toBe(
@@ -64,7 +68,11 @@ describe("Hono HTTP foundation (Node request harness)", () => {
   });
 
   it("supports HEAD without sending a response body", async () => {
-    const response = await createApp().request(API_PATHS.health, { method: "HEAD" }, TEST_WORKER_ENV);
+    const response = await createApp().request(
+      API_PATHS.health,
+      { method: "HEAD" },
+      TEST_WORKER_ENV,
+    );
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("");
   });
@@ -99,7 +107,10 @@ describe("Hono HTTP foundation (Node request harness)", () => {
         { headers: { "X-Request-Id": "untrusted" } },
         { APP_ENV: "development", SECRET: "private" },
       ),
-      app.request("/api/test-config", { headers: { "cf-connecting-ip": "192.0.2.2" } }, { APP_ENV: "production", ANONYMOUS_RATE_LIMITER: { limit: async () => ({ success: true }) } } as never),
+      app.request("/api/test-config", { headers: { "cf-connecting-ip": "192.0.2.2" } }, {
+        APP_ENV: "production",
+        ANONYMOUS_RATE_LIMITER: { limit: async () => ({ success: true }) },
+      } as never),
     ]);
     expect(await dev.json()).toEqual({ environment: "development", logLevel: "debug" });
     expect(await prod.json()).toEqual({ environment: "production", logLevel: "info" });
@@ -124,7 +135,11 @@ describe("Hono HTTP foundation (Node request harness)", () => {
 
 describe("tRPC HTTP integration", () => {
   it("serves a typed ping procedure through Hono", async () => {
-    const response = await createApp().request("/api/v1/trpc/system.ping", undefined, TEST_WORKER_ENV);
+    const response = await createApp().request(
+      "/api/v1/trpc/system.ping",
+      undefined,
+      TEST_WORKER_ENV,
+    );
     expect(response.status).toBe(200);
     const body = (await response.json()) as {
       result: { data: { message: string; timestamp: string } };
@@ -135,7 +150,11 @@ describe("tRPC HTTP integration", () => {
   });
 
   it("serves version metadata", async () => {
-    const response = await createApp().request("/api/v1/trpc/system.version", undefined, TEST_WORKER_ENV);
+    const response = await createApp().request(
+      "/api/v1/trpc/system.version",
+      undefined,
+      TEST_WORKER_ENV,
+    );
     expect(response.status).toBe(200);
     const body = (await response.json()) as { result: { data: { apiVersion: string } } };
     expect(body.result.data.apiVersion).toBe("v1");

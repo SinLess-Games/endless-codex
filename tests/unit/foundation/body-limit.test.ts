@@ -8,21 +8,29 @@ const headers = { Origin: "https://endless-codex.com", "Content-Type": "applicat
 
 describe("Phase 2.5 API body limits", () => {
   it("rejects oversized request bodies before reaching the route", async () => {
-    const response = await createApp().request(url, {
-      method: "POST",
-      headers: { ...headers, "Content-Length": String(MAX_API_BODY_BYTES + 1) },
-      body: "x".repeat(MAX_API_BODY_BYTES + 1),
-    }, TEST_WORKER_ENV);
+    const response = await createApp().request(
+      url,
+      {
+        method: "POST",
+        headers: { ...headers, "Content-Length": String(MAX_API_BODY_BYTES + 1) },
+        body: "x".repeat(MAX_API_BODY_BYTES + 1),
+      },
+      TEST_WORKER_ENV,
+    );
     expect(response.status).toBe(413);
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
   it("does not reject small bodies based on size", async () => {
-    const response = await createApp().request(url, {
-      method: "POST",
-      headers,
-      body: "{}",
-    }, TEST_WORKER_ENV);
+    const response = await createApp().request(
+      url,
+      {
+        method: "POST",
+        headers,
+        body: "{}",
+      },
+      TEST_WORKER_ENV,
+    );
     expect(response.status).toBe(405);
   });
 

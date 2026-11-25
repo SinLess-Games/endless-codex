@@ -16,7 +16,11 @@ describe("tRPC request lifecycle regressions", () => {
     const client = new AbortController();
     client.abort("private cancellation reason");
 
-    const response = await createApp().request("/api/v1/trpc/system.ping", { signal: client.signal }, TEST_WORKER_ENV);
+    const response = await createApp().request(
+      "/api/v1/trpc/system.ping",
+      { signal: client.signal },
+      TEST_WORKER_ENV,
+    );
 
     expect(response.status).toBe(499);
     const body = await response.text();
@@ -83,7 +87,11 @@ describe("tRPC request lifecycle regressions", () => {
       }),
     );
 
-    const pending = app.request(`${API_PATHS.trpc}/slow`, { signal: client.signal }, TEST_WORKER_ENV);
+    const pending = app.request(
+      `${API_PATHS.trpc}/slow`,
+      { signal: client.signal },
+      TEST_WORKER_ENV,
+    );
     await enteredProcedure;
     client.abort("private client reason");
     const response = await pending;
@@ -98,7 +106,11 @@ describe("tRPC request lifecycle regressions", () => {
     const app = createApp();
     const [single, batch] = await Promise.all([
       app.request("/api/v1/trpc/system.ping", undefined, TEST_WORKER_ENV),
-      app.request("/api/v1/trpc/system.ping,system.version?batch=1&input=%7B%7D", undefined, TEST_WORKER_ENV),
+      app.request(
+        "/api/v1/trpc/system.ping,system.version?batch=1&input=%7B%7D",
+        undefined,
+        TEST_WORKER_ENV,
+      ),
     ]);
 
     expect(single.status).toBe(200);

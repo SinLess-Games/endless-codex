@@ -23,7 +23,11 @@ describe("desktop API v1 compatibility contract", () => {
   });
 
   it("serves a stable, parseable version handshake for desktop clients", async () => {
-    const response = await createApp().request("/api/v1/trpc/system.version", undefined, TEST_WORKER_ENV);
+    const response = await createApp().request(
+      "/api/v1/trpc/system.version",
+      undefined,
+      TEST_WORKER_ENV,
+    );
     expect(response.status).toBe(200);
     const payload = (await response.json()) as { result: { data: unknown } };
     const version = VersionResponseDto.parse(payload.result.data);
@@ -34,7 +38,11 @@ describe("desktop API v1 compatibility contract", () => {
   });
 
   it("retains the v1 ping response shape consumed by older clients", async () => {
-    const response = await createApp().request("/api/v1/trpc/system.ping", undefined, TEST_WORKER_ENV);
+    const response = await createApp().request(
+      "/api/v1/trpc/system.ping",
+      undefined,
+      TEST_WORKER_ENV,
+    );
     expect(response.status).toBe(200);
     const payload = (await response.json()) as { result: { data: unknown } };
     const ping = PingResponseDto.parse(payload.result.data);

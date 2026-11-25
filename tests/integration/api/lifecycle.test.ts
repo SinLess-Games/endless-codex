@@ -109,7 +109,11 @@ describe("HTTP request lifecycle", () => {
     });
     const client = new AbortController();
     client.abort("private");
-    const res = await app.request("/api/test-disconnect", { signal: client.signal }, TEST_WORKER_ENV);
+    const res = await app.request(
+      "/api/test-disconnect",
+      { signal: client.signal },
+      TEST_WORKER_ENV,
+    );
     expect(res.status).toBe(499);
     expect(handler).not.toHaveBeenCalled();
     expect(httpErrorResponseSchema.parse(await res.json()).error.code).toBe("CLIENT_CANCELLED");

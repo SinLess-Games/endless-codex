@@ -25,7 +25,9 @@ describe("HTTP observability", () => {
 
   it("never records request path parameters, query, headers, body or binding values", async () => {
     const { records, app } = setup();
-    await app.request("/api/private-path?token=private-query", {
+    await app.request(
+      "/api/private-path?token=private-query",
+      {
         method: "POST",
         headers: {
           Authorization: "private-auth",
@@ -33,9 +35,14 @@ describe("HTTP observability", () => {
           "X-Request-Id": "private-id",
         },
         body: "private-body",
-      }, { APP_ENV: "test", SECRET: "private-binding" });
+      },
+      { APP_ENV: "test", SECRET: "private-binding" },
+    );
     expect(JSON.stringify(records)).not.toContain("private-");
-    expect(records.find((record) => record.event === "http.request.measurement")).toMatchObject({ routeGroup: "unmatched", status: 404 });
+    expect(records.find((record) => record.event === "http.request.measurement")).toMatchObject({
+      routeGroup: "unmatched",
+      status: 404,
+    });
   });
 
   it("logs sanitized handler errors once, without messages or stacks", async () => {
@@ -70,7 +77,11 @@ describe("HTTP observability", () => {
     const { records, app } = setup();
     const client = new AbortController();
     client.abort("private-reason");
-    const response = await app.request("/api/v1/health", { signal: client.signal }, TEST_WORKER_ENV);
+    const response = await app.request(
+      "/api/v1/health",
+      { signal: client.signal },
+      TEST_WORKER_ENV,
+    );
     expect(response.status).toBe(499);
     expect(records[0]).toMatchObject({ outcome: "cancelled", errorCode: "CLIENT_CANCELLED" });
     expect(records.filter((record) => record.event === "http.request.measurement")).toHaveLength(1);
@@ -98,7 +109,10 @@ describe("HTTP observability", () => {
     const { records, app } = setup();
     const [dev, prod] = await Promise.all([
       app.request("/api/v1/health", undefined, { APP_ENV: "development" }),
-      app.request("/api/v1/version", { headers: { "cf-connecting-ip": "192.0.2.2" } }, { APP_ENV: "production", ANONYMOUS_RATE_LIMITER: { limit: async () => ({ success: true }) } } as never),
+      app.request("/api/v1/version", { headers: { "cf-connecting-ip": "192.0.2.2" } }, {
+        APP_ENV: "production",
+        ANONYMOUS_RATE_LIMITER: { limit: async () => ({ success: true }) },
+      } as never),
     ]);
     const devId = dev.headers.get("X-Request-Id");
     const prodId = prod.headers.get("X-Request-Id");
