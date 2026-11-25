@@ -16,7 +16,7 @@ const routes = new Set<string>([
 export type RouteGroup = "system" | "trpc" | "unmatched";
 export type RequestOutcome = "success" | "client_error" | "server_error" | "cancelled" | "deadline";
 export type LogRecord = Readonly<Record<string, string | number | boolean>>;
-export type LogSink = (record: LogRecord) => void;
+export type LogSink = (record: LogRecord) => void | Promise<void>;
 
 export interface TraceIdentity {
   readonly traceId: string;
@@ -158,7 +158,7 @@ export function createRequestLogger(options: {
   ) {
     if (!measurement && severity[eventLevel] < severity[safeLevel]) return;
     try {
-      sink(Object.freeze({
+      const delivery = sink(Object.freeze({
         ...common,
         ...fields,
         timestamp: new Date().toISOString(),
@@ -166,6 +166,12 @@ export function createRequestLogger(options: {
         level: eventLevel,
         severityNumber: severity[eventLevel],
       }));
+      // An injected async sink must never cause an unhandled rejection.
+      // This does not guarantee delivery after the request ends: production
+      // export uses Cloudflare's native destination pipeline instead.
+      if (delivery && typeof delivery.then === "function") {
+        void Promise.resolve(delivery).then(undefined, () => undefined);
+      }
     } catch {
       // Telemetry failure must not break or alter the application response.
     }
