@@ -30,6 +30,8 @@ describe("HTTP observability", () => {
       {
         method: "POST",
         headers: {
+          // Pass the origin guard so this still asserts a 404, not a CSRF reject.
+          Origin: "http://localhost",
           Authorization: "private-auth",
           Cookie: "private-cookie",
           "X-Request-Id": "private-id",

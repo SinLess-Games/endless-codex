@@ -57,7 +57,12 @@ describe("Hono HTTP foundation (Node request harness)", () => {
   it("rejects unsupported HTTP methods on known routes", async () => {
     const response = await createApp().request(
       API_PATHS.health,
-      { method: "POST" },
+      {
+        method: "POST",
+        // Method handling sits behind the origin guard. This harness request
+        // has no browser Origin, so present the test loopback origin.
+        headers: { Origin: "http://localhost" },
+      },
       TEST_WORKER_ENV,
     );
     expect(response.status).toBe(405);

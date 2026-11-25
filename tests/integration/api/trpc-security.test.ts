@@ -78,7 +78,11 @@ describe("tRPC security regressions", () => {
   );
 
   it.each(["PUT", "DELETE"])("rejects unsupported tRPC method %s", async (method) => {
-    const response = await createApp().request(ping, { method }, TEST_WORKER_ENV);
+    const response = await createApp().request(
+      ping,
+      { method, headers: { Origin: "http://localhost" } },
+      TEST_WORKER_ENV,
+    );
     expect(response.status).toBe(405);
     expect(await response.text()).not.toContain("stack");
   });
@@ -134,6 +138,7 @@ describe("tRPC security regressions", () => {
       {
         method: "POST",
         headers: {
+          Origin: "http://localhost",
           "Content-Type": "application/json",
           "Content-Length": String(MAX_API_BODY_BYTES + 1),
         },
