@@ -12,8 +12,11 @@ function allowedOrigin(origin: string, requestUrl: string, environment: string):
   try {
     const supplied = new URL(origin);
     const target = new URL(requestUrl);
-    return supplied.origin === target.origin && localHosts.has(supplied.hostname) &&
-      (supplied.protocol === "http:" || supplied.protocol === "https:");
+    return (
+      supplied.origin === target.origin &&
+      localHosts.has(supplied.hostname) &&
+      (supplied.protocol === "http:" || supplied.protocol === "https:")
+    );
   } catch {
     return false;
   }
@@ -22,15 +25,26 @@ function allowedOrigin(origin: string, requestUrl: string, environment: string):
 export const apiCors: MiddlewareHandler<WorkerAppEnv> = async (c, next) => {
   if (!isApiPath(c.req.path)) return next();
   const origin = c.req.header("origin");
-  const permitted = origin !== undefined && allowedOrigin(origin, c.req.url, c.get("config")?.environment ?? "production");
+  const permitted =
+    origin !== undefined &&
+    allowedOrigin(origin, c.req.url, c.get("config")?.environment ?? "production");
   if (c.req.method === "OPTIONS" && c.req.header("access-control-request-method")) {
     if (!permitted || origin === undefined) return c.json({ error: "Forbidden" }, 403);
     const method = c.req.header("access-control-request-method")?.toUpperCase();
     if (!["GET", "HEAD", "POST"].includes(method ?? "")) return c.json({ error: "Forbidden" }, 403);
     const requestedHeaders = c.req.header("access-control-request-headers");
-    if (requestedHeaders && requestedHeaders.split(",").some((header) =>
-      !["content-type", "authorization", "x-csrf-token"].includes(header.trim().toLowerCase())
-    )) return c.json({ error: "Forbidden" }, 403);
+    if (
+      requestedHeaders &&
+      requestedHeaders
+        .split(",")
+        .some(
+          (header) =>
+            !["content-type", "authorization", "x-csrf-token"].includes(
+              header.trim().toLowerCase(),
+            ),
+        )
+    )
+      return c.json({ error: "Forbidden" }, 403);
     c.header("Access-Control-Allow-Origin", origin);
     c.header("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS");
     c.header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-CSRF-Token");

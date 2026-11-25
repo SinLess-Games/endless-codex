@@ -4,13 +4,13 @@ Phase 2.3 introduces one immutable request-context wrapper per API request, serv
 
 ## Deadline policy
 
-| Operation | Budget |
-| --- | ---: |
-| Health | 5 s |
-| Query / authentication | 15 s |
-| Mutation / external I/O | 30 s |
-| Database | 10 s |
-| AI / files | 120 s |
+| Operation               | Budget |
+| ----------------------- | -----: |
+| Health                  |    5 s |
+| Query / authentication  |   15 s |
+| Mutation / external I/O |   30 s |
+| Database                |   10 s |
+| AI / files              |  120 s |
 
 Only health and generic HTTP query/mutation budgets are selected today. The future tRPC and feature adapters must explicitly select operation budgets without trusting client input; child operations must respect the remaining enclosing budget. AI/streaming lifetimes require a separate design; no streaming routes are exposed now.
 

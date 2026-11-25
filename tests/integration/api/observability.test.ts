@@ -24,18 +24,28 @@ describe("HTTP observability", () => {
 
   it("never records request path parameters, query, headers, body or binding values", async () => {
     const { records, app } = setup();
-    await app.request("/api/private-path?token=private-query", {
-      method: "POST",
-      headers: { Authorization: "private-auth", Cookie: "private-cookie", "X-Request-Id": "private-id" },
-      body: "private-body",
-    }, { SECRET: "private-binding" });
+    await app.request(
+      "/api/private-path?token=private-query",
+      {
+        method: "POST",
+        headers: {
+          Authorization: "private-auth",
+          Cookie: "private-cookie",
+          "X-Request-Id": "private-id",
+        },
+        body: "private-body",
+      },
+      { SECRET: "private-binding" },
+    );
     expect(JSON.stringify(records)).not.toContain("private-");
     expect(records[0]).toMatchObject({ routeGroup: "unmatched", status: 404 });
   });
 
   it("logs sanitized handler errors once, without messages or stacks", async () => {
     const { records, app } = setup();
-    app.get("/api/test-error", () => { throw new Error("private-exception"); });
+    app.get("/api/test-error", () => {
+      throw new Error("private-exception");
+    });
     const response = await app.request("/api/test-error", undefined, {});
     expect(response.status).toBe(500);
     expect(records.filter((record) => record.event === "http.request.measurement")).toHaveLength(1);
@@ -75,7 +85,9 @@ describe("HTTP observability", () => {
     app.get("/api/test-timeout", async (c) => {
       const { signal } = c.get("requestContext");
       if (!signal.aborted) {
-        await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+        await new Promise<void>((resolve) =>
+          signal.addEventListener("abort", () => resolve(), { once: true }),
+        );
       }
       return c.text("late");
     });
@@ -94,9 +106,9 @@ describe("HTTP observability", () => {
     const devId = dev.headers.get("X-Request-Id");
     const prodId = prod.headers.get("X-Request-Id");
     expect(devId).not.toBe(prodId);
-    expect(records.filter((record) => record.requestId === devId).map((record) => record.event)).toEqual([
-      "http.request.started", "http.request.measurement", "http.request.completed",
-    ]);
+    expect(
+      records.filter((record) => record.requestId === devId).map((record) => record.event),
+    ).toEqual(["http.request.started", "http.request.measurement", "http.request.completed"]);
     expect(records.filter((record) => record.requestId === prodId)).toHaveLength(1);
   });
 
@@ -107,7 +119,9 @@ describe("HTTP observability", () => {
   });
 
   it("keeps the API functional if the telemetry sink fails", async () => {
-    const app = createApp(undefined, () => { throw new Error("private"); });
+    const app = createApp(undefined, () => {
+      throw new Error("private");
+    });
     const response = await app.request("/api/v1/health", undefined, {});
     expect(response.status).toBe(200);
   });

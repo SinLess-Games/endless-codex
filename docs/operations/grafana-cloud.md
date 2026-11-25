@@ -4,12 +4,12 @@ No live configuration or deployment is authorized by this PR. Use a non-producti
 
 ## Configuration ownership
 
-| Location | Purpose |
-| --- | --- |
-| .env.example | Public Faro enabled flag, collector URL and optional environment |
-| .dev.vars.example | Local Worker APP_ENV and LOG_LEVEL; no Grafana credentials |
-| config/observability/grafana.env.example | Optional external operator/collector configuration; ignored real copy |
-| Cloudflare Observability > Destinations | Native OTLP endpoint and secret Authorization header |
+| Location                                         | Purpose                                                               |
+| ------------------------------------------------ | --------------------------------------------------------------------- |
+| .env.example                                     | Public Faro enabled flag, collector URL and optional environment      |
+| .dev.vars.example                                | Local Worker APP_ENV and LOG_LEVEL; no Grafana credentials            |
+| config/observability/grafana.env.example         | Optional external operator/collector configuration; ignored real copy |
+| Cloudflare Observability > Destinations          | Native OTLP endpoint and secret Authorization header                  |
 | config/observability/grafana-worker.example.json | Dual persistence/export configuration, activated after staging review |
 
 The standard OTLP base endpoint and headers are supplied by Grafana Cloud. Do not add server tokens to Worker bindings for native exports, and do not source operator credentials into Vite. The operator template documents optional direct Loki/Tempo API credentials for separate tooling only; those fields are not read by the application.

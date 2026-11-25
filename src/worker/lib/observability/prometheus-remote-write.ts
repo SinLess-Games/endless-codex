@@ -20,8 +20,7 @@ export interface PrometheusConfig {
 }
 
 export type PrometheusWriteResult =
-  | { outcome: "sent" | "empty" }
-  | { outcome: "retryable" | "rejected"; status?: number };
+  { outcome: "sent" | "empty" } | { outcome: "retryable" | "rejected"; status?: number };
 
 const MAX_SERIES = 100;
 const MAX_SAMPLES = 1000;
@@ -58,7 +57,8 @@ export function encodePrometheusBatch(series: readonly PrometheusSeries[]): Uint
       labels.length > 12 ||
       !/^endless_codex[a-zA-Z0-9_:]*$/.test(item.labels.__name__ ?? "") ||
       !item.samples.length
-    ) invalid();
+    )
+      invalid();
     const key = JSON.stringify(labels);
     if (seen.has(key)) invalid();
     seen.add(key);
@@ -68,7 +68,8 @@ export function encodePrometheusBatch(series: readonly PrometheusSeries[]): Uint
         !/^(?:__name__|service|environment|ec_env|route|method|status|outcome|le)$/.test(name) ||
         typeof value !== "string" ||
         !/^[a-zA-Z0-9_:/+.=-]{1,100}$/.test(value)
-      ) invalid();
+      )
+        invalid();
       const label = [...field(10, encoder.encode(name)), ...field(18, encoder.encode(value))];
       message.push(...field(10, label));
     }
@@ -79,7 +80,8 @@ export function encodePrometheusBatch(series: readonly PrometheusSeries[]): Uint
         !Number.isSafeInteger(sample.timestamp) ||
         sample.timestamp <= previous ||
         ++sampleCount > MAX_SAMPLES
-      ) invalid();
+      )
+        invalid();
       previous = sample.timestamp;
       const value = new Uint8Array(8);
       new DataView(value.buffer).setFloat64(0, sample.value, true);
@@ -127,11 +129,15 @@ export async function writePrometheusBatch(
   }
   if (
     url.protocol !== "https:" ||
-    url.username || url.password || url.search || url.hash ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
     !/\/(?:api\/prom\/push|api\/v1\/write)$/.test(url.pathname) ||
     !/^[\x21-\x39\x3b-\x7e]{1,256}$/.test(config.username) ||
     !/^[\x21-\x7e]{1,4096}$/.test(config.password)
-  ) invalid();
+  )
+    invalid();
   const protobuf = encodePrometheusBatch(series);
   if (!protobuf.length) return { outcome: "empty" };
   const bytes = encodeSnappyBlock(protobuf);

@@ -2,7 +2,8 @@ import type { ErrorCategory } from "@/shared/schemas/errors";
 
 interface ErrorDefinition {
   readonly category: ErrorCategory;
-  readonly status: 400 | 401 | 403 | 404 | 405 | 409 | 413 | 422 | 429 | 499 | 500 | 502 | 503 | 504;
+  readonly status:
+    400 | 401 | 403 | 404 | 405 | 409 | 413 | 422 | 429 | 499 | 500 | 502 | 503 | 504;
   readonly message: string;
   readonly retryable: boolean;
 }

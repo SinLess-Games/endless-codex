@@ -4,9 +4,9 @@ Endless Codex exposes a typed tRPC API under `/api/v1/trpc` through the existing
 
 ## Implemented procedures
 
-| Procedure | Transport | Input | Output |
-| --- | --- | --- | --- |
-| `system.ping` | GET query | Optional strict empty object | `{message: "pong", timestamp: ISO datetime}` |
+| Procedure        | Transport | Input                        | Output                                                   |
+| ---------------- | --------- | ---------------------------- | -------------------------------------------------------- |
+| `system.ping`    | GET query | Optional strict empty object | `{message: "pong", timestamp: ISO datetime}`             |
 | `system.version` | GET query | Optional strict empty object | `{apiVersion, applicationVersion, minimumClientVersion}` |
 
 The Zod DTOs live in `src/shared/dto/system.dto.ts` and are used for runtime validation and inferred client types. Extra input properties are rejected; no authenticated procedures, domain mutations, database calls, or external I/O are exposed here.

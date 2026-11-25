@@ -21,10 +21,14 @@ function setup(level: "debug" | "info" | "error" = "info") {
 describe("structured request telemetry", () => {
   it("uses bounded route and method dimensions", () => {
     expect(resolveDimensions("/api/v1/health", "GET")).toEqual({
-      method: "GET", route: "/api/v1/health", routeGroup: "system",
+      method: "GET",
+      route: "/api/v1/health",
+      routeGroup: "system",
     });
     expect(resolveDimensions("/api/v1/trpc/private-character-id", "SECRET")).toEqual({
-      method: "_OTHER", route: undefined, routeGroup: "trpc",
+      method: "_OTHER",
+      route: undefined,
+      routeGroup: "trpc",
     });
     expect(resolveDimensions("/api/private-token", "GET").routeGroup).toBe("unmatched");
   });
@@ -48,7 +52,9 @@ describe("structured request telemetry", () => {
     logger.started();
     logger.completed({ status: 200, durationMs: 0 });
     expect(records.map((record) => record.event)).toEqual([
-      "http.request.started", "http.request.measurement", "http.request.completed",
+      "http.request.started",
+      "http.request.measurement",
+      "http.request.completed",
     ]);
   });
 
@@ -120,7 +126,9 @@ describe("structured request telemetry", () => {
       environment: "production",
       level: "debug",
       dimensions: resolveDimensions("/api/", "GET"),
-      sink: () => { throw new Error("private"); },
+      sink: () => {
+        throw new Error("private");
+      },
     });
     expect(() => logger.started()).not.toThrow();
     expect(() => logger.completed({ status: 500, durationMs: 5 })).not.toThrow();
@@ -129,10 +137,16 @@ describe("structured request telemetry", () => {
   it("omits unavailable and all-zero native trace identities", () => {
     const dimensions = resolveDimensions("/api/", "GET");
     expect(createRequestTrace(undefined, dimensions).identity).toBeUndefined();
-    const ctx = { tracing: { getActiveSpan: () => ({
-      spanContext: () => ({ traceId: "0".repeat(32), spanId: "0".repeat(16), traceFlags: 0 }),
-    }) } };
-    expect(createRequestTrace(ctx as unknown as ExecutionContext, dimensions).identity).toBeUndefined();
+    const ctx = {
+      tracing: {
+        getActiveSpan: () => ({
+          spanContext: () => ({ traceId: "0".repeat(32), spanId: "0".repeat(16), traceFlags: 0 }),
+        }),
+      },
+    };
+    expect(
+      createRequestTrace(ctx as unknown as ExecutionContext, dimensions).identity,
+    ).toBeUndefined();
   });
 
   it("annotates a real runtime-supplied span without raw input", () => {
@@ -158,10 +172,13 @@ describe("structured request telemetry", () => {
     const span = { setAttributes: vi.fn(), updateName: vi.fn(), setStatus: vi.fn() };
     const ctx = { tracing: { getActiveSpan: () => span } };
     const trace = createRequestTrace(ctx as unknown as ExecutionContext, {
-      route: "/api/private", method: "private", routeGroup: "system",
+      route: "/api/private",
+      method: "private",
+      routeGroup: "system",
     });
     trace.finish({
-      status: 499, durationMs: 0,
+      status: 499,
+      durationMs: 0,
       errorCode: "private" as unknown as Parameters<typeof trace.finish>[0]["errorCode"],
     });
     expect(span.setStatus).toHaveBeenCalledWith({ code: "error" });
@@ -174,8 +191,17 @@ describe("structured request telemetry", () => {
   });
 
   it("does not throw when a runtime tracing adapter fails", () => {
-    const ctx = { tracing: { getActiveSpan: () => { throw new Error("private"); } } };
-    const trace = createRequestTrace(ctx as unknown as ExecutionContext, resolveDimensions("/api/", "GET"));
+    const ctx = {
+      tracing: {
+        getActiveSpan: () => {
+          throw new Error("private");
+        },
+      },
+    };
+    const trace = createRequestTrace(
+      ctx as unknown as ExecutionContext,
+      resolveDimensions("/api/", "GET"),
+    );
     expect(trace.identity).toBeUndefined();
     expect(() => trace.finish({ status: 200, durationMs: 0 })).not.toThrow();
   });

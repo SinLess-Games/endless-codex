@@ -60,7 +60,9 @@ describe("Faro privacy policy (SDK-independent)", () => {
     const policy = resolveFaroPolicy(options);
     expect(sanitizeFaroMeasurement(input, policy, false)).toBeNull();
     expect(sanitizeFaroMeasurement(input, null, true)).toBeNull();
-    expect(sanitizeFaroMeasurement({ ...input, payload: { type: "unknown" } }, policy, true)).toBeNull();
+    expect(
+      sanitizeFaroMeasurement({ ...input, payload: { type: "unknown" } }, policy, true),
+    ).toBeNull();
   });
 });
 

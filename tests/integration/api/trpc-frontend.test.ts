@@ -17,12 +17,7 @@ function createTestClient() {
     links: [
       httpBatchLink({
         url: "http://localhost/api/v1/trpc",
-        fetch: (input, init) =>
-          app.request(
-            new Request(input, init),
-            undefined,
-            {},
-          ),
+        fetch: (input, init) => app.request(new Request(input, init), undefined, {}),
       }),
     ],
   });

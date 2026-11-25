@@ -36,12 +36,18 @@ describe("tRPC request lifecycle regressions", () => {
       }),
     });
     const app = new Hono<WorkerAppEnv>();
-    app.use("*", requestContextMiddleware(() => 20));
-    app.use(`${API_PATHS.trpc}/*`, trpcServer({
-      router: testRouter,
-      endpoint: API_PATHS.trpc,
-      createContext: (_opts, c) => c.get("requestContext"),
-    }));
+    app.use(
+      "*",
+      requestContextMiddleware(() => 20),
+    );
+    app.use(
+      `${API_PATHS.trpc}/*`,
+      trpcServer({
+        router: testRouter,
+        endpoint: API_PATHS.trpc,
+        createContext: (_opts, c) => c.get("requestContext"),
+      }),
+    );
 
     const pending = app.request(`${API_PATHS.trpc}/slow`, undefined, {});
     await vi.advanceTimersByTimeAsync(40);
@@ -49,16 +55,16 @@ describe("tRPC request lifecycle regressions", () => {
     expect(response.status).toBe(504);
     const body = await response.text();
     expect(body).not.toContain("private-late-success");
-    expect(httpErrorResponseSchema.parse(JSON.parse(body)).error.code).toBe(
-      "DEADLINE_EXCEEDED",
-    );
+    expect(httpErrorResponseSchema.parse(JSON.parse(body)).error.code).toBe("DEADLINE_EXCEEDED");
     expect(vi.getTimerCount()).toBe(0);
   });
 
   it("rejects late tRPC responses following a client disconnect", async () => {
     const client = new AbortController();
     let entered!: () => void;
-    const enteredProcedure = new Promise<void>((resolve) => { entered = resolve; });
+    const enteredProcedure = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
     const testRouter = router({
       slow: publicProcedure.query(async ({ ctx }) => {
         const aborted = new Promise<void>((resolve) => {
@@ -71,11 +77,14 @@ describe("tRPC request lifecycle regressions", () => {
     });
     const app = new Hono<WorkerAppEnv>();
     app.use("*", requestContextMiddleware());
-    app.use(`${API_PATHS.trpc}/*`, trpcServer({
-      router: testRouter,
-      endpoint: API_PATHS.trpc,
-      createContext: (_opts, c) => c.get("requestContext"),
-    }));
+    app.use(
+      `${API_PATHS.trpc}/*`,
+      trpcServer({
+        router: testRouter,
+        endpoint: API_PATHS.trpc,
+        createContext: (_opts, c) => c.get("requestContext"),
+      }),
+    );
 
     const pending = app.request(`${API_PATHS.trpc}/slow`, { signal: client.signal }, {});
     await enteredProcedure;
@@ -85,20 +94,14 @@ describe("tRPC request lifecycle regressions", () => {
     const body = await response.text();
     expect(body).not.toContain("private-late-success");
     expect(body).not.toContain("private client reason");
-    expect(httpErrorResponseSchema.parse(JSON.parse(body)).error.code).toBe(
-      "CLIENT_CANCELLED",
-    );
+    expect(httpErrorResponseSchema.parse(JSON.parse(body)).error.code).toBe("CLIENT_CANCELLED");
   });
 
   it("isolates request IDs across concurrent single and batched calls", async () => {
     const app = createApp();
     const [single, batch] = await Promise.all([
       app.request("/api/v1/trpc/system.ping", undefined, {}),
-      app.request(
-        "/api/v1/trpc/system.ping,system.version?batch=1&input=%7B%7D",
-        undefined,
-        {},
-      ),
+      app.request("/api/v1/trpc/system.ping,system.version?batch=1&input=%7B%7D", undefined, {}),
     ]);
 
     expect(single.status).toBe(200);

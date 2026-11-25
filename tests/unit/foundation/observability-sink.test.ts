@@ -13,7 +13,9 @@ function makeLogger(sink: (record: LogRecord) => void | Promise<void>) {
 
 describe("observability sink isolation", () => {
   it("does not change request telemetry flow when the sink throws", () => {
-    const logger = makeLogger(() => { throw new Error("unavailable"); });
+    const logger = makeLogger(() => {
+      throw new Error("unavailable");
+    });
     expect(() => logger.started()).not.toThrow();
     expect(() => logger.completed({ status: 200, durationMs: 12 })).not.toThrow();
   });

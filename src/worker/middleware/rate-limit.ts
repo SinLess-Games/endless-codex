@@ -3,7 +3,9 @@ import { API_PATHS } from "@/shared/constants/api";
 import { isApiPath } from "@/worker/middleware/request-context";
 import type { WorkerAppEnv } from "@/worker/types";
 
-type RateLimitBinding = { limit(input: { key: string; delta?: number }): Promise<{ success: boolean }> };
+type RateLimitBinding = {
+  limit(input: { key: string; delta?: number }): Promise<{ success: boolean }>;
+};
 type RateLimitBindings = {
   ANONYMOUS_RATE_LIMITER?: RateLimitBinding;
   HEALTH_RATE_LIMITER?: RateLimitBinding;

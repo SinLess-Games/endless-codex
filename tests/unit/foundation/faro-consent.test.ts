@@ -30,8 +30,11 @@ describe("Faro consent lifecycle", () => {
     const start = vi.fn(() => vi.fn());
     expect(createFaroConsentController(config, "desktop", start).setConsent(true)).toBe(false);
     expect(
-      createFaroConsentController({ ...config, VITE_FARO_ENABLED: "false" }, "web", start)
-        .setConsent(true),
+      createFaroConsentController(
+        { ...config, VITE_FARO_ENABLED: "false" },
+        "web",
+        start,
+      ).setConsent(true),
     ).toBe(false);
     expect(start).not.toHaveBeenCalled();
   });

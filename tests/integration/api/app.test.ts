@@ -121,12 +121,13 @@ describe("Hono HTTP foundation (Node request harness)", () => {
   });
 });
 
-
 describe("tRPC HTTP integration", () => {
   it("serves a typed ping procedure through Hono", async () => {
     const response = await createApp().request("/api/v1/trpc/system.ping");
     expect(response.status).toBe(200);
-    const body = await response.json() as { result: { data: { message: string; timestamp: string } } };
+    const body = (await response.json()) as {
+      result: { data: { message: string; timestamp: string } };
+    };
     expect(body.result.data.message).toBe("pong");
     expect(Number.isFinite(Date.parse(body.result.data.timestamp))).toBe(true);
     expect(response.headers.get("X-Request-Id")).toBeTruthy();
@@ -135,7 +136,7 @@ describe("tRPC HTTP integration", () => {
   it("serves version metadata", async () => {
     const response = await createApp().request("/api/v1/trpc/system.version");
     expect(response.status).toBe(200);
-    const body = await response.json() as { result: { data: { apiVersion: string } } };
+    const body = (await response.json()) as { result: { data: { apiVersion: string } } };
     expect(body.result.data.apiVersion).toBe("v1");
   });
 });

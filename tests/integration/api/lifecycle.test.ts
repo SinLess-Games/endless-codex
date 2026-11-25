@@ -118,7 +118,9 @@ describe("HTTP request lifecycle", () => {
     const app = createApp();
     const client = new AbortController();
     let ready: () => void = () => {};
-    const entered = new Promise<void>((resolve) => { ready = resolve; });
+    const entered = new Promise<void>((resolve) => {
+      ready = resolve;
+    });
     app.get("/api/test-disconnect", async (c) => {
       const { signal } = c.get("requestContext");
       const cancelled = new Promise<void>((resolve) => {
@@ -153,9 +155,13 @@ describe("HTTP request lifecycle", () => {
 
   it("enforces correlation and no-store even for a raw Response", async () => {
     const app = createApp();
-    app.get("/api/test-raw", () => new Response("ok", {
-      headers: { "Cache-Control": "public", "X-Request-Id": "untrusted" },
-    }));
+    app.get(
+      "/api/test-raw",
+      () =>
+        new Response("ok", {
+          headers: { "Cache-Control": "public", "X-Request-Id": "untrusted" },
+        }),
+    );
     const res = await app.request("/api/test-raw", undefined, {});
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect(res.headers.get("X-Request-Id")).not.toBe("untrusted");

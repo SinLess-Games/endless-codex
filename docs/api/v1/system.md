@@ -2,12 +2,12 @@
 
 Implemented in Phase 2.2; runtime verification is pending. The API is versioned independently of the application release.
 
-| Method | Path | Contract |
-| --- | --- | --- |
-| GET, HEAD | /api/ | Legacy starter response (GET returns `{"name":"Cloudflare"}`) |
-| GET, HEAD | /api/health | Infrastructure liveness |
-| GET, HEAD | /api/v1/health | Versioned liveness |
-| GET, HEAD | /api/v1/version | Service, application version, API version |
+| Method    | Path            | Contract                                                      |
+| --------- | --------------- | ------------------------------------------------------------- |
+| GET, HEAD | /api/           | Legacy starter response (GET returns `{"name":"Cloudflare"}`) |
+| GET, HEAD | /api/health     | Infrastructure liveness                                       |
+| GET, HEAD | /api/v1/health  | Versioned liveness                                            |
+| GET, HEAD | /api/v1/version | Service, application version, API version                     |
 
 GET health returns status "ok", service "endless-codex", application version and an ISO timestamp. This is not database or external service readiness. GET version returns service, version and apiVersion "v1". Both validate responses using the shared Zod contracts.
 

@@ -9,26 +9,34 @@ describe("tRPC security regressions", () => {
     "allows exact packaged Tauri origins (%s) for preflight and POST",
     async (origin) => {
       const app = createApp();
-      const preflight = await app.request(ping, {
-        method: "OPTIONS",
-        headers: {
-          Origin: origin,
-          "Access-Control-Request-Method": "POST",
-          "Access-Control-Request-Headers": "Content-Type",
+      const preflight = await app.request(
+        ping,
+        {
+          method: "OPTIONS",
+          headers: {
+            Origin: origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "Content-Type",
+          },
         },
-      }, {});
+        {},
+      );
       expect(preflight.status).toBe(204);
       expect(preflight.headers.get("Access-Control-Allow-Origin")).toBe(origin);
 
-      const request = await app.request(ping, {
-        method: "POST",
-        headers: {
-          Origin: origin,
-          "Sec-Fetch-Site": "cross-site",
-          "Content-Type": "application/json",
+      const request = await app.request(
+        ping,
+        {
+          method: "POST",
+          headers: {
+            Origin: origin,
+            "Sec-Fetch-Site": "cross-site",
+            "Content-Type": "application/json",
+          },
+          body: "{}",
         },
-        body: "{}",
-      }, {});
+        {},
+      );
       // Query-only procedure rejects POST at tRPC, not the CSRF boundary.
       expect(request.status).toBe(405);
       expect(request.headers.get("Access-Control-Allow-Origin")).toBe(origin);
@@ -36,24 +44,30 @@ describe("tRPC security regressions", () => {
   );
 
   it("still rejects lookalike desktop origins", async () => {
-    const response = await createApp().request(ping, {
-      method: "POST",
-      headers: {
-        Origin: "http://tauri.localhost.evil.example",
-        "Sec-Fetch-Site": "cross-site",
-        "Content-Type": "application/json",
+    const response = await createApp().request(
+      ping,
+      {
+        method: "POST",
+        headers: {
+          Origin: "http://tauri.localhost.evil.example",
+          "Sec-Fetch-Site": "cross-site",
+          "Content-Type": "application/json",
+        },
+        body: "{}",
       },
-      body: "{}",
-    }, {});
+      {},
+    );
     expect(response.status).toBe(403);
     expect(response.headers.has("Access-Control-Allow-Origin")).toBe(false);
   });
 
-  it.each(["{", "{\"unexpected\":\"private-probe\"}"])(
+  it.each(["{", '{"unexpected":"private-probe"}'])(
     "rejects invalid system input: %s",
     async (input) => {
       const response = await createApp().request(
-        `${ping}?input=${encodeURIComponent(input)}`, undefined, {},
+        `${ping}?input=${encodeURIComponent(input)}`,
+        undefined,
+        {},
       );
       expect(response.status).toBe(400);
       const body = await response.text();
@@ -69,44 +83,60 @@ describe("tRPC security regressions", () => {
   });
 
   it("does not grant CORS access to an untrusted origin", async () => {
-    const response = await createApp().request(ping, {
-      headers: { Origin: "https://untrusted.example" },
-    }, {});
+    const response = await createApp().request(
+      ping,
+      {
+        headers: { Origin: "https://untrusted.example" },
+      },
+      {},
+    );
     expect(response.headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
 
   it("rejects an untrusted preflight", async () => {
-    const response = await createApp().request(ping, {
-      method: "OPTIONS",
-      headers: {
-        Origin: "https://untrusted.example",
-        "Access-Control-Request-Method": "POST",
+    const response = await createApp().request(
+      ping,
+      {
+        method: "OPTIONS",
+        headers: {
+          Origin: "https://untrusted.example",
+          "Access-Control-Request-Method": "POST",
+        },
       },
-    }, {});
+      {},
+    );
     expect(response.status).toBe(403);
     expect(response.headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
 
   it("rejects cross-site POST requests before tRPC dispatch", async () => {
-    const response = await createApp().request(ping, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Sec-Fetch-Site": "cross-site",
-        Origin: "https://untrusted.example",
+    const response = await createApp().request(
+      ping,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Sec-Fetch-Site": "cross-site",
+          Origin: "https://untrusted.example",
+        },
+        body: "{}",
       },
-      body: "{}",
-    }, {});
+      {},
+    );
     expect(response.status).toBe(403);
     expect(await response.text()).not.toContain("pong");
   });
 
   it("enforces the API request body limit", async () => {
-    const response = await createApp().request(ping, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "x".repeat(MAX_API_BODY_BYTES + 1),
-    }, {});
+    const response = await createApp().request(
+      ping,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "x".repeat(MAX_API_BODY_BYTES + 1),
+      },
+      {},
+    );
     expect(response.status).toBe(413);
   });
 

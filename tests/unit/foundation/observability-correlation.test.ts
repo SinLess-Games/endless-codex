@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { createRequestLogger, resolveDimensions, type LogRecord } from "@/worker/lib/observability/logger";
+import {
+  createRequestLogger,
+  resolveDimensions,
+  type LogRecord,
+} from "@/worker/lib/observability/logger";
 import { createRequestTrace } from "@/worker/lib/observability/tracing";
 
 const traceId = "1234567890abcdef1234567890abcdef";
@@ -29,15 +33,19 @@ describe("native span and log correlation", () => {
       level: "info",
       dimensions,
       trace: trace.identity,
-      sink: (record) => { records.push(record); },
+      sink: (record) => {
+        records.push(record);
+      },
     });
     logger.completed({ status: 503, durationMs: 10 });
     trace.finish({ status: 503, durationMs: 10 });
     expect(records[0]).toMatchObject({ traceId, spanId, outcome: "server_error" });
-    expect(attributes).toHaveBeenCalledWith(expect.objectContaining({
-      "http.response.status_code": 503,
-      "endless.request.outcome": "server_error",
-    }));
+    expect(attributes).toHaveBeenCalledWith(
+      expect.objectContaining({
+        "http.response.status_code": 503,
+        "endless.request.outcome": "server_error",
+      }),
+    );
     expect(updateName).toHaveBeenCalledWith("GET /api/v1/health");
     expect(setStatus).toHaveBeenCalledWith({ code: "error" });
   });
@@ -57,7 +65,11 @@ describe("native span and log correlation", () => {
 
   it("does not fail requests when native span methods throw", () => {
     const executionCtx = {
-      tracing: { getActiveSpan: () => { throw new Error("unavailable"); } },
+      tracing: {
+        getActiveSpan: () => {
+          throw new Error("unavailable");
+        },
+      },
     } as unknown as ExecutionContext;
     const trace = createRequestTrace(executionCtx, resolveDimensions("/api/v1/health", "GET"));
     expect(trace.identity).toBeUndefined();

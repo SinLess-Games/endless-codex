@@ -42,20 +42,25 @@ export function requestContextMiddleware(
     const dimensions = resolveDimensions(c.req.path, c.req.method);
     const executionCtx = getExecutionContext(c);
     const trace = createRequestTrace(executionCtx, dimensions);
-    const makeLogger = (config: WorkerConfig) => createRequestLogger({
-      requestId,
-      environment: config.environment,
-      level: config.logLevel,
-      dimensions,
-      trace: trace.identity,
-      sink,
-    });
+    const makeLogger = (config: WorkerConfig) =>
+      createRequestLogger({
+        requestId,
+        environment: config.environment,
+        level: config.logLevel,
+        dimensions,
+        trace: trace.identity,
+        sink,
+      });
     // Fallback for early failures, including invalid environment or deadline configuration.
     let logger: RequestLogger = makeLogger({ environment: "production", logLevel: "info" });
     let deadline: RequestDeadline | undefined;
 
     try {
-      deadline = createDeadline(selectTimeout(c.req.path, c.req.method), c.req.raw.signal, startedAt);
+      deadline = createDeadline(
+        selectTimeout(c.req.path, c.req.method),
+        c.req.raw.signal,
+        startedAt,
+      );
       c.set("deadline", deadline);
       deadline.throwIfAborted();
       const env = c.env === undefined ? {} : c.env;

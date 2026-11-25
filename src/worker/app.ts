@@ -28,11 +28,14 @@ export function createApp(
   app.use("*", apiBodyLimit);
   app.use("*", apiRateLimit);
 
-  app.use(`${API_PATHS.trpc}/*`, trpcServer({
-    router: appRouter,
-    endpoint: API_PATHS.trpc,
-    createContext: (_opts, c) => c.get("requestContext"),
-  }));
+  app.use(
+    `${API_PATHS.trpc}/*`,
+    trpcServer({
+      router: appRouter,
+      endpoint: API_PATHS.trpc,
+      createContext: (_opts, c) => c.get("requestContext"),
+    }),
+  );
 
   app.get(API_PATHS.legacy, (c) => c.json({ name: "Cloudflare" }));
   app.get(API_PATHS.infrastructureHealth, (c) => c.json(createHealthResponse()));
@@ -59,9 +62,7 @@ export function createApp(
   );
 
   app.onError((error, c) =>
-    isApiPath(c.req.path)
-      ? renderHttpError(c, error)
-      : c.text("Internal Server Error", 500),
+    isApiPath(c.req.path) ? renderHttpError(c, error) : c.text("Internal Server Error", 500),
   );
 
   return app;

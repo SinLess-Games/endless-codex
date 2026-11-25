@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { API_PATHS, API_VERSION } from "@/shared/constants/api";
-import { APPLICATION_VERSION, MINIMUM_CLIENT_VERSION, PRODUCTION_ORIGIN } from "@/shared/constants/application";
+import {
+  APPLICATION_VERSION,
+  MINIMUM_CLIENT_VERSION,
+  PRODUCTION_ORIGIN,
+} from "@/shared/constants/application";
 import { resolveTrpcUrl } from "@/ui/lib/trpc";
 import { PingResponseDto, VersionResponseDto } from "@/shared/dto";
 import { createApp } from "@/worker/app";
@@ -20,7 +24,7 @@ describe("desktop API v1 compatibility contract", () => {
   it("serves a stable, parseable version handshake for desktop clients", async () => {
     const response = await createApp().request("/api/v1/trpc/system.version", undefined, {});
     expect(response.status).toBe(200);
-    const payload = await response.json() as { result: { data: unknown } };
+    const payload = (await response.json()) as { result: { data: unknown } };
     const version = VersionResponseDto.parse(payload.result.data);
     expect(version.apiVersion).toBe(API_VERSION);
     expect(version.applicationVersion).toBe(APPLICATION_VERSION);
@@ -31,7 +35,7 @@ describe("desktop API v1 compatibility contract", () => {
   it("retains the v1 ping response shape consumed by older clients", async () => {
     const response = await createApp().request("/api/v1/trpc/system.ping", undefined, {});
     expect(response.status).toBe(200);
-    const payload = await response.json() as { result: { data: unknown } };
+    const payload = (await response.json()) as { result: { data: unknown } };
     const ping = PingResponseDto.parse(payload.result.data);
     expect(ping.message).toBe("pong");
     expect(Number.isFinite(Date.parse(ping.timestamp))).toBe(true);

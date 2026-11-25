@@ -5,7 +5,17 @@ import type { AppEnvironment, LogLevel } from "@/worker/config/environment";
 import { ERROR_CATALOG, type ErrorCode } from "@/worker/lib/errors/catalog";
 
 const severity = { trace: 1, debug: 5, info: 9, warn: 13, error: 17, fatal: 21 } as const;
-const methods = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE"]);
+const methods = new Set([
+  "GET",
+  "HEAD",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+  "OPTIONS",
+  "CONNECT",
+  "TRACE",
+]);
 const routes = new Set<string>([
   API_PATHS.legacy,
   API_PATHS.infrastructureHealth,
@@ -150,22 +160,19 @@ export function createRequestLogger(options: {
     common.spanId = trace.spanId;
   }
 
-  function emit(
-    event: string,
-    eventLevel: LogLevel,
-    fields: LogRecord = {},
-    measurement = false,
-  ) {
+  function emit(event: string, eventLevel: LogLevel, fields: LogRecord = {}, measurement = false) {
     if (!measurement && severity[eventLevel] < severity[safeLevel]) return;
     try {
-      const delivery = sink(Object.freeze({
-        ...common,
-        ...fields,
-        timestamp: new Date().toISOString(),
-        event,
-        level: eventLevel,
-        severityNumber: severity[eventLevel],
-      }));
+      const delivery = sink(
+        Object.freeze({
+          ...common,
+          ...fields,
+          timestamp: new Date().toISOString(),
+          event,
+          level: eventLevel,
+          severityNumber: severity[eventLevel],
+        }),
+      );
       // An injected async sink must never cause an unhandled rejection.
       // This does not guarantee delivery after the request ends: production
       // export uses Cloudflare's native destination pipeline instead.
@@ -182,8 +189,11 @@ export function createRequestLogger(options: {
       emit("http.request.started", "debug");
     },
     completed({ status, durationMs, errorCode }: RequestMeasurement) {
-      const { status: safeStatus, durationMs: safeDuration, errorCode: safeCode } =
-        safeMeasurement({ status, durationMs, errorCode });
+      const {
+        status: safeStatus,
+        durationMs: safeDuration,
+        errorCode: safeCode,
+      } = safeMeasurement({ status, durationMs, errorCode });
       const outcome = requestOutcome(safeStatus, safeCode);
       const fields: Record<string, string | number> = {
         status: safeStatus,
@@ -200,9 +210,8 @@ export function createRequestLogger(options: {
       // Platform sampling, termination and export loss can still reduce completeness.
       emit("http.request.measurement", "info", fields, true);
       if (outcome !== "success") {
-        const diagnosticLevel = outcome === "server_error" || outcome === "deadline"
-          ? "error"
-          : "warn";
+        const diagnosticLevel =
+          outcome === "server_error" || outcome === "deadline" ? "error" : "warn";
         emit("http.request.failed", diagnosticLevel, fields);
       } else {
         emit("http.request.completed", "debug", fields);

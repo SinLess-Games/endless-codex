@@ -20,14 +20,17 @@ describe("Phase 2.5 API CORS", () => {
   });
 
   it("handles allowed preflight with bounded methods and headers", async () => {
-    const response = await createApp().request("https://endless-codex.com/api/v1/trpc/system.ping", {
-      method: "OPTIONS",
-      headers: {
-        Origin: "https://endless-codex.com",
-        "Access-Control-Request-Method": "POST",
-        "Access-Control-Request-Headers": "content-type,authorization",
+    const response = await createApp().request(
+      "https://endless-codex.com/api/v1/trpc/system.ping",
+      {
+        method: "OPTIONS",
+        headers: {
+          Origin: "https://endless-codex.com",
+          "Access-Control-Request-Method": "POST",
+          "Access-Control-Request-Headers": "content-type,authorization",
+        },
       },
-    });
+    );
     expect(response.status).toBe(204);
     expect(response.headers.get("access-control-max-age")).toBe("600");
   });
