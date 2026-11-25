@@ -2,7 +2,7 @@
 
 ## Scope
 
-One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and legacy GET /api/ behavior are preserved. Architecture decisions ADR-001 through ADR-016 are recorded; see [ADRs](../decisions/README.md). Numerical defaults are adjustable and are not Cloudflare platform limits.
+One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and legacy GET /api/ behavior are preserved. Architecture decisions ADR-001 through ADR-017 are recorded; see [ADRs](../decisions/README.md). Numerical defaults are adjustable and are not Cloudflare platform limits.
 
 | Milestone | Deliverables                                                              | Status in this branch                                         |
 | --------- | ------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -89,7 +89,7 @@ Phase 2.7 now covers database setup instead of authentication and authorization.
 
 ## Phase 2.8: Detailed health and dependency readiness (revised scope, 2026-11-25)
 
-Phase 2.8 replaces the previously planned caching milestone with a **detailed health endpoint**. Phase 2.2's existing lightweight `GET /api/health` and `GET /api/v1/health` stay as infrastructure liveness checks; they must not start failing when optional dependencies are unavailable. Existing response contracts and monitoring integrations remain backward-compatible.
+Phase 2.8 replaces the previously planned caching milestone with a **detailed health endpoint** governed by [ADR-017](../decisions/ADR-017-detailed-health-readiness.md). Phase 2.2's existing lightweight `GET /api/health` and `GET /api/v1/health` stay as infrastructure liveness checks; they must not start failing when optional dependencies are unavailable. Existing response contracts and monitoring integrations remain backward-compatible.
 
 ### Planned endpoint and checks
 
