@@ -1,10 +1,7 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
-const sql = readFileSync(
-  new URL("../../migrations/0001_foundation.sql", import.meta.url),
-  "utf8",
-);
+const sql = readFileSync(new URL("../../migrations/0001_foundation.sql", import.meta.url), "utf8");
 const db = new DatabaseSync(":memory:");
 
 function assert(condition, message) {
@@ -43,9 +40,10 @@ try {
   assert(db.prepare("PRAGMA foreign_key_check").all().length === 0, "Foreign-key check failed");
 
   rejects(
-    () => db.prepare(
-      "INSERT INTO characters (id, campaign_id, owner_id, name) VALUES (?, ?, ?, ?)",
-    ).run("orphan", "absent", "absent", "Orphan"),
+    () =>
+      db
+        .prepare("INSERT INTO characters (id, campaign_id, owner_id, name) VALUES (?, ?, ?, ?)")
+        .run("orphan", "absent", "absent", "Orphan"),
     "Orphan character unexpectedly accepted",
   );
 
@@ -55,24 +53,29 @@ try {
     "u1",
     "Campaign",
   );
-  db.prepare(
-    "INSERT INTO campaign_members (campaign_id, user_id) VALUES (?, ?)",
-  ).run("c1", "u1");
+  db.prepare("INSERT INTO campaign_members (campaign_id, user_id) VALUES (?, ?)").run("c1", "u1");
   rejects(
-    () => db.prepare(
-      "INSERT INTO campaign_members (campaign_id, user_id) VALUES (?, ?)",
-    ).run("c1", "u1"),
+    () =>
+      db
+        .prepare("INSERT INTO campaign_members (campaign_id, user_id) VALUES (?, ?)")
+        .run("c1", "u1"),
     "Duplicate membership unexpectedly accepted",
   );
 
-  db.prepare(
-    "INSERT INTO characters (id, campaign_id, owner_id, name) VALUES (?, ?, ?, ?)",
-  ).run("ch1", "c1", "u1", "Character");
+  db.prepare("INSERT INTO characters (id, campaign_id, owner_id, name) VALUES (?, ?, ?, ?)").run(
+    "ch1",
+    "c1",
+    "u1",
+    "Character",
+  );
   db.prepare("INSERT INTO items (id, name) VALUES (?, ?)").run("i1", "Sword");
   rejects(
-    () => db.prepare(
-      "INSERT INTO character_inventory (id, character_id, item_id, quantity) VALUES (?, ?, ?, ?)",
-    ).run("bad", "ch1", "i1", 0),
+    () =>
+      db
+        .prepare(
+          "INSERT INTO character_inventory (id, character_id, item_id, quantity) VALUES (?, ?, ?, ?)",
+        )
+        .run("bad", "ch1", "i1", 0),
     "Zero inventory quantity unexpectedly accepted",
   );
   db.prepare(
