@@ -1,0 +1,56 @@
+name: Phase 2 foundation checks
+
+on:
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, lint, tests and Worker dry run
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out proposed changes
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Regenerate Cloudflare binding types
+        run: pnpm cf:typegen
+
+      - name: Check generated binding types are committed
+        run: git diff --exit-code -- worker-configuration.d.ts
+
+      - name: Check TypeScript
+        run: pnpm typecheck
+
+      - name: Check ESLint
+        run: pnpm lint
+
+      - name: Check formatting
+        run: pnpm format:check
+
+      - name: Run foundation and API integration tests
+        run: pnpm test:foundation
+
+      - name: Compile production assets
+        run: pnpm build
+
+      - name: Verify Wrangler configuration without deployment
+        run: pnpm exec wrangler deploy --dry-run
