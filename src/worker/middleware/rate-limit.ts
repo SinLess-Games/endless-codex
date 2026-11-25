@@ -26,6 +26,9 @@ export const apiRateLimit: MiddlewareHandler<WorkerAppEnv> = async (c, next) => 
   if (delta > 10 || c.req.path.endsWith(",")) {
     return c.json({ error: "Too many batched procedures" }, 400);
   }
+  // Hono request() without env is a unit harness, not a deployed Worker.
+  if (c.env === undefined) return next();
+  const bindings = c.env as RateLimitBindings;
   const limiter = health ? bindings.HEALTH_RATE_LIMITER : bindings.ANONYMOUS_RATE_LIMITER;
 
   // Local/unit-test environments have no native binding. Production and
