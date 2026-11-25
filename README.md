@@ -19,7 +19,7 @@ The current foundation targets web and desktop. Mobile and AI gameplay come in l
 
 ## Prerequisites
 
-`package.json` does not pin Node.js or pnpm (`engines` and `packageManager` are not set). CI uses Node.js 22 and pnpm 10. Desktop development needs Rust 1.90 or newer and the [Tauri system prerequisites](https://v2.tauri.app/start/prerequisites/).
+`package.json` pins Node.js 22.x and pnpm 10.34.9 (`engines` and `packageManager`), `.nvmrc` pins Node.js 22, and `rust-toolchain.toml` pins Rust 1.90. Desktop development additionally requires the [Tauri system prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ## Setup
 
