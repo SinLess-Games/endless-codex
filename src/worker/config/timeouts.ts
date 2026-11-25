@@ -13,7 +13,11 @@ export const OPERATION_TIMEOUT_MS = Object.freeze({
 });
 
 export function selectHttpTimeout(path: string, method: string): number {
-  if (path === API_PATHS.health || path === API_PATHS.infrastructureHealth) {
+  if (
+    path === API_PATHS.health ||
+    path === API_PATHS.infrastructureHealth ||
+    path === API_PATHS.detailedHealth
+  ) {
     return OPERATION_TIMEOUT_MS.health;
   }
   return method === "GET" || method === "HEAD" || method === "OPTIONS"
