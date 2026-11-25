@@ -6,7 +6,6 @@ import {
   primaryKey,
   sqliteTable,
   text,
-  uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
 /**
@@ -91,7 +90,6 @@ export const items = sqliteTable(
     createdAt: timestamp("created_at"),
     updatedAt: timestamp("updated_at"),
   },
-  (table) => [uniqueIndex("items_name_unique_idx").on(table.name)],
 );
 
 export const characterInventory = sqliteTable(
