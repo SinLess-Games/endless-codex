@@ -18,12 +18,11 @@ const healthPaths = new Set<string>([API_PATHS.infrastructureHealth, API_PATHS.h
 export const apiRateLimit: MiddlewareHandler<WorkerAppEnv> = async (c, next) => {
   if (!isApiPath(c.req.path) || c.req.method === "OPTIONS") return next();
 
-  // Hono request() without env is a unit harness, not a deployed Worker.\n  if (c.env === undefined) return next();\n  const bindings = c.env as RateLimitBindings;
   const health = healthPaths.has(c.req.path);
-  const delta = c.req.path.startsWith(`${API_PATHS.trpc}/`)
-    ? c.req.path.slice(API_PATHS.trpc.length + 1).split(",").length
-    : 1;
-  if (delta > 10 || c.req.path.endsWith(",")) {
+  const isTrpc = c.req.path.startsWith(`${API_PATHS.trpc}/`);
+  const procedures = isTrpc ? c.req.path.slice(API_PATHS.trpc.length + 1).split(",") : [];
+  const delta = isTrpc ? procedures.length : 1;
+  if (isTrpc && (delta > 10 || procedures.some((name) => name.length === 0))) {
     return c.json({ error: "Too many batched procedures" }, 400);
   }
   // Hono request() without env is a unit harness, not a deployed Worker.
