@@ -13,7 +13,7 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 | 2.5       | CORS, security headers, body limits, native rate limiting                 | Implemented; CI Node tests passed; live Worker not verified   |
 | 2.6       | tRPC context, adapter, system procedures, batch bounds, web client        | Implemented; CI Node tests passed; packaged Tauri unverified  |
 | 2.7       | Cloudflare D1 setup, Drizzle schema/migrations and typed data access       | Schema and adapters committed; D1/CI validation pending       |
-| 2.8       | Cache policies and request memoization                                    | Pending                                                       |
+| 2.8       | Detailed health and dependency readiness endpoint                         | Pending                                                       |
 | 2.9       | Backend integration/security tests, coverage and quality gates            | Partly tested; coverage and Worker integration pending        |
 | 2.10      | Documentation, build, security and release review                         | In progress                                                   |
 
@@ -28,7 +28,7 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 
 ## Phase 2.2 verification
 
-The Node-based request harness covers HTTP route behavior and environment isolation. The 2026-11-25 GitHub Actions run passed Cloudflare type generation/freshness, TypeScript, lint, formatting, tests and build. Actual deployed Worker behavior and Cloudflare asset routing remain unverified. See [HTTP API v1](../api/v1/system.md) for local smoke checks. The version route remains no-store until public cache policy is implemented in 2.8.
+The Node-based request harness covers HTTP route behavior and environment isolation. The 2026-11-25 GitHub Actions run passed Cloudflare type generation/freshness, TypeScript, lint, formatting, tests and build. Actual deployed Worker behavior and Cloudflare asset routing remain unverified. See [HTTP API v1](../api/v1/system.md) for local smoke checks. The version route remains no-store; public caching changes are deferred beyond Phase 2.8.
 
 ## Phase 2.3 verification
 
@@ -86,6 +86,23 @@ Phase 2.7 now covers database setup instead of authentication and authorization.
 **Acceptance:** D1/Drizzle/domain-layer architecture recorded in ADR-016, a reviewed schema and migrations, a typed adapter with failure handling, passing isolated local D1 integration tests, reviewed production migration/recovery instructions, and explicit authorization before any production connectivity, provisioning, or migration. Provisioning, paid resources, and live changes require separate approval.
 
 **Authentication remains the approved hybrid design (ADR-003):** HttpOnly web sessions with CSRF protection and short-lived Tauri bearer tokens with rotating refresh tokens in native secure storage. Authentication/authorization interfaces, deny-by-default enforcement and session-bound CSRF move to the Phase 6 authentication workstream (and related later desktop integration), not into database setup. Issue #4 remains open. No cookie authentication or protected domain endpoints may ship before those controls exist.
+
+## Phase 2.8: Detailed health and dependency readiness (revised scope, 2026-11-25)
+
+Phase 2.8 replaces the previously planned caching milestone with a **detailed health endpoint**. Phase 2.2's existing lightweight `GET /api/health` and `GET /api/v1/health` stay as infrastructure liveness checks; they must not start failing when optional dependencies are unavailable. Existing response contracts and monitoring integrations remain backward-compatible.
+
+### Planned endpoint and checks
+
+- Add `GET /api/v1/health/detailed` for **sanitized readiness** of the Worker and its required dependencies. Do not publish environment variables, database IDs, connection details, resource names, credentials, stack traces, raw exception messages, or personally identifiable data.
+- Return a bounded, typed response including overall status (`healthy`, `degraded`, `unhealthy`), service/version, timestamp, and **allowlisted** checks with status and measured duration (for example `database`, `runtime`). Represent missing/unconfigured dependencies as `not_configured` or `unknown`, never claim them healthy.
+- Once the local D1 binding from Issue #5 exists, perform a **read-only, bounded** D1 readiness probe with a strict deadline, cooperative cancellation where supported, and non-sensitive error classification. Distinguish liveness from readiness. No writes, migrations, provisioning, or production access for a health request.
+- Give failures appropriate HTTP semantics (for example `503` when a required dependency makes the application unready); optional diagnostics may report `degraded` without breaking simple liveness.
+- Preserve `Cache-Control: no-store`, current origin/CORS and rate-limit policy, request IDs, centralized error sanitization, and privacy-safe observability. Prevent detailed checks from amplifying load. Do not introduce authentication bypasses; restrict more sensitive internal diagnostics until Phase 6's authorization exists.
+- Add contract, success, missing-binding, timeout, failed-probe, redaction, concurrency and liveness-isolation tests. Validate in local Worker/D1 where available; do not infer platform behavior from Node harness tests.
+
+**Acceptance:** Document the detailed health API contract, implement safe dependency probes and failure semantics, add focused tests and operational documentation, and verify without modifying production. Until a real D1 binding is configured, return a truthful unavailable/not-configured status rather than inventing successful readiness.
+
+**Caching moved out of Phase 2.8:** ADR-009 remains accepted as a future caching strategy, but cache headers beyond current safe defaults, request memoization, and distributed caching will be scheduled separately after the health milestone. Do not treat those features as implemented.
 
 ## Phase 2.6 remaining release-readiness checks
 
