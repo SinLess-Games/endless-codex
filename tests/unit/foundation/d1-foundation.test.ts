@@ -28,9 +28,12 @@ function insertBaseRecords(db: DatabaseSync) {
     "u1",
     "Campaign",
   );
-  db.prepare(
-    "INSERT INTO characters (id, campaign_id, owner_id, name) VALUES (?, ?, ?, ?)",
-  ).run("ch1", "c1", "u1", "Hero");
+  db.prepare("INSERT INTO characters (id, campaign_id, owner_id, name) VALUES (?, ?, ?, ?)").run(
+    "ch1",
+    "c1",
+    "u1",
+    "Hero",
+  );
 }
 
 describe("Phase 2.7 local D1 migration constraints", () => {
@@ -51,9 +54,7 @@ describe("Phase 2.7 local D1 migration constraints", () => {
 
     expect(() =>
       db
-        .prepare(
-          "INSERT INTO characters (id, campaign_id, owner_id, name) VALUES (?, ?, ?, ?)",
-        )
+        .prepare("INSERT INTO characters (id, campaign_id, owner_id, name) VALUES (?, ?, ?, ?)")
         .run("orphan", "missing", "missing", "Character"),
     ).toThrow();
   });
@@ -61,10 +62,7 @@ describe("Phase 2.7 local D1 migration constraints", () => {
   it("enforces single-campaign character ownership and unique membership", () => {
     const db = database();
     insertBaseRecords(db);
-    db.prepare("INSERT INTO campaign_members (campaign_id, user_id) VALUES (?, ?)").run(
-      "c1",
-      "u1",
-    );
+    db.prepare("INSERT INTO campaign_members (campaign_id, user_id) VALUES (?, ?)").run("c1", "u1");
     expect(() =>
       db
         .prepare("INSERT INTO campaign_members (campaign_id, user_id) VALUES (?, ?)")
@@ -102,8 +100,8 @@ describe("Phase 2.7 local D1 migration constraints", () => {
       )
       .all("ch1");
     expect(activeInventory).toEqual([]);
-    expect(
-      db.prepare("SELECT count(*) AS total FROM character_inventory").get(),
-    ).toEqual({ total: 1 });
+    expect(db.prepare("SELECT count(*) AS total FROM character_inventory").get()).toEqual({
+      total: 1,
+    });
   });
 });
