@@ -103,7 +103,7 @@ describe("tRPC security regressions", () => {
   it("enforces the API request body limit", async () => {
     const response = await createApp().request(ping, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Content-Length": String(MAX_API_BODY_BYTES + 1) },
         body: "x".repeat(MAX_API_BODY_BYTES + 1),
       }, TEST_WORKER_ENV);
     expect(response.status).toBe(413);
