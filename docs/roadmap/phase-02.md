@@ -38,6 +38,22 @@ See [request lifecycle](../architecture/request-lifecycle.md) and [error catalog
 
 See [observability architecture](../architecture/observability.md) and [Grafana Cloud activation runbook](../operations/grafana-cloud.md). Structured request measurements and native span annotation are implemented. Dual retention is explicit, candidate Loki recording rules and the SDK-independent Faro privacy policy are implemented. A bounded direct Prometheus Remote Write transport and mock tests are added; durable aggregation, scheduling, secret binding and live ingestion remain pending. External export, recording-rule installation and Faro SDK/consent wiring are pending; the base Worker does not export to Grafana or enable native tracing. Full tests and runtime verification remain pending.
 
+## Phase 2.4 remaining implementation checklist (2026-11-24)
+
+This is a gap checklist, not a claim that Grafana ingestion or browser instrumentation is active. Preserve existing request logging and Cloudflare-native telemetry; avoid duplicate SDKs and Sentry.
+
+- [ ] Verify OpenTelemetry-compatible naming, bounded attributes and consistent service/environment/release metadata across log, trace and metric signals.
+- [ ] Confirm end-to-end correlation from consented Faro browser telemetry through API request IDs to native traces and Loki logs; never trust inbound trace context as authentication.
+- [ ] Complete Faro SDK installation and consent-gated initialization, Core Web Vitals (LCP, INP, CLS), safe exception capture and browser trace propagation.
+- [ ] Validate staging Loki logs, Tempo traces and Prometheus-compatible metrics against the documented signal flow; do not misrepresent log-derived measurements as native Prometheus metrics.
+- [ ] Review Pyroscope support per runtime; do not introduce unsupported continuous profiling into Workers. Add profiling only for supported targets.
+- [ ] Add k6 API performance baselines and regression thresholds without running load tests against production.
+- [ ] Test allowlisted telemetry schemas, redaction, bounded metric cardinality, error versus cancellation classification and privacy/consent boundaries.
+- [ ] Verify bounded exporter buffering, retries, flush/drop behavior where supported, non-blocking failure behavior and failure diagnostics without recursive telemetry.
+- [ ] Validate optional configuration and ensure missing credentials disable only the affected exporter; keep secrets out of VITE_* and committed files.
+- [ ] Add integration tests for signal correlation and transport failure, plus measured instrumentation overhead budgets with baseline comparison.
+- [ ] Run full typecheck, lint, format, unit/integration tests, production build, Wrangler typegen if bindings change, and Worker dry run before marking complete.
+
 ## Phase 2 acceptance
 
 - [ ] Versioned routes, tRPC adapter and validated system procedures work in the Worker.
