@@ -79,8 +79,14 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
 
-      # Benchmark the built-in pnpm store cache without transferring the
-      # additional 169 MB node_modules archive. Frozen lockfile remains enforced.
+      # Keep the warm installed dependency cache: it outperformed store-only
+      # installation in the Phase 2 CI benchmark.
+      - name: Restore cached node_modules
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node22-pnpm10-${{ hashFiles('pnpm-lock.yaml') }}
+          save-always: true
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile --prefer-offline
 
