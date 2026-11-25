@@ -2,3 +2,20 @@
 # will have compiled files and executables
 /target/
 /gen/schemas
+
+# Local Android build configuration and secrets: never commit signing material.
+/gen/android/local.properties
+/gen/android/keystore.properties
+/gen/android/.gradle/
+/gen/android/**/build/
+
+# Xcode user preferences and generated release outputs.
+/gen/apple/build/
+/gen/apple/**/xcuserdata/
+/gen/apple/**/DerivedData/
+
+# Private release signing credentials.
+*.jks
+*.keystore
+*.mobileprovision
+*.p12
