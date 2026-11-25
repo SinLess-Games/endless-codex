@@ -16,8 +16,7 @@ Cloudflare D1 was selected for Phase 2.7. Drizzle Kit is already present as a de
 - Put domain invariants, character/campaign operations, and cross-entity business rules in domain/application code. Use transactions or D1 batches where supported and verified for multi-write consistency; design for Worker/D1 constraints and do not promise ORM-style implicit change tracking.
 - Instantiate database access from the **request's D1 Worker binding**, not global mutable state or a browser-accessible secret. Keep local, staging, and production databases isolated. Never expose D1 to React/Tauri directly.
 - Use version-controlled, reviewed Drizzle-generated SQL migrations with explicit local/staging/production execution paths. No automatic remote migrations during routine CI or application startup.
-- Treat **seeds as production reference-data releases**, not example/demo data. Seed only reviewed, canonical records with stable keys and documented provenance, licensing, versions, dependency order, and update/retirement behavior. Prefer idempotent upserts guarded against accidental mutation of user-owned/customized rows. Do not seed fake users, campaigns, player characters, or inventories into production. Keep any isolated test fixtures separate.
-- Require migrations first, local and staging validation, a production-target review, a backup/restore plan, and explicit production authorization before applying remote production seeds. Do not seed automatically on application startup, routine CI, or deployment.
+- **Seed capability is deferred.** Future production seeds will represent reviewed canonical/reference records with stable keys, provenance/licensing, versioning and explicit, idempotent rollout controls. Phase 2.7 does **not** create any seed scripts, seed files, sample data, or production seed content. Content and execution policy will be designed and approved separately. Production seed application always requires explicit authorization; never auto-seed at startup, in CI, or on deployment.
 - Define the initial foundational schema for `users`, `campaigns`, `campaign_members`, `characters`, `items`, and `character_inventory`, reviewing identifiers, foreign keys, ownership and deletion policies before generating migrations. Do not fabricate full gameplay models or authentication/session implementations.
 
 ### Initial dependency boundaries
@@ -37,7 +36,7 @@ Retain ADR-003's hybrid authentication model (HttpOnly web cookies and secure Ta
 
 ## Implementation scope and verification
 
-Phase 2.7 must add the Drizzle runtime and D1 binding after environment decisions, a minimal typed schema, reviewed migrations, versioned production reference-data seeds and separate test fixtures, repository adapters, isolated local D1 integration tests, and error handling. Regenerate Wrangler types after adding a D1 binding. Verify authorized staging separately. No D1 instance has been provisioned or deployed by this ADR.
+Phase 2.7 must add the Drizzle runtime and D1 binding after environment decisions, a minimal typed schema, reviewed migrations, repository adapters, isolated local D1 integration tests, and error handling. Regenerate Wrangler types after adding a D1 binding. Verify authorized staging separately. No D1 instance has been provisioned or deployed by this ADR.
 
 References:
 - [Cloudflare D1 limits](https://developers.cloudflare.com/d1/platform/limits/)
