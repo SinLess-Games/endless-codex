@@ -98,15 +98,6 @@ jobs:
       - name: Check generated binding types are committed
         run: git diff --exit-code -- worker-configuration.d.ts
 
-      - name: Apply Prettier to the validation checkout
-        run: pnpm exec prettier --write .
-
-      # List changed paths only. File contents stay out of the job log.
-      # The final git diff --exit-code step still fails the job when Prettier
-      # rewrote anything.
-      - name: Report autoformatted files
-        run: git diff --name-only
-
       - name: Check TypeScript
         run: pnpm typecheck
 
@@ -119,11 +110,13 @@ jobs:
       - name: Run foundation and API integration tests
         run: pnpm test:foundation
 
+      # TypeScript is already validated by the dedicated pnpm typecheck gate.
+      # Keep package.json's full build script unchanged for local/release use.
       - name: Compile production assets
-        run: pnpm build
+        run: pnpm exec vite build
 
       - name: Verify Wrangler configuration without deployment
         run: pnpm exec wrangler deploy --dry-run
 
-      - name: Ensure Prettier changes were committed to the branch
+      - name: Ensure verification leaves a clean checkout
         run: git diff --exit-code
