@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify:
     name: Typecheck, lint, tests and Worker dry run
@@ -15,15 +19,15 @@ jobs:
 
     steps:
       - name: Check out proposed changes
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
           version: 10
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: pnpm
@@ -40,20 +44,11 @@ jobs:
       - name: Apply Prettier to the validation checkout
         run: pnpm exec prettier --write .
 
-      # Provide a temporary, machine-readable formatting report so an
-      # authorized maintainer can commit only Prettier-generated changes.
+      # List changed paths only. File contents stay out of the job log.
+      # The final git diff --exit-code step still fails the job when Prettier
+      # rewrote anything.
       - name: Report autoformatted files
-        run: |
-          python3 - <<'PY'
-          import json
-          import subprocess
-          from pathlib import Path
-
-          paths = subprocess.check_output(["git", "diff", "--name-only", "-z"]).decode().split(chr(0))
-          for path in paths:
-              if path and Path(path).is_file():
-                  print("EC_FORMATTED_FILE " + json.dumps({"path": path, "content": Path(path).read_text(encoding="utf-8")}))
-          PY
+        run: git diff --name-only
 
       - name: Check TypeScript
         run: pnpm typecheck
