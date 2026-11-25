@@ -1,5 +1,5 @@
 import { API_VERSION } from "@/shared/constants/api";
-import { APPLICATION_VERSION } from "@/shared/constants/application";
+import { APPLICATION_VERSION, MINIMUM_CLIENT_VERSION } from "@/shared/constants/application";
 import { PingResponseDto, VersionResponseDto } from "@/shared/dto";
 import { publicProcedure, router } from "@/worker/trpc/trpc";
 
@@ -13,7 +13,7 @@ export const systemRouter = router({
     return {
       apiVersion: API_VERSION,
       applicationVersion: APPLICATION_VERSION,
-      minimumClientVersion: APPLICATION_VERSION,
+      minimumClientVersion: MINIMUM_CLIENT_VERSION,
     };
   }),
 });
