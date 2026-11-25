@@ -3,7 +3,7 @@ import { API_PATHS } from "@/shared/constants/api";
 import { isApiPath } from "@/worker/middleware/request-context";
 import type { WorkerAppEnv } from "@/worker/types";
 
-type RateLimitBinding = { limit(input: { key: string }): Promise<{ success: boolean }> };
+type RateLimitBinding = { limit(input: { key: string; delta?: number }): Promise<{ success: boolean }> };
 type RateLimitBindings = {
   ANONYMOUS_RATE_LIMITER?: RateLimitBinding;
   HEALTH_RATE_LIMITER?: RateLimitBinding;
@@ -20,6 +20,12 @@ export const apiRateLimit: MiddlewareHandler<WorkerAppEnv> = async (c, next) => 
 
   // Hono request() without env is a unit harness, not a deployed Worker.\n  if (c.env === undefined) return next();\n  const bindings = c.env as RateLimitBindings;
   const health = healthPaths.has(c.req.path);
+  const delta = c.req.path.startsWith(`${API_PATHS.trpc}/`)
+    ? c.req.path.slice(API_PATHS.trpc.length + 1).split(",").length
+    : 1;
+  if (delta > 10 || c.req.path.endsWith(",")) {
+    return c.json({ error: "Too many batched procedures" }, 400);
+  }
   const limiter = health ? bindings.HEALTH_RATE_LIMITER : bindings.ANONYMOUS_RATE_LIMITER;
 
   // Local/unit-test environments have no native binding. Production and
@@ -37,7 +43,7 @@ export const apiRateLimit: MiddlewareHandler<WorkerAppEnv> = async (c, next) => 
   if (!ip) return c.json({ error: "Client identity unavailable" }, 503);
 
   try {
-    const result = await limiter.limit({ key: ip });
+    const result = await limiter.limit({ key: ip, delta });
     if (!result.success) {
       c.header("Retry-After", "60");
       return c.json({ error: "Too many requests" }, 429);
