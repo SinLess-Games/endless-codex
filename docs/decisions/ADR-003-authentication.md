@@ -16,4 +16,4 @@ Cookie and bearer credentials need distinct transport safeguards; never trust cl
 
 ## Implementation scope
 
-2.7: interfaces and fail-closed protected procedures. Phase 6: actual authentication; Phase 8: secure desktop integration.
+Phase 2.7 has been reassigned to database foundation. Phase 6: authentication interfaces, fail-closed protected procedures, trusted identity/session implementation and CSRF defense. Phase 8: secure desktop integration. The accepted hybrid cookie/bearer decision is unchanged.
