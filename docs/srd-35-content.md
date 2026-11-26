@@ -27,7 +27,7 @@ If records differ, retain the more restrictive ingestion hold until the discrepa
 | Original System Reference Document | D&D 3.0, 2000 | Historical OGL release; 2000 copyright notice corroborated in the Paizo PRD | Hold: verify exact original files and declaration before ingestion |
 | Original psionics reference files | D&D 3.0, 2001–2003 historical evidence | Early archive status unclear; contemporary reports indicate a subsequent release | Hold: verify the matching files, version and notice |
 | Revised System Reference Document, core | D&D 3.5, 2003 revision; later updates | OGL 1.0a; preserved Legal.rtf with copyright 2000–2003 and two Section 15 entries | Conditionally eligible, designated core OGC only |
-| Revised SRD, planar, psionic, epic and divine files | D&D 3.5 | Included in archived distribution index; parent legal notice located | Conditional for 27 retrieved files; two psionic RTFs on hold |
+| Revised SRD, planar, psionic, epic and divine files | D&D 3.5 | Included in archived distribution index; parent legal notice located | Conditional for 27 retrieved RTFs and two explicitly licensed HTML alternatives; original two RTFs still on hold |
 | Unearthed Arcana | D&D 3.5, 2004 | Separate book-specific OGL 1.0a declaration | Conditionally eligible within that declaration; not an official SRD download |
 | Monster Manual II | D&D 3.0, 2002 | Two-creature open-content declaration located; original license page missing | Direct extraction on hold; prefer separately licensed 3.5 entries |
 | Hypertext d20 SRD: Razor Boar and Scorpionfolk | D&D 3.5 community reference | Both entries explicitly designated OGC; shared nine-entry copyright chain | Preferred alternative source for those two entries only; release gates still apply |
@@ -56,7 +56,7 @@ The [archived distribution index reproduced by Carcer](https://carcer.co.uk/35sr
 | Monsters | Creature entries, animals, vermin, types, subtypes, advancement, monster feats and playable monsters | Conditional core |
 | Adventuring | Carrying, movement, exploration, treasure, wilderness, weather, environment and traps | Conditional core |
 | Planar rules | Planes | Conditional designated OGC |
-| Psionics | Races, classes, skills, feats, powers, monsters, items and spells | Conditional for 11 matched RTFs; feats and powers overview on hold |
+| Psionics | Races, classes, skills, feats, powers, monsters, items and spells | Conditional for 11 matched RTFs and two separately licensed HTML alternatives |
 | Epic rules | Epic basics, classes, prestige classes, skills, feats, spells, items, monsters and obstacles | Conditional designated OGC |
 | Divine rules | Ranks, powers, abilities, feats, domains, spells and minions | Conditional designated OGC |
 
@@ -75,7 +75,7 @@ Retrieved 27 of the 29 supplementary files as RTF from the [preserved original-f
 | Planes | 1 of 1 | Conditional designated OGC |
 | Epic | 11 of 11 | Conditional designated OGC |
 | Divine | 4 of 4 | Conditional designated OGC |
-| Psionics | 11 of 13 | Conditional for retrieved files; two still held |
+| Psionics | 11 of 13 | Conditional for 11 RTFs plus two Hypertext HTML alternatives |
 
 The following Git blob identifiers record the specific copies inspected. They are not publisher-issued checksums.
 
@@ -109,7 +109,16 @@ The following Git blob identifiers record the specific copies inspected. They ar
 | DivineDomainsandSpells.rtf | `a15d60b554e2101ea578334de78a99c528e5360e` |
 | DivineMinions.rtf | `6c217769ee212a6ea1078ae029f39e32d36115f7` |
 
-The index also lists PsionicFeats.rtf and PowerOverview.rtf. Their content is available in the [feats HTML conversion](https://palikhov.github.io/srd-v3.5/psionics/psionic-feats.html) and [powers overview HTML conversion](https://palikhov.github.io/srd-v3.5/psionics/psionic-powers-overview.html), but retrieval of the matching RTF files from the inspected collection failed. Keep these two files on hold pending exact source matching. The conditional scope does not extend to the original commercial sourcebooks, PI, or automatic production ingestion.
+The index also lists PsionicFeats.rtf and PowerOverview.rtf. A second retrieval attempt could not inspect the RTF or ZIP bytes (the archive endpoints return unsupported binary media types to the available web reader, and the previously inspected GitHub paths did not return files). Do not mark these original RTFs verified.
+
+**Follow-up audit (November 26, 2026):** Both remaining rules sections have separately licensed, inspected HTML alternatives in The Hypertext d20 SRD. Each page explicitly designates its text as OGC under OGL 1.0a and links to the same published nine-entry Section 15 notice already transcribed in [Attributions](./attributions.md#the-hypertext-d20-srd-shared-section-15-copyright-notice). The independent [feats conversion](https://palikhov.github.io/srd-v3.5/psionics/psionic-feats.html) and [powers overview conversion](https://palikhov.github.io/srd-v3.5/psionics/psionic-powers-overview.html) also carry explicit OGL 1.0a notices and corroborate section identity.
+
+| Original indexed section | Preferred alternative source | Scope |
+| --- | --- | --- |
+| PsionicFeats.rtf | [Psionic Feats](https://www.d20srd.org/srd/psionic/psionicFeats.htm) | Conditionally eligible designated page text only |
+| PowerOverview.rtf | [Psionic Powers Overview](https://www.d20srd.org/srd/psionic/psionicPowersOverview.htm) | Conditionally eligible designated page text only |
+
+All 29 supplementary sections now have documented conditional source coverage (27 preserved RTFs and two HTML alternatives); only 27 original-format files have actually been inspected. The HTML source is a separate compilation with possible corrections or additions, not a byte-identical original RTF. Preserve the actual selected source and its [complete notice](https://www.d20srd.org/ogl.htm), snapshot/hash the source before ingestion, and perform rule and Product Identity checks. This does not approve the entire Hypertext site, the original commercial books, trademarks, artwork, AI training, or production ingestion.
 
 ## 4. Product Identity and excluded material
 
@@ -142,7 +151,7 @@ The following are historical source relationships, not licenses to the printed b
 | Player's Handbook v.3.5 | 2003 | Revised core rules; use designated SRD OGC |
 | Dungeon Master's Guide v.3.5 | 2003 | Revised referee rules; use designated SRD OGC |
 | Monster Manual v.3.5 | 2003 | Revised monster rules; use designated SRD OGC |
-| Expanded Psionics Handbook | 2004 | Revised psionics rules; 11 matched SRD files conditional; two held |
+| Expanded Psionics Handbook | 2004 | Revised psionics rules; 11 matched SRD RTFs and two separately licensed HTML alternatives conditional |
 | Unearthed Arcana | 2004 | Separate OGL declaration; see Section 6 |
 | Monster Manual II | 2002 | Two declared open creatures; use separate 3.5 source route |
 
@@ -150,7 +159,7 @@ The Hypertext d20 SRD's [FAQ](https://www.d20srd.org/faq.htm) identifies the six
 
 ### Original 3.0 core research
 
-The [RPGnet edition record](https://index.rpg.net/display-entry.phtml?editionid=5312) corroborates the original OGL release. A [BoardGameGeek file listing](https://boardgamegeek.com/rpgitem/267060/system-reference-document) identifies an archive of original 3.0 files, but download access could not be verified in this review. A surviving [Dragon.ee 3.0 HTML index](https://www.dragon.ee/30srd/) and its [introduction](https://www.dragon.ee/30srd/home.htm) identify the original three authors and describe the conversion from Wizards RTFs via Zombler.org. The introduction does not reproduce the complete OGL declaration and expressly omits psionics and epic material. These are useful source leads, not a complete source-specific legal chain. Retain the 3.0 core hold until the original archive and legal declaration can be matched.
+The [RPGnet edition record](https://index.rpg.net/display-entry.phtml?editionid=5312) corroborates the original OGL release. A [BoardGameGeek file listing](https://boardgamegeek.com/rpgitem/267060/system-reference-document) identifies an archive of original 3.0 files, but download access could not be verified in this review. A surviving [Dragon.ee 3.0 HTML index](https://www.dragon.ee/30srd/) and its [introduction](https://www.dragon.ee/30srd/home.htm) identify the original three authors and describe the conversion from Wizards RTFs via Zombler.org. The introduction does not reproduce the complete OGL declaration and expressly omits psionics and epic material. These are useful source leads, not a complete source-specific legal chain. A follow-up inspection of the Dragon.ee introduction confirmed that it contains a trademark disclaimer but not the full OGL or source-specific OGC designation. RPGnet explicitly corroborates OGL 1.0a for the 2000 edition; the BoardGameGeek original archive listing remains inaccessible for download. The [Old-School Essentials legal notice](https://osesrd.opengamingnetwork.com/legal-information/) independently corroborates the 2000 three-author credit but is not the original SRD declaration. Retain the 3.0 core hold until the original archive and legal declaration can be matched; do not substitute revised 3.5 rules.
 
 ### Original 3.0 psionics research
 
@@ -308,7 +317,7 @@ Reported publication years are retained for navigation, not asserted as verified
 ## 10. Remaining verification and evidence
 
 - Original 3.0 SRD and original psionics file license and version matching.
-- Retrieve and match PsionicFeats.rtf and PowerOverview.rtf; pin the 27 other matched supplemental files and perform item-level Product Identity and release checks.
+- Retrieve and match PsionicFeats.rtf and PowerOverview.rtf only if original-format use is required. For the documented HTML alternatives and 27 matched RTFs, pin the selected files/pages and perform item-level Product Identity and release checks.
 - Original Monster Manual II page 222 if direct book use is ever requested.
 - Final notice comparison for Pathfinder and the Iron Kingdoms reproductions; actual release manifest and OGC designation.
 - Reconcile catalog statuses with the attribution register; do not remove unresolved source holds merely because this summary has been rewritten.
