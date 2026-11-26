@@ -1,73 +1,212 @@
 # Endless Codex Privacy Policy (DRAFT)
 
-*This is a starter draft for a lawyer to review. It is not legal advice and has not been published. Items in [brackets] still need to be confirmed.*
+**Last updated:** November 26, 2026  
+**Proposed effective date:** November 26, 2026 (subject to approval and publication)
 
-Effective date: November 25, 2026
-Last updated: November 25, 2026
+> **Draft status:** This document is prepared for internal review and legal counsel. It is not an effective or published privacy policy. Bracketed implementation and policy decisions must be resolved before publication. References to planned features describe intended practices, not assurances that those features are currently available.
 
-## 1. Who we are
-Endless Codex is a digital game master app made by SinLess Games ("we," "us," "our"). The app uses AI to run tabletop roleplaying campaigns. It's available on desktop (Windows, macOS and Linux), iOS, Android and the web at https://endless-codex.com (together, the "Service"). This policy explains what information we collect, how we use it, who we share it with, and the choices you have.
+## 1. Introduction and scope
+
+SinLess Games ("SinLess Games," "we," "us," or "our") is developing Endless Codex, an artificial intelligence (AI)-assisted tabletop roleplaying application designed to help players and game masters create characters, manage campaigns, and participate in interactive adventures.
+
+This Privacy Policy explains how personal information may be collected, used, retained, disclosed, and protected in connection with Endless Codex (the "Service"). It applies to the website at https://endless-codex.com and to supported web, desktop, and mobile applications as they become available.
+
+This policy does not govern independent third-party websites, services, or applications that maintain their own privacy policies.
+
+[Confirm the legal name, registered address, and identity of the entity responsible for processing personal information before publication.]
 
 ## 2. Information we collect
-- **Account information:** your name or username, email address, password or sign-in credentials, and, if you sign in with Google or Discord, the basic profile details those services share with us.
-- **Gameplay data:** characters, campaigns, settings, dice rolls, game state, saved progress and preferences.
-- **AI conversation logs:** the messages you send to the AI game master and the responses it generates, including anything you type into a session.
-- **Device and usage information:** device type, operating system, app version, IP address, crash reports, and how you use features of the Service.
-- **Purchase information:** if you buy a subscription or content, the app store or payment processor handles your payment details. We receive a record of the transaction, not your full card number.
 
-Please don't share sensitive personal information (such as health, financial or government ID details) in AI sessions.
+The information processed depends on the features you use, your privacy preferences, and the manner in which you interact with the Service.
+
+### 2.1. Account and authentication information
+
+When account functionality is available, we may collect information necessary to create, administer, and secure your account, including:
+
+- Your username, display name, and email address.
+- Authentication records and account security information.
+- Account preferences and eligibility information, including age-related information where necessary.
+- Basic profile information supplied by a third-party sign-in provider, if you choose that authentication method.
+
+We do not require you to disclose the password you use with an independent third-party sign-in provider.
+
+[Confirm supported authentication methods, including whether Google or Discord sign-in will be offered, and document credential storage and authentication practices.]
+
+### 2.2. Gameplay and user-created content
+
+When you use gameplay features, the Service may process information that you create or submit, including:
+
+- Characters, campaigns, settings, inventories, character sheets, and game progress.
+- Dice rolls, game events, choices, preferences, and saved game states.
+- Stories, notes, custom rules, and other campaign-related content.
+- Files, images, or other materials you voluntarily upload, where supported.
+
+If collaborative gameplay is introduced, content you choose to share with other participants may be visible to those participants according to the relevant sharing settings.
+
+### 2.3. AI interactions
+
+When you interact with an AI game master or another AI-powered feature, the Service may process your prompts, messages, conversation history, relevant campaign information, and generated responses.
+
+This information may be necessary to provide context-aware responses, maintain continuity between sessions, and support the features you request.
+
+Please avoid submitting sensitive personal information, including government-issued identification numbers, financial account details, medical information, passwords, or confidential information about other individuals. Fictional characters and campaign material may contain personal information if they identify real people.
+
+### 2.4. Device, usage, and diagnostic information
+
+Depending on your device and the features enabled, we may process:
+
+- IP addresses, device types, operating systems, browser information, and application versions.
+- Request metadata, timestamps, error reports, crash diagnostics, and performance measurements.
+- Security events and information necessary to detect abuse or unauthorized access.
+- Feature usage and optional analytics information, where applicable.
+
+### 2.5. Purchases and subscriptions
+
+If paid features become available, payment processors or application stores may collect information necessary to complete transactions. We may receive transaction identifiers, purchase records, subscription status, and other information needed to administer entitlements, refunds, and billing support.
+
+[Confirm the payment providers and the exact billing information received by SinLess Games. Full payment card details are not intended to be collected directly by the Service.]
+
+### 2.6. Communications and support
+
+If you contact us, submit feedback, report a problem, or make a privacy request, we may process your contact details, the contents of your communication, and any supporting information necessary to respond.
 
 ## 3. How we use information
-- To run the Service, including running your games, saving progress and syncing across devices.
-- To generate AI game master responses based on your gameplay and messages.
-- To improve the Service, including fixing bugs, measuring performance and developing features.
-- To provide support and respond to your requests.
-- To keep the Service safe, prevent abuse and enforce our terms.
-- To meet legal obligations.
 
-[Decide and state whether AI conversation logs are used to train or fine-tune models. Recommended default: we do not use your conversations to train AI models without your consent.]
+Personal information may be processed for the following purposes:
 
-## 4. How we share information
-We do not sell your personal information. We share it only with:
-- **AI model providers** that process your messages and gameplay context to generate responses. [List the providers.] We only use providers whose terms limit how they can use this data.
-- **App stores and payment processors** (Apple App Store, Google Play, [Microsoft Store], [Stripe]) to process purchases and distribute the app.
-- **Hosting and infrastructure providers** ([for example Cloudflare and Supabase]) that store and serve data on our behalf.
-- **Analytics and error-monitoring providers** ([for example PostHog and Sentry]), if enabled, to understand usage and fix problems.
-- **Legal and safety reasons:** when required by law, or to protect the rights and safety of users and others.
-- **Business transfers:** if SinLess Games is part of a merger, acquisition or sale of assets.
+- Providing, maintaining, and administering the Service.
+- Authenticating users and protecting account security.
+- Creating, saving, and retrieving characters, campaigns, and gameplay progress.
+- Generating AI responses and maintaining relevant gameplay context.
+- Diagnosing technical problems and improving reliability, accessibility, and performance.
+- Responding to support inquiries, feedback, and privacy requests.
+- Administering purchases, subscriptions, and associated entitlements, where applicable.
+- Preventing fraud, misuse, and security incidents and enforcing applicable terms.
+- Meeting legal obligations and establishing, exercising, or defending legal claims.
 
-## 5. Data retention
-- Account and gameplay data is kept while your account is active and deleted within [30] days after you delete your account, except where we must keep it longer by law.
-- AI conversation logs are kept for [X days or months] to provide session history and support, then deleted or de-identified.
-- Backups and logs may last up to [90] days before they are fully purged.
+Where applicable law requires a legal basis for processing, the final policy will identify the relevant basis for each purpose, such as performance of a contract, compliance with a legal obligation, legitimate interests, or consent.
 
-## 6. Your rights and choices
-Depending on where you live, you may have the right to:
-- access the personal information we hold about you;
-- correct inaccurate information;
-- delete your account and personal information;
-- export a copy of your data;
-- opt out of analytics and of any use of your data for product improvement or AI training;
-- opt out of marketing emails, using the unsubscribe link in any marketing email.
+[Confirm the applicable legal bases, optional analytics practices, and any additional purposes before publication.]
 
-To exercise these rights, email sinless.industries@gmail.com. We will verify your request and respond within [30] days, or sooner if required by law. Residents of the EU, the UK, California and other regions with privacy laws have the rights those laws grant, including the right to complain to a data protection authority.
+## 4. Artificial intelligence and model providers
 
-## 7. Children's privacy
-The Service is meant for tabletop roleplaying players aged 13 and older. We use an age gate, and we do not knowingly collect personal information from children under 13, in line with the Children's Online Privacy Protection Act (COPPA). If we learn that a child under 13 (or under the minimum age in your country) has given us personal information, we will delete it. Parents who believe their child has used the Service can contact us at sinless.industries@gmail.com.
+AI-powered features may rely on external model providers or other processing services. To generate a response, the Service may transmit your prompt and relevant gameplay context to the provider responsible for fulfilling the request.
 
-[Age gate chosen: 13+. Because teens can use the Service, it needs stronger content controls for users under 18, such as mature-content filters on by default.]
+We distinguish processing necessary to generate AI responses from processing intended to train or fine-tune AI models. Using an AI feature does not, by itself, establish permission for unrelated model-training activities.
 
-## 8. Security
-We use reasonable technical and organizational measures to protect your information, including encryption in transit. No system is completely secure, so we cannot guarantee absolute security.
+The proposed policy is that personal AI conversations will not be used to train or fine-tune models without affirmative consent. Provider-side retention, human review, abuse monitoring, and training practices must also be evaluated separately.
 
-## 9. International transfers
-We are based in the United States, and your information may be processed there or in other countries where our providers operate. Where required, we use appropriate safeguards for these transfers.
+[Confirm the AI training policy, model providers, provider-side data handling and retention, and the technical controls necessary to enforce the final policy.]
 
-## 10. Changes to this policy
-We may update this policy. We will post the new version with an updated date and, for significant changes, notify you in the app or by email.
+## 5. Cookies, local storage, and telemetry
 
-## 11. Contact us
-SinLess Games
-Privacy requests: sinless.industries@gmail.com
-Website: https://endless-codex.com
-[Mailing address, if required]
+The Service may use cookies, device storage, and similar technologies to maintain sessions, remember settings, secure accounts, and support requested functionality.
+
+Where implemented, operational monitoring may collect logs, metrics, traces, and diagnostic events to help identify errors, measure reliability, and investigate security incidents. Cloudflare and Grafana Cloud are planned infrastructure and observability services; their actual deployment and data processing must be verified before they are listed as active providers.
+
+Optional analytics and other nonessential technologies will be subject to applicable consent and privacy requirements. Essential technologies necessary to deliver or secure the Service may operate separately from optional analytics preferences.
+
+[Confirm the technologies used, retention periods, consent controls, and applicable cookie disclosures. Verify telemetry redaction and ensure that credentials, secrets, and unnecessary personal or campaign information are excluded from diagnostic data.]
+
+## 6. How we disclose information
+
+Personal information may be disclosed only for legitimate purposes associated with the Service, including to the following categories of recipients:
+
+- **Infrastructure and hosting providers:** services that host, store, transmit, or otherwise support application data.
+- **AI service providers:** services that process prompts and relevant gameplay context to generate requested responses.
+- **Authentication providers:** services that facilitate sign-in or identity verification, when selected by the user.
+- **Payment processors and application stores:** services that administer purchases, subscriptions, and related transactions.
+- **Monitoring and analytics providers:** services that support reliability, diagnostics, security, or permitted analytics.
+- **Other users:** participants with whom you intentionally share content through supported collaborative features.
+- **Professional advisers and authorities:** where reasonably necessary to meet legal obligations, resolve disputes, protect rights, or respond to security incidents.
+- **Successors or prospective purchasers:** where appropriate in connection with a merger, acquisition, restructuring, or transfer of business assets, subject to applicable safeguards.
+
+SinLess Games does not intend to sell personal information or disclose it for unrelated advertising purposes.
+
+[Confirm the final no-sale and advertising policy, actual service providers, contractual data-protection safeguards, and any disclosures that qualify as sale or sharing under applicable privacy laws.]
+
+## 7. Data retention and deletion
+
+Personal information is intended to be retained only for as long as reasonably necessary for the purposes described in this policy, subject to applicable legal, security, contractual, and operational requirements.
+
+Different categories of information may require different retention periods:
+
+| Information category | Proposed retention approach |
+| --- | --- |
+| Account and gameplay data | While the account remains active; proposed deletion within 30 days of an eligible account deletion request. |
+| AI conversations and session history | [Confirm retention period and whether users can delete individual conversations.] |
+| Operational logs and diagnostics | [Confirm retention periods for each monitoring provider and environment.] |
+| Backups | Proposed maximum of 90 days, subject to verified backup and restoration practices. |
+| Billing and transaction records | As necessary to satisfy applicable accounting, tax, and legal obligations. |
+| Support and privacy requests | [Confirm retention period.] |
+
+Information may be retained beyond an ordinary deletion period where required by law or reasonably necessary to resolve disputes, prevent fraud, or protect the security of the Service.
+
+[Confirm deletion schedules, backup expiry, provider-side deletion capabilities, and procedures for handling restored backups. The proposed periods are not guaranteed until implementation has been verified.]
+
+## 8. Your privacy rights and choices
+
+Depending on your jurisdiction and the circumstances, applicable law may grant you rights to:
+
+- Request access to personal information we hold about you.
+- Correct incomplete or inaccurate personal information.
+- Request deletion of your personal information or account.
+- Obtain a portable copy of eligible personal information.
+- Object to or request restrictions on certain processing activities.
+- Withdraw consent where processing relies on consent.
+- Opt out of eligible analytics, marketing communications, or other processing where applicable.
+- Appeal a privacy request decision where such a right is available.
+- Submit a complaint to the relevant privacy or data protection authority.
+
+To submit a privacy request, contact sinless.industries@gmail.com. We may request proportionate information to verify your identity or the authority of someone acting on your behalf.
+
+Requests will be handled in accordance with applicable law. A 30-day internal response target is proposed, subject to any shorter statutory deadline or permitted extension.
+
+Where marketing communications are offered, the applicable unsubscribe mechanism will provide a means to stop receiving them. Necessary account, security, billing, and service communications may be treated separately.
+
+[Confirm jurisdiction-specific rights, request verification procedures, response deadlines, appeal mechanisms, and the availability of account-level controls.]
+
+## 9. Children and younger users
+
+The proposed minimum age for using Endless Codex is 13 years, or a higher minimum age where required by applicable law. Users who are below the age of majority may be subject to parental or legal guardian permission requirements.
+
+The Service is not intended to knowingly collect personal information from children below the applicable minimum age. If we discover such information has been collected, the intended response is to investigate and take appropriate steps to restrict or delete it in accordance with applicable law.
+
+Parents and legal guardians may contact sinless.industries@gmail.com with concerns about a child's personal information.
+
+[Confirm age eligibility, age assurance, parental permission, child privacy compliance, and age-appropriate AI and content controls. Do not represent an age gate or youth safety feature as operational until it has been implemented and verified.]
+
+## 10. Information security
+
+We intend to use reasonable administrative, technical, and organizational safeguards appropriate to the nature of the information processed and the risks associated with the Service. Planned safeguards include secure transmission, controlled access, appropriate credential handling, and protection against unauthorized disclosure.
+
+No online service can guarantee absolute security. Users should maintain secure credentials and notify us if they suspect unauthorized access to their account.
+
+[Verify actual security controls, encryption, access management, monitoring, incident response, and breach notification procedures before publication.]
+
+## 11. International data transfers
+
+SinLess Games is based in the United States. Depending on the location of infrastructure and service providers, personal information may be processed in the United States or other jurisdictions with different data protection laws.
+
+Where applicable law requires safeguards for international transfers, those safeguards must be established before the relevant processing takes place.
+
+[Confirm processing locations, applicable transfer mechanisms, and provider agreements.]
+
+## 12. Changes to this Privacy Policy
+
+We may revise this Privacy Policy to reflect changes to the Service, our information-handling practices, or applicable legal requirements.
+
+Once published, revisions will identify the date of the latest update. Material changes will be communicated through appropriate means, such as an in-app notice or email, and additional consent will be obtained where required by applicable law.
+
+The effective date of a published policy or material revision will be established at the time of its approval and publication.
+
+## 13. Contact information
+
+Questions, concerns, and requests regarding privacy or the handling of personal information may be directed to:
+
+**SinLess Games**  
+**Product:** Endless Codex  
+**Privacy contact:** sinless.industries@gmail.com  
+**Website:** https://endless-codex.com
+
+[Confirm registered legal entity, mailing address, and any required privacy representative or data protection officer contact details.]
