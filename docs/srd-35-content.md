@@ -18,7 +18,7 @@ This document describes the boundaries of the legacy D&D System Reference Docume
 - [Commercial-license catalog](./books-commercial-license.md): protected sourcebooks, settings, and partial open-content exceptions.
 - [License directory](./licenses/README.md): distribution obligations and other license texts.
 
-If records differ, retain the more restrictive ingestion hold until the discrepancy is reconciled. This rewrite does not promote pending sources or claim that content has already been incorporated.
+If records differ, retain the more restrictive ingestion hold until the discrepancy is reconciled. The supplemental audit below updates eligibility only for the matched files; no content is claimed to have been incorporated.
 
 ## 2. Editions and licensing evidence
 
@@ -27,7 +27,7 @@ If records differ, retain the more restrictive ingestion hold until the discrepa
 | Original System Reference Document | D&D 3.0, 2000 | Historical OGL release; 2000 copyright notice corroborated in the Paizo PRD | Hold: verify exact original files and declaration before ingestion |
 | Original psionics reference files | D&D 3.0, 2001–2003 historical evidence | Early archive status unclear; contemporary reports indicate a subsequent release | Hold: verify the matching files, version and notice |
 | Revised System Reference Document, core | D&D 3.5, 2003 revision; later updates | OGL 1.0a; preserved Legal.rtf with copyright 2000–2003 and two Section 15 entries | Conditionally eligible, designated core OGC only |
-| Revised SRD, planar, psionic, epic and divine files | D&D 3.5 | Included in archived distribution index; parent legal notice located | Hold on individual portions pending exact file/version and scope verification |
+| Revised SRD, planar, psionic, epic and divine files | D&D 3.5 | Included in archived distribution index; parent legal notice located | Conditional for 27 retrieved files; two psionic RTFs on hold |
 | Unearthed Arcana | D&D 3.5, 2004 | Separate book-specific OGL 1.0a declaration | Conditionally eligible within that declaration; not an official SRD download |
 | Monster Manual II | D&D 3.0, 2002 | Two-creature open-content declaration located; original license page missing | Direct extraction on hold; prefer separately licensed 3.5 entries |
 | Hypertext d20 SRD: Razor Boar and Scorpionfolk | D&D 3.5 community reference | Both entries explicitly designated OGC; shared nine-entry copyright chain | Preferred alternative source for those two entries only; release gates still apply |
@@ -55,14 +55,61 @@ The [archived distribution index reproduced by Carcer](https://carcer.co.uk/35sr
 | Magic items | Creation, equipment, consumables, charged items, wondrous items, intelligent and cursed items, artifacts | Conditional core |
 | Monsters | Creature entries, animals, vermin, types, subtypes, advancement, monster feats and playable monsters | Conditional core |
 | Adventuring | Carrying, movement, exploration, treasure, wilderness, weather, environment and traps | Conditional core |
-| Planar rules | Planes | Hold: separately cataloged portion |
-| Psionics | Races, classes, skills, feats, powers, monsters, items and spells | Hold: separately cataloged portion |
-| Epic rules | Epic basics, classes, prestige classes, skills, feats, spells, items, monsters and obstacles | Hold: separately cataloged portion |
-| Divine rules | Ranks, powers, abilities, feats, domains, spells and minions | Hold: separately cataloged portion |
+| Planar rules | Planes | Conditional designated OGC |
+| Psionics | Races, classes, skills, feats, powers, monsters, items and spells | Conditional for 11 matched RTFs; feats and powers overview on hold |
+| Epic rules | Epic basics, classes, prestige classes, skills, feats, spells, items, monsters and obstacles | Conditional designated OGC |
+| Divine rules | Ranks, powers, abilities, feats, domains, spells and minions | Conditional designated OGC |
 
 Conditional core means use only designated Open Game Content (OGC) in the verified source version after release checks. It does not clear protected names, text from other editions, or every entry in a third-party compilation. The separate [Unearthed Arcana](./attributions.md#unearthed-arcana) variant rules are not an eighteenth official SRD domain.
 
 The historical d20 System Trademark License is separate from the OGL. Do not treat omitted character creation or experience-progression tables as licensed source text, and do not assume restrictions peculiar to the trademark license automatically apply to independent rules implementations under another valid legal basis.
+
+### Supplemental source verification (November 26, 2026)
+
+The [preserved download index](https://carcer.co.uk/35srd/) lists the legal document and all 29 supplementary RTF files in one distribution. Its OGC statement and the preserved Legal.rtf apply collectively to the SRD, excluding Product Identity. An [independent HTML conversion index](https://palikhov.github.io/srd-v3.5/) corroborates the four groups. No separate supplemental Section 15 notice is established or needed merely because the publisher grouped the files separately; retain the shared two-entry Revised SRD notice for the matched source.
+
+Retrieved 27 of the 29 supplementary files as RTF from the [preserved original-format collection](https://github.com/katekorsaro/dnd3.5e-srd/tree/next/01.original-rtf). This is file-availability and distribution-level license verification, not a byte comparison against the unavailable publisher downloads or a rule-by-rule accuracy or Product Identity audit.
+
+| Domain | Original-format files retrieved | Status |
+| --- | ---: | --- |
+| Planes | 1 of 1 | Conditional designated OGC |
+| Epic | 11 of 11 | Conditional designated OGC |
+| Divine | 4 of 4 | Conditional designated OGC |
+| Psionics | 11 of 13 | Conditional for retrieved files; two still held |
+
+The following Git blob identifiers record the specific copies inspected. They are not publisher-issued checksums.
+
+| File | Git blob SHA |
+| --- | --- |
+| Planes.rtf | `6e1e5db03ad071176269a038daf093f0e6399f00` |
+| PsionicRaces.rtf | `9ed0dfbf9c5c0c2eb3e0de628ecf54b7da52862b` |
+| PsionicClasses.rtf | `750bff8275cf25f9800764ab8f481d244378ccad` |
+| PsionicSkills.rtf | `d75dff9ea6c8df7a212d84777c31656f671810cf` |
+| PowerList.rtf | `811419819c26740fe5514da1eeaba3e3bf11c690` |
+| PsionicPowersA-C.rtf | `0ee8047566be0d8a2a9df17d8eda48ce2df57e71` |
+| PsionicPowersD-F.rtf | `4a3159da8dd75664b8154de51935a61d4855b775` |
+| PsionicPowersG-P.rtf | `573ff19344f1cd8bd19fc0a2f5c6a459264d94d3` |
+| PsionicPowersQ-W.rtf | `c00c2b7d293e1d78a11ef473e8dbaed44b0616de` |
+| PsionicMonsters.rtf | `5d2cb484ed6643661d55e7b338515c139fc66e1d` |
+| PsionicItems.rtf | `55fd12a1d081c14241ad0a233a6f4748db94bbee` |
+| PsionicSpells.rtf | `0d0ab71bc8698884490975a6d5adf1e038c213ad` |
+| EpicLevelBasics.rtf | `285629f68504ce852bfa9caa38ac9b28a7ace712` |
+| EpicClasses.rtf | `5b0c2536372c17f5eb5e0e8e52c14977b4d6624a` |
+| EpicPrestigeClasses.rtf | `6362ca5707266b3c9ce1e581f87354ca8d93f95b` |
+| EpicSkills.rtf | `6d76d325d14b32c4f55925f0cb141778d32a0dbf` |
+| EpicFeats.rtf | `ee0440b8479d939d3dace1607e713a0acb7d94bc` |
+| EpicSpells.rtf | `cc932f5fe2ad2231b348b2008ba880d4b6e19281` |
+| EpicMagicItems1.rtf | `bb4a986338984ca0f4b62361bb42c5bca182fb70` |
+| EpicMagicItems2.rtf | `79a7006bd3d027ba0a1e656cb73c7668755f9eb8` |
+| EpicMonsters(A-E).rtf | `0595d978a1025bc25e86ce40931dd66d857b4b` |
+| EpicMonsters(G-W).rtf | `5c010221fe6f4474ee160447b671f642b2684d5d` |
+| EpicObstacles.rtf | `c6358cf47e5e3bbc9df56ac49159e72f96c45877` |
+| DivineRanksandPowers.rtf | `1611e4ac3377915fac97b62c31855f9a279cb7f4` |
+| DivineAbilitiesandFeats.rtf | `eb12c581131cf02aeb25fdf7e393b6cfbb9db0ce` |
+| DivineDomainsandSpells.rtf | `a15d60b554e2101ea578334de78a99c528e5360e` |
+| DivineMinions.rtf | `6c217769ee212a6ea1078ae029f39e32d36115f7` |
+
+The index also lists PsionicFeats.rtf and PowerOverview.rtf. Their content is available in the [feats HTML conversion](https://palikhov.github.io/srd-v3.5/psionics/psionic-feats.html) and [powers overview HTML conversion](https://palikhov.github.io/srd-v3.5/psionics/psionic-powers-overview.html), but retrieval of the matching RTF files from the inspected collection failed. Keep these two files on hold pending exact source matching. The conditional scope does not extend to the original commercial sourcebooks, PI, or automatic production ingestion.
 
 ## 4. Product Identity and excluded material
 
@@ -90,16 +137,20 @@ The following are historical source relationships, not licenses to the printed b
 | Monster Manual (3.0) | 2000 | Original SRD creatures; use SRD when cleared |
 | Psionics Handbook | 2001 | Original psionics; source-specific verification remains open |
 | Manual of the Planes | 2001 | Some planar rule overlap reported; use independently verified SRD only |
-| Deities and Demigods | 2002 | Divine rules in Revised SRD; separate portion on hold |
-| Epic Level Handbook | 2002 | Epic rules in Revised SRD; separate portion on hold |
+| Deities and Demigods | 2002 | Divine rules in Revised SRD; conditional designated OGC from matched SRD files |
+| Epic Level Handbook | 2002 | Epic rules in Revised SRD; conditional designated OGC from matched SRD files |
 | Player's Handbook v.3.5 | 2003 | Revised core rules; use designated SRD OGC |
 | Dungeon Master's Guide v.3.5 | 2003 | Revised referee rules; use designated SRD OGC |
 | Monster Manual v.3.5 | 2003 | Revised monster rules; use designated SRD OGC |
-| Expanded Psionics Handbook | 2004 | Revised psionics rules; separate portion on hold |
+| Expanded Psionics Handbook | 2004 | Revised psionics rules; 11 matched SRD files conditional; two held |
 | Unearthed Arcana | 2004 | Separate OGL declaration; see Section 6 |
 | Monster Manual II | 2002 | Two declared open creatures; use separate 3.5 source route |
 
 The Hypertext d20 SRD's [FAQ](https://www.d20srd.org/faq.htm) identifies the six main sourcebooks contributing to the official Revised SRD and separately identifies the supplemental open material. Its [changes page](https://www.d20srd.org/changes.htm) documents independent corrections and additions. Treat the compilation as a distinct source with its own copyright chain.
+
+### Original 3.0 core research
+
+The [RPGnet edition record](https://index.rpg.net/display-entry.phtml?editionid=5312) corroborates the original OGL release. A [BoardGameGeek file listing](https://boardgamegeek.com/rpgitem/267060/system-reference-document) identifies an archive of original 3.0 files, but download access could not be verified in this review. A surviving [Dragon.ee 3.0 HTML index](https://www.dragon.ee/30srd/) and its [introduction](https://www.dragon.ee/30srd/home.htm) identify the original three authors and describe the conversion from Wizards RTFs via Zombler.org. The introduction does not reproduce the complete OGL declaration and expressly omits psionics and epic material. These are useful source leads, not a complete source-specific legal chain. Retain the 3.0 core hold until the original archive and legal declaration can be matched.
 
 ### Original 3.0 psionics research
 
@@ -257,7 +308,7 @@ Reported publication years are retained for navigation, not asserted as verified
 ## 10. Remaining verification and evidence
 
 - Original 3.0 SRD and original psionics file license and version matching.
-- Exact version and scope for the separate Revised SRD planar, psionic, epic and divine files.
+- Retrieve and match PsionicFeats.rtf and PowerOverview.rtf; pin the 27 other matched supplemental files and perform item-level Product Identity and release checks.
 - Original Monster Manual II page 222 if direct book use is ever requested.
 - Final notice comparison for Pathfinder and the Iron Kingdoms reproductions; actual release manifest and OGC designation.
 - Reconcile catalog statuses with the attribution register; do not remove unresolved source holds merely because this summary has been rewritten.
