@@ -26,15 +26,17 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-          fetch-depth: 1
+          # Fetch the parent too; a depth-1 checkout treats HEAD as a root.
+          fetch-depth: 2
 
       - name: Detect package.json in that commit only
         id: detect
         shell: bash
         run: |
-          # git show inspects the single checked-out commit, not the PR diff.
-          # --format= suppresses commit metadata and --name-only lists paths.
-          if git show --format= --name-only HEAD -- package.json | grep -Fxq 'package.json'; then
+          # Inspect the triggering commit against its first parent, not the PR diff.
+          # Capture Git output separately so a Git failure cannot look like no change.
+          changed_files="$(git show --format= --name-only --diff-merges=first-parent HEAD -- package.json)"
+          if grep -Fxq 'package.json' <<< "$changed_files"; then
             echo "package_json=true" >> "$GITHUB_OUTPUT"
           else
             echo "package_json=false" >> "$GITHUB_OUTPUT"
