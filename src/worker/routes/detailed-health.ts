@@ -74,31 +74,38 @@ export async function createDetailedHealthResponse(
   let kv: DetailedHealthComponent = { status: "not_configured" };
   let queues: DetailedHealthComponent = { status: "not_configured" };
 
-  if (bindings.DB !== undefined) {
-    database = hasMethod(bindings.DB, "prepare")
-      ? await probe(async () => {
-          const statement = bindings.DB?.prepare("SELECT 1 AS ready");
-          if (!statement || !hasMethod(statement, "first")) throw new Error("D1 unavailable");
-          const result = await statement.first();
-          if (result === null || result === undefined) throw new Error("D1 empty response");
-        })
-      : { status: "unhealthy" };
-  }
+  // Launch independent I/O together. Each probe has its own bounded timeout,
+  // so a slow database cannot delay the start of the KV probe (or vice versa).
+  // A timeout bounds the HTTP response, but does not cancel D1/KV operations:
+  // these bindings do not expose a per-call AbortSignal here.
+  const databaseCheck: Promise<DetailedHealthComponent> =
+    bindings.DB === undefined
+      ? Promise.resolve(database)
+      : !hasMethod(bindings.DB, "prepare")
+        ? Promise.resolve({ status: "unhealthy" })
+        : probe(async () => {
+            const statement = bindings.DB?.prepare("SELECT 1 AS ready");
+            if (!statement || !hasMethod(statement, "first")) throw new Error("D1 unavailable");
+            const result = await statement.first();
+            if (result === null || result === undefined) throw new Error("D1 empty response");
+          });
 
-  if (bindings.KV !== undefined) {
-    if (!hasMethod(bindings.KV, "get")) {
-      kv = { status: "unhealthy" };
-    } else {
-      let marker: unknown;
-      const result = await probe(async () => {
-        marker = await bindings.KV?.get(HEALTH_MARKER_KEY);
-      });
-      kv =
-        result.status === "ok" && (marker === null || marker === undefined)
-          ? { ...result, status: "unknown" }
-          : result;
-    }
-  }
+  const kvCheck: Promise<DetailedHealthComponent> =
+    bindings.KV === undefined
+      ? Promise.resolve(kv)
+      : !hasMethod(bindings.KV, "get")
+        ? Promise.resolve({ status: "unhealthy" })
+        : (async () => {
+            let marker: unknown;
+            const result = await probe(async () => {
+              marker = await bindings.KV?.get(HEALTH_MARKER_KEY);
+            });
+            return result.status === "ok" && (marker === null || marker === undefined)
+              ? { ...result, status: "unknown" as const }
+              : result;
+          })();
+
+  [database, kv] = await Promise.all([databaseCheck, kvCheck]);
 
   if (bindings.QUEUE !== undefined) {
     // A producer binding does not tell us whether consumers are processing.
