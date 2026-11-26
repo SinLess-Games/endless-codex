@@ -59,9 +59,52 @@ System Reference Document Copyright 2000-2003, Wizards of the Coast, Inc.; Autho
 - **Evidence and Section 15:** [Reproduced book declaration](https://manuals.plus/m/7d90ce3a6ce82cbae7232fa0a778c1e6f6afca5bc4550877dbfb16ac18f2f941); [copyright notice corroboration](https://www.d20srd.org/ogl.htm).
 - **Upstream credits:** The book credits Jeff Holt for the original razor boar material and Benjamin Monk for the original scorpionfolk material. The downstream Hypertext d20 SRD identifies Creature Collection Volume 1 (2000; Clark Peterson), Monster Manual II (2002; Wizards of the Coast, Inc.) and the SRD. The book itself directs readers to printed page 222 for its license, but the [inspected scan](https://manuals.plus/m/7d90ce3a6ce82cbae7232fa0a778c1e6f6afca5bc4550877dbfb16ac18f2f941.pdf) skips printed pages 222–223; a [second reproduction](https://dtdnd.neocities.org/books/dm/MonsterManualII.pdf) has the same omission. **Chain status: partial for the original 2002 edition; acquire printed page 222 and check its complete Section 15.** On reinspection, the first scan's PDF pages 220–222 (one-based) visibly contain printed pages 220, 221 and 224; the original license page is absent. Other [online reproductions](https://anyflip.com/hewsi/wgcx/basic/201-238) do not establish its contents. The first printing can be identified by ISBN 9780786928736; see [Open Library's edition record](https://openlibrary.org/works/OL14955706W/Monster_Manual_II). The two-monster scope is confirmed independently of this missing page. Creature Collection is not independently approved.
 
-**Alternative source for the two creatures (D&D 3.5):** The Hypertext d20 SRD separately publishes [Razor Boar](https://www.d20srd.org/srd/monsters/razorBoar.htm) and [Scorpionfolk](https://www.d20srd.org/srd/monsters/scorpionfolk.htm). Both pages expressly designate their text as Open Game Content under OGL 1.0a and link to the compilation's [complete Section 15](https://www.d20srd.org/ogl.htm). Its [FAQ](https://www.d20srd.org/faq.htm) identifies these as the two Monster Manual II open creatures. The Scorpionfolk page identifies its text as a community 3.5 conversion, not part of the official Wizards SRD. These versions are not interchangeable with the original 3.0 book statistics.
+**Alternative source (D&D 3.5):** Use the separately identified Hypertext d20 SRD creature entries rather than extracting the original 3.0 book while its license page remains unavailable. Their [FAQ](https://www.d20srd.org/faq.htm) establishes the relationship to Monster Manual II. Both entries carry explicit OGL 1.0a text designations. The following credits are included at the project owner's direction; actual ingestion, release-specific notices and other usage gates remain subject to review.
 
-The alternative source's published chain contains nine credit records: OGL (2000), System Reference Document (2000–2003), Creature Collection Volume 1 (2000), Modern System Reference Document (2002), Monster Manual II (2002), Swords of Our Fathers (2003), Mutants & Masterminds (2002), Unearthed Arcana (2004), and the Hypertext d20 SRD (2004; transfer to BoLS Interactive in 2016). Preserve the entire applicable notice verbatim from that source if selected. Do not use this consolidated compilation notice as a reconstructed original page 222. No new catalog approval is made: selection of this alternate source, release-specific attribution and provenance review remain required. Direct extraction from the 2002 book remains on hold until its original license notice is obtained. Artwork remains excluded for both routes.
+#### Razor Boar (D&D 3.5)
+
+- **Source:** [Razor Boar, The Hypertext d20 SRD](https://www.d20srd.org/srd/monsters/razorBoar.htm), inspected November 26, 2026.
+- **Original material:** Jeff Holt (credited by Monster Manual II); Creature Collection Volume 1, copyright 2000, Clark Peterson; Monster Manual II, copyright 2002, Wizards of the Coast, Inc.
+- **3.5 publication:** The Hypertext d20 SRD, copyright 2004, Jans W Carton; transferred to BoLS Interactive in 2016. The site identifies BoLS Interactive LLC as its owner. No individual conversion author or separate creature-page publication date is identified on the inspected page.
+- **License and scope:** [OGL 1.0a](./licenses/OGL-1.0a.txt); the creature-page text is expressly designated Open Game Content. Do not import site artwork, branding or unrelated book text.
+- **Copyright chain:** Preserve all nine entries in the shared Section 15 transcription below, not merely the Monster Manual II credit.
+
+#### Scorpionfolk (D&D 3.5)
+
+- **Source:** [Scorpionfolk, The Hypertext d20 SRD](https://www.d20srd.org/srd/monsters/scorpionfolk.htm), inspected November 26, 2026.
+- **Original material:** Benjamin Monk (credited by Monster Manual II); Creature Collection Volume 1, copyright 2000, Clark Peterson; Monster Manual II, copyright 2002, Wizards of the Coast, Inc.
+- **3.5 publication:** The Hypertext d20 SRD, copyright 2004, Jans W Carton; transferred to BoLS Interactive in 2016. The site credits its users and administrators collectively with the 3.5 update and identifies BoLS Interactive LLC as its owner. It does not identify a named conversion author or separate creature-page publication date.
+- **License and scope:** [OGL 1.0a](./licenses/OGL-1.0a.txt); the creature-page text, including its character rules, is expressly designated Open Game Content. This community conversion is not part of the official Wizards SRD. Do not import site artwork, branding or unrelated book text.
+- **Copyright chain:** Preserve all nine entries in the shared Section 15 transcription below.
+
+#### The Hypertext d20 SRD: shared Section 15 copyright notice
+
+**Chain status:** Complete nine-record notice transcribed directly from the [source's published OGL](https://www.d20srd.org/ogl.htm), inspected November 26, 2026. Paragraph boundaries have been normalized; the published spelling and punctuation, including the missing space in the Modern SRD notice, are retained. This notice applies to both creature entries, so it is recorded once rather than duplicated.
+
+```text
+15. COPYRIGHT NOTICE
+
+Open Game License v 1.0a Copyright 2000, Wizards of the Coast, Inc.
+
+System Reference Document Copyright 2000-2003, Wizards of the Coast, Inc.; Authors Jonathan Tweet, Monte Cook, Skip Williams, Rich Baker, Andy Collins, David Noonan, Rich Redman, Bruce R. Cordell, John D. Rateliff, Thomas Reid, James Wyatt, based on original material by E. Gary Gygax and Dave Arneson.
+
+Creature Collection Volume 1 Copyright 2000, Clark Peterson.
+
+Modern System Reference Document Copyright 2002, Wizards of the Coast, Inc.; Authors Bill Slavicsek, Jeff Grubb, Rich Redman, Charles Ryan, based on material by Jonathan Tweet, Monte Cook, Skip Williams, Richard Baker,Peter Adkison, Bruce R. Cordell, John Tynes, Andy Collins, and JD Wiker
+
+Monster Manual II Copyright 2002, Wizards of the Coast, Inc.
+
+Swords of Our Fathers Copyright 2003, The Game Mechanics.
+
+Mutants & Masterminds Copyright 2002, Green Ronin Publishing.
+
+Unearthed Arcana Copyright 2004, Wizards of the Coast, Inc.; Andy Collins, Jesse Decker, David Noonan, Rich Redman.
+
+The Hypertext d20 SRD Copyright 2004, Jans W Carton; transferred to BoLS Interactive, 2016.
+```
+
+For distribution using these entries, incorporate the applicable exact copyright notices into the complete OGL 1.0a accompanying the distributed Open Game Content, clearly identify the covered portions, and add any required notice for original Open Game Content distributed by Endless Codex. The shared notice does not independently approve other listed works or grant trademark rights. It is not a reconstruction of the original Monster Manual II page 222. Direct extraction from that book remains on hold; the 3.5 entries have distinct provenance. No broader catalog approvals or release clearance are implied.
+
 
 ### Unearthed Arcana
 
