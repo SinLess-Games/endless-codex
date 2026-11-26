@@ -2,13 +2,15 @@ name: Housekeeping
 
 on:
   issues:
-    types: [opened, reopened, labeled, milestoned]
+    # milestoned starts no job (assign-milestone does not handle it).
+    types: [opened, reopened, labeled]
   pull_request:
     types: [opened, edited, reopened, synchronize, ready_for_review, labeled]
   push:
+    # Only master. A feature-branch commit is already scanned by the
+    # pull_request run, and listing that branch here ran security-scan twice.
     branches:
       - master
-      - feature/phase-2-backend-foundation
   schedule:
     # Weekly, Monday 09:17 UTC (02:17 or 03:17 America/Denver).
     - cron: '17 9 * * 1'
@@ -20,7 +22,7 @@ on:
 #   assign-milestone       milestone by label for one issue or PR
 #   sync-labels            labels from .github/labels.yml
 #   sync-milestones        milestones from .github/milestones.yml
-#   security-scan          dependency audit and verified secret scan
+#   security-scan          lockfile audit and verified secret scan, once per commit
 #   link-issues            auto-linked issue block in the PR body
 #   require-linked-issue   fails unless the PR links an issue or has no-issue
 #
@@ -429,18 +431,21 @@ jobs:
 
   security-scan:
     name: security-scan
-    # Runs on every pull_request event type so a later event can never
-    # replace a failed result with a skipped one.
+    # Every pull_request event reports the check, so a later event cannot
+    # replace a failed result with a skipped one. Push scans master only.
+    # Schedule and workflow_dispatch keep the full scan.
     if: >-
       github.event_name == 'pull_request' ||
-      github.event_name == 'push' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
-      group: security-scan-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+      # A newer commit on a pull request or branch cancels a stale scan.
+      # Schedule and workflow_dispatch do not cancel, and nothing cancels them.
+      group: security-scan-${{ github.repository }}-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
     permissions:
       contents: read
     env:
@@ -455,18 +460,38 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
       - name: Audit dependencies (high and critical)
-        # Reads pnpm-lock.yaml only. Nothing is installed or executed.
+        # Lockfile audit only. Corepack downloads the packageManager pnpm
+        # and does not install dependencies or run package scripts.
+        # --audit-level high fails on high and critical advisories.
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
         run: |
           set -euo pipefail
-          if [ ! -f pnpm-lock.yaml ]; then
-            echo "::error::pnpm-lock.yaml not found."
+          if [ ! -f pnpm-lock.yaml ] || [ ! -f package.json ]; then
+            echo "::error::package.json and pnpm-lock.yaml are required."
             exit 1
           fi
-          pnpm audit --audit-level high
+          if ! command -v corepack >/dev/null 2>&1; then
+            node_dir="$(dirname "$(command -v node)")"
+            if [ -x "${node_dir}/corepack" ]; then
+              export PATH="${node_dir}:${PATH}"
+            fi
+          fi
+          if ! command -v corepack >/dev/null 2>&1; then
+            echo "::error::corepack is not installed next to Node.js."
+            exit 1
+          fi
+          spec="$(node -e 'const spec=require("./package.json").packageManager; if (typeof spec !== "string" || !/^pnpm@\d+\.\d+\.\d+(?:\+.+)?$/.test(spec)) { console.error("::error::package.json packageManager must pin pnpm@x.y.z"); process.exit(1); } process.stdout.write(spec);')"
+          corepack prepare "$spec" --activate
+          got="$(corepack pnpm -v)"
+          want="${spec#pnpm@}"
+          want="${want%%+*}"
+          if [ "$got" != "$want" ]; then
+            echo "::error::pnpm ${got} does not match packageManager ${spec}"
+            exit 1
+          fi
+          corepack pnpm audit --audit-level high
 
       - name: Install trufflehog (checksum verified)
         run: |
