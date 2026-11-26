@@ -17,19 +17,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      pull-requests: read
+      contents: read
     outputs:
       package_json: ${{ steps.detect.outputs.package_json }}
     steps:
-      - name: Check pull request files
+      - name: Check latest PR head commit
         id: detect
         env:
           GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         shell: bash
         run: |
-          # Query all PR pages. A failed API request fails the job rather than
-          # silently treating package.json as unchanged.
-          changed_files="$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --paginate --jq '.[].filename')"
+          # Inspect only the current HEAD commit, not the cumulative PR diff.
+          # --paginate covers commits with over 100 changed files. API errors
+          # fail this job instead of silently suppressing lockfile sync.
+          changed_files="$(gh api "repos/${{ github.repository }}/commits/$HEAD_SHA" --paginate --jq '.files[].filename')"
           if grep -Fxq 'package.json' <<< "$changed_files"; then
             echo "package_json=true" >> "$GITHUB_OUTPUT"
           else
@@ -38,7 +40,7 @@ jobs:
 
   lockfile-sync:
     name: Sync pnpm lockfile when changed
-    # Only resolve/update pnpm-lock.yaml when package.json changed in this PR.
+    # Only resolve/update pnpm-lock.yaml when package.json changed in the latest commit.
     # Never give untrusted fork PRs a token that can write to this repository.
     needs: detect-package-change
     if: needs.detect-package-change.outputs.package_json == 'true' && github.event.pull_request.head.repo.full_name == github.repository
