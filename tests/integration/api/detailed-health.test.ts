@@ -109,6 +109,53 @@ describe("Phase 2.8 public detailed health", () => {
     expect(body.checks.database.status).toBe("unhealthy");
   });
 
+  it("starts KV before a pending D1 read completes", async () => {
+    let releaseDatabase: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      releaseDatabase = resolve;
+    });
+    const first = vi.fn(async () => {
+      await gate;
+      return { ready: 1 };
+    });
+    const get = vi.fn(async () => {
+      releaseDatabase?.();
+      return "up";
+    });
+
+    const response = await request({
+      DB: { prepare: () => ({ first }) },
+      KV: { get },
+    });
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      status: string;
+      checks: { database: { status: string }; kv: { status: string } };
+    };
+    expect(body.status).toBe("healthy");
+    expect(body.checks.database.status).toBe("ok");
+    expect(body.checks.kv.status).toBe("ok");
+    expect(first).toHaveBeenCalledOnce();
+    expect(get).toHaveBeenCalledOnce();
+  });
+
+  it("reports KV failure independently of a successful D1 read", async () => {
+    const response = await request({
+      DB: { prepare: () => ({ first: async () => ({ ready: 1 }) }) },
+      KV: {
+        get: async () => {
+          throw new Error("private-kv-token");
+        },
+      },
+    });
+    expect(response.status).toBe(503);
+    const body = await response.text();
+    expect(body).toContain('"database":{"status":"ok"');
+    expect(body).toContain('"kv":{"status":"unhealthy"');
+    expect(body).not.toContain("private-kv-token");
+  });
+
   it("handles malformed configured dependency bindings as unhealthy", async () => {
     const response = await request({ DB: {}, KV: {} });
     expect(response.status).toBe(503);
