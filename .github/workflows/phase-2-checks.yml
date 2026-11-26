@@ -21,18 +21,20 @@ jobs:
     outputs:
       package_json: ${{ steps.detect.outputs.package_json }}
     steps:
-      - name: Check latest PR head commit
+      - name: Check out the latest PR head commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Detect package.json in that commit only
         id: detect
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         shell: bash
         run: |
-          # Inspect only the current HEAD commit, not the cumulative PR diff.
-          # --paginate covers commits with over 100 changed files. API errors
-          # fail this job instead of silently suppressing lockfile sync.
-          changed_files="$(gh api "repos/${{ github.repository }}/commits/$HEAD_SHA" --paginate --jq '.files[].filename')"
-          if grep -Fxq 'package.json' <<< "$changed_files"; then
+          # git show inspects the single checked-out commit, not the PR diff.
+          # --format= suppresses commit metadata and --name-only lists paths.
+          if git show --format= --name-only HEAD -- package.json | grep -Fxq 'package.json'; then
             echo "package_json=true" >> "$GITHUB_OUTPUT"
           else
             echo "package_json=false" >> "$GITHUB_OUTPUT"
