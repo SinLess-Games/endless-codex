@@ -14,17 +14,39 @@ import { apiSecurityHeaders } from "@/worker/middleware/security-headers";
 import { createHealthResponse } from "@/worker/routes/health";
 import { createDetailedHealthResponse } from "@/worker/routes/detailed-health";
 import { createVersionResponse } from "@/worker/routes/version";
+import { receiveOtlp, type OtlpAdmission } from "@/worker/routes/otlp";
 import type { WorkerAppEnv } from "@/worker/types";
 
 export function createApp(
   selectTimeout?: (path: string, method: string) => number,
   sink?: LogSink,
+  otlpAdmission?: OtlpAdmission,
 ) {
   const app = new Hono<WorkerAppEnv>();
 
   app.use("*", requestContextMiddleware(selectTimeout, sink));
   app.use("*", apiSecurityHeaders);
   app.use("*", apiCors);
+  // Machine-only receiver routes use dedicated bearer authorization instead of
+  // ambient browser cookies. The ordinary API origin guard remains unchanged.
+  // Without an admission implementation these routes fail closed.
+  const otlpRoutes = [
+    [API_PATHS.otlpMetrics, "metrics"],
+    [API_PATHS.otlpLogs, "logs"],
+    [API_PATHS.otlpTraces, "traces"],
+  ] as const;
+  for (const [path, signal] of otlpRoutes) {
+    app.post(path, apiRateLimit, (c) =>
+      receiveOtlp(
+        c.req.raw,
+        signal,
+        c.env,
+        c.get("deadline"),
+        otlpAdmission,
+      ),
+    );
+  }
+
   app.use("*", csrfOriginGuard);
   app.use("*", apiBodyLimit);
   app.use("*", apiRateLimit);
