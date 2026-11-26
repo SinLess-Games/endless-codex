@@ -52,6 +52,246 @@ Based on the chapter list of the 3.5 SRD as reproduced on third-party mirror sit
 - **3.5 SRD (2003, updated May 2004):** Revised the rules to v3.5. A May 2004 Wizards update notice quoted on EN World says the SRD added expanded psionic content, divine ranks and powers rules, some advanced monsters, and errata, and that Product Identity was removed from the psionic material (for example, Githyanki, Githzerai, Illithid, Mind Flayer, Thri-Kreen, Yuan-ti, Zouken and Ilsensine; the Illithid Slayer prestige class became Slayer).
 - [Confirm whether epic level and Unearthed Arcana content was part of 3.0 or added only in the 3.5 SRD.]
 
+## Books and products usable under OGL 1.0a
+
+This section lists Wizards of the Coast books that supplied content to the 3.0 or 3.5 System Reference Documents, other Wizards open-content releases that sources confirm, and a selected list of third-party products that sources confirm were published under OGL 1.0a. It is not a complete catalog of every OGL product from the era.
+
+**Important:** Wizards of the Coast's 3.0 and 3.5 core books and the supplements listed below (Player's Handbook, Dungeon Master's Guide, Monster Manual, Expanded Psionics Handbook, Unearthed Arcana, Epic Level Handbook, and Deities and Demigods) were not themselves released under the Open Game License. Only the portions Wizards copied into the System Reference Document are Open Game Content. Those titles are listed here as source books for SRD content, not as open books in full.
+
+Only Open Game Content portions are usable. Product Identity is excluded. In a third-party book, only the portions declared Open Game Content in that book's own OGC declaration are usable. If Endless Codex uses Open Game Content from a third-party book, that book's Section 15 copyright notice must be reproduced in docs/attributions.md.
+
+[Verify this list against official sources and each book's OGC declaration before publishing; some mirror sites are fan-run.]
+
+[The 2001 Wizards of the Coast Psionics Handbook (3.0) is the predecessor of the 2004 Expanded Psionics Handbook. A January 2002 Open Gaming Foundation listing of 3.0 SRD files included psionics documents dated 30 November 2001, but those files were not marked released under the OGL in that snapshot. This draft does not treat the 2001 book as a confirmed SRD source.]
+
+### Wizards of the Coast source books for SRD content (10)
+
+These books are not open in full. The "OGL content contributed" column describes what sources say the corresponding SRD drew from them.
+
+1. **Player's Handbook (3rd edition)**
+   - Publisher: Wizards of the Coast
+   - Year: 2000
+   - OGL content contributed: Source for the 3.0 SRD's basic rules, ability scores, races, classes, skills, feats, equipment, combat, and spells, to the extent those elements appear in the SRD. Flavor text and Product Identity in the printed book are not open.
+   - Source: https://en.wikipedia.org/wiki/Editions_of_Dungeons_%26_Dragons and https://www.tsrarchive.com/3e/3e2-core30.html
+
+2. **Dungeon Master's Guide (3rd edition)**
+   - Publisher: Wizards of the Coast
+   - Year: 2000
+   - OGL content contributed: Source for 3.0 SRD material drawn from the Dungeon Master's Guide, such as magic items and other referee-facing rules that appear in the SRD. The printed book itself is not open.
+   - Source: https://en.wikipedia.org/wiki/Editions_of_Dungeons_%26_Dragons and https://www.tsrarchive.com/3e/3e2-core30.html
+
+3. **Monster Manual (3rd edition)**
+   - Publisher: Wizards of the Coast
+   - Year: 2000
+   - OGL content contributed: Source for 3.0 SRD monster statistics, excluding Product Identity monsters and other excluded material.
+   - Source: https://en.wikipedia.org/wiki/Editions_of_Dungeons_%26_Dragons and https://www.tsrarchive.com/3e/3e2-core30.html
+
+4. **Deities and Demigods (v.3.0)**
+   - Publisher: Wizards of the Coast
+   - Year: 2002
+   - OGL content contributed: Source for 3.5 SRD divine rules (divine ranks, divine abilities, and divine minions), per Wikipedia's "d20 System" article. Setting pantheons and Product Identity in the printed book are not open.
+   - Source: https://en.wikipedia.org/wiki/D20_System and https://tsrarchive.com/3e/3e2-hb.html
+
+5. **Epic Level Handbook**
+   - Publisher: Wizards of the Coast
+   - Year: 2002
+   - OGL content contributed: Source for 3.5 SRD epic-level rules (epic classes, feats, spells, and obstacles), per Wikipedia's "d20 System" article.
+   - Source: https://en.wikipedia.org/wiki/D20_System and https://tsrarchive.com/3e/3e2-hb.html
+
+6. **Player's Handbook v.3.5**
+   - Publisher: Wizards of the Coast
+   - Year: 2003
+   - OGL content contributed: Source for the revised 3.5 SRD player-facing core rules (ability scores, races, classes, skills, feats, equipment, combat, and spells) as they appear in the 3.5 SRD. The printed book itself is not open.
+   - Source: https://en.wikipedia.org/wiki/D20_System and https://en.wikipedia.org/wiki/Editions_of_Dungeons_%26_Dragons
+
+7. **Dungeon Master's Guide v.3.5**
+   - Publisher: Wizards of the Coast
+   - Year: 2003
+   - OGL content contributed: Source for 3.5 SRD material drawn from the revised Dungeon Master's Guide, including magic items and other referee-facing rules that appear in the SRD.
+   - Source: https://en.wikipedia.org/wiki/D20_System and https://en.wikipedia.org/wiki/Editions_of_Dungeons_%26_Dragons
+
+8. **Monster Manual v.3.5**
+   - Publisher: Wizards of the Coast
+   - Year: 2003
+   - OGL content contributed: Source for 3.5 SRD monster statistics, excluding Product Identity monsters and other excluded material.
+   - Source: https://en.wikipedia.org/wiki/D20_System and https://en.wikipedia.org/wiki/Editions_of_Dungeons_%26_Dragons
+
+9. **Unearthed Arcana**
+   - Publisher: Wizards of the Coast
+   - Year: 2004
+   - OGL content contributed: Source for 3.5 SRD variant rules, per Wikipedia's "d20 System" article. [Confirm which Unearthed Arcana variants actually appear in the official 3.5 SRD files. Do not treat the printed book as open in full.]
+   - Source: https://en.wikipedia.org/wiki/D20_System and https://tsrarchive.com/3e/3e2-hb.html
+
+10. **Expanded Psionics Handbook**
+    - Publisher: Wizards of the Coast
+    - Year: 2004
+    - OGL content contributed: Source for 3.5 SRD psionics (classes, powers, and psionic items), per Wikipedia's "d20 System" article. Product Identity was stripped from the psionic SRD material in the May 2004 update (see Differences between the 3.0 and 3.5 SRD, above). The printed book itself is not open.
+    - Source: https://en.wikipedia.org/wiki/D20_System and https://en.wikipedia.org/wiki/Expanded_Psionics_Handbook
+
+### Other Wizards of the Coast OGL releases (7)
+
+1. **System Reference Document (3.0)**
+   - Publisher: Wizards of the Coast
+   - Year: 2000
+   - OGL content contributed: The 3.0 SRD itself, released under the Open Game License. This is the usable open-content document for 3rd edition, not the printed core books.
+   - Source: https://en.wikipedia.org/wiki/System_Reference_Document and https://en.wikipedia.org/wiki/Open_Game_License
+
+2. **Revised System Reference Document (v.3.5)**
+   - Publisher: Wizards of the Coast
+   - Year: 2003 (updated May 2004)
+   - OGL content contributed: The 3.5 SRD itself, released under OGL 1.0a, including the later addition of expanded psionics, divine ranks and powers, some advanced monsters, and errata.
+   - Source: https://en.wikipedia.org/wiki/System_Reference_Document and https://www.enworld.org/threads/srd-whats-changed.88582/
+
+3. **Modern System Reference Document (MSRD)**
+   - Publisher: Wizards of the Coast
+   - Year: 2002 (later expanded as the source books below were released)
+   - OGL content contributed: The open-content reference document for d20 Modern. Per Wikipedia's "d20 System" article, the MSRD includes material from the d20 Modern Roleplaying Game, Urban Arcana Campaign Setting, d20 Menace Manual, and d20 Future.
+   - Source: https://en.wikipedia.org/wiki/D20_System
+
+4. **d20 Modern Roleplaying Game**
+   - Publisher: Wizards of the Coast
+   - Year: 2002
+   - OGL content contributed: Source book for MSRD content (modern basic and advanced classes and other modern-rules material that appears in the MSRD). The printed book itself is not open in full. Treat like the D&D core books: only what was copied into the MSRD is Open Game Content.
+   - Source: https://en.wikipedia.org/wiki/D20_Modern and https://en.wikipedia.org/wiki/D20_System
+
+5. **Urban Arcana Campaign Setting**
+   - Publisher: Wizards of the Coast
+   - Year: 2003
+   - OGL content contributed: Source book for MSRD content drawn from Urban Arcana. The printed book itself is not open in full.
+   - Source: https://en.wikipedia.org/wiki/D20_Modern and https://en.wikipedia.org/wiki/D20_System
+
+6. **d20 Menace Manual**
+   - Publisher: Wizards of the Coast
+   - Year: 2003
+   - OGL content contributed: Source book for MSRD creature, NPC, and related material drawn from the Menace Manual. The printed book itself is not open in full.
+   - Source: https://en.wikipedia.org/wiki/D20_Menace_Manual and https://en.wikipedia.org/wiki/D20_System
+
+7. **d20 Future**
+   - Publisher: Wizards of the Coast
+   - Year: 2004
+   - OGL content contributed: Source book for MSRD futuristic material drawn from d20 Future. The printed book itself is not open in full.
+   - Source: https://en.wikipedia.org/wiki/D20_Modern and https://en.wikipedia.org/wiki/D20_System
+
+### Third-party products published under OGL 1.0a (19)
+
+In these books, only the portions declared Open Game Content in that book's OGC declaration are usable. Product Identity (names, settings, logos, artwork, and any other declared PI) is excluded. Items with bracketed notes still need the printed OGC declaration checked.
+
+**Paizo / Pathfinder note:** Pathfinder First Edition was published by Paizo under OGL 1.0a and is widely used as an SRD-like source (the Pathfinder Roleplaying Game Reference Document compiles its Open Game Content). Paizo also has a commercial license request pending from Tim Pierce. The OGL covers only declared Open Game Content. It does not cover Paizo trademarks, the Pathfinder name as Product Identity, or Golarion setting material declared as Product Identity. Those would depend on the commercial license, if granted, and on the exact wording Paizo requires.
+
+1. **Creature Collection**
+   - Publisher: Sword & Sorcery Studios (White Wolf Publishing)
+   - Year: 2000
+   - OGL content contributed: A bestiary of more than 200 creatures, and the first published view of the Scarred Lands setting. [OGL 1.0a publication and the exact OGC declaration were not independently verified against the printed book. Confirm before use.]
+   - Source: https://en.wikipedia.org/wiki/Creature_Collection
+
+2. **The Book of Eldritch Might**
+   - Publisher: Malhavoc Press (published through Sword & Sorcery Studios)
+   - Year: 2001
+   - OGL content contributed: Feats, prestige classes, spells, and other arcane expansions for the d20 System, per Wikipedia and Designers & Dragons as quoted there. [Exact OGC declaration not independently verified against the printed book. Confirm before use.]
+   - Source: https://en.wikipedia.org/wiki/The_Book_of_Eldritch_Might and https://en.wikipedia.org/wiki/Malhavoc_Press
+
+3. **Tome of Horrors**
+   - Publisher: Necromancer Games
+   - Year: 2002
+   - OGL content contributed: A large 3rd-edition monster collection. Wikipedia states that most Necromancer Games products were released under the Open Game License. Contemporary open-gaming list discussion treated monster text in this book as declared Open Game Content, with stated exceptions such as credit sections. [Confirm the exact OGC and Product Identity split against the printed book.]
+   - Source: https://en.wikipedia.org/wiki/Necromancer_Games
+
+4. **Mutants & Masterminds (1st edition)**
+   - Publisher: Green Ronin Publishing
+   - Year: 2002
+   - OGL content contributed: A standalone superhero role-playing game based on a variant of the d20 System, released as an OGL product rather than under the d20 System Trademark License (EN World, 2002 Green Ronin announcement). Only declared Open Game Content is usable. Green Ronin Product Identity and setting material (such as Freedom City) are excluded unless a separate license allows them.
+   - Source: https://en.wikipedia.org/wiki/Mutants_%26_Masterminds and https://www.enworld.org/threads/gr-pr-mutants-masterminds-rpg-to-be-ogl-only.26194/
+
+5. **Monte Cook's Arcana Unearthed**
+   - Publisher: Malhavoc Press
+   - Year: 2003
+   - OGL content contributed: A variant player's handbook based on the d20 System (alternative races, classes, and spellcasting). Wikipedia states that the game uses the Open Gaming License. Only declared Open Game Content is usable. The Diamond Throne setting and other Product Identity are excluded.
+   - Source: https://en.wikipedia.org/wiki/Arcana_Unearthed
+
+6. **The Book of Fiends**
+   - Publisher: Green Ronin Publishing
+   - Year: 2003
+   - OGL content contributed: A 3rd-edition fiend / adversary sourcebook. Later OGL Section 15 notices cite "Book of Fiends, Copyright 2003, Green Ronin Publishing." [Confirm the exact OGC declaration in the 2003 book, and whether that edition was written for 3.0 or 3.5.]
+   - Source: Section 15 citations such as https://pathfinder.d20srd.org/openGameLicense.html [This is a later third-party compilation of license notices, not the original book. Verify against the printed Book of Fiends.]
+
+7. **OGL Cybernet**
+   - Publisher: Mongoose Publishing
+   - Year: 2003
+   - OGL content contributed: A standalone OGL toolkit / core book in Mongoose's OGL product line (cyberpunk / cybernetics rules). Only declared Open Game Content is usable.
+   - Source: https://www.tsrarchive.com/d20/mgp/mgp-ogl.html
+
+8. **OGL Horror**
+   - Publisher: Mongoose Publishing
+   - Year: 2003
+   - OGL content contributed: A standalone OGL horror core rulebook in the same Mongoose OGL line. Only declared Open Game Content is usable.
+   - Source: https://www.tsrarchive.com/d20/mgp/mgp-ogl.html
+
+9. **Advanced Bestiary (d20 3.5)**
+   - Publisher: Green Ronin Publishing
+   - Year: 2004
+   - OGL content contributed: Monster templates and related bestiary rules for 3.5. [Confirm the exact chapters or text declared Open Game Content in the 2004 book.]
+   - Source: https://legacy.drivethrurpg.com/product/18896/Advanced-Bestiary-d20-35 and later Section 15 citations such as https://pathfinder.d20srd.org/openGameLicense.html
+
+10. **OGL Ancients**
+    - Publisher: Mongoose Publishing
+    - Year: 2004
+    - OGL content contributed: A standalone OGL toolkit / core book for ancient-world play in Mongoose's OGL line. Only declared Open Game Content is usable.
+    - Source: https://www.tsrarchive.com/d20/mgp/mgp-ogl.html
+
+11. **OGL Steampunk**
+    - Publisher: Mongoose Publishing
+    - Year: 2004
+    - OGL content contributed: A standalone OGL toolkit / core book for steampunk play in Mongoose's OGL line. Only declared Open Game Content is usable.
+    - Source: https://www.tsrarchive.com/d20/mgp/mgp-ogl.html
+
+12. **OGL Wild West**
+    - Publisher: Mongoose Publishing
+    - Year: 2004
+    - OGL content contributed: A standalone OGL toolkit / core book for Wild West play in Mongoose's OGL line. Only declared Open Game Content is usable.
+    - Source: https://www.tsrarchive.com/d20/mgp/mgp-ogl.html
+
+13. **Monte Cook's Arcana Evolved**
+    - Publisher: Malhavoc Press
+    - Year: 2005
+    - OGL content contributed: A revised and expanded "director's cut" of Arcana Unearthed (additional class and race material, feats, spells, and higher-level rules). Arcana Unearthed uses the Open Gaming License. [Confirm the 2005 book's own OGC declaration before use.]
+    - Source: https://en.wikipedia.org/wiki/Arcana_Unearthed
+
+14. **True20 Adventure Roleplaying**
+    - Publisher: Green Ronin Publishing
+    - Year: 2005
+    - OGL content contributed: A standalone d20-derived role-playing game published under the Open Game License. Only declared Open Game Content is usable. Green Ronin Product Identity is excluded.
+    - Source: https://greenronin.com/blog/2005/06/16/true20_adventure_roleplaying/
+
+15. **Monte Cook Presents: Iron Heroes**
+    - Publisher: Malhavoc Press
+    - Year: 2005
+    - OGL content contributed: A variant player's handbook for low-magic d20 play (alternative classes, feat mastery, and related rules). [OGL 1.0a publication and the exact OGC declaration were not independently verified against the printed book. Confirm before use.]
+    - Source: https://en.wikipedia.org/wiki/Iron_Heroes
+
+16. **Pathfinder Roleplaying Game Core Rulebook**
+    - Publisher: Paizo Publishing
+    - Year: 2009
+    - OGL content contributed: A complete fantasy core rulebook that extends and modifies the 3.5 SRD under OGL 1.0a (classes, races, skills, feats, spells, combat, and other core rules as declared Open Game Content). Backward-compatible with D&D 3.5, per Wikipedia. Product Identity, including Pathfinder trademarks and Golarion setting material, is excluded. See the Paizo / Pathfinder note above.
+    - Source: https://en.wikipedia.org/wiki/Pathfinder_Roleplaying_Game
+
+17. **Pathfinder Roleplaying Game Bestiary**
+    - Publisher: Paizo Publishing
+    - Year: 2009
+    - OGL content contributed: A bestiary of more than 350 creatures and related monster-building rules, published under OGL 1.0a. Wikipedia notes that Wizards of the Coast Product Identity monsters (such as the beholder, mind flayer, and yuan-ti) are not included. Only declared Open Game Content is usable.
+    - Source: https://en.wikipedia.org/wiki/Pathfinder_Roleplaying_Game_Bestiary and https://store.paizo.com/pathfinder-roleplaying-game-bestiary-ogl-pdf/
+
+18. **Pathfinder Roleplaying Game Reference Document (PRD)**
+    - Publisher: Paizo Publishing
+    - Year: 2009 (later updated with open content from additional Pathfinder First Edition hardcovers)
+    - OGL content contributed: A free compilation of Open Game Content from the Pathfinder First Edition Core Rulebook and, in later updates, from many other Pathfinder RPG hardcovers. PathfinderWiki describes it as containing no Paizo Product Identity, analogous to the 3.5 SRD. [If a later hardcover is used, confirm that its open content was actually added to the PRD and reproduce that book's Section 15 notice.]
+    - Source: https://pathfinderwiki.com/wiki/Pathfinder_Roleplaying_Game_Reference_Document and https://en.wikipedia.org/wiki/Pathfinder_Roleplaying_Game
+
+19. **Midgard Campaign Setting**
+    - Publisher: Open Design (later Kobold Press)
+    - Year: 2012
+    - OGL content contributed: A campaign setting originally published as a Pathfinder-compatible sourcebook. [OGL 1.0a publication and the exact OGC declaration were not independently verified against the printed book. Confirm before use. Setting names, locations, and other Product Identity would be excluded even if mechanics are open.]
+    - Source: https://en.wikipedia.org/wiki/Kobold_Press
+
 ## Use alongside SRD 5.1
 
 - The 3.5 SRD offers more content than SRD 5.1, especially psionics, epic play, prestige classes and larger spell and monster lists.
@@ -63,6 +303,30 @@ Based on the chapter list of the 3.5 SRD as reproduced on third-party mirror sit
 
 - Wikipedia, "Open Game License": https://en.wikipedia.org/wiki/Open_Game_License
 - Wikipedia, "d20 System": https://en.wikipedia.org/wiki/D20_System
+- Wikipedia, "System Reference Document": https://en.wikipedia.org/wiki/System_Reference_Document
+- Wikipedia, "Editions of Dungeons & Dragons": https://en.wikipedia.org/wiki/Editions_of_Dungeons_%26_Dragons
+- Wikipedia, "Expanded Psionics Handbook": https://en.wikipedia.org/wiki/Expanded_Psionics_Handbook
+- Wikipedia, "d20 Modern": https://en.wikipedia.org/wiki/D20_Modern
+- Wikipedia, "d20 Menace Manual": https://en.wikipedia.org/wiki/D20_Menace_Manual
+- Wikipedia, "Pathfinder Roleplaying Game": https://en.wikipedia.org/wiki/Pathfinder_Roleplaying_Game
+- Wikipedia, "Pathfinder Roleplaying Game Bestiary": https://en.wikipedia.org/wiki/Pathfinder_Roleplaying_Game_Bestiary
+- PathfinderWiki, "Pathfinder Roleplaying Game Reference Document": https://pathfinderwiki.com/wiki/Pathfinder_Roleplaying_Game_Reference_Document
+- Wikipedia, "Mutants & Masterminds": https://en.wikipedia.org/wiki/Mutants_%26_Masterminds
+- EN World, "Mutants & Masterminds RPG To Be OGL Only": https://www.enworld.org/threads/gr-pr-mutants-masterminds-rpg-to-be-ogl-only.26194/
+- Wikipedia, "Arcana Unearthed": https://en.wikipedia.org/wiki/Arcana_Unearthed
+- Wikipedia, "The Book of Eldritch Might": https://en.wikipedia.org/wiki/The_Book_of_Eldritch_Might
+- Wikipedia, "Malhavoc Press": https://en.wikipedia.org/wiki/Malhavoc_Press
+- Wikipedia, "Necromancer Games": https://en.wikipedia.org/wiki/Necromancer_Games
+- Wikipedia, "Creature Collection": https://en.wikipedia.org/wiki/Creature_Collection
+- Wikipedia, "Iron Heroes": https://en.wikipedia.org/wiki/Iron_Heroes
+- Wikipedia, "Kobold Press": https://en.wikipedia.org/wiki/Kobold_Press
+- TSR Archive, 3.0 core rulebooks: https://www.tsrarchive.com/3e/3e2-core30.html
+- TSR Archive, 3.5 core rulebooks: https://www.tsrarchive.com/3e/3e2-core35.html
+- TSR Archive, 3.x handbooks (Psionics Handbook, Epic Level Handbook, Deities and Demigods, Unearthed Arcana, Expanded Psionics Handbook): https://tsrarchive.com/3e/3e2-hb.html
+- TSR Archive, Mongoose OGL line: https://www.tsrarchive.com/d20/mgp/mgp-ogl.html
+- Open Gaming Foundation, 3.0 SRD file listing (archived 24 January 2002): https://web.archive.org/web/20020124215320/http://www.opengamingfoundation.org/srd.html
+- Green Ronin, "True20 Adventure Roleplaying" (16 June 2005): https://greenronin.com/blog/2005/06/16/true20_adventure_roleplaying/
+- Paizo store, Pathfinder Roleplaying Game Bestiary (OGL) PDF: https://store.paizo.com/pathfinder-roleplaying-game-bestiary-ogl-pdf/
 - ICv2, "Interview with Scott Rouse, Part 1" (April 2008): https://icv2.com/articles/games/view/12449/interview-scott-rouse-part-1
 - D&D Beyond, "OGL 1.0a & Creative Commons" (Kyle Brink, January 27, 2023): https://www.dndbeyond.com/posts/1439-ogl-1-0a-creative-commons
 - EN World, "SRD, what's changed?" (May 2004): https://www.enworld.org/threads/srd-whats-changed.88582/
