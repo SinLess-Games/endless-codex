@@ -172,7 +172,7 @@ These books are not open in full. The "OGL content contributed" column describes
    - OGL content contributed: Source book for MSRD futuristic material drawn from d20 Future. The printed book itself is not open in full.
    - Source: https://en.wikipedia.org/wiki/D20_Modern and https://en.wikipedia.org/wiki/D20_System
 
-### Third-party products published under OGL 1.0a (19)
+### Third-party products published under OGL 1.0a (20)
 
 In these books, only the portions declared Open Game Content in that book's OGC declaration are usable. Product Identity (names, settings, logos, artwork, and any other declared PI) is excluded. Items with bracketed notes still need the printed OGC declaration checked.
 
@@ -226,67 +226,73 @@ In these books, only the portions declared Open Game Content in that book's OGC 
    - OGL content contributed: A standalone OGL horror core rulebook in the same Mongoose OGL line. Only declared Open Game Content is usable.
    - Source: https://www.tsrarchive.com/d20/mgp/mgp-ogl.html
 
-9. **Advanced Bestiary (d20 3.5)**
-   - Publisher: Green Ronin Publishing
-   - Year: 2004
-   - OGL content contributed: Monster templates and related bestiary rules for 3.5. [Confirm the exact chapters or text declared Open Game Content in the 2004 book.]
-   - Source: https://legacy.drivethrurpg.com/product/18896/Advanced-Bestiary-d20-35 and later Section 15 citations such as https://pathfinder.d20srd.org/openGameLicense.html
+9. **Book of Erotic Fantasy**
+   - Publisher: Valar Project, Inc.
+   - Year: 2003
+   - OGL content contributed: A 3.5-compatible supplement published under OGL 1.0a after Wizards of the Coast changed the d20 System Trademark License. [Published without the d20 System trademark.] Only designated Open Game Content is usable. [Confirm which sections are designated Open Game Content in its Section 15 / OGC declaration.]
+   - Source: https://icv2.com/articles/games/view/3482 and https://en.wikipedia.org/wiki/D20_System
 
-10. **OGL Ancients**
+10. **Advanced Bestiary (d20 3.5)**
+    - Publisher: Green Ronin Publishing
+    - Year: 2004
+    - OGL content contributed: Monster templates and related bestiary rules for 3.5. [Confirm the exact chapters or text declared Open Game Content in the 2004 book.]
+    - Source: https://legacy.drivethrurpg.com/product/18896/Advanced-Bestiary-d20-35 and later Section 15 citations such as https://pathfinder.d20srd.org/openGameLicense.html
+
+11. **OGL Ancients**
     - Publisher: Mongoose Publishing
     - Year: 2004
     - OGL content contributed: A standalone OGL toolkit / core book for ancient-world play in Mongoose's OGL line. Only declared Open Game Content is usable.
     - Source: https://www.tsrarchive.com/d20/mgp/mgp-ogl.html
 
-11. **OGL Steampunk**
+12. **OGL Steampunk**
     - Publisher: Mongoose Publishing
     - Year: 2004
     - OGL content contributed: A standalone OGL toolkit / core book for steampunk play in Mongoose's OGL line. Only declared Open Game Content is usable.
     - Source: https://www.tsrarchive.com/d20/mgp/mgp-ogl.html
 
-12. **OGL Wild West**
+13. **OGL Wild West**
     - Publisher: Mongoose Publishing
     - Year: 2004
     - OGL content contributed: A standalone OGL toolkit / core book for Wild West play in Mongoose's OGL line. Only declared Open Game Content is usable.
     - Source: https://www.tsrarchive.com/d20/mgp/mgp-ogl.html
 
-13. **Monte Cook's Arcana Evolved**
+14. **Monte Cook's Arcana Evolved**
     - Publisher: Malhavoc Press
     - Year: 2005
     - OGL content contributed: A revised and expanded "director's cut" of Arcana Unearthed (additional class and race material, feats, spells, and higher-level rules). Arcana Unearthed uses the Open Gaming License. [Confirm the 2005 book's own OGC declaration before use.]
     - Source: https://en.wikipedia.org/wiki/Arcana_Unearthed
 
-14. **True20 Adventure Roleplaying**
+15. **True20 Adventure Roleplaying**
     - Publisher: Green Ronin Publishing
     - Year: 2005
     - OGL content contributed: A standalone d20-derived role-playing game published under the Open Game License. Only declared Open Game Content is usable. Green Ronin Product Identity is excluded.
     - Source: https://greenronin.com/blog/2005/06/16/true20_adventure_roleplaying/
 
-15. **Monte Cook Presents: Iron Heroes**
+16. **Monte Cook Presents: Iron Heroes**
     - Publisher: Malhavoc Press
     - Year: 2005
     - OGL content contributed: A variant player's handbook for low-magic d20 play (alternative classes, feat mastery, and related rules). [OGL 1.0a publication and the exact OGC declaration were not independently verified against the printed book. Confirm before use.]
     - Source: https://en.wikipedia.org/wiki/Iron_Heroes
 
-16. **Pathfinder Roleplaying Game Core Rulebook**
+17. **Pathfinder Roleplaying Game Core Rulebook**
     - Publisher: Paizo Publishing
     - Year: 2009
     - OGL content contributed: A complete fantasy core rulebook that extends and modifies the 3.5 SRD under OGL 1.0a (classes, races, skills, feats, spells, combat, and other core rules as declared Open Game Content). Backward-compatible with D&D 3.5, per Wikipedia. Product Identity, including Pathfinder trademarks and Golarion setting material, is excluded. See the Paizo / Pathfinder note above.
     - Source: https://en.wikipedia.org/wiki/Pathfinder_Roleplaying_Game
 
-17. **Pathfinder Roleplaying Game Bestiary**
+18. **Pathfinder Roleplaying Game Bestiary**
     - Publisher: Paizo Publishing
     - Year: 2009
     - OGL content contributed: A bestiary of more than 350 creatures and related monster-building rules, published under OGL 1.0a. Wikipedia notes that Wizards of the Coast Product Identity monsters (such as the beholder, mind flayer, and yuan-ti) are not included. Only declared Open Game Content is usable.
     - Source: https://en.wikipedia.org/wiki/Pathfinder_Roleplaying_Game_Bestiary and https://store.paizo.com/pathfinder-roleplaying-game-bestiary-ogl-pdf/
 
-18. **Pathfinder Roleplaying Game Reference Document (PRD)**
+19. **Pathfinder Roleplaying Game Reference Document (PRD)**
     - Publisher: Paizo Publishing
     - Year: 2009 (later updated with open content from additional Pathfinder First Edition hardcovers)
     - OGL content contributed: A free compilation of Open Game Content from the Pathfinder First Edition Core Rulebook and, in later updates, from many other Pathfinder RPG hardcovers. PathfinderWiki describes it as containing no Paizo Product Identity, analogous to the 3.5 SRD. [If a later hardcover is used, confirm that its open content was actually added to the PRD and reproduce that book's Section 15 notice.]
     - Source: https://pathfinderwiki.com/wiki/Pathfinder_Roleplaying_Game_Reference_Document and https://en.wikipedia.org/wiki/Pathfinder_Roleplaying_Game
 
-19. **Midgard Campaign Setting**
+20. **Midgard Campaign Setting**
     - Publisher: Open Design (later Kobold Press)
     - Year: 2012
     - OGL content contributed: A campaign setting originally published as a Pathfinder-compatible sourcebook. [OGL 1.0a publication and the exact OGC declaration were not independently verified against the printed book. Confirm before use. Setting names, locations, and other Product Identity would be excluded even if mechanics are open.]
@@ -296,30 +302,68 @@ In these books, only the portions declared Open Game Content in that book's OGC 
 
 These Wizards of the Coast titles were never released under OGL 1.0a and their content is not in the System Reference Document. Using their content in Endless Codex requires a separate license from Wizards of the Coast (Hasbro). [Covered by the commercial license request sent to Hasbro on November 15, 2026; applies only if granted.] [Confirm years and edition against official sources.]
 
+This list excludes books already treated as SRD source books (the core rulebooks, Deities and Demigods, Epic Level Handbook, Unearthed Arcana, and Expanded Psionics Handbook). Unearthed Arcana is excluded because portions were designated Open Game Content and copied into the 3.5 SRD. There is no separate 3.5 edition of Fiend Folio; Wizards issued a 3.5 accessory update for the 2003 3.0 book.
+
 | Title | Publisher | Year | Edition | Coverage |
 | --- | --- | --- | --- | --- |
+| Defenders of the Faith | Wizards of the Coast | 2001 | 3.0 | Not OGL: commercial license required |
+| Manual of the Planes | Wizards of the Coast | 2001 | 3.0 | Not OGL: commercial license required [Some planar construction and plane-trait rules appear in the 3.5 SRD; sources disagree whether they were drawn from this book or from the revised Dungeon Master's Guide. The 2001 book itself is not OGL.] |
+| Oriental Adventures | Wizards of the Coast | 2001 | 3.0 | Not OGL: commercial license required [An official Wizards of the Coast web enhancement for this book states that the product contains no Open Game Content.] |
 | Psionics Handbook | Wizards of the Coast | 2001 | 3.0 | Not OGL: commercial license required [Revised psionics rules from the 2004 Expanded Psionics Handbook are in the 3.5 SRD; the 2001 book itself is not OGL.] |
+| Song and Silence | Wizards of the Coast | 2001 | 3.0 | Not OGL: commercial license required |
+| Sword and Fist | Wizards of the Coast | 2001 | 3.0 | Not OGL: commercial license required |
+| Tome and Blood | Wizards of the Coast | 2001 | 3.0 | Not OGL: commercial license required |
+| Book of Vile Darkness | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
+| Faiths and Pantheons | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
+| Masters of the Wild | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
 | Monster Manual II | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
+| Stronghold Builder's Guidebook | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
+| Arms and Equipment Guide | Wizards of the Coast | 2003 | 3.0 | Not OGL: commercial license required |
+| Book of Exalted Deeds | Wizards of the Coast | 2003 | 3.5 | Not OGL: commercial license required |
 | Complete Warrior | Wizards of the Coast | 2003 | 3.5 | Not OGL: commercial license required |
+| Draconomicon | Wizards of the Coast | 2003 | 3.5 | Not OGL: commercial license required |
+| Fiend Folio | Wizards of the Coast | 2003 | 3.0 | Not OGL: commercial license required |
+| Miniatures Handbook | Wizards of the Coast | 2003 | 3.5 | Not OGL: commercial license required |
 | Races of Faerûn | Wizards of the Coast | 2003 | 3.0 | Not OGL: commercial license required |
-| Monster Manual III | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
-| Complete Divine | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
+| Savage Species | Wizards of the Coast | 2003 | 3.0 | Not OGL: commercial license required |
 | Complete Arcane | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
-| Races of Stone | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
+| Complete Divine | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
+| Frostburn | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
+| Libris Mortis | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
+| Monster Manual III | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
+| Planar Handbook | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
 | Races of Destiny | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
-| Heroes of Horror | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
-| Heroes of Battle | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
+| Races of Stone | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
 | Complete Adventurer | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
-| Races of the Wild | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
+| Dungeon Master's Guide II | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
+| Heroes of Battle | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
+| Heroes of Horror | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
+| Lords of Madness | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
+| Magic of Incarnum | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
 | Races of Eberron | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
-| Monster Manual IV | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
-| Tome of Battle: The Book of Nine Swords | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
-| Complete Psionic | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
+| Races of the Wild | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
+| Sandstorm | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
+| Spell Compendium | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
+| Stormwrack | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
+| Weapons of Legacy | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
+| Cityscape | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
 | Complete Mage | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
+| Complete Psionic | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
+| Dragon Magic | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
+| Fiendish Codex I: Hordes of the Abyss | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
+| Fiendish Codex II: Tyrants of the Nine Hells | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
+| Monster Manual IV | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
+| Player's Handbook II | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
 | Races of the Dragon | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
-| Monster Manual V | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
-| Complete Scoundrel | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
+| Tome of Battle: The Book of Nine Swords | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
+| Tome of Magic | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
 | Complete Champion | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
+| Complete Scoundrel | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
+| Drow of the Underdark | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
+| Dungeonscape | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
+| Magic Item Compendium | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
+| Monster Manual V | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
+| Rules Compendium | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
 
 ## Use alongside SRD 5.1
 
@@ -332,7 +376,9 @@ These Wizards of the Coast titles were never released under OGL 1.0a and their c
 
 - Wikipedia, "Open Game License": https://en.wikipedia.org/wiki/Open_Game_License
 - Wikipedia, "d20 System": https://en.wikipedia.org/wiki/D20_System
+- ICv2, "Valar Project Eschews d20" (8 September 2003): https://icv2.com/articles/games/view/3482
 - Wikipedia, "System Reference Document": https://en.wikipedia.org/wiki/System_Reference_Document
+- Wikipedia, "List of Dungeons & Dragons rulebooks": https://en.wikipedia.org/wiki/List_of_Dungeons_%26_Dragons_rulebooks
 - Wikipedia, "Editions of Dungeons & Dragons": https://en.wikipedia.org/wiki/Editions_of_Dungeons_%26_Dragons
 - Wikipedia, "Expanded Psionics Handbook": https://en.wikipedia.org/wiki/Expanded_Psionics_Handbook
 - Wikipedia, "d20 Modern": https://en.wikipedia.org/wiki/D20_Modern
