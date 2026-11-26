@@ -301,9 +301,12 @@ These Wizards of the Coast titles were never released under OGL 1.0a and their c
 | Psionics Handbook | Wizards of the Coast | 2001 | 3.0 | Not OGL: commercial license required [Revised psionics rules from the 2004 Expanded Psionics Handbook are in the 3.5 SRD; the 2001 book itself is not OGL.] |
 | Monster Manual II | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
 | Monster Manual III | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
+| Complete Divine | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
+| Complete Arcane | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
 | Heroes of Horror | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
 | Heroes of Battle | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
 | Monster Manual IV | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
+| Tome of Battle: The Book of Nine Swords | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
 | Monster Manual V | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
 
 ## Use alongside SRD 5.1
