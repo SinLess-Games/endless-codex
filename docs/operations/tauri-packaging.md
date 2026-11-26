@@ -2,7 +2,7 @@
 
 ## Scope and current status
 
-Endless Codex is one Tauri 2 application with a shared React/Vite frontend and a Cloudflare Worker-hosted API. In this repository **macOS is the Apple desktop target; iOS is the iPhone/iPad target**. The package workflow at [`.github/workflows/tauri-packages.yml`](../../.github/workflows/tauri-packages.yml) tests five platforms without publishing a GitHub Release or deploying anything.
+Endless Codex is one Tauri 2 application with a shared React/Vite frontend and a Cloudflare Worker-hosted API. In this repository **macOS is the Apple desktop target; iOS is the iPhone/iPad target**. The package workflow at [`.github/workflows/tauri-packages.yml`](../../.github/workflows/tauri-packages.yml) tests five platforms without creating a GitHub Release or deploying anything. A separate manual workflow attaches verified test assets to an existing published prerelease.
 
 The Tauri config already has `bundle.active: true`, desktop icons, the `com.sinlessgames.endlesscodex` identifier and `frontendDist: ../dist/client`. The Rust library includes `#[cfg_attr(mobile, tauri::mobile_entry_point)]`. Android and iOS native generated projects are **not yet committed**; the workflow initializes them in clean runners. This is a build pipeline, not proof of a tested mobile user experience.
 
@@ -21,10 +21,16 @@ The workflow runs only when a GitHub release (including a prerelease) is publish
 - Builds on **Windows 2022**, **Ubuntu 22.04**, and **macOS 15** GitHub-hosted runners. The macOS runner installs both Rust desktop targets to build a universal bundle.
 - Builds a **debug Android arm64 APK** using the runner Android SDK/NDK after `tauri android init --ci`.
 - On a macOS runner, generates the Xcode project and attempts an **unsigned arm64 iOS simulator** compile.
-- Uploads desktop installers and the Android test APK as private workflow artifacts for **7 days**. Artifact creation fails if the expected installer files are missing.
-- Uses only `contents: read` permissions. It does not create releases, deploy to Cloudflare, upload to stores, enable native entitlements, or use signing credentials.
+- Uploads desktop installers, the Android test APK and an iOS simulator ZIP as workflow artifacts for **7 days**. Artifact creation fails if expected files are missing. Source typecheck, lint, formatting, foundation tests and build must pass before the matrix starts.
+- Uses only `contents: read` permissions for builds. The separate attachment job uses `actions: read` and `contents: write` only. Neither workflow creates releases, deploys to Cloudflare, uploads to stores, enables native entitlements, or uses signing credentials.
 
 GitHub Actions consumes runner minutes, including potentially higher-cost macOS minutes. Keep the release-only trigger and per-tag concurrency controls to avoid consuming runner minutes on routine development. Because the workflow runs after publication, it is not a pre-release quality gate; validate locally before publishing.
+
+## Attach verified test assets
+
+After publishing a prerelease, wait for the release source checks and all five builds to succeed. Download the artifacts and actually test installation, launch and API access on Windows, Linux, macOS, Android and an iOS simulator. Review signing limitations and record the evidence. Within the seven-day retention window, manually run **Attach verified Tauri prerelease test assets** from the trusted default branch, supply the prerelease tag and successful build run ID, and affirm runtime verification. Do not affirm it based solely on compilation. The workflow checks that the run is successful, is the release packaging workflow, and matches the release tag/commit; checks that all expected nonempty packages are present; generates SHA-256 checksums; and attaches the test-labeled files to the existing prerelease without overwriting existing assets. GitHub uploads are not transactional, so inspect the asset list if an upload fails partway.
+
+Stable release uploads remain disabled until a signed production packaging and validation process is approved. The iOS simulator ZIP is not a device IPA and the Android APK is debug-signed. The manual workflow does not rebuild any platform.
 
 ## Local build commands
 
