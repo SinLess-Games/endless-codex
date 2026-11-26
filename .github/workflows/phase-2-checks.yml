@@ -12,85 +12,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  detect-package-change:
-    name: Detect package.json changes
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      package_json: ${{ steps.detect.outputs.package_json }}
-    steps:
-      - name: Check out the latest PR head commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false
-          # Fetch the parent too; a depth-1 checkout treats HEAD as a root.
-          fetch-depth: 2
-
-      - name: Detect package.json in that commit only
-        id: detect
-        shell: bash
-        run: |
-          # Inspect the triggering commit against its first parent, not the PR diff.
-          # Capture Git output separately so a Git failure cannot look like no change.
-          changed_files="$(git show --format= --name-only --diff-merges=first-parent HEAD -- package.json)"
-          if grep -Fxq 'package.json' <<< "$changed_files"; then
-            echo "package_json=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "package_json=false" >> "$GITHUB_OUTPUT"
-          fi
-
-  lockfile-sync:
-    name: Sync pnpm lockfile when changed
-    # Only resolve/update pnpm-lock.yaml when package.json changed in the latest commit.
-    # Never give untrusted fork PRs a token that can write to this repository.
-    needs: detect-package-change
-    if: needs.detect-package-change.outputs.package_json == 'true' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-
-    steps:
-      - name: Check out the PR source branch
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: ${{ github.event.pull_request.head.ref }}
-          persist-credentials: true
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - name: Resolve the lockfile without installing or running scripts
-        run: pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
-
-      - name: Commit and push only when pnpm-lock.yaml changes
-        shell: bash
-        run: |
-          if git diff --quiet -- pnpm-lock.yaml; then
-            echo "pnpm-lock.yaml is unchanged; skipping commit and push."
-            exit 0
-          fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- pnpm-lock.yaml
-          git commit -m "chore(deps): sync pnpm lockfile"
-          git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
-
   verify:
-    needs: [detect-package-change, lockfile-sync]
-    # Verify every PR change, including when lockfile-sync is intentionally
-    # skipped. A detection failure must not silently bypass validation.
-    if: always() && needs.detect-package-change.result == 'success' && (needs.lockfile-sync.result == 'success' || needs.lockfile-sync.result == 'skipped')
     name: Typecheck, lint, tests and Worker dry run
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -99,14 +21,50 @@ jobs:
       - name: Check out proposed changes
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # Read the updated source branch after lockfile-sync pushes its commit.
-          # Fork PRs retain the normal pull_request merge checkout.
-          ref: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref || github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      # Docs-only means every changed path matches one of:
+      #   *.md, *.mdx, *.markdown
+      #   docs/**
+      #   .github/ISSUE_TEMPLATE/**
+      #   LICENSE, LICENCE, COPYING, NOTICE, AUTHORS, CODE_OF_CONDUCT, UNLICENSE
+      #   and the same names with an extension
+      # The required job still runs. Later steps are skipped, not a path filter
+      # on the workflow trigger.
+      - name: Classify pull request changes
+        id: changes
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          docs_only=true
+          while IFS= read -r path; do
+            [ -n "$path" ] || continue
+            case "$path" in
+              *.md|*.mdx|*.markdown|docs/*|.github/ISSUE_TEMPLATE/*|LICENSE|LICENSE.*|LICENCE|LICENCE.*|COPYING|COPYING.*|NOTICE|NOTICE.*|AUTHORS|AUTHORS.*|CODE_OF_CONDUCT|CODE_OF_CONDUCT.*|UNLICENSE)
+                ;;
+              *)
+                docs_only=false
+                printf 'Non-docs path: %s\n' "$path"
+                ;;
+            esac
+          done < <(git diff --name-only "$BASE_SHA" HEAD)
+          echo "docs_only=${docs_only}" >> "$GITHUB_OUTPUT"
+          if [ "$docs_only" = true ]; then
+            echo "Docs-only pull request. Heavy steps will be skipped."
+          else
+            echo "Non-docs changes found. Heavy steps will run."
+          fi
 
       - name: Install pnpm
+        if: steps.changes.outputs.docs_only != 'true'
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
 
       - name: Set up Node.js
+        if: steps.changes.outputs.docs_only != 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
@@ -115,39 +73,51 @@ jobs:
       # Keep the warm installed dependency cache: it outperformed store-only
       # installation in the Phase 2 CI benchmark.
       - name: Restore cached node_modules
+        if: steps.changes.outputs.docs_only != 'true'
         uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
         with:
           path: node_modules
           key: node-modules-${{ runner.os }}-node22-pnpm10-${{ hashFiles('pnpm-lock.yaml') }}
           save-always: true
+
       - name: Install locked dependencies
+        if: steps.changes.outputs.docs_only != 'true'
         run: pnpm install --frozen-lockfile --prefer-offline
 
       - name: Regenerate Cloudflare binding types
+        if: steps.changes.outputs.docs_only != 'true'
         run: pnpm cf:typegen
 
       - name: Check generated binding types are committed
+        if: steps.changes.outputs.docs_only != 'true'
         run: git diff --exit-code -- worker-configuration.d.ts
 
       - name: Check TypeScript
+        if: steps.changes.outputs.docs_only != 'true'
         run: pnpm typecheck
 
       - name: Check ESLint
+        if: steps.changes.outputs.docs_only != 'true'
         run: pnpm lint
 
       - name: Check formatting
+        if: steps.changes.outputs.docs_only != 'true'
         run: pnpm format:check
 
       - name: Run foundation and API integration tests
+        if: steps.changes.outputs.docs_only != 'true'
         run: pnpm test:foundation
 
       # TypeScript is already validated by the dedicated pnpm typecheck gate.
       # Keep package.json's full build script unchanged for local/release use.
       - name: Compile production assets
+        if: steps.changes.outputs.docs_only != 'true'
         run: pnpm exec vite build
 
       - name: Verify Wrangler configuration without deployment
+        if: steps.changes.outputs.docs_only != 'true'
         run: pnpm exec wrangler deploy --dry-run
 
       - name: Ensure verification leaves a clean checkout
+        if: steps.changes.outputs.docs_only != 'true'
         run: git diff --exit-code
