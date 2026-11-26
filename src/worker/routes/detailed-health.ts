@@ -87,7 +87,9 @@ export async function createDetailedHealthResponse(
             const statement = bindings.DB?.prepare("SELECT 1 AS ready");
             if (!statement || !hasMethod(statement, "first")) throw new Error("D1 unavailable");
             const result = await statement.first();
-            if (result === null || result === undefined) throw new Error("D1 empty response");
+            if (typeof result !== "object" || result === null || !("ready" in result) || result.ready !== 1) {
+              throw new Error("D1 readiness probe failed");
+            }
           });
 
   const kvCheck: Promise<DetailedHealthComponent> =
