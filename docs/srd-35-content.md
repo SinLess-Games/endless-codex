@@ -292,6 +292,17 @@ In these books, only the portions declared Open Game Content in that book's OGC 
     - OGL content contributed: A campaign setting originally published as a Pathfinder-compatible sourcebook. [OGL 1.0a publication and the exact OGC declaration were not independently verified against the printed book. Confirm before use. Setting names, locations, and other Product Identity would be excluded even if mechanics are open.]
     - Source: https://en.wikipedia.org/wiki/Kobold_Press
 
+## Books needing a commercial license
+
+These Wizards of the Coast titles were never released under OGL 1.0a and their content is not in the System Reference Document. Using their content in Endless Codex requires a separate license from Wizards of the Coast (Hasbro). [Covered by the commercial license request sent to Hasbro on November 15, 2026; applies only if granted.] [Confirm years and edition against official sources.]
+
+| Title | Publisher | Year | Edition | Coverage |
+| --- | --- | --- | --- | --- |
+| Monster Manual II | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
+| Monster Manual III | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
+| Monster Manual IV | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
+| Monster Manual V | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
+
 ## Use alongside SRD 5.1
 
 - The 3.5 SRD offers more content than SRD 5.1, especially psionics, epic play, prestige classes and larger spell and monster lists.
