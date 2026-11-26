@@ -14,6 +14,8 @@ concurrency:
 # These jobs produce test builds only. A separate manual upload workflow requires
 # successful release checks and explicit runtime verification before attaching
 # clearly labeled test assets to a prerelease. Stable distribution needs signing.
+# Packaging starts in parallel with verify-release. Upload still requires this
+# run to succeed, so a failed source check still blocks attachment.
 jobs:
   verify-release:
     name: Verify release source
@@ -36,7 +38,6 @@ jobs:
       - run: pnpm build
 
   desktop:
-    needs: verify-release
     name: Package ${{ matrix.label }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -122,7 +123,6 @@ jobs:
             src-tauri/target/**/bundle/dmg/*.dmg
 
   android:
-    needs: verify-release
     name: Android arm64 debug APK
     runs-on: ubuntu-22.04
     timeout-minutes: 60
@@ -215,7 +215,6 @@ jobs:
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
 
   ios-simulator:
-    needs: verify-release
     name: iOS arm64 simulator compile (not a device IPA)
     runs-on: macos-15
     timeout-minutes: 60
