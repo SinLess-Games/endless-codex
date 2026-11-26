@@ -30,13 +30,15 @@ All six YES rows in the current OGL catalog are represented below: Monster Manua
 
 Each source below is conditional: verify the actual edition, source declaration, full upstream copyright chain and release-specific content boundaries before use. The metadata and source links are not a substitute for the exact Section 15 text required in a distributed copy of the OGL.
 
+**Copyright-chain audit, November 26, 2026:** Six distinct approved sources were examined. The book-level Section 15 chains for Unearthed Arcana and both Iron Kingdoms guides were located in reproduced editions; the Pathfinder PRD publishes its consolidated chain directly. The Revised SRD has inconsistent author lists in downstream compilations, and the inspected Monster Manual II scans omit printed page 222. Those two source-specific chains remain incompletely verified. The following per-book registers are bibliographic inventories, not verbatim release notices. Preserve the source's punctuation, wording, contributor names and any item-level notices from the actual copy used. No change to content eligibility is made.
+
 ### D&D 3.5 Revised System Reference Document (core sections)
 
 - **Copyright:** 2000–2003, Wizards of the Coast, Inc.
 - **Authors credited:** Jonathan Tweet, Monte Cook, Skip Williams, Rich Baker, Andy Collins, David Noonan, Rich Redman, Bruce R. Cordell, John D. Rateliff, Thomas Reid and James Wyatt; based on original material by E. Gary Gygax and Dave Arneson.
 - **License:** [OGL 1.0a](./licenses/OGL-1.0a.txt).
 - **Eligibility:** Designated core SRD Open Game Content only. Exclude Product Identity. Separately cataloged divine, epic, planes and psionics portions remain subject to their existing verification holds; do not infer approval of those rows from this credit.
-- **Evidence and Section 15:** [Reproduced SRD legal declaration](https://naggaroth.daerma.com/d20srd/legal.html); [copyright notice corroboration](https://www.d20srd.org/ogl.htm). Preserve the exact notice from the actual source used.
+- **Evidence and Section 15:** [Reproduced SRD legal declaration](https://naggaroth.daerma.com/d20srd/legal.html); [Hypertext d20 SRD notice](https://www.d20srd.org/ogl.htm). Both identify the OGL (2000) and SRD (2000–2003), but the former lists eight SRD authors and the latter eleven. The former also credits its own 2007 HTML compilation and Unearthed Arcana. The longer author list above is corroborated by the Hypertext d20 SRD and Iron Kingdoms notices, not verified as the standalone Wizards legal file. **Chain status: partial; obtain the original legal file for the precise SRD version used.** Do not import unrelated compilation notices unless using that compilation.
 
 ### Monster Manual II
 
@@ -45,7 +47,7 @@ Each source below is conditional: verify the actual edition, source declaration,
 - **License:** [OGL 1.0a](./licenses/OGL-1.0a.txt).
 - **Eligibility:** Only the designated text on printed pages 220–221, concerning the razor boar and scorpionfolk. All other book content remains on hold.
 - **Evidence and Section 15:** [Reproduced book declaration](https://manuals.plus/m/7d90ce3a6ce82cbae7232fa0a778c1e6f6afca5bc4550877dbfb16ac18f2f941); [copyright notice corroboration](https://www.d20srd.org/ogl.htm).
-- **Upstream credits:** Creature Collection Volume 1, copyright 2000, Clark Peterson, is identified in the downstream notice. Verify the complete original notice chain, including this upstream work. This credit does not independently approve Creature Collection.
+- **Upstream credits:** The book credits Jeff Holt for the original razor boar material and Benjamin Monk for the original scorpionfolk material. The downstream Hypertext d20 SRD identifies Creature Collection Volume 1 (2000; Clark Peterson), Monster Manual II (2002; Wizards of the Coast, Inc.) and the SRD. The book itself directs readers to printed page 222 for its license, but the [inspected scan](https://manuals.plus/m/7d90ce3a6ce82cbae7232fa0a778c1e6f6afca5bc4550877dbfb16ac18f2f941.pdf) skips printed pages 222–223; a [second reproduction](https://dtdnd.neocities.org/books/dm/MonsterManualII.pdf) has the same omission. **Chain status: partial; acquire printed page 222 and check its complete Section 15.** The two-monster scope is confirmed independently of this missing page. Creature Collection is not independently approved.
 
 ### Unearthed Arcana
 
@@ -54,7 +56,18 @@ Each source below is conditional: verify the actual edition, source declaration,
 - **Authors credited:** Andy Collins, Jesse Decker, David Noonan and Rich Redman.
 - **License:** [OGL 1.0a](./licenses/OGL-1.0a.txt).
 - **Eligibility:** Designated Open Game Content only; exclude Product Identity and the specifically excluded githyanki/githzerai, slaad and yuan-ti bloodlines in Chapter 1.
-- **Evidence and Section 15:** [Reproduced book declaration](https://manuals.plus/m/41d120a71a7166401270e1d3ec625a580d5e21b400789bc213e88a60877af5a9); [copyright notice corroboration](https://www.d20srd.org/ogl.htm). Preserve the entire applicable original notice chain.
+- **Evidence and Section 15:** [Reproduced book license](https://manuals.plus/m/41d120a71a7166401270e1d3ec625a580d5e21b400789bc213e88a60877af5a9); [downstream corroboration](https://www.d20srd.org/ogl.htm). **Chain status: all six notice entries identified in the reproduced book.** Its Section 15 identifies the following works:
+
+  | Credited work | Copyright year | Credited holder |
+  | --- | --- | --- |
+  | Open Game License (notice labels version 1.0) | 2000 | Wizards of the Coast, Inc. |
+  | System Reference Document | 2000–2003 | Wizards of the Coast, Inc. |
+  | Modern System Reference Document | 2002 | Wizards of the Coast, Inc. |
+  | Swords of Our Fathers | 2003 | The Game Mechanics |
+  | Mutants & Masterminds | 2002 | Green Ronin Publishing |
+  | Unearthed Arcana | 2004 | Wizards of the Coast, Inc. |
+
+  The book's SRD author list contains eight names, rather than the eleven in the downstream Hypertext compilation. The Modern SRD has its own author and original-material credits. Use the book's exact Section 15 when constructing the release license, including the historical version label; do not substitute the downstream compilation's expanded list. Upstream credits do not authorize separate ingestion of the credited works.
 
 ### Pathfinder Roleplaying Game Reference Document (First Edition)
 
@@ -62,7 +75,7 @@ Each source below is conditional: verify the actual edition, source declaration,
 - **Author credited:** Paizo Publishing, LLC.
 - **License:** [OGL 1.0a](./licenses/OGL-1.0a.txt).
 - **Eligibility:** Designated Open Game Content from the reference document only. The separate Pathfinder rulebooks and setting materials are not individually cleared by this entry.
-- **Evidence and Section 15:** [Legacy PRD license and copyright notices](https://www.legacy.aonprd.com/openGameLicense.html). The reference document carries an extensive upstream notice chain; retain the applicable complete notice from the specific source version rather than using only the PRD's own copyright line.
+- **Evidence and Section 15:** [Legacy PRD license and copyright notices](https://www.legacy.aonprd.com/openGameLicense.html). **Chain status: consolidated source notice located.** It begins with the OGL (2000), the original SRD (2000, credited to Jonathan Tweet, Monte Cook and Skip Williams, drawing on E. Gary Gygax and Dave Arneson), and the PRD (2011). It also includes individual Paizo publication notices, third-party works and creature-specific notices from the Tome of Horrors series. Preserve the full applicable text, including the individual creature and original creator credits. A PRD-wide credit alone is insufficient. No original rulebook is approved by its inclusion in this chain.
 
 ### Iron Kingdoms Character Guide: Full Metal Fantasy Volume One
 
@@ -70,16 +83,45 @@ Each source below is conditional: verify the actual edition, source declaration,
 - **Copyright:** 2004, Privateer Press, Inc.
 - **License:** [OGL 1.0a](./licenses/OGL-1.0a.txt), subject to confirming the exact edition and license notice.
 - **Eligibility:** Generic class descriptions and explicitly designated rules sections; exclude named characters, places, setting-specific material and any other Product Identity. Other chapters remain on hold until their designations are inspected.
-- **Evidence and Section 15:** [Reproduced book license and declarations](https://dokumen.pub/iron-kingdoms-character-guide.html). The reproduced notice includes the SRD and earlier Witchfire Trilogy, Monsternomicon and Lock & Load publications; capture the complete exact chain from the actual edition before release. Their inclusion as upstream credits does not separately approve those books.
+- **Book writers:** Rob Baxter, Brian Gute, Chad Huffman, Joe Martin and Doug Seacat (book credits, distinct from Section 15).
+- **Evidence and Section 15:** [Reproduced book license and declarations](https://dokumen.pub/iron-kingdoms-character-guide.html); [second reproduction](https://www.scribd.com/document/358106201/Iron-Kingdoms-Full-Metall-Fantasy-Vol1-Character-Guide). **Chain status: complete set of credited works identified from two reproductions.**
+
+  | Credited work | Copyright year | Credited holder |
+  | --- | --- | --- |
+  | Open Game License (notice labels version 1.0) | 2000 | Wizards of the Coast, Inc. |
+  | System Reference Document | 2000–2003 | Wizards of the Coast, Inc. |
+  | Witchfire Trilogy: The Longest Night | 2001 | Privateer Press, Inc. |
+  | Witchfire Trilogy: Shadow of the Exile | 2001 | Privateer Press, Inc. |
+  | Witchfire Trilogy: Legion of Lost Souls | 2001 | Privateer Press, Inc. |
+  | Monsternomicon: Volume I, Denizens of the Iron Kingdoms | 2002 | Privateer Press, Inc. |
+  | Lock & Load: Iron Kingdoms Character Primer | 2002 | Privateer Press, Inc. |
+  | Iron Kingdoms Full Metal Fantasy Character Guide | 2004 | Privateer Press, Inc. |
+
+  The SRD notice contains eleven author names. The original notice groups the trilogy and the two 2002 publications rather than listing them separately. Preserve its grouped wording, symbols and punctuation from a verified copy. The eight credited works above are not eight independent content approvals.
 - **Rights-holder note:** Privateer Press is the original publisher; verify current legacy publication rights with Steamforged Games. Review the later Monsternomicon Volume II Product Identity declaration against the earlier grants.
 
 ### Iron Kingdoms World Guide: Full Metal Fantasy Volume Two
 
 - **Edition:** d20 3.5 (2005).
-- **Copyright:** 2005, Privateer Press, Inc. (catalog evidence).
+- **Copyright:** 2005, Privateer Press, Inc. (reproduced book notice).
 - **License:** [OGL 1.0a](./licenses/OGL-1.0a.txt).
 - **Eligibility:** Designated mechanics only, including applicable attributes, special abilities, equipment, feats, skills and prestige classes. Exclude setting descriptions, stories, names, characters, artwork and other Product Identity.
-- **Evidence and Section 15:** [Book declaration reference, page 2](https://www.yumpu.com/en/document/view/20458045/02-iron-kingdoms-w-captain-spud-is-amazing/2). The source was inaccessible during this attribution revision; the existing catalog evidence is retained. The exact Section 15 wording and upstream chain are outstanding and must be verified from an authoritative copy.
+- **Book writers:** Rob Baxter, Brian Gute, Joe Martin, Doug Seacat and Jason Soles (book credits, distinct from Section 15).
+- **Evidence and Section 15:** [Reproduced book license and declaration](https://www.scribd.com/document/358106236/Iron-Kingdoms-Full-Metall-Fantasy-Vol2-World-Guide); [second reproduction](https://www.scribd.com/doc/316761736/D-D-3rd-Ed-iron-Kingdoms-World-Guide); [earlier page 2 evidence](https://www.yumpu.com/en/document/view/20458045/02-iron-kingdoms-w-captain-spud-is-amazing/2). **Chain status: complete set of credited works identified in reproduced text.**
+
+  | Credited work | Copyright year | Credited holder |
+  | --- | --- | --- |
+  | Open Game License (notice labels version 1.0) | 2000 | Wizards of the Coast, Inc. |
+  | System Reference Document | 2000–2003 | Wizards of the Coast, Inc. |
+  | Witchfire Trilogy: The Longest Night | 2001 | Privateer Press, Inc. |
+  | Witchfire Trilogy: Shadow of the Exile | 2001 | Privateer Press, Inc. |
+  | Witchfire Trilogy: Legion of Lost Souls | 2001 | Privateer Press, Inc. |
+  | Monsternomicon: Volume I, Denizens of the Iron Kingdoms | 2002 | Privateer Press, Inc. |
+  | Lock & Load: Iron Kingdoms Character Primer | 2002 | Privateer Press, Inc. |
+  | Iron Kingdoms Full Metal Fantasy Character Guide | 2004 | Privateer Press, Inc. |
+  | Iron Kingdoms Full Metal Fantasy World Guide | 2005 | Privateer Press, Inc. |
+
+  The chain matches the Character Guide's credited works and adds the World Guide. The two available text reproductions may share the same extraction and omit punctuation and symbols, including the SRD year-range hyphen; compare the final transcription against the printed license page. The open-content declaration is present in both reproductions. The historical Section 15 version label is not a determination that the license body is version 1.0 rather than 1.0a.
 - **Rights-holder note:** Privateer Press is the original publisher; verify current legacy rights and the effect of later Product Identity declarations with counsel.
 
 ## 3. Other openly licensed reference documents
