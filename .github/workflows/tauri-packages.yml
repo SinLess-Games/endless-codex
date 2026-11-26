@@ -1,27 +1,15 @@
 name: Tauri cross-platform package checks
 
 on:
-  pull_request:
-    branches: [master]
-    paths:
-      - '.github/workflows/tauri-packages.yml'
-      - 'src-tauri/**'
-      - 'src/ui/**'
-      - 'src/shared/**'
-      - 'src/components/**'
-      - 'src/lib/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'rust-toolchain.toml'
-      - 'vite.config.ts'
-  workflow_dispatch:
+  release:
+    types: [published]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 # These are unsigned/test builds. No release, store upload, deployment or signing
 # credentials are used. macOS/Windows installers require signing before public

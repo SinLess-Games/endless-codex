@@ -16,7 +16,7 @@ The Tauri config already has `bundle.active: true`, desktop icons, the `com.sinl
 
 ## GitHub Actions package check
 
-The workflow runs on PRs to `master` when native, UI, shared code, package/lockfile, toolchain or its own workflow changes, and can also be started manually. It uses the pinned Node 22, pnpm 10.34.9, Rust 1.90 and the locked dependencies.
+The workflow runs only when a GitHub release (including a prerelease) is published, building the tagged commit. Ordinary pushes, pull requests, unpublished draft releases, and manual dispatches do not trigger it. It uses the pinned Node 22, pnpm 10.34.9, Rust 1.90 and the locked dependencies.
 
 - Builds on **Windows 2022**, **Ubuntu 22.04**, and **macOS 15** GitHub-hosted runners. The macOS runner installs both Rust desktop targets to build a universal bundle.
 - Builds a **debug Android arm64 APK** using the runner Android SDK/NDK after `tauri android init --ci`.
@@ -24,7 +24,7 @@ The workflow runs on PRs to `master` when native, UI, shared code, package/lockf
 - Uploads desktop installers and the Android test APK as private workflow artifacts for **7 days**. Artifact creation fails if the expected installer files are missing.
 - Uses only `contents: read` permissions. It does not create releases, deploy to Cloudflare, upload to stores, enable native entitlements, or use signing credentials.
 
-GitHub Actions consumes runner minutes, including potentially higher-cost macOS minutes. Keep the PR path filter and concurrency controls before widening this workflow.
+GitHub Actions consumes runner minutes, including potentially higher-cost macOS minutes. Keep the release-only trigger and per-tag concurrency controls to avoid consuming runner minutes on routine development. Because the workflow runs after publication, it is not a pre-release quality gate; validate locally before publishing.
 
 ## Local build commands
 

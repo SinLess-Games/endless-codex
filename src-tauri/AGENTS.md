@@ -10,7 +10,7 @@ These instructions apply inside `src-tauri/` in addition to the root [AGENTS.md]
 - Android: `tauri android init` generates `gen/android`; a debug-signed ARM64 APK is for device testing only. Google Play distribution uses a separately configured release signing key and AAB.
 - iOS: `tauri ios init` generates `gen/apple` on macOS with full Xcode and CocoaPods. Simulator builds do not establish that an iPhone-installable IPA exists. iPhone/TestFlight/App Store delivery requires an Apple Developer team, a certificate and provisioning profile.
 
-The `.github/workflows/tauri-packages.yml` workflow builds unsigned desktop bundles, a debug Android APK, and an unsigned iOS simulator target on PRs affecting the app. It only uploads short-lived workflow artifacts: **no GitHub Releases, deployment, or store uploads**. Read [packaging runbook](../docs/operations/tauri-packaging.md) for local commands and signing requirements.
+The `.github/workflows/tauri-packages.yml` workflow builds unsigned desktop bundles, a debug Android APK, and an unsigned iOS simulator target only when a GitHub release (including a prerelease) is published. The workflow checks out the release tag's commit. It only uploads short-lived workflow artifacts: **no GitHub Releases, deployment, or store uploads**. Read [packaging runbook](../docs/operations/tauri-packaging.md) for local commands and signing requirements.
 
 ## App and security boundaries
 
