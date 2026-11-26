@@ -14,8 +14,9 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 | 2.6       | tRPC context, adapter, system procedures, batch bounds, web client        | Implemented; CI Node tests passed; packaged Tauri unverified  |
 | 2.7       | Cloudflare D1 setup, Drizzle schema/migrations and typed data access      | Schema and adapters committed; D1/CI validation pending       |
 | 2.8       | Detailed health and dependency readiness endpoint                         | Initial endpoint/tests committed; CI/runtime checks pending   |
-| 2.9       | Backend integration/security tests, coverage and quality gates            | Partly tested; coverage and Worker integration pending        |
-| 2.10      | Documentation, build, security and release review                         | In progress                                                   |
+| 2.9       | OTLP/HTTP ingestion endpoints and Grafana Cloud forwarding                 | Planned; implementation and verification pending               |
+| 2.10      | Backend integration/security tests, coverage and quality gates            | Partly tested; coverage and Worker integration pending        |
+| 2.11      | Documentation, build, security and release review                         | In progress                                                   |
 
 ## Initial API contract
 
@@ -114,6 +115,27 @@ Phase 2.8 replaces the previously planned caching milestone with a **detailed he
 **Acceptance:** Document the public detailed health API contract with D1, KV and Queues, implement safe dependency probes and failure semantics, add focused tests and operational documentation, and verify without modifying production. Until a real D1 binding is configured, return a truthful unavailable/not-configured status rather than inventing successful readiness.
 
 **Caching moved out of Phase 2.8:** ADR-009 remains accepted as a future caching strategy, but cache headers beyond current safe defaults, request memoization, and distributed caching will be scheduled separately after the health milestone. Do not treat those features as implemented.
+
+## Phase 2.9: OTLP ingestion and Grafana Cloud forwarding (revised scope, 2026-11-25)
+
+Add a versioned OpenTelemetry Protocol over HTTP ingestion surface to the existing Hono Worker. Metrics are the first priority; logs and traces share the same transport architecture. Keep Phase 2.4 native Cloudflare observability and Faro browser monitoring separate. The existing direct Prometheus remote-write transport is not an OTLP receiver; avoid double-exporting the same metric streams.
+
+### Proposed contract
+
+- `POST /api/v1/otlp/v1/metrics` — Grafana Cloud Metrics (Prometheus-compatible).
+- `POST /api/v1/otlp/v1/logs` — Grafana Cloud Logs (Loki).
+- `POST /api/v1/otlp/v1/traces` — Grafana Cloud Traces (Tempo).
+- Use standard OTLP/HTTP binary Protobuf requests and responses, initially without compression; add gzip only after bounded decompression and validation are tested. An SDK's base OTLP endpoint would be `https://endless-codex.com/api/v1/otlp` once deployed.
+- Define and review a narrowly scoped ingestion authorization model before mounting routes. Trusted server/collector credentials must not be embedded in React, VITE_* or distributed Tauri binaries. Browser monitoring continues via consent-gated Faro; direct client ingestion requires a separate short-lived or bounded public-ingestion policy. Do not bypass the global origin guard or reuse general application credentials without a reviewed decision.
+- Decode and validate permitted OTLP resource attributes, metric names, labels, log fields and trace attributes before forwarding. Apply strict size, cardinality, rate, timestamp and privacy policies; reject credentials, user identifiers and arbitrary unreviewed telemetry. Never build an open proxy or let requests select the destination.
+- Use Cloudflare Queues for durable asynchronous delivery, with a bounded request size below its 128 KB message limit including envelope overhead (proposed 64 KB decoded payload cap, subject to testing). Do not split arbitrary Protobuf bytes. Acknowledge with a protocol-compatible success response only after acceptance into the queue; delivery to Grafana is asynchronous, not guaranteed by that response.
+- Consumer forwards validated signal payloads to the fixed Grafana Cloud OTLP gateway with server-side credentials. Handle retryable failures, throttling, Retry-After, bounded attempts and a dead-letter queue; document at-least-once delivery and duplicate risk. Parse upstream OTLP partial-success responses without blindly retrying rejected data. Avoid recursively exporting exporter failure diagnostics.
+- Document proposed endpoint, instance ID, access token, per-signal enable flags, payload limits, retry settings and queue binding in example configuration; store credentials only in ignored local dev vars or Worker secrets. Missing configuration fails closed. Provisioning, actual Wrangler bindings, type generation and live export activation require separately reviewed configuration and authorization.
+- Add contract, authorization, redaction, malformed/oversize request, rate-limit, queue failure, retry, partial-success, delivery and local Worker tests. Verify ingestion in Grafana before declaring this milestone complete.
+
+References: [OTLP specification](https://opentelemetry.io/docs/specs/otlp/), [Grafana Cloud OTLP ingestion](https://grafana.com/docs/grafana-cloud/send-data/otlp/send-data-otlp/), [Cloudflare Queues limits](https://developers.cloudflare.com/queues/platform/limits/), [queue retries](https://developers.cloudflare.com/queues/configuration/batching-retries/).
+
+This is a planned scope revision, not a working endpoint or authorized production export. Review ADR-006 and the security decisions before implementation. The previous Phase 2.9 quality gates move to 2.10; the final release review moves to 2.11. Existing tests remain required throughout.
 
 ## Phase 2.6 remaining release-readiness checks
 
