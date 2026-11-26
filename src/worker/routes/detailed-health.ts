@@ -82,7 +82,7 @@ export async function createDetailedHealthResponse(
     bindings.DB === undefined
       ? Promise.resolve(database)
       : !hasMethod(bindings.DB, "prepare")
-        ? Promise.resolve({ status: "unhealthy" })
+        ? Promise.resolve<DetailedHealthComponent>({ status: "unhealthy" })
         : probe(async () => {
             const statement = bindings.DB?.prepare("SELECT 1 AS ready");
             if (!statement || !hasMethod(statement, "first")) throw new Error("D1 unavailable");
@@ -94,7 +94,7 @@ export async function createDetailedHealthResponse(
     bindings.KV === undefined
       ? Promise.resolve(kv)
       : !hasMethod(bindings.KV, "get")
-        ? Promise.resolve({ status: "unhealthy" })
+        ? Promise.resolve<DetailedHealthComponent>({ status: "unhealthy" })
         : (async () => {
             let marker: unknown;
             const result = await probe(async () => {
