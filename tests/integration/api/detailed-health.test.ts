@@ -80,6 +80,22 @@ describe("Phase 2.8 public detailed health", () => {
     expect(body).not.toContain(failure);
   });
 
+  it.each([null, {}, { ready: 0 }, { ready: "1" }])(
+    "rejects an invalid D1 readiness result: %j",
+    async (result) => {
+      const response = await request({
+        DB: { prepare: () => ({ first: async () => result }) },
+      });
+      expect(response.status).toBe(503);
+      const body = (await response.json()) as {
+        status: string;
+        checks: { database: { status: string } };
+      };
+      expect(body.status).toBe("unhealthy");
+      expect(body.checks.database.status).toBe("unhealthy");
+    },
+  );
+
   it("does not write to KV or enqueue/consume messages", async () => {
     const put = vi.fn();
     const send = vi.fn();
