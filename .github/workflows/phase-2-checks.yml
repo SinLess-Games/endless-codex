@@ -12,10 +12,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  detect-package-change:
+    name: Detect package.json changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      package_json: ${{ steps.detect.outputs.package_json }}
+    steps:
+      - name: Check pull request files
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          # Query all PR pages. A failed API request fails the job rather than
+          # silently treating package.json as unchanged.
+          changed_files="$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --paginate --jq '.[].filename')"
+          if grep -Fxq 'package.json' <<< "$changed_files"; then
+            echo "package_json=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "package_json=false" >> "$GITHUB_OUTPUT"
+          fi
+
   lockfile-sync:
     name: Sync pnpm lockfile when changed
+    # Only resolve/update pnpm-lock.yaml when package.json changed in this PR.
     # Never give untrusted fork PRs a token that can write to this repository.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    needs: detect-package-change
+    if: needs.detect-package-change.outputs.package_json == 'true' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -55,9 +81,10 @@ jobs:
           git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
 
   verify:
-    needs: lockfile-sync
-    # Still verify fork PRs, where automatic write-back is disabled.
-    if: always() && (needs.lockfile-sync.result == 'success' || needs.lockfile-sync.result == 'skipped')
+    needs: [detect-package-change, lockfile-sync]
+    # Verify every PR change, including when lockfile-sync is intentionally
+    # skipped. A detection failure must not silently bypass validation.
+    if: always() && needs.detect-package-change.result == 'success' && (needs.lockfile-sync.result == 'success' || needs.lockfile-sync.result == 'skipped')
     name: Typecheck, lint, tests and Worker dry run
     runs-on: ubuntu-latest
     timeout-minutes: 20
