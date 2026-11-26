@@ -1,66 +1,118 @@
-## Books needing a commercial license
+# D&D 3.x commercial-license research and usage approval (DRAFT)
 
-These Wizards of the Coast titles were never released under OGL 1.0a and their content is not in the System Reference Document. Using their content in Endless Codex requires a separate license from Wizards of the Coast (Hasbro). [Covered by the commercial license request sent to Hasbro on November 15, 2026; applies only if granted.] [Confirm years and edition against official sources.]
+**Product:** Endless Codex  
+**Publisher:** SinLess Games  
+**Last updated:** November 26, 2026
 
-This list excludes books already treated as SRD source books (the core rulebooks, Deities and Demigods, Epic Level Handbook, Unearthed Arcana, and Expanded Psionics Handbook). Unearthed Arcana is excluded because portions were designated Open Game Content and copied into the 3.5 SRD. There is no separate 3.5 edition of Fiend Folio; Wizards issued a 3.5 accessory update for the 2003 3.0 book.
+> Internal licensing screening only. This document records conditional eligibility or a hold on use of the listed sourcebooks. It is not a grant of rights, legal advice, a verified exhaustive inventory of closed content, or final production clearance.
 
-| Title | Publisher | Year | Edition | Coverage |
-| --- | --- | --- | --- | --- |
-| Defenders of the Faith | Wizards of the Coast | 2001 | 3.0 | Not OGL: commercial license required |
-| Manual of the Planes | Wizards of the Coast | 2001 | 3.0 | Not OGL: commercial license required [Some planar construction and plane-trait rules appear in the 3.5 SRD; sources disagree whether they were drawn from this book or from the revised Dungeon Master's Guide. The 2001 book itself is not OGL.] |
-| Oriental Adventures | Wizards of the Coast | 2001 | 3.0 | Not OGL: commercial license required [An official Wizards of the Coast web enhancement for this book states that the product contains no Open Game Content.] |
-| Psionics Handbook | Wizards of the Coast | 2001 | 3.0 | Not OGL: commercial license required [Revised psionics rules from the 2004 Expanded Psionics Handbook are in the 3.5 SRD; the 2001 book itself is not OGL.] |
-| Song and Silence | Wizards of the Coast | 2001 | 3.0 | Not OGL: commercial license required |
-| Sword and Fist | Wizards of the Coast | 2001 | 3.0 | Not OGL: commercial license required |
-| Tome and Blood | Wizards of the Coast | 2001 | 3.0 | Not OGL: commercial license required |
-| Book of Vile Darkness | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
-| Faiths and Pantheons | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
-| Masters of the Wild | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
-| Monster Manual II | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required, except the razor boar and scorpionfolk, which the book names as Open Game Content |
-| Stronghold Builder's Guidebook | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
-| Arms and Equipment Guide | Wizards of the Coast | 2003 | 3.0 | Not OGL: commercial license required |
-| Book of Exalted Deeds | Wizards of the Coast | 2003 | 3.5 | Not OGL: commercial license required |
-| Complete Warrior | Wizards of the Coast | 2003 | 3.5 | Not OGL: commercial license required |
-| Draconomicon | Wizards of the Coast | 2003 | 3.5 | Not OGL: commercial license required |
-| Fiend Folio | Wizards of the Coast | 2003 | 3.0 | Not OGL: commercial license required |
-| Miniatures Handbook | Wizards of the Coast | 2003 | 3.5 | Not OGL: commercial license required |
-| Races of Faerûn | Wizards of the Coast | 2003 | 3.0 | Not OGL: commercial license required |
-| Savage Species | Wizards of the Coast | 2003 | 3.0 | Not OGL: commercial license required |
-| Complete Arcane | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
-| Complete Divine | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
-| Frostburn | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
-| Libris Mortis | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
-| Monster Manual III | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
-| Planar Handbook | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
-| Races of Destiny | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
-| Races of Stone | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
-| Complete Adventurer | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
-| Dungeon Master's Guide II | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
-| Heroes of Battle | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
-| Heroes of Horror | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
-| Lords of Madness | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
-| Magic of Incarnum | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
-| Races of Eberron | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
-| Races of the Wild | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
-| Sandstorm | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
-| Spell Compendium | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
-| Stormwrack | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
-| Weapons of Legacy | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
-| Cityscape | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
-| Complete Mage | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
-| Complete Psionic | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
-| Dragon Magic | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
-| Fiendish Codex I: Hordes of the Abyss | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
-| Fiendish Codex II: Tyrants of the Nine Hells | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
-| Monster Manual IV | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
-| Player's Handbook II | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
-| Races of the Dragon | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
-| Tome of Battle: The Book of Nine Swords | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
-| Tome of Magic | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
-| Complete Champion | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
-| Complete Scoundrel | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
-| Drow of the Underdark | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
-| Dungeonscape | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
-| Magic Item Compendium | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
-| Monster Manual V | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
-| Rules Compendium | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
+## Commercial licensing status
+
+The previous catalog records a commercial license request to Hasbro / Wizards of the Coast dated November 15, 2026. Neither the request itself nor an executed agreement covering these books has been independently verified in this review. A request, purchase of a book, or publisher silence does not authorize reuse of protected material.
+
+The books below are retained from the original commercial-license list. No full book is approved for ingestion or distribution. Where independently licensed material overlaps a book, obtain it from the licensed source and follow the scope and obligations in the [OGL catalog](./ogl-3x-catalog.md). The [license directory](./licenses/README.md) contains reference texts; it does not constitute commercial permission from a publisher.
+
+A commercial license or other valid legal basis is needed to reproduce, adapt, or distribute protected material outside applicable open licenses and statutory exceptions. This does not mean that independently implemented game mechanics, methods, or other unprotected elements automatically require a commercial license. Trademark, setting, artwork and other protected content must be assessed separately.
+
+## Approval status and release conditions
+
+| Status | Meaning | Books |
+| --- | --- | ---: |
+| YES, designated OGC only | Conditional eligibility for explicitly designated open material, not the complete book. | 1 |
+| NO, permission or alternative source required | Hold the listed book until an applicable license, source-specific open declaration, or other legal basis is verified. | 57 |
+| **Total** | | **58** |
+
+- **Copyright year:** Except where corroborated in the existing OGL audit, the year from the previous list is retained as a reported publication date, not a verified copyright year.
+- **License:** No executed commercial agreement is available in the reviewed documentation. Do not create a fictitious license link; link a signed agreement or authorized reference only when available and appropriate to disclose.
+- **Approval:** A YES applies only to the defined OGC and is subject to provenance, exact Section 15 notices, OGC identification, required license distribution and release-specific review. A NO is a hold on using the book as a source of protected content.
+- **AI usage:** No entry is cleared for external model processing, retrieval, embeddings or model training by this screening. Review those activities and provider terms separately.
+
+## D&D 3.0
+
+| Title | Copyright year / reported publication year | Publisher | License / coverage | Approved for Endless Codex use | Evidence and conditions |
+| --- | --- | --- | --- | --- | --- |
+| Defenders of the Faith | Unverified (published 2001, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Manual of the Planes | Unverified (published 2001, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — use SRD instead for overlapping material** | The commercial book is not cleared. Some planar rules appear in the independently licensed revised SRD; provenance and exact file scope require verification. See [OGL catalog](./ogl-3x-catalog.md). |
+| Oriental Adventures | Unverified (published 2001, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | Prior research reports a Wizards web enhancement stating that the enhancement contains no OGC. That statement alone does not establish the licensing of the original book. Verify original declaration; no commercial permission evidenced. |
+| Psionics Handbook | Unverified (published 2001, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | Original 3.0 SRD psionics release remains unresolved. Do not import this book. The revised 2004 psionics SRD is a separate source; exact file and notices require verification. See [OGL catalog](./ogl-3x-catalog.md). |
+| Song and Silence | Unverified (published 2001, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Sword and Fist | Unverified (published 2001, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Tome and Blood | Unverified (published 2001, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Book of Vile Darkness | Unverified (published 2002, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Faiths and Pantheons | Unverified (published 2002, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Masters of the Wild | Unverified (published 2002, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Monster Manual II | 2002 (corroborated) | Wizards of the Coast | [OGL 1.0a](./licenses/OGL-1.0a.txt) for designated OGC only; separate permission for other protected material. | **YES — designated OGC only; NO for remainder** | Only the designated text on printed pages 220–221 (razor boar and scorpionfolk), subject to all OGL conditions. Original declaration reproduced in the [book mirror](https://manuals.plus/m/7d90ce3a6ce82cbae7232fa0a778c1e6f6afca5bc4550877dbfb16ac18f2f941); see [OGL catalog](./ogl-3x-catalog.md). The rest of the book is not cleared. |
+| Stronghold Builder's Guidebook | Unverified (published 2002, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Arms and Equipment Guide | Unverified (published 2003, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Fiend Folio | Unverified (published 2003, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | The original list identifies this as the 2003 D&D 3.0 book, with a separate 3.5 accessory update rather than a new edition. Verify each source's own notice and permission. |
+| Races of Faerûn | Unverified (published 2003, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Savage Species | Unverified (published 2003, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+
+## D&D 3.5
+
+| Title | Copyright year / reported publication year | Publisher | License / coverage | Approved for Endless Codex use | Evidence and conditions |
+| --- | --- | --- | --- | --- | --- |
+| Book of Exalted Deeds | Unverified (published 2003, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Complete Warrior | Unverified (published 2003, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Draconomicon | Unverified (published 2003, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Miniatures Handbook | Unverified (published 2003, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Complete Arcane | Unverified (published 2004, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Complete Divine | Unverified (published 2004, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Frostburn | Unverified (published 2004, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Libris Mortis | Unverified (published 2004, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Monster Manual III | Unverified (published 2004, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Planar Handbook | Unverified (published 2004, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Races of Destiny | Unverified (published 2004, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Races of Stone | Unverified (published 2004, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Complete Adventurer | Unverified (published 2005, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Dungeon Master's Guide II | Unverified (published 2005, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Heroes of Battle | Unverified (published 2005, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Heroes of Horror | Unverified (published 2005, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Lords of Madness | Unverified (published 2005, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Magic of Incarnum | Unverified (published 2005, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Races of Eberron | Unverified (published 2005, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Races of the Wild | Unverified (published 2005, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Sandstorm | Unverified (published 2005, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Spell Compendium | Unverified (published 2005, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Stormwrack | Unverified (published 2005, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Weapons of Legacy | Unverified (published 2005, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Cityscape | Unverified (published 2006, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Complete Mage | Unverified (published 2006, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Complete Psionic | Unverified (published 2006, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Dragon Magic | Unverified (published 2006, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Fiendish Codex I: Hordes of the Abyss | Unverified (published 2006, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Fiendish Codex II: Tyrants of the Nine Hells | Unverified (published 2006, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Monster Manual IV | Unverified (published 2006, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Player's Handbook II | Unverified (published 2006, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Races of the Dragon | Unverified (published 2006, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Tome of Battle: The Book of Nine Swords | Unverified (published 2006, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Tome of Magic | Unverified (published 2006, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Complete Champion | Unverified (published 2007, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Complete Scoundrel | Unverified (published 2007, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Drow of the Underdark | Unverified (published 2007, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Dungeonscape | Unverified (published 2007, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Magic Item Compendium | Unverified (published 2007, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Monster Manual V | Unverified (published 2007, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+| Rules Compendium | Unverified (published 2007, reported) | Wizards of the Coast | No applicable open license verified for this book; separate commercial permission required for protected material. | **NO — commercial permission not verified** | No executed license or book-specific open-content declaration is evidenced in the reviewed documents. Verify original edition, rights and scope. |
+
+## Catalog reconciliation
+
+| Edition | Books |
+| --- | ---: |
+| D&D 3.0 | 16 |
+| D&D 3.5 | 42 |
+| **Total** | **58** |
+
+The original list excludes the core rulebooks, Deities and Demigods, Epic Level Handbook, Unearthed Arcana and Expanded Psionics Handbook, which are addressed in the OGL catalog. This is not an approval of those commercial books. Unearthed Arcana has its own designated OGC declaration; it is not part of the official revised SRD downloads merely because an online compilation reproduces its open material. Monster Manual II appears in both catalogs because of its narrow OGC exception.
+
+The original 58 titles and their reported publication years are preserved. This screening uses the existing repository evidence; it does not independently establish the original copyright pages or licensing declarations of all 58 books.
+
+## Before changing a NO to YES
+
+1. Obtain the exact book edition and applicable license or written permission from the authorized rights holder, or document another valid legal basis.
+2. Record covered material, permitted uses, restrictions, territory, term, attribution, and any applicable commercial or AI-processing conditions.
+3. Verify the actual agreement covers the intended Endless Codex workflows, including digital reproduction, distribution and any external providers.
+4. Record the approval and source evidence; update the [attributions](./attributions.md) and [OGL catalog](./ogl-3x-catalog.md) where relevant.
+5. Complete legal and release-specific review before production ingestion or distribution.
+
+See also [SRD 3.0/3.5 content research](./srd-35-content.md), [Terms of Use](./terms-of-use.md), and [EULA](./eula.md).
