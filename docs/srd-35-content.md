@@ -56,7 +56,7 @@ Based on the chapter list of the 3.5 SRD as reproduced on third-party mirror sit
 
 This section lists Wizards of the Coast books that supplied content to the 3.0 or 3.5 System Reference Documents, other Wizards open-content releases that sources confirm, and a selected list of third-party products that sources confirm were published under OGL 1.0a. It is not a complete catalog of every OGL product from the era.
 
-**Important:** Wizards of the Coast's 3.0 and 3.5 core books and the supplements listed below (Player's Handbook, Dungeon Master's Guide, Monster Manual, Expanded Psionics Handbook, Unearthed Arcana, Epic Level Handbook, and Deities and Demigods) were not themselves released under the Open Game License. Only the portions Wizards copied into the System Reference Document are Open Game Content. Those titles are listed here as source books for SRD content, not as open books in full.
+**Important:** Wizards of the Coast's 3.0 and 3.5 core books and the supplements listed below (Player's Handbook, Dungeon Master's Guide, Monster Manual, Expanded Psionics Handbook, Epic Level Handbook, and Deities and Demigods) were not themselves released under the Open Game License. Only the portions Wizards copied into the System Reference Document are Open Game Content. Unearthed Arcana is the exception: it carries its own OGL declaration covering everything except Product Identity and the githyanki/githzerai, slaad and yuan-ti bloodlines in Chapter 1. Those titles are listed here as source books for SRD content, not as open books in full.
 
 Only Open Game Content portions are usable. Product Identity is excluded. In a third-party book, only the portions declared Open Game Content in that book's own OGC declaration are usable. If Endless Codex uses Open Game Content from a third-party book, that book's Section 15 copyright notice must be reproduced in docs/attributions.md.
 
@@ -119,7 +119,7 @@ These books are not open in full. The "OGL content contributed" column describes
 9. **Unearthed Arcana**
    - Publisher: Wizards of the Coast
    - Year: 2004
-   - OGL content contributed: Source for 3.5 SRD variant rules, per Wikipedia's "d20 System" article. [Confirm which Unearthed Arcana variants actually appear in the official 3.5 SRD files. Do not treat the printed book as open in full.]
+   - OGL content contributed: Source for 3.5 SRD variant rules, per Wikipedia's "d20 System" article. The book also carries its own OGL declaration: everything is open except Product Identity and the githyanki/githzerai, slaad and yuan-ti bloodlines in Chapter 1 (d20srd.org FAQ: https://www.d20srd.org/faq.htm).
    - Source: https://en.wikipedia.org/wiki/D20_System and https://tsrarchive.com/3e/3e2-hb.html
 
 10. **Expanded Psionics Handbook**
@@ -233,10 +233,10 @@ In these books, only the portions declared Open Game Content in that book's OGC 
    - Source: https://icv2.com/articles/games/view/3482 and https://en.wikipedia.org/wiki/D20_System
 
 10. **Advanced Bestiary (d20 3.5)**
-    - Publisher: Green Ronin Publishing
-    - Year: 2004
-    - OGL content contributed: Monster templates and related bestiary rules for 3.5. [Confirm the exact chapters or text declared Open Game Content in the 2004 book.]
-    - Source: https://legacy.drivethrurpg.com/product/18896/Advanced-Bestiary-d20-35 and later Section 15 citations such as https://pathfinder.d20srd.org/openGameLicense.html
+   - Publisher: Green Ronin Publishing
+   - Year: 2004
+   - OGL content contributed: Monster templates and related bestiary rules for 3.5. [Confirm the exact chapters or text declared Open Game Content in the 2004 book.]
+   - Source: https://legacy.drivethrurpg.com/product/18896/Advanced-Bestiary-d20-35 and later Section 15 citations such as https://pathfinder.d20srd.org/openGameLicense.html
 
 11. **OGL Ancients**
     - Publisher: Mongoose Publishing
@@ -316,7 +316,7 @@ This list excludes books already treated as SRD source books (the core rulebooks
 | Book of Vile Darkness | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
 | Faiths and Pantheons | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
 | Masters of the Wild | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
-| Monster Manual II | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
+| Monster Manual II | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required, except the razor boar and scorpionfolk, which the book names as Open Game Content |
 | Stronghold Builder's Guidebook | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
 | Arms and Equipment Guide | Wizards of the Coast | 2003 | 3.0 | Not OGL: commercial license required |
 | Book of Exalted Deeds | Wizards of the Coast | 2003 | 3.5 | Not OGL: commercial license required |

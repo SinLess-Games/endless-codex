@@ -16,7 +16,7 @@ This list excludes books already treated as SRD source books (the core rulebooks
 | Book of Vile Darkness | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
 | Faiths and Pantheons | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
 | Masters of the Wild | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
-| Monster Manual II | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
+| Monster Manual II | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required, except the razor boar and scorpionfolk, which the book names as Open Game Content |
 | Stronghold Builder's Guidebook | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
 | Arms and Equipment Guide | Wizards of the Coast | 2003 | 3.0 | Not OGL: commercial license required |
 | Book of Exalted Deeds | Wizards of the Coast | 2003 | 3.5 | Not OGL: commercial license required |
