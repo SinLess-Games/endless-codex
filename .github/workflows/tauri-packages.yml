@@ -28,7 +28,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check
@@ -47,12 +47,15 @@ jobs:
           - runner: windows-2022
             label: windows-x64
             bundles: nsis,msi
+            rust-target: x86_64-pc-windows-msvc
           - runner: ubuntu-22.04
             label: linux-x64
             bundles: deb,appimage
+            rust-target: x86_64-unknown-linux-gnu
           - runner: macos-15
             label: macos-universal
             bundles: dmg
+            rust-target: universal-apple-darwin
 
     steps:
       - name: Check out proposed changes
@@ -83,8 +86,18 @@ jobs:
         if: runner.os == 'macOS'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
+      # shared-key replaces the job id, so key is set to the same partition.
+      # Cargo.lock is part of the cache key by default. OS is included again
+      # because Linux desktop and Android, and macOS desktop and iOS, share a runner OS.
+      - name: Cache Cargo dependencies and build output
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri -> target
+          key: ${{ runner.os }}-${{ matrix.rust-target }}
+          shared-key: ${{ runner.os }}-${{ matrix.rust-target }}
+
       - name: Install locked application dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
 
       - name: Build unsigned desktop packages
         if: runner.os != 'macOS'
@@ -160,8 +173,29 @@ jobs:
           echo "NDK_HOME=$ndk_path" >> "$GITHUB_ENV"
           java -version
 
+      # shared-key replaces the job id, so key is set to the same partition.
+      # Cargo.lock is part of the cache key by default.
+      - name: Cache Cargo dependencies and build output
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri -> target
+          key: ${{ runner.os }}-aarch64-linux-android
+          shared-key: ${{ runner.os }}-aarch64-linux-android
+
+      # tauri android init generates the Gradle project, which is not committed.
+      # Hash the lockfiles that determine it, and any Gradle files if present.
+      - name: Cache Gradle dependencies
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/Cargo.toml', 'src-tauri/tauri.conf.json', 'pnpm-lock.yaml', 'src-tauri/gen/android/**/gradle-wrapper.properties', 'src-tauri/gen/android/**/*.gradle', 'src-tauri/gen/android/**/*.gradle.kts', 'src-tauri/gen/android/**/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Install locked application dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
 
       - name: Generate Android native project
         run: pnpm exec tauri android init --ci --skip-targets-install
@@ -209,8 +243,17 @@ jobs:
       - name: Ensure CocoaPods is available
         run: command -v pod || brew install cocoapods
 
+      # shared-key replaces the job id, so key is set to the same partition.
+      # Cargo.lock is part of the cache key by default.
+      - name: Cache Cargo dependencies and build output
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri -> target
+          key: ${{ runner.os }}-aarch64-apple-ios-sim
+          shared-key: ${{ runner.os }}-aarch64-apple-ios-sim
+
       - name: Install locked application dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
 
       - name: Generate iOS native project
         run: pnpm exec tauri ios init --ci --skip-targets-install
