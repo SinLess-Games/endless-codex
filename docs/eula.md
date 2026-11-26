@@ -1,82 +1,311 @@
-# Endless Codex End-User License Agreement (DRAFT)
+# Endless Codex End-User License Agreement (EULA) (DRAFT)
 
-> This is a starter draft for a lawyer to review. It is not legal advice and has not been published. Items in [brackets] still need to be confirmed.
+**Last updated:** November 26, 2026  
+**Proposed effective date:** November 26, 2026 (subject to approval and publication)
 
-**Effective date:** [date]
-**Last updated:** [date]
+> **Draft status:** This agreement is prepared for internal review and legal counsel. It has not been adopted or published as a binding license. Bracketed decisions and distribution requirements must be resolved before publication. References to planned platforms and functionality do not establish that they are currently available.
 
-## 1. About this agreement
+## 1. Introduction and scope
 
-This End-User License Agreement ("EULA") is an agreement between you and SinLess Games ("we," "us," "our," or "Licensor") for the Endless Codex software on desktop (Windows, macOS and Linux), iOS, Android and the web at https://endless-codex.com (the "App"). By installing, opening or using the App, you agree to this EULA. Your use of the App's online features is also covered by our Terms of Use and Privacy Policy. If this EULA conflicts with the Terms of Use about the software itself, this EULA controls. If you don't agree, don't install or use the App.
+This End-User License Agreement ("EULA" or "Agreement") governs the licensing and use of the Endless Codex application ("App"), developed by SinLess Games ("SinLess Games," "Licensor," "we," "us," or "our").
 
-## 2. Grant of license
+Endless Codex is an artificial intelligence (AI)-assisted tabletop roleplaying application designed to support character creation, campaign management, interactive adventures, and game mastering.
 
-Subject to this EULA, SinLess Games grants you a limited, personal, non-exclusive, non-transferable, non-sublicensable, revocable license to download, install and use the App on devices you own or control, and to access the web version, solely as allowed by this EULA. The App is licensed, not sold.
+This Agreement applies to authorized desktop and mobile distributions, including Windows, macOS, Linux, iOS, and Android as they become available, and to application software delivered through the website at https://endless-codex.com. It covers software, authorized copies, accompanying documentation, and updates supplied under this Agreement.
 
-## 3. Scope of license
+"You" and "your" refer to the individual accepting this Agreement or, where expressly authorized, an organization represented by that individual.
 
-- The license is for your personal, non-commercial use, including running your own games and helping run tables you play at. [Confirm whether game masters who run paid sessions are allowed, and on what terms.]
-- You may install the App on up to [number] devices tied to your account. [Confirm device limits.]
-- Some features need an account, an internet connection or a paid subscription, as described in the Terms of Use.
-- We keep all rights not expressly granted to you.
+[Confirm the legal name, registered address, and contracting identity of the Licensor.]
 
-## 4. Restrictions
+## 2. Acceptance and related agreements
 
-Except where the law expressly allows it despite this restriction, you may not:
+Once approved and published, this Agreement must be presented through an appropriate installation, registration, or other acceptance process. You must agree to the applicable license before using software that requires acceptance. If you do not agree, you must not use that software.
 
-- copy, modify, translate, adapt or create derivative works of the App;
-- reverse engineer, decompile, disassemble or try to extract source code, models, prompts or underlying data from the App;
-- rent, lease, lend, sell, resell, sublicense, distribute or otherwise transfer the App or your license;
-- remove or change any copyright, trademark or other notices;
-- get around license checks, age gates, usage limits, safety features or other technical protections;
-- use the App to build a competing product or service;
-- use the App in breach of the Terms of Use or any law.
+The following documents complement this Agreement:
 
-## 5. Ownership
+- [Terms of Use](./terms-of-use.md), governing access to the online Service, accounts, gameplay, acceptable use, payments, user-created content, and dispute resolution.
+- [Privacy Policy](./privacy-policy.md), describing the processing of personal information.
+- [Attributions and Open-Content Notices](./attributions.md), identifying applicable software and game-content licenses and notices.
 
-SinLess Games and its licensors keep all right, title and interest in the App, including its software, design, text, artwork, game systems, updates, and the Endless Codex and SinLess Games names and logos, along with all related intellectual property rights. This EULA does not give you any ownership rights. You keep your rights in the characters, campaigns and other content you create, as described in the Terms of Use.
+This Agreement governs matters specific to the application software license. The Terms of Use govern access to the online Service. Independent licenses govern material distributed under those licenses, and mandatory legal rights prevail where applicable.
 
-## 6. AI output
+Acceptance of this Agreement does not constitute separate consent to optional personal information processing or model training.
 
-- The App's game master is an AI, not a human, and its output may be inaccurate, unexpected or inappropriate. You are responsible for what you type and how you use the output.
-- AI output is covered by the Terms of Use. [Keep consistent with the Terms of Use. Suggested: as between you and us, you may use output from your sessions for personal, non-commercial purposes.]
-- Output that includes material licensed from third-party rights holders stays subject to those owners' rights and may not be used outside the App except as their licenses allow.
+[Implement and verify presentation and versioned acceptance of the applicable agreements before distribution.]
 
-## 7. Updates
+## 3. Eligibility and authority
 
-We may provide updates, patches or new versions, and some may install automatically. Updates are covered by this EULA unless they come with separate terms. Older versions may stop working or stop being supported.
+The proposed minimum age is 13 years, or a higher minimum age where required by applicable law, consistent with the Terms of Use.
 
-## 8. Third-party components and open-source notices
+If you are below the age of majority, you may use the App only where legally permitted and subject to applicable parental or guardian permission requirements.
 
-The App includes third-party software and services, including open-source components, which are licensed under their own terms. Those terms control your use of those components, and nothing in this EULA limits rights you have under them. A list of open-source components and their licenses is available [in the App's settings or at a URL to confirm]. Some game rules, settings or content may be used under license from other rights holders. [List required attributions and notices.]
+If you accept this Agreement on behalf of an organization, you must have authority to bind that organization, and its use must be expressly authorized under the applicable license.
 
-## 9. App store terms
+[Confirm eligibility, parental permission, and organizational licensing requirements before release.]
 
-If you got the App from the Apple App Store, Google Play or [Microsoft Store], that store's terms also apply. For the Apple App Store: this EULA is between you and SinLess Games, not Apple; Apple has no obligation to provide maintenance or support; Apple is not responsible for any product claims, warranty claims or intellectual property claims relating to the App; and Apple and its subsidiaries are third-party beneficiaries of this EULA with the right to enforce it against you. [Have counsel confirm the full required store terms.]
+## 4. Grant of software license
 
-## 10. Term and termination
+Subject to this Agreement, the applicable Terms of Use, and any authorized purchase or entitlement conditions, SinLess Games grants you a limited, non-exclusive, non-transferable, and non-sublicensable license to obtain, install, and execute authorized copies of the proprietary App on compatible devices you own or control.
 
-- This EULA lasts until it ends under this section.
-- You can end it at any time by deleting the App from your devices and stopping use of the web version.
-- Your license ends automatically if you break this EULA, and we may end it or suspend access if required by law or if we discontinue the App, with notice where reasonable.
-- When it ends, you must stop using the App and delete all copies. Sections 4, 5, 6, 8, 11, 12 and 13 survive termination.
+The App is licensed rather than sold. Obtaining a copy or purchasing access does not transfer ownership of the underlying proprietary software or intellectual property.
 
-## 11. Disclaimers
+The license remains in effect until it expires or is terminated in accordance with this Agreement. It is not revocable independently of the applicable termination provisions and mandatory legal rights.
 
-The App is provided "as is" and "as available." To the fullest extent allowed by law, SinLess Games makes no warranties of any kind, express or implied, including warranties of merchantability, fitness for a particular purpose, non-infringement, or that the App or AI output will be accurate, uninterrupted, secure, virus-free or error-free.
+This license does not diminish rights independently granted under open-source, open-content, or other third-party licenses.
 
-## 12. Limitation of liability
+## 5. Permitted use and license scope
 
-To the fullest extent allowed by law, SinLess Games will not be liable for any indirect, incidental, special, consequential or punitive damages, or for lost data, profits or goodwill, arising from your use of or inability to use the App. Our total liability for any claim relating to the App is limited to the greater of the amount you paid for the App in the 12 months before the claim or [$100]. Some places don't allow these limits, so they may not fully apply to you.
+The proposed standard license permits personal, non-commercial roleplaying and campaign management, including participation in tabletop games and assistance with non-commercial game mastering.
 
-## 13. Governing law
+Subject to the applicable distribution channel and entitlement conditions, you may:
 
-This EULA is governed by the laws of [the State of Idaho, United States], without regard to conflict-of-law rules. Disputes are handled as described in the Dispute Resolution section of the Terms of Use. [Confirm export control and sanctions language with counsel.] Nothing here limits rights you have under consumer protection laws where you live.
+- Install authorized copies on compatible devices you own or control.
+- Use available features for their intended purposes.
+- Maintain a reasonable backup copy of an authorized installer where permitted by law and distribution terms.
+- Receive and install updates made available for your licensed version.
+- Access, retrieve, and use your own content through supported functionality, consistent with the Terms of Use.
 
-## 14. Contact us
+Payment for a subscription or feature does not itself grant permission to redistribute proprietary software, resell access, or operate a commercial service using the App.
 
-SinLess Games
-Founder: Tim Pierce
-Email: sinless.industries@gmail.com
-Website: https://endless-codex.com
-[Mailing address, if required]
+[Confirm device limits, professional game-master permissions, streaming, commercial campaign creation, and organizational or enterprise licensing. Do not represent any unapproved license tier as available.]
+
+## 6. Installation, accounts, and system requirements
+
+The App must be obtained from SinLess Games or an authorized distribution channel. System requirements, supported operating systems, hardware compatibility, and available features may vary between releases.
+
+Certain functionality may require an internet connection, an active account, or a valid paid entitlement. Installing the App does not establish that offline functionality is supported.
+
+Where account authentication is required, you must protect your credentials and use only accounts you are authorized to access. Additional account obligations are set out in the Terms of Use.
+
+You are responsible for maintaining compatible devices and network access. Charges imposed by your internet or mobile service provider are subject to your agreement with that provider.
+
+[Confirm supported platforms, minimum system requirements, packaged application connectivity, account requirements, and actual distribution channels.]
+
+## 7. Restrictions on proprietary software
+
+Except where expressly permitted by this Agreement, an applicable independent license, or applicable law, you must not:
+
+- Reproduce, modify, translate, adapt, or distribute proprietary portions of the App outside the authorized license.
+- Reverse engineer, decompile, or disassemble proprietary software to obtain protected implementation details, subject to lawful exceptions.
+- Rent, lease, sublicense, sell, redistribute, or transfer proprietary software or access rights without authorization.
+- Remove or falsify required copyright, trademark, attribution, or license notices.
+- Bypass authentication, entitlement checks, age restrictions, usage limits, or technical security controls.
+- Introduce malicious software, interfere with application integrity, or attempt unauthorized access to protected systems.
+- Extract protected data, proprietary prompts, confidential implementation details, or restricted content through unauthorized access.
+- Use the App in violation of applicable law or the Terms of Use.
+
+Nothing in this section prohibits lawful independent development, activities authorized by an independent license, or reverse engineering, interoperability, accessibility, preservation, or security research rights that cannot lawfully be restricted.
+
+Permission to use independently licensed material does not authorize unauthorized access to SinLess Games' systems or accounts.
+
+[Confirm any authorized extension, API, modding, or security research arrangements.]
+
+## 8. Ownership and intellectual property
+
+SinLess Games and its licensors retain their respective rights in proprietary software, original artwork, interfaces, documentation, branding, and other protected application materials.
+
+No ownership of proprietary intellectual property transfers through installation, use, or purchase of access. Rights not granted under this Agreement remain with their respective holders, subject to independent licenses and applicable law.
+
+Third-party names, trademarks, game systems, settings, and other protected content remain subject to the rights of their respective owners. Their inclusion does not, by itself, establish an endorsement or affiliation.
+
+You retain rights you lawfully hold in your own characters, campaigns, stories, and other User Content, as described in the Terms of Use. This Agreement does not assign your User Content to SinLess Games.
+
+## 9. Open-source software and open game content
+
+The App may contain software, rules, reference materials, or other content distributed under independent licenses, including open-source software licenses, the Open Game License (OGL), and Creative Commons licenses.
+
+Those licenses govern the material to which they apply. Nothing in this Agreement, including restrictions on copying, modification, reverse engineering, redistribution, commercial use, or termination, imposes additional restrictions on rights granted under an applicable independent license.
+
+If a provision of this Agreement conflicts with an applicable independent license regarding licensed material, that license controls to the extent of the conflict. Any separately applicable obligations, including attribution, license notices, and source-code obligations, must still be observed.
+
+SinLess Games does not claim exclusive proprietary ownership of independently licensed Open Game Content or other material merely because it is included in the App.
+
+Required notices, declarations, and license texts will be maintained in the [Attributions and Open-Content Notices](./attributions.md) or appropriate accompanying documentation. Where an applicable license requires source code or corresponding materials to be made available, distribution must comply with those requirements.
+
+[Verify all dependency and game-content licenses, exact attribution requirements, Open Game Content and Product Identity declarations, and the location of notices and any required source materials before distribution.]
+
+## 10. Commercially licensed and restricted game content
+
+Certain RPG settings, sourcebook material, artwork, or other content may require separate permission from their rights holders.
+
+Access to such material through the App, where authorized, does not automatically confer the right to redistribute, publish, extract, or commercially exploit it beyond the applicable license.
+
+Pending commercial licensing requests or inclusion in a research catalog do not constitute authorization to distribute protected material.
+
+Possession of a physical or digital sourcebook does not necessarily confer permission to upload its protected contents, reproduce them, or provide them to an external AI service.
+
+Restrictions applicable to commercially licensed material do not diminish independently granted open-content rights or statutory exceptions.
+
+## 11. Artificial intelligence and generated output
+
+AI-powered features may generate inaccurate, incomplete, inconsistent, inappropriate, or unexpected responses. They are intended for entertainment and gameplay assistance, not professional advice or consequential real-world decisions.
+
+The Terms of Use govern User Content, AI-generated output, and acceptable use. Under the proposed standard permission, you may use generated output from your sessions for personal, non-commercial purposes to the extent SinLess Games has rights to grant that permission.
+
+This limitation does not diminish rights you already hold in your own material or rights granted independently under an applicable third-party license.
+
+Generated material may incorporate third-party content or resemble material generated for other users. SinLess Games does not guarantee exclusivity, copyright eligibility, accuracy, or freedom from third-party claims.
+
+AI interactions and any provider-side processing are addressed in the Privacy Policy. This Agreement does not itself authorize training or fine-tuning models using personal AI conversations. The proposed policy requires affirmative consent for such training.
+
+[Confirm commercial output permissions, supported model providers, provider terms, and safety controls, consistent with the Terms of Use and Privacy Policy.]
+
+## 12. Personal information and device permissions
+
+The App may process information and request access to device functionality where necessary for supported features. The Privacy Policy describes the applicable information-handling practices.
+
+Device permissions should be limited to the functionality requested by the user. Optional permissions may be declined or withdrawn through available application or operating-system controls, subject to the effect this may have on the relevant feature.
+
+This Agreement does not authorize access to unrelated personal files, unnecessary device information, or other resources beyond the permissions and lawful purposes applicable to the feature.
+
+[Verify actual device permissions, application capabilities, local storage, network access, and privacy controls for each supported platform.]
+
+## 13. Updates, maintenance, and compatibility
+
+SinLess Games may release patches, security updates, compatibility improvements, and new versions. Updates supplied under this Agreement are governed by its terms unless valid separate terms are provided.
+
+Depending on the distribution channel and available settings, updates may be installed automatically or require user action. Where an update is necessary for security or continued compatibility, an older version may cease to access certain online features.
+
+The availability of an update does not guarantee perpetual support for any operating system, version, device, or feature.
+
+Material changes to paid functionality and any service discontinuation are subject to the Terms of Use, applicable purchase conditions, and mandatory consumer rights.
+
+[Confirm updater implementation, automatic update settings, supported release channels, and maintenance and support commitments.]
+
+## 14. Third-party services and distribution
+
+The App may depend on third-party services for authentication, AI processing, network connectivity, hosting, payment processing, or distribution.
+
+If you acquire the App through an application store, its applicable usage rules, purchase conditions, and other terms may also apply. You must comply with applicable third-party agreements when using the App.
+
+The responsibilities of SinLess Games under this Agreement and applicable law are not eliminated merely because a third-party provider participates in distribution or service delivery.
+
+Platform-specific provisions apply only when the App is distributed through the relevant channel.
+
+[Confirm actual distribution channels and their current developer and consumer requirements.]
+
+## 15. Apple distribution provisions
+
+The following provisions are intended to apply if the App is distributed through an Apple application store under a custom developer EULA.
+
+### 15.1. Parties and authorized use
+
+This Agreement is between you and SinLess Games, not Apple. SinLess Games is responsible for the App and its content.
+
+For an Apple-distributed copy, the license permits use on compatible Apple-branded devices you own or control in accordance with the applicable Apple usage rules, including access by other eligible accounts through authorized sharing, volume purchasing, or other arrangements where those rules permit.
+
+### 15.2. Maintenance, warranties, and claims
+
+SinLess Games, rather than Apple, is responsible for application maintenance and support required by this Agreement or applicable law.
+
+SinLess Games is responsible for applicable warranties that have not lawfully been disclaimed. If the App fails to satisfy an applicable warranty, you may notify Apple to obtain a refund of the App's purchase price under the applicable Apple distribution terms. To the extent allowed by law, Apple has no further warranty responsibility for the App. SinLess Games remains responsible for other applicable warranty-related claims and remedies.
+
+SinLess Games, not Apple, is responsible for addressing product liability, regulatory compliance, consumer protection, privacy, and other claims concerning the App or its use, subject to applicable law.
+
+SinLess Games is also responsible for investigating, defending, resolving, and discharging third-party claims alleging that the App or its authorized possession or use infringes intellectual property rights.
+
+### 15.3. Legal compliance and third-party terms
+
+For an Apple-distributed App, you represent that you are not located in a country subject to a United States government embargo or designated by the United States government as supporting terrorism, and that you are not included on a United States government prohibited or restricted-party list.
+
+You must comply with applicable third-party agreements when using the App, including applicable network service agreements.
+
+### 15.4. Third-party beneficiary
+
+Apple and its subsidiaries are third-party beneficiaries of this Agreement for an Apple-distributed copy. Upon your acceptance, they may enforce this Agreement against you in that capacity.
+
+### 15.5. Developer contact and release review
+
+Questions, complaints, and claims regarding the App should be directed to SinLess Games using the contact details in Section 23.
+
+[Complete the legal entity name, business address, telephone number, and email contact information. Confirm the current Apple Developer Program License Agreement, applicable App Store and Mac App Store requirements, regional distribution arrangements, and whether a custom EULA will be submitted.]
+
+Developer review references:
+
+- https://www.apple.com/legal/internet-services/itunes/dev/minterms/
+- https://www.apple.com/legal/macapps/minterms/
+- https://developer.apple.com/support/terms/
+
+## 16. Other distribution platforms
+
+Where available through Google Play, the Microsoft Store, Linux distribution channels, or direct downloads, the App is subject to the applicable distribution channel requirements and any separately disclosed purchase conditions.
+
+SinLess Games remains responsible for the obligations imposed on it by this Agreement and applicable law. Store-specific billing, refund, installation, and entitlement arrangements will be disclosed where relevant.
+
+[Confirm each platform's actual distribution arrangement and add any required platform-specific terms before submission or release.]
+
+## 17. Purchases and subscriptions
+
+Purchases, subscriptions, automatic renewals, cancellations, refunds, trial periods, and paid entitlements are governed by the Terms of Use and applicable purchase conditions.
+
+Purchasing access does not transfer ownership of the App. Uninstalling the App does not necessarily terminate an active subscription or delete an account.
+
+The proposed refund policy and associated consumer protections are described in the Terms of Use. Any additional application-store obligations or statutory withdrawal and refund rights remain applicable.
+
+[Confirm billing, restoration of purchases, entitlement verification, subscription cancellation, and refund procedures.]
+
+## 18. Duration, suspension, and termination
+
+This Agreement remains in effect for the duration of your authorized software license.
+
+You may end your use of the App by uninstalling it and ceasing use of proprietary application copies. Account deletion and subscription cancellation are separate actions governed by the Terms of Use and Privacy Policy.
+
+SinLess Games may suspend or terminate a proprietary license for material or repeated violations of this Agreement, serious security or safety concerns, legal requirements, or discontinuation of the relevant software or Service. Where appropriate, notice and an opportunity to remedy the violation or request review should be provided.
+
+Upon termination, you must stop using and remove proprietary application copies for which your authorization has ended, except where continued possession or use is permitted by law or an independent license.
+
+Termination does not transfer ownership of your User Content, revoke your independent open-source or open-content rights, or eliminate mandatory consumer remedies. Opportunities for retrieving eligible User Content are governed by the Terms of Use.
+
+Provisions concerning intellectual property, independent licenses, accrued obligations, warranties, liability, disputes, and other matters that by their nature survive termination remain applicable to the extent lawful.
+
+## 19. Disclaimer of warranties
+
+To the fullest extent permitted by applicable law, the App is provided on an "as is" and "as available" basis.
+
+Except for express commitments and warranties that cannot lawfully be excluded, SinLess Games disclaims implied warranties of merchantability, fitness for a particular purpose, and non-infringement.
+
+We do not warrant that the App will operate without interruption or defects, support every device or game system, or generate accurate or appropriate AI responses in every circumstance.
+
+Nothing in this Agreement excludes mandatory statutory guarantees, consumer protections, platform-specific remedies, or other obligations that cannot lawfully be waived.
+
+## 20. Limitation of liability
+
+The limitations and exclusions in the Terms of Use apply to claims involving the App to the extent permitted by applicable law.
+
+The proposed aggregate liability cap is the greater of the amount paid to SinLess Games for the Service during the 12 months preceding the event giving rise to the claim or USD 100, consistent with Section 19 of the Terms of Use.
+
+The cap is intended to apply collectively to claims arising under this Agreement and the Terms of Use rather than establish separate cumulative caps. It does not restrict liability or remedies that cannot lawfully be limited.
+
+[Confirm the aggregate calculation, applicable exclusions, and enforceability with counsel. Preserve consistency with the Terms of Use and applicable platform requirements.]
+
+## 21. Governing law, disputes, and legal compliance
+
+Governing law and dispute resolution are addressed in Section 20 of the Terms of Use. The proposed governing law is that of the State of Idaho, United States, subject to mandatory protections applicable in your jurisdiction.
+
+A 30-day informal dispute resolution period is proposed, without restricting urgent relief, statutory complaint mechanisms, or applicable legal deadlines. This draft does not adopt mandatory arbitration, an exclusive venue, or a class action waiver.
+
+You must comply with applicable export control, import, and sanctions laws when obtaining or using the App.
+
+[Confirm governing law, dispute arrangements, distribution territories, and applicable export and sanctions obligations with counsel.]
+
+## 22. Changes to this Agreement and general provisions
+
+We may revise this Agreement to reflect software changes, distribution requirements, business practices, or legal obligations.
+
+Once published, revisions will identify the latest update and applicable effective date. Material changes will be communicated appropriately before taking effect, and renewed acceptance will be requested where required.
+
+If a provision is unenforceable, remaining provisions continue to apply to the extent permitted by law. Failure to enforce a provision on one occasion does not necessarily waive future enforcement.
+
+This Agreement and the applicable supplemental agreements govern the licensed use of the App. They do not supersede mandatory legal rights, separate privacy consents, or independently granted license permissions.
+
+## 23. Contact information
+
+Questions, complaints, claims, and requests concerning this Agreement or the App may be directed to:
+
+**SinLess Games**  
+**Product:** Endless Codex  
+**Founder:** Tim Pierce  
+**Contact:** sinless.industries@gmail.com  
+**Website:** https://endless-codex.com
+
+[Confirm the registered legal entity, mailing address, telephone number, and any additional required developer or consumer support contact details.]
