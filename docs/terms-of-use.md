@@ -1,78 +1,317 @@
 # Endless Codex Terms of Use (DRAFT)
 
-*This is a starter draft for a lawyer to review. It is not legal advice and has not been published. Items in [brackets] still need to be confirmed.*
+**Last updated:** November 26, 2026  
+**Proposed effective date:** November 26, 2026 (subject to approval and publication)
 
-Effective date: [date]
-Last updated: [date]
+> **Draft status:** These Terms are prepared for internal review and legal counsel. They have not been adopted or published as binding terms. Bracketed decisions must be resolved before publication. Descriptions of planned features do not represent assurances of current availability.
 
-## 1. Acceptance of terms
-These Terms of Use ("Terms") are an agreement between you and SinLess Games ("we," "us," "our"), the operator of Endless Codex. By creating an account, downloading the app, or using the Service, you agree to these Terms and to our Privacy Policy. If you don't agree, please don't use the Service.
+## 1. Introduction and scope
 
-## 2. Description of the Service
-Endless Codex is a digital game master: a text-based game, run by AI, that runs tabletop roleplaying campaigns for players and helps game masters run their own tables. It's available on desktop (Windows, macOS and Linux), iOS, Android and the web at https://endless-codex.com (together, the "Service"). We may add, change or remove features over time.
+These Terms of Use ("Terms") govern access to and use of Endless Codex (the "Service"), an artificial intelligence (AI)-assisted tabletop roleplaying application developed by SinLess Games ("SinLess Games," "we," "us," or "our").
 
-## 3. Accounts and eligibility
-- You must be at least 13 years old to use the Service. If you are under 18, or under the age of majority where you live, you may use it only with the permission of a parent or legal guardian who agrees to these Terms.
-- You agree to give accurate account information and to keep your sign-in details secure. You're responsible for activity on your account.
-- You may not create an account for someone else, share your account, or create a new account after we've suspended or terminated yours without our permission.
+The Service includes the website at https://endless-codex.com, supported desktop and mobile applications, online functionality, and associated services as they become available.
 
-## 4. Acceptable use and prohibited conduct
-You agree not to:
-- break any law or violate anyone else's rights;
-- use the Service to create or share content that is illegal, sexually explicit involving minors, harassing, hateful, or that threatens or promotes violence against real people;
-- try to get the AI to produce harmful instructions, such as for weapons, self-harm or crime;
-- share other people's personal information without their permission;
-- reverse engineer, scrape, overload, or interfere with the Service, or get around usage limits, age gates or safety features;
-- use bots or automated tools to access the Service without our permission;
-- resell, sublicense or commercially exploit the Service or its output beyond what these Terms allow;
-- impersonate SinLess Games or anyone else.
+"You" and "your" refer to the individual using the Service or, where expressly authorized, the organization on whose behalf that individual acts.
 
-We may remove content or limit accounts that break these rules.
+[Confirm the full legal name, registered address, and contracting identity of the entity operating the Service.]
 
-## 5. AI-generated content
-- The game master in Endless Codex is an AI, not a human. It doesn't have human judgment and can make mistakes.
-- AI output may be inaccurate, inconsistent, unexpected, or in some cases offensive or inappropriate. Rules rulings, story events and other output are for entertainment only and are not professional, medical, legal, financial or safety advice.
-- You are responsible for what you type into the Service and for how you use the output. Don't rely on the AI for real-world decisions.
-- We use safety filters and content controls, [including stricter defaults for users under 18], but they won't catch everything. You can report problem output to sinless.industries@gmail.com.
+## 2. Acceptance of these Terms
 
-## 6. Intellectual property
-- **Our property:** SinLess Games owns the Service, including its software, design, text, artwork, the Endless Codex and SinLess Games names and logos, and other branding. These Terms give you a limited, personal, non-exclusive, non-transferable, revocable license to use the Service for its intended purpose. You may not use our branding without written permission.
-- **Your content:** you keep your rights in the characters, campaigns, stories and other content you create ("Your Content"). You grant SinLess Games a worldwide, non-exclusive, royalty-free license to host, store, copy, process, display and adapt Your Content as needed to operate, provide and improve the Service. [Confirm whether this license covers AI training; keep it consistent with the Privacy Policy.] This license ends when you delete Your Content or your account, except for backups kept for a limited time and content you've shared with others.
-- **AI output:** [Confirm how ownership of AI-generated output is handled. Suggested: as between you and us, you may use output from your sessions for personal, non-commercial purposes.]
-- **Feedback:** if you send us ideas or suggestions, we may use them without owing you anything.
+Once these Terms have been approved and published, access to features requiring agreement to them is subject to your acceptance through the applicable registration, installation, or other notice and acceptance process. If you do not agree, you must not use the features governed by that agreement.
 
-## 7. Third-party services and licensed content
-The Service relies on third-party providers, such as AI model providers, app stores, sign-in providers and payment processors, which have their own terms. Some game rules, settings or content may be used under license from other rights holders, and they remain the property of those owners. [List any licensed content and required notices, such as open game or creative commons attributions.]
+The following documents complement these Terms:
 
-## 8. Subscriptions and payments
-- Some features may require a paid subscription or one-time purchase. Prices and what's included are shown before you buy.
-- Purchases through Apple, Google or [Microsoft] are billed by that store and follow its payment and refund policies. Purchases on the web are processed by [Stripe].
-- Subscriptions renew automatically until you cancel. You can cancel at any time through the store or [your account settings], and cancellation takes effect at the end of the current billing period.
-- Except where required by law or a store's policy, payments are non-refundable. [Confirm the refund policy and any free trial terms.]
-- We may change prices with advance notice. A price change takes effect at your next billing period.
+- [Privacy Policy](./privacy-policy.md), which describes the handling of personal information.
+- [End-User License Agreement](./eula.md) ("EULA"), which governs licensing of the application software.
+- [Attributions and Open-Content Notices](./attributions.md), which identifies applicable third-party content licenses and notices.
 
-## 9. Termination
-- You can stop using the Service and delete your account at any time.
-- We may suspend or end your access if you break these Terms, if required by law, or if we discontinue the Service. Where reasonable, we'll give you notice and a chance to export Your Content.
-- Sections that by their nature should survive termination, including intellectual property, disclaimers, limitation of liability and dispute resolution, will survive.
+The EULA governs matters specific to the software license, and these Terms govern access to the online Service and associated functionality. Applicable third-party licenses control rights granted under those licenses. Nothing in these documents overrides mandatory legal rights.
 
-## 10. Disclaimers of warranties
-The Service is provided "as is" and "as available." To the fullest extent allowed by law, SinLess Games makes no warranties of any kind, express or implied, including warranties of merchantability, fitness for a particular purpose, non-infringement, or that the Service or AI output will be accurate, uninterrupted, secure or error-free.
+Acceptance of these Terms is not a substitute for separate consent to personal information processing where such consent is required.
 
-## 11. Limitation of liability
-To the fullest extent allowed by law, SinLess Games will not be liable for any indirect, incidental, special, consequential or punitive damages, or for lost data, profits or goodwill, arising from your use of the Service. Our total liability for any claim relating to the Service is limited to the greater of the amount you paid us in the 12 months before the claim or [$100]. Some places don't allow these limits, so they may not fully apply to you.
+[Implement and verify a versioned acceptance process, including presentation of the applicable documents and records of acceptance.]
 
-## 12. Dispute resolution
-- Please contact us first at sinless.industries@gmail.com so we can try to resolve any dispute informally within [30] days.
-- These Terms are governed by the laws of [the State of Idaho, United States], without regard to conflict-of-law rules.
-- [Choose: binding individual arbitration with a class action waiver and a small claims option, or courts in (county, state).] Nothing here limits rights you have under consumer protection laws where you live.
+## 3. Description and availability of the Service
 
-## 13. Changes to these Terms
-We may update these Terms. We'll post the new version with an updated date and, for significant changes, notify you in the app or by email. If you keep using the Service after changes take effect, you accept the updated Terms.
+Endless Codex is designed to support interactive roleplaying experiences, including AI-assisted game mastering, character creation, campaign management, game-rule references, and other tools for players and game masters.
 
-## 14. Contact us
-SinLess Games
-Founder: Tim Pierce
-Email: sinless.industries@gmail.com
-Website: https://endless-codex.com
-[Mailing address, if required]
+Features may be introduced progressively across supported platforms. Platform availability, supported game systems, model availability, usage limits, and other functionality may vary.
+
+Certain features may require an internet connection, an account, or a paid entitlement. The Service is not represented as supporting offline gameplay or any particular platform until that functionality has been made available.
+
+We may maintain, update, improve, or discontinue features, subject to applicable law, existing contractual commitments, and the provisions concerning service changes and termination below.
+
+## 4. Eligibility and younger users
+
+The proposed minimum age for using the Service is 13 years, or a higher minimum age where required by applicable law.
+
+If you are below the age of majority in your jurisdiction, you may use the Service only where legally permitted and with the permission of a parent or legal guardian who agrees to these Terms on your behalf, where required.
+
+You must provide accurate eligibility information and must not circumvent age restrictions or parental controls.
+
+Roleplaying experiences may involve fictional violence, horror, sensitive themes, or other mature subject matter. Access to age-restricted features or content may be limited according to applicable law, age eligibility, and available safety controls.
+
+[Confirm age eligibility, parental authorization procedures, age assurance, and youth safety controls with counsel. Do not make the Service available to younger users until the required safeguards have been implemented and verified.]
+
+## 5. Accounts and account security
+
+When account functionality is available, you agree to:
+
+- Provide accurate and reasonably current account information.
+- Protect your authentication credentials and avoid sharing access to your account without authorization.
+- Notify us promptly if you suspect unauthorized access or misuse of your account.
+- Use only accounts you are authorized to access.
+- Avoid fraudulent registrations, impersonation, or creation of replacement accounts to evade valid enforcement actions.
+
+You are responsible for activity you authorize through your account. Responsibility for unauthorized activity will be determined according to the circumstances and applicable law.
+
+SinLess Games may take proportionate measures to secure an account where there is a reasonable indication of compromise, fraud, or other misuse.
+
+## 6. Permission to use the Service
+
+Subject to these Terms and the applicable EULA, SinLess Games grants you a limited, non-exclusive, non-transferable, and non-sublicensable permission to access and use the Service for its intended purposes.
+
+The proposed standard permission covers personal, non-commercial roleplaying and campaign management. Access to paid features does not independently authorize resale, redistribution, commercial exploitation of proprietary materials, or uses outside the applicable license.
+
+This permission does not transfer ownership of the Service or limit independent rights you hold under applicable law or third-party licenses.
+
+[Confirm whether paid game masters, commercial campaign creators, streamers, publishers, and organizations may use the Service and under which plans or licenses.]
+
+## 7. Acceptable use
+
+You agree to use the Service lawfully and to respect the rights, privacy, and safety of others.
+
+You must not use the Service to:
+
+- Violate applicable laws or infringe intellectual property, privacy, or other legal rights.
+- Create, obtain, or distribute unlawful sexual material involving minors or otherwise facilitate their exploitation.
+- Harass, threaten, dox, stalk, or target real people with abuse or discriminatory attacks.
+- Solicit actionable instructions intended to facilitate real-world violence, self-harm, fraud, or other serious wrongdoing.
+- Disclose another person's private information without appropriate authorization or other lawful grounds.
+- Misrepresent your identity, affiliation, authority, or the origin of content for fraudulent or deceptive purposes.
+- Introduce malicious code, exploit vulnerabilities without authorization, or disrupt the availability or security of the Service.
+- Circumvent access restrictions, age gates, usage limits, billing controls, or safety mechanisms.
+- Use unauthorized automated access, scraping, or extraction methods against the Service.
+- Resell access, distribute proprietary materials, or otherwise exploit the Service beyond the permissions granted to you.
+
+Restrictions on automated access, reverse engineering, copying, or redistribution do not prohibit conduct expressly permitted by applicable law or an applicable third-party license. They do not, however, confer a right to unauthorized access to our systems.
+
+Ordinary fictional conflict, fantasy violence, and other lawful roleplaying themes are distinct from conduct intended to harm or exploit real people. Fictional framing does not exempt otherwise prohibited conduct.
+
+[Confirm the final content moderation rules, age-based restrictions, and any authorized API or security research arrangements.]
+
+## 8. AI-powered features and generated content
+
+The AI game master and other AI-powered features generate responses using computational models rather than human judgment. Responses may be inaccurate, inconsistent, incomplete, biased, offensive, or inappropriate, and may not correctly apply the rules of a particular game system.
+
+AI-generated responses are intended for entertainment and assistance with gameplay. They are not professional medical, legal, financial, or safety advice and should not be relied upon for consequential real-world decisions.
+
+You are responsible for reviewing generated material before relying on it, incorporating it into a campaign, publishing it, or sharing it with others.
+
+The Service may apply safety controls, content filters, or usage limits and may decline or interrupt particular requests. Such measures cannot guarantee that every generated response will be appropriate.
+
+AI features may process prompts and relevant gameplay context through third-party model providers. The handling of personal information is described in the [Privacy Policy](./privacy-policy.md).
+
+You may report problematic AI responses to sinless.industries@gmail.com.
+
+[Confirm supported models, applicable provider restrictions, safety controls, and procedures for reporting and reviewing AI-generated content.]
+
+## 9. User-created content
+
+"User Content" means material you submit to or create through the Service to the extent it is attributable to you, including characters, campaigns, stories, notes, custom rules, messages, and uploaded materials.
+
+As between you and SinLess Games, you retain the rights you lawfully hold in your User Content. This does not grant ownership of third-party material, independently licensed game content, or AI-generated material in which you do not otherwise hold rights.
+
+You are responsible for ensuring that you have the rights or permissions necessary to submit User Content and authorize the processing described below. Purchasing or possessing a sourcebook does not necessarily authorize uploading, reproducing, distributing, or submitting its protected contents to an external AI provider.
+
+### 9.1. Permission to process User Content
+
+You grant SinLess Games a worldwide, non-exclusive, royalty-free permission to host, store, reproduce, transmit, display, and technically adapt your User Content only to the extent reasonably necessary to provide, maintain, secure, and support the Service and the features you request.
+
+This permission extends to authorized service providers solely to the extent necessary for those purposes, subject to applicable privacy requirements and the rights you are able to grant.
+
+Technical adaptation may include formatting, indexing, or processing campaign context to deliver requested functionality. This provision does not itself authorize unrelated publication, sale of your content, or training or fine-tuning AI models using personal conversations.
+
+The proposed policy is that personal AI conversations will not be used for model training or fine-tuning without affirmative consent, as described in the [Privacy Policy](./privacy-policy.md). Any broader use must be separately defined and authorized.
+
+### 9.2. Sharing and deletion
+
+Where sharing features are available, you control whether to make your User Content available to other participants, subject to the settings and limitations of the relevant feature.
+
+The permission granted in Section 9.1 ends when the relevant content is deleted, except to the extent reasonably necessary for lawful retention, limited backup and deletion processes, dispute resolution, or continued access to copies lawfully retained by recipients with whom you shared it.
+
+This provision does not revoke rights previously granted under an independent license or require us to retain material indefinitely.
+
+[Confirm content sharing, export, deletion, backup, and service-provider processing capabilities, and align them with the Privacy Policy.]
+
+## 10. Rights in AI-generated output
+
+AI-generated output may contain original material, elements of your User Content, independently licensed game content, or material subject to third-party rights.
+
+As between you and SinLess Games, the proposed standard permission is to use generated output from your sessions for personal, non-commercial purposes, to the extent SinLess Games has rights to grant that permission.
+
+We do not guarantee that generated output is unique, eligible for copyright protection, free of third-party rights, or suitable for commercial publication. Other users may receive similar output.
+
+Restrictions imposed by SinLess Games on proprietary output do not diminish your pre-existing rights in User Content or permissions independently granted under an applicable open-content or other third-party license.
+
+[Confirm commercial output permissions, streaming and publication rights, treatment of jointly created campaign material, and the relationship between output permissions and model-provider terms.]
+
+## 11. Intellectual property and licensed game content
+
+### 11.1. Proprietary materials
+
+SinLess Games and its licensors retain their respective rights in the proprietary software, interfaces, original artwork, documentation, branding, and other protected materials comprising the Service.
+
+Except as expressly authorized, you may not reproduce, distribute, sell, modify, or use proprietary materials beyond the scope of the applicable permission. Use of the Endless Codex or SinLess Games branding does not imply a right to represent an official affiliation or endorsement.
+
+### 11.2. Open-source and open game content
+
+The Service may incorporate software or game content made available under independent licenses, including the Open Game License (OGL), Creative Commons licenses, and open-source software licenses.
+
+Material subject to those licenses remains governed by its applicable license. Required notices and declarations will be identified in the [Attributions and Open-Content Notices](./attributions.md) or other appropriate license documentation.
+
+Nothing in these Terms, the EULA, or any proprietary use restriction is intended to impose additional restrictions on the exercise of rights expressly granted under an applicable third-party license. In the event of a conflict concerning licensed material, the applicable third-party license controls to the extent of that conflict.
+
+### 11.3. Commercially licensed and restricted material
+
+Some game systems, settings, artwork, or other content may require separate permission from their respective rights holders. Availability of such material is subject to the scope and conditions of any applicable license.
+
+Pending licensing discussions, research catalogs, and references to prospective game systems do not constitute authorization to distribute, reproduce, or otherwise use restricted material.
+
+Access to a licensed game system through the Service does not automatically grant permission to extract or redistribute its protected material.
+
+## 12. Third-party services
+
+The Service may rely on independent providers for authentication, hosting, AI processing, payment processing, application distribution, and operational monitoring.
+
+Third-party products and services may be governed by their own terms and privacy policies. Where you enter into a separate agreement with a provider, that agreement governs the relevant relationship.
+
+Third-party availability or changes may affect the Service. This does not remove SinLess Games' own obligations under these Terms or applicable law.
+
+[Confirm active third-party providers and any terms or notices that must be disclosed to users.]
+
+## 13. Purchases, subscriptions, and billing
+
+If paid features are introduced, the applicable price, billing frequency, subscription term, and material purchase conditions will be disclosed before you authorize a transaction.
+
+### 13.1. Payment and entitlements
+
+Purchases may be processed by a payment provider or application store. The purchase channel determines the relevant billing procedures and, where applicable, how refunds and cancellations are requested.
+
+A purchase grants the applicable access or entitlement, not ownership of the underlying software or third-party intellectual property.
+
+[Confirm supported payment channels, pricing models, currencies, taxes, and entitlement rules.]
+
+### 13.2. Automatic renewal and cancellation
+
+Where an automatically renewing subscription is offered, the renewal terms and applicable charges will be disclosed before purchase, and required authorization will be obtained.
+
+You may cancel through the applicable purchase channel. Subject to the disclosed subscription terms and applicable law, cancellation ordinarily prevents future renewal while access remains available until the end of the paid billing period.
+
+Uninstalling the application does not necessarily cancel a subscription. Account deletion procedures must clearly explain how outstanding subscriptions are handled.
+
+### 13.3. Refunds, trials, and price changes
+
+Refund eligibility, any trial conversion terms, and applicable withdrawal or cancellation rights must be disclosed before purchase.
+
+The proposed default is that completed purchases are non-refundable except where a refund is required by law, the purchase channel's rules, or an expressly stated refund policy.
+
+Material price changes will be communicated in accordance with applicable law and the relevant purchase terms. A price increase will not be applied retroactively to an already-paid billing period.
+
+[Confirm refund policy, free trials, failed payment handling, usage limits, price-change notices, cancellation mechanisms, and consumer protection requirements before accepting payments.]
+
+## 14. Content reports, moderation, and enforcement
+
+You may report suspected violations of these Terms, harmful output, security concerns, or unlawful content to sinless.industries@gmail.com.
+
+Where reasonably necessary and legally permitted, SinLess Games may investigate reports, restrict access to content, remove prohibited material, limit functionality, or suspend an account.
+
+Enforcement decisions should be proportionate to the nature and seriousness of the issue. Where appropriate and practicable, affected users should receive notice, reasons for the action, and an opportunity to request review.
+
+Immediate restrictions may be necessary to address serious safety concerns, security incidents, unlawful conduct, or legal obligations. Notice or access to affected content may be limited where providing it would create additional harm or violate the law.
+
+[Confirm moderation procedures, appeal channels, response expectations, and recordkeeping before publication.]
+
+## 15. Copyright and intellectual property complaints
+
+Rights holders may contact sinless.industries@gmail.com to report allegedly infringing material. Reports should identify the protected work, the material in question, its location within the Service where known, and appropriate contact information.
+
+SinLess Games intends to review sufficiently detailed complaints and take appropriate action in accordance with applicable law, including providing notice and an opportunity to contest a claim where required.
+
+[Confirm applicable copyright notice and counter-notice procedures, repeat-infringer policy, designated agent arrangements if applicable, and publication of required contact information.]
+
+## 16. Service changes and availability
+
+The Service may require maintenance, security updates, or changes to remain operational. Features may become temporarily unavailable or may change as a result of technical limitations, provider changes, or licensing requirements.
+
+Where practicable, we intend to provide reasonable notice of material changes or planned discontinuation. Changes affecting paid entitlements will be handled in accordance with the applicable purchase terms and mandatory consumer rights.
+
+No provision in this section authorizes us to disregard existing contractual obligations or deny remedies required by law.
+
+## 17. Account suspension, termination, and data access
+
+You may stop using the Service at any time. Where account functionality is available, you may request account deletion as described in the [Privacy Policy](./privacy-policy.md).
+
+SinLess Games may suspend or terminate access for material or repeated violations of these Terms, serious security or safety concerns, legal requirements, or discontinuation of the Service. Where appropriate, notice and a reasonable opportunity to remedy a violation or seek review should be provided.
+
+Where practicable and legally permitted, we intend to provide a reasonable opportunity to retrieve eligible User Content before permanent loss of access, particularly following planned service discontinuation.
+
+Termination does not transfer ownership of your User Content or revoke independent rights under third-party licenses. Outstanding payment obligations, lawful retention requirements, and provisions that by their nature continue after termination remain subject to applicable law.
+
+[Confirm account deletion, data export, paid subscription cancellation, suspension review, and service wind-down procedures.]
+
+## 18. Disclaimer of warranties
+
+To the fullest extent permitted by applicable law, the Service is provided on an "as is" and "as available" basis.
+
+Except for express commitments and warranties that cannot lawfully be excluded, SinLess Games disclaims implied warranties of merchantability, fitness for a particular purpose, and non-infringement. We do not warrant uninterrupted availability, complete accuracy of AI output, compatibility with every game system, or the absence of defects.
+
+Nothing in these Terms excludes statutory guarantees, mandatory consumer protections, or remedies that cannot lawfully be waived.
+
+## 19. Limitation of liability
+
+To the extent permitted by applicable law, SinLess Games is not liable for indirect, incidental, special, consequential, or punitive damages, or loss of profits, goodwill, or data, arising from use of or inability to use the Service, where such liability may lawfully be excluded.
+
+The proposed aggregate liability limit for claims relating to the Service is the greater of the amount paid to SinLess Games for the Service during the 12 months preceding the event giving rise to the claim or USD 100.
+
+The proposed exclusions and limitations do not apply to liability that cannot lawfully be excluded or limited. Nothing in these Terms removes mandatory remedies or consumer rights.
+
+[Confirm the liability cap, calculation period, applicable exclusions, and alignment with the EULA with counsel.]
+
+## 20. Governing law and dispute resolution
+
+If a dispute arises, you may contact sinless.industries@gmail.com to seek an informal resolution. A 30-day informal resolution period is proposed, without restricting urgent relief, mandatory complaint mechanisms, or applicable legal deadlines.
+
+The proposed governing law is the law of the State of Idaho, United States, subject to mandatory protections applicable in your jurisdiction.
+
+No binding arbitration requirement, exclusive venue, or class action waiver is adopted by this draft.
+
+[Confirm governing law, court venue or any arbitration procedure, small claims access, and the treatment of consumer disputes with counsel. Ensure the EULA uses the same dispute resolution provisions.]
+
+## 21. Changes to these Terms
+
+We may revise these Terms to reflect changes in the Service, business practices, or legal requirements.
+
+Once published, revised Terms will identify the latest update and applicable effective date. Material changes will be communicated through appropriate means before they take effect, and renewed acceptance will be requested where required by law or the nature of the change.
+
+Continued use will constitute acceptance only where legally effective and following appropriate notice. If you do not agree to revised Terms, you may discontinue use and exercise any cancellation or other rights available to you.
+
+## 22. General provisions
+
+If a provision of these Terms is found unenforceable, the remaining provisions will continue to apply to the extent permitted by law. A failure to enforce a provision on one occasion does not necessarily waive the right to enforce it later.
+
+These Terms and applicable supplemental agreements describe the conditions governing your use of the Service. They do not supersede independent third-party license rights, mandatory consumer protections, or separate privacy consents.
+
+You may not transfer your contractual access rights without authorization, except where applicable law permits otherwise. Any transfer of SinLess Games' contractual obligations must respect applicable law and your existing rights.
+
+## 23. Contact information
+
+Questions about these Terms, the Service, or user conduct may be directed to:
+
+**SinLess Games**  
+**Product:** Endless Codex  
+**Founder:** Tim Pierce  
+**Contact:** sinless.industries@gmail.com  
+**Website:** https://endless-codex.com
+
+[Confirm the registered legal entity, mailing address, and any required consumer support or legal notice contact details before publication.]
