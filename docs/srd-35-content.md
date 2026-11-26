@@ -302,6 +302,7 @@ These Wizards of the Coast titles were never released under OGL 1.0a and their c
 | Monster Manual II | Wizards of the Coast | 2002 | 3.0 | Not OGL: commercial license required |
 | Monster Manual III | Wizards of the Coast | 2004 | 3.5 | Not OGL: commercial license required |
 | Heroes of Horror | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
+| Heroes of Battle | Wizards of the Coast | 2005 | 3.5 | Not OGL: commercial license required |
 | Monster Manual IV | Wizards of the Coast | 2006 | 3.5 | Not OGL: commercial license required |
 | Monster Manual V | Wizards of the Coast | 2007 | 3.5 | Not OGL: commercial license required |
 
