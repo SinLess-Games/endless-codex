@@ -320,7 +320,7 @@ Reported publication years are retained for navigation, not asserted as verified
 - Retrieve and match PsionicFeats.rtf and PowerOverview.rtf only if original-format use is required. For the documented HTML alternatives and 27 matched RTFs, pin the selected files/pages and perform item-level Product Identity and release checks.
 - Original Monster Manual II page 222 if direct book use is ever requested.
 - Final notice comparison for Pathfinder and the Iron Kingdoms reproductions; actual release manifest and OGC designation.
-- Reconcile catalog statuses with the attribution register; do not remove unresolved source holds merely because this summary has been rewritten.
+- Catalog reconciliation completed for the existing approved scopes: both Iron Kingdoms guides and four Hypertext alternate pages have explicit OGL rows; direct Monster Manual II use is held consistently; the owner-approved 3.0 core and separate psionics holds remain unchanged. Continue source-specific verification and release review; catalog consistency is not release clearance.
 
 Selected evidence:
 
