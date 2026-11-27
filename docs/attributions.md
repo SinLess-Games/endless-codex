@@ -26,11 +26,25 @@ These third-party content licenses do not license the entire Endless Codex appli
 
 ## 2. Open Game License: individual publication credits
 
-All ten YES rows in the current OGL catalog are represented below (including four supplemental Revised SRD rows, with two separately licensed HTML alternatives for psionics): Monster Manual II and Unearthed Arcana each have a second catalog row for their open content, so they are credited once per publication. Two additional eligible Iron Kingdoms books from the commercial catalog are listed individually. The supplemental audit extends conditional eligibility to the matched RTF files and the two individually documented psionics HTML alternatives, not the entire compilation.
+All eleven YES rows in the current OGL catalog (ten existing conditional rows and one owner-approved row with an outstanding verification gate) are represented below (including four supplemental Revised SRD rows, with two separately licensed HTML alternatives for psionics): Monster Manual II and Unearthed Arcana each have a second catalog row for their open content, so they are credited once per publication. Two additional eligible Iron Kingdoms books from the commercial catalog are listed individually. The supplemental audit extends conditional eligibility to the matched RTF files and the two individually documented psionics HTML alternatives, not the entire compilation.
 
 Each source below is conditional: verify the actual edition, source declaration, full upstream copyright chain and release-specific content boundaries before use. The metadata and source links are not a substitute for the exact Section 15 text required in a distributed copy of the OGL.
 
 **Copyright-chain audit, November 26, 2026:** Six distinct approved sources were examined. The book-level Section 15 chains for Unearthed Arcana and both Iron Kingdoms guides were located in reproduced editions; the Pathfinder PRD publishes its consolidated chain directly. The Revised SRD's two-entry Section 15 notice has now been verified against a preserved original-format RTF copy, resolving the conflicting downstream author lists for that version. Monster Manual II's original printed page 222 remains unavailable; the two designated creatures have an alternative documented OGL source in the Hypertext d20 SRD's 3.5 conversions. The registers include source-specific notice transcriptions or explicitly labeled evidence gaps, not a final release license. Preserve the source's punctuation, wording, contributor names and any item-level notices from the actual copy used. The subsequent supplemental SRD audit extends conditional eligibility to the 27 matched RTFs and two individually licensed Hypertext psionics pages.
+
+### D&D 3.0 System Reference Document (2000 core)
+
+- **Copyright:** 2000, Wizards of the Coast, Inc. (corroborated by downstream copyright notices).
+- **Authors credited:** Jonathan Tweet, Monte Cook and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.
+- **License:** [OGL 1.0a](./licenses/OGL-1.0a.txt), corroborated by the [RPGnet edition record](https://index.rpg.net/display-entry.phtml?editionid=5312).
+- **Eligibility:** Project owner approved the original core SRD on November 26, 2026, for planned use of designated Open Game Content only. This is an internal source-selection decision; ingestion and distribution remain gated on matching the actual source, its OGC and Product Identity declaration, and its complete copyright chain. The separate 3.0 psionics release and commercial sourcebooks are not included in this approval.
+- **Evidence and Section 15:** The [Paizo legacy PRD notice](https://www.legacy.aonprd.com/openGameLicense.html) and [Old-School Essentials legal notice](https://osesrd.opengamingnetwork.com/legal-information/) corroborate the original SRD credit. The [surviving HTML introduction](https://www.dragon.ee/30srd/home.htm) lacks the complete source declaration; the [original archive listing](https://boardgamegeek.com/rpgitem/267060/system-reference-document) is not verified for download. **Chain status: corroborated downstream; original declaration and complete chain unverified.** See the [original core research](./srd-35-content.md#original-30-core-research).
+
+**Provisional Section 15 credit (as recorded in the OGL catalog from downstream evidence; not an authenticated transcription of the original complete notice):**
+
+```text
+System Reference Document Copyright 2000, Wizards of the Coast, Inc.; Authors Jonathan Tweet, Monte Cook, Skip Williams, based on material by E. Gary Gygax and Dave Arneson.
+```
 
 ### D&D 3.5 Revised System Reference Document (core sections)
 
