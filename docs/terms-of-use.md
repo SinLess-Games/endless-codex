@@ -43,7 +43,7 @@ We may maintain, update, improve, or discontinue features, subject to applicable
 
 ## 4. Eligibility and younger users
 
-The proposed minimum age for using the Service is 13 years, or a higher minimum age where required by applicable law.
+The owner-approved minimum age for using the Service is 16 years, or a higher minimum age where required by applicable law.
 
 If you are below the age of majority in your jurisdiction, you may use the Service only where legally permitted and with the permission of a parent or legal guardian who agrees to these Terms on your behalf, where required.
 
@@ -132,7 +132,7 @@ This permission extends to authorized service providers solely to the extent nec
 
 Technical adaptation may include formatting, indexing, or processing campaign context to deliver requested functionality. This provision does not itself authorize unrelated publication, sale of your content, or training or fine-tuning AI models using personal conversations.
 
-The proposed policy is that personal AI conversations and other identifiable User Content will not be used for model training or fine-tuning without separate, informed, affirmative consent, as described in the [Privacy Policy](./privacy-policy.md). Agreement acceptance, ordinary gameplay and optional analytics consent do not authorize model training. Declining optional training must not remove ordinary gameplay access. Any broader use must be separately defined, authorized and consistent with third-party content rights.
+The owner-approved policy is that personal AI conversations and other identifiable User Content will not be used for model training or fine-tuning without separate, informed, affirmative consent, as described in the [Privacy Policy](./privacy-policy.md). Agreement acceptance, ordinary gameplay and optional analytics consent do not authorize model training. Declining optional training must not remove ordinary gameplay access. Any broader use must be separately defined, authorized and consistent with third-party content rights.
 
 ### 9.2. Sharing and deletion
 
@@ -272,7 +272,7 @@ Nothing in these Terms excludes statutory guarantees, mandatory consumer protect
 
 To the extent permitted by applicable law, SinLess Games is not liable for indirect, incidental, special, consequential, or punitive damages, or loss of profits, goodwill, or data, arising from use of or inability to use the Service, where such liability may lawfully be excluded.
 
-The proposed aggregate liability limit for claims relating to the Service is the greater of the amount paid to SinLess Games for the Service during the 12 months preceding the event giving rise to the claim or USD 100.
+The owner-approved aggregate liability limit for claims relating to the Service is the greater of the amount paid to SinLess Games for the Service during the 12 months preceding the event giving rise to the claim or USD 100.
 
 The proposed exclusions and limitations do not apply to liability that cannot lawfully be excluded or limited. Nothing in these Terms removes mandatory remedies or consumer rights.
 
