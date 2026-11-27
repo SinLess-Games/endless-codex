@@ -174,7 +174,7 @@ Unearthed Arcana Copyright 2004, Wizards of the Coast, Inc.; Andy Collins, Jesse
 - **Eligibility:** Designated Open Game Content from the reference document only. The separate Pathfinder rulebooks and setting materials are not individually cleared by this entry.
 - **Evidence and Section 15:** [Legacy PRD license and copyright notices](https://www.legacy.aonprd.com/openGameLicense.html). **Chain status: consolidated source notice located.** It begins with the OGL (2000), the original SRD (2000, credited to Jonathan Tweet, Monte Cook and Skip Williams, drawing on E. Gary Gygax and Dave Arneson), and the PRD (2011). It also includes individual Paizo publication notices, third-party works and creature-specific notices from the Tome of Horrors series. Preserve the full applicable text, including the individual creature and original creator credits. A PRD-wide credit alone is insufficient. No original rulebook is approved by its inclusion in this chain.
 
-**Section 15 working transcription (145 credit records):** From the [legacy PRD's published notice](https://www.legacy.aonprd.com/openGameLicense.html), including book-level and individual creature credits in source order. Adjacent notices are separated into paragraphs; unusual spelling, capitalization, and the apparent Muckdweller year typo are intentionally retained for comparison. This is a manually assembled transcription; compare against the live notice or a pinned authoritative snapshot before treating it as release-exact. The full notice is kept together; none of the upstream sources gains independent catalog eligibility.
+**Section 15 working transcription (145 credit records):** From the [legacy PRD's published notice](https://www.legacy.aonprd.com/openGameLicense.html), including book-level and individual creature credits in source order. Adjacent notices are separated into paragraphs; unusual spelling, capitalization, and the apparent Muckdweller year typo are intentionally retained for comparison. This is a manually assembled transcription. A November 26 follow-up spot check of the live PRD confirmed the opening notices, the Muckdweller year anomaly, and the closing credit sequence. A complete machine-assisted comparison was not possible because the execution environment could not retrieve the HTML; compare every entry against a pinned authoritative snapshot before treating it as release-exact. The full notice is kept together; none of the upstream sources gains independent catalog eligibility.
 
 ```text
 15. COPYRIGHT NOTICE
@@ -529,16 +529,16 @@ Witchfire Trilogy: The Longest Night, Witchfire Trilogy: Shadow of the Exile, an
   The chain matches the Character Guide's credited works and adds the World Guide. The two available text reproductions may share the same extraction and omit punctuation and symbols, including the SRD year-range hyphen; compare the final transcription against the printed license page. The open-content declaration is present in both reproductions. The historical Section 15 version label is not a determination that the license body is version 1.0 rather than 1.0a.
 - **Rights-holder note:** Privateer Press is the original publisher; verify current legacy rights and the effect of later Product Identity declarations with counsel.
 
-**Section 15 working transcription:** From the [book text reproduction](https://www.scribd.com/document/358106236/Iron-Kingdoms-Full-Metall-Fantasy-Vol2-World-Guide). The extraction drops typography; the SRD year range has been restored from corroboration. Copyright symbols and quotation marks may be missing. This is NOT a verified verbatim copy of the printed page. Obtain the publisher PDF or a lawful physical copy for the final comparison.
+**Section 15 working transcription:** The [additional text reproduction](https://pdfcoffee.com/dampd-3rd-ed-iron-kingdoms-world-guide-pdf-free.html) restores copyright symbols, quotation marks and the SRD year-range en dash omitted in the earlier Scribd extraction. Compared on November 26, 2026; paragraph breaks and narrow spacing are normalized. This is still not an authenticated original printed page. Obtain the publisher PDF or a lawful physical copy for final comparison.
 
 ```text
 15. COPYRIGHT NOTICE
 
-Open Game License v 1.0 copyright 2000, Wizards of the Coast, Inc.
+Open Game License v 1.0 copyright © 2000, Wizards of the Coast, Inc.
 
-System Reference Document copyright 2000-2003, Wizards of the Coast, Inc.; Authors Jonathan Tweet, Monte Cook, Skip Williams, Rich Baker, Andy Collins, David Noonan, Rich Redman, Bruce R. Cordell, John D. Rateliff, Thomas Reid, James Wyatt, based on original material by E. Gary Gygax and Dave Arneson.
+System Reference Document copyright © 2000–2003, Wizards of the Coast, Inc.; Authors Jonathan Tweet, Monte Cook, Skip Williams, Rich Baker, Andy Collins, David Noonan, Rich Redman, Bruce R. Cordell, John D. Rateliff, Thomas Reid, James Wyatt, based on original material by E. Gary Gygax and Dave Arneson.
 
-Witchfire Trilogy: The Longest Night, Witchfire Trilogy: Shadow of the Exile, and Witchfire Trilogy: Legion of Lost Souls are copyrights 2001 Privateer Press, Inc.; Monsternomicon: Volume I, Denizens of the Iron Kingdoms and Lock & Load: Iron Kingdoms Character Primer are copyrights 2002 Privateer Press, Inc.; Iron Kingdoms Full Metal Fantasy Character Guide is a copyright 2004, Privateer Press, Inc.; Iron Kingdoms Full Metal Fantasy World Guide is a copyright 2005, Privateer Press, Inc.
+Witchfire Trilogy: The Longest Night, Witchfire Trilogy: Shadow of the Exile, and Witchfire Trilogy: Legion of Lost Souls are copyrights © 2001 Privateer Press, Inc.; Monsternomicon: Volume I, Denizens of the Iron Kingdoms and Lock & Load: Iron Kingdoms Character Primer are copyrights © 2002 Privateer Press, Inc.; Iron Kingdoms ‘Full Metal Fantasy’ Character Guide is a copyright © 2004, Privateer Press, Inc.; Iron Kingdoms ‘Full Metal Fantasy’ World Guide is a copyright © 2005, Privateer Press, Inc.
 ```
 
 ## 3. Other openly licensed reference documents
@@ -674,15 +674,15 @@ Before distributing any OGL content:
 6. Review separate permissions and provider terms for AI inference, retrieval, embeddings, model training and other processing; a source's catalog status is not approval of all those activities.
 7. Verify that the release-specific license notices are accessible in the actual web, desktop or other distribution channels used.
 
-**Endless Codex Product Identity declaration:** Pending identification and legal review of proprietary names, artwork, software and other material. Do not designate third-party Open Game Content as proprietary.
+**Endless Codex Product Identity declaration (proposed; not adopted):** To the extent owned or controlled by the publisher and eligible under OGL Section 1(e), Endless Codex and SinLess Games identifying names, marks, logos, original artwork, trade dress, and original setting-specific characters, places, stories and other non-open creative expression are reserved as Product Identity. This designation expressly excludes all material previously or validly designated Open Game Content, and does not assert rights in third-party material. Proprietary software and other non-OGC assets retain their separate applicable licenses; this declaration does not itself license or change ownership of software. Review actual rights and asset inventory before adoption.
 
-**Endless Codex Open Game Content declaration:** Pending the actual release manifest and legal review. This register is not the final designation.
+**Endless Codex Open Game Content declaration (proposed; not adopted):** Only the portions specifically identified as OGC in the release-specific content manifest and their covered adaptations are distributed under OGL 1.0a. No third-party Product Identity is designated OGC. This draft identifies no actual shipped items and grants no new license over original proprietary content. The final manifest must affirmatively identify the actual covered items and any original material the publisher has authority and intends to contribute. See the [distribution release checklist](./licenses/distribution-release-checklist.md).
 
 **Original Endless Codex copyright notice:** Confirm year, rights-holding legal entity and whether any original Open Game Content is distributed before finalizing the Section 15 entry.
 
 ## 6. Third-party software
 
-Software dependencies retain their own licenses. Generate and verify a third-party software notice inventory against the actual released dependency versions, including required Rust and JavaScript notices. Confirm where those notices will be presented to users. Game-content licenses do not replace dependency-specific notices.
+Software dependencies retain their own licenses. See the [software notice preparation guide](./licenses/software-notices.md) and [lockfile inventory](./licenses/software-dependency-inventory.tsv). They establish a version-pinned baseline, not final notices. Collect the exact shipped package license and copyright texts, including font and bundled native components, and verify their presentation in each distribution. Game-content licenses do not replace dependency-specific notices.
 
 ## 7. Contact
 
