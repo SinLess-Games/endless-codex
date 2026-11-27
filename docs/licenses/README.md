@@ -19,3 +19,12 @@ This directory preserves reference copies of licenses applicable to specific thi
 - Pending commercial licensing requests do not authorize access to or distribution of restricted material.
 
 See [Attributions and Open-Content Notices](../attributions.md), [Terms of Use](../terms-of-use.md), and the [EULA](../eula.md). Final content-specific attribution, license selection, declarations and distribution compliance remain subject to verification before release.
+
+## Internal release preparation (not distribution notices)
+
+- [Distribution release checklist and source selection](./distribution-release-checklist.md).
+- [Candidate 3.5 OGL copy](./OGL-3.5-candidate.txt) for the proposed core/Hypertext route only; not an adopted release license.
+- [Empty content manifest example](./release-content-manifest.example.json).
+- [Software notice preparation](./software-notices.md) and [lockfile inventory](./software-dependency-inventory.tsv).
+
+These drafts must not be copied into a public release as final notices without completing the documented gates.
