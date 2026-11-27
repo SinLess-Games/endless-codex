@@ -1,9 +1,9 @@
 # Endless Codex Terms of Use (DRAFT)
 
 **Last updated:** November 26, 2026  
-**Proposed effective date:** November 26, 2026 (subject to approval and publication)
+**Effective date:** Not adopted; to be set at approval and publication.
 
-> **Draft status:** These Terms are prepared for internal review and legal counsel. They have not been adopted or published as binding terms. Bracketed decisions must be resolved before publication. Descriptions of planned features do not represent assurances of current availability.
+> **Draft status:** These Terms are prepared for internal review and legal counsel. They have not been adopted or published as binding terms. Bracketed decisions must be resolved before publication. Descriptions of planned features do not represent assurances of current availability. See the [internal release decision register](./legal-release-decisions.md) for outstanding decisions and evidence; remove this internal reference from the public version.
 
 ## 1. Introduction and scope
 
@@ -132,7 +132,7 @@ This permission extends to authorized service providers solely to the extent nec
 
 Technical adaptation may include formatting, indexing, or processing campaign context to deliver requested functionality. This provision does not itself authorize unrelated publication, sale of your content, or training or fine-tuning AI models using personal conversations.
 
-The proposed policy is that personal AI conversations will not be used for model training or fine-tuning without affirmative consent, as described in the [Privacy Policy](./privacy-policy.md). Any broader use must be separately defined and authorized.
+The proposed policy is that personal AI conversations and other identifiable User Content will not be used for model training or fine-tuning without separate, informed, affirmative consent, as described in the [Privacy Policy](./privacy-policy.md). Agreement acceptance, ordinary gameplay and optional analytics consent do not authorize model training. Declining optional training must not remove ordinary gameplay access. Any broader use must be separately defined, authorized and consistent with third-party content rights.
 
 ### 9.2. Sharing and deletion
 
@@ -208,13 +208,13 @@ Where an automatically renewing subscription is offered, the renewal terms and a
 
 You may cancel through the applicable purchase channel. Subject to the disclosed subscription terms and applicable law, cancellation ordinarily prevents future renewal while access remains available until the end of the paid billing period.
 
-Uninstalling the application does not necessarily cancel a subscription. Account deletion procedures must clearly explain how outstanding subscriptions are handled.
+Uninstalling the application does not necessarily cancel a subscription. Account deletion procedures must clearly explain how outstanding subscriptions are handled, including how to stop future charges through the applicable purchase channel. The deletion process must not be misrepresented as subscription cancellation.
 
 ### 13.3. Refunds, trials, and price changes
 
 Refund eligibility, any trial conversion terms, and applicable withdrawal or cancellation rights must be disclosed before purchase.
 
-The proposed default is that completed purchases are non-refundable except where a refund is required by law, the purchase channel's rules, or an expressly stated refund policy.
+The proposed default is that completed purchases are non-refundable except where a refund is required by law, the purchase channel's rules, or an expressly stated refund policy. This does not exclude mandatory remedies for defective, misdescribed or undelivered services. A refund request is distinct from cancelling future renewals. No paid checkout, trial conversion or automatic renewal should be enabled before the applicable purchase disclosures and cancellation mechanisms are verified.
 
 Material price changes will be communicated in accordance with applicable law and the relevant purchase terms. A price increase will not be applied retroactively to an already-paid billing period.
 
@@ -250,7 +250,7 @@ No provision in this section authorizes us to disregard existing contractual obl
 
 ## 17. Account suspension, termination, and data access
 
-You may stop using the Service at any time. Where account functionality is available, you may request account deletion as described in the [Privacy Policy](./privacy-policy.md).
+You may stop using the Service at any time. Where account functionality is available, you may request account deletion as described in the [Privacy Policy](./privacy-policy.md). The proposed implementation provides an accessible in-app deletion request and a web-based request path; these are release requirements, not claims of current functionality.
 
 SinLess Games may suspend or terminate access for material or repeated violations of these Terms, serious security or safety concerns, legal requirements, or discontinuation of the Service. Where appropriate, notice and a reasonable opportunity to remedy a violation or seek review should be provided.
 
