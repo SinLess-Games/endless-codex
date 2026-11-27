@@ -42,6 +42,24 @@ Owner policy choices recorded November 26, 2026, for the planned initial release
 | Platform submission | Confirm actual channels, device permissions, current store requirements, privacy disclosures and account deletion mechanisms. |
 | Sign-off | Owner decisions recorded, counsel review completed, implementation and notice consistency tested, no unresolved brackets in public copy, legal version and effective date set, approval and release commit recorded. |
 
+## Application compliance handoff (PR #2)
+
+Owner directed on November 26, 2026 that application compliance implementation be deferred to [backend foundation PR #2](https://github.com/SinLess-Games/endless-codex/pull/2), rather than introducing a second backend in this documentation branch. This is an ownership and sequencing decision, not evidence of implementation or a waiver of any release gate. Authentication/authorization, persistent versioned agreement acceptance, age and youth safeguards, separate optional consent and withdrawal, deletion and backup expiry, privacy rights, moderation/reporting/appeals, and their tests remain required. The backend's accepted architecture and actual phase dependencies govern implementation; do not merge or deploy either PR solely on this handoff.
+
+## Documentation quality assurance (internal)
+
+Baseline reviewed: `2601ab13b242fe92cbf77107b770bb3f672cb631` (November 26, 2026).
+
+- [x] Inspected all 16 changed documentation and licensing files; checked 341 relative Markdown link occurrences and 57 Markdown table blocks for local targets/heading fragments and consistent column widths. No issues found by these structural checks.
+- [x] Recounted OGL approval rows (14 conditional, 1 owner-approved but verification-gated, 114 pending, 16 alternative-source-only) and commercial catalog rows (591 total, 3 conditional OGC-only). The separate original 58-book summary is not the full catalog.
+- [x] Confirmed candidate OGL sections 1–14 match the reference file, nine Section 15 credit records are present, the example manifest parses and remains empty/draft, and the dependency inventory contains 1,092 npm and 439 Cargo records. Both lockfile blob hashes match the inventory's documented baseline on the reviewed PR branch.
+- [x] Confirmed the decision register records owner approvals for all 12 policy categories; unresolved details and evidence gates remain open.
+- [ ] Run repository formatter and full GitHub Actions checks on the applicable combined release revision. No PR-triggered workflow runs or combined statuses were returned for the reviewed commit; the phase-2 workflow is on PR #2, not this branch. A structural audit is not a Prettier or CI pass.
+- [ ] Verify external source URLs (253 external Markdown link occurrences in the reviewed files, not individually checked in this audit), original licensing declarations, full software notices and actual release artifact content. Refresh inventory after backend lockfile changes.
+- [ ] Obtain and resolve fresh Codex review findings, confirm the company/legal contact information, close implementation evidence and obtain attorney and owner release sign-off.
+
+No production use or distribution is authorized by the completed structural checks.
+
 ## Official review references (checked November 26, 2026)
 
 These are review leads, not a jurisdictional applicability determination or a certification of compliance.
