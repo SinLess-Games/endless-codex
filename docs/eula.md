@@ -242,7 +242,7 @@ Purchases, subscriptions, automatic renewals, cancellations, refunds, trial peri
 
 Purchasing access does not transfer ownership of the App. Uninstalling the App does not necessarily terminate an active subscription or delete an account.
 
-The owner-approved policy is no refunds except where required by applicable law or the purchasing platform; monthly and discounted annual subscription terms and consumer protections are described in the Terms of Use. Any additional application-store obligations or statutory withdrawal and refund rights remain applicable. Account deletion and uninstalling the App do not themselves establish that renewal has stopped; the applicable purchase channel's cancellation procedure must be disclosed.
+The owner-approved policy is no refunds except where required by applicable law or the purchasing platform; the owner-approved base subscription prices (USD 9.99 per month or USD 99.99 per year), billing terms and consumer protections are described in the Terms of Use. Any additional application-store obligations or statutory withdrawal and refund rights remain applicable. Account deletion and uninstalling the App do not themselves establish that renewal has stopped; the applicable purchase channel's cancellation procedure must be disclosed.
 
 [Confirm billing, restoration of purchases, entitlement verification, subscription cancellation, and refund procedures.]
 
