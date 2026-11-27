@@ -35,7 +35,7 @@ Acceptance of this Agreement does not constitute separate consent to optional pe
 
 ## 3. Eligibility and authority
 
-The proposed minimum age is 13 years, or a higher minimum age where required by applicable law, consistent with the Terms of Use.
+The owner-approved minimum age is 16 years, or a higher minimum age where required by applicable law, consistent with the Terms of Use.
 
 If you are below the age of majority, you may use the App only where legally permitted and subject to applicable parental or guardian permission requirements.
 
@@ -146,7 +146,7 @@ This limitation does not diminish rights you already hold in your own material o
 
 Generated material may incorporate third-party content or resemble material generated for other users. SinLess Games does not guarantee exclusivity, copyright eligibility, accuracy, or freedom from third-party claims.
 
-AI interactions and any provider-side processing are addressed in the Privacy Policy. This Agreement does not itself authorize training or fine-tuning models using personal AI conversations or other identifiable User Content. The proposed policy requires separate, informed, affirmative consent; ordinary gameplay, agreement acceptance and optional analytics consent are not substitutes. Declining optional training must not remove ordinary gameplay access. The Privacy Policy and Terms of Use govern scope and withdrawal of any such consent.
+AI interactions and any provider-side processing are addressed in the Privacy Policy. This Agreement does not itself authorize training or fine-tuning models using personal AI conversations or other identifiable User Content. The owner-approved policy requires separate, informed, affirmative consent; ordinary gameplay, agreement acceptance and optional analytics consent are not substitutes. Declining optional training must not remove ordinary gameplay access. The Privacy Policy and Terms of Use govern scope and withdrawal of any such consent.
 
 [Confirm commercial output permissions, supported model providers, provider terms, and safety controls, consistent with the Terms of Use and Privacy Policy.]
 
@@ -272,7 +272,7 @@ Nothing in this Agreement excludes mandatory statutory guarantees, consumer prot
 
 The limitations and exclusions in the Terms of Use apply to claims involving the App to the extent permitted by applicable law.
 
-The proposed aggregate liability cap is the greater of the amount paid to SinLess Games for the Service during the 12 months preceding the event giving rise to the claim or USD 100, consistent with Section 19 of the Terms of Use.
+The owner-approved aggregate liability cap is the greater of the amount paid to SinLess Games for the Service during the 12 months preceding the event giving rise to the claim or USD 100, consistent with Section 19 of the Terms of Use.
 
 The cap is intended to apply collectively to claims arising under this Agreement and the Terms of Use rather than establish separate cumulative caps. It does not restrict liability or remedies that cannot lawfully be limited.
 
