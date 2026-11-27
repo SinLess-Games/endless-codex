@@ -11,9 +11,11 @@ SinLess Games ("SinLess Games," "we," "us," or "our") is developing Endless Code
 
 This Privacy Policy explains how personal information may be collected, used, retained, disclosed, and protected in connection with Endless Codex (the "Service"). It applies to the website at https://endless-codex.com and to supported web, desktop, and mobile applications as they become available.
 
-This policy does not govern independent third-party websites, services, or applications that maintain their own privacy policies.
+This policy does not govern independent third-party websites, services, or applications that maintain their own privacy policies. The intended launch scope is worldwide wherever legally permitted; regional privacy obligations must be verified before availability.
 
-[Confirm the legal name, registered address, and identity of the entity responsible for processing personal information before publication.]
+The intended privacy controller is SinLess Games under SinLess Industries, contingent on completion of company registrations.
+
+[Confirm completed registration, exact legal name, registered address and controller identity before publication.]
 
 ## 2. Information we collect
 
@@ -106,7 +108,7 @@ The Service may use cookies, device storage, and similar technologies to maintai
 
 Where implemented, operational monitoring may collect logs, metrics, traces, and diagnostic events to help identify errors, measure reliability, and investigate security incidents. Cloudflare and Grafana Cloud are planned infrastructure and observability services; their actual deployment and data processing must be verified before they are listed as active providers.
 
-Optional analytics and other nonessential technologies will be subject to applicable consent and privacy requirements. The proposed implementation keeps optional analytics disabled until an affirmative choice and provides an accessible way to change that choice. Essential technologies necessary to deliver or secure the Service may operate separately from optional analytics preferences, subject to applicable law, necessity and minimization. A telemetry preference is not model-training consent.
+Optional analytics and other nonessential technologies will be subject to applicable consent and privacy requirements. The owner-approved policy keeps optional analytics disabled until an affirmative choice and provides an accessible way to change that choice. Essential security and operational telemetry will remain enabled separately from optional analytics preferences where necessary, subject to applicable law, necessity and minimization. A telemetry preference is not model-training consent.
 
 [Confirm the technologies used, retention periods, consent controls, and applicable cookie disclosures. Verify telemetry redaction and ensure that credentials, secrets, and unnecessary personal or campaign information are excluded from diagnostic data.]
 
@@ -123,9 +125,9 @@ Personal information may be disclosed only for legitimate purposes associated wi
 - **Professional advisers and authorities:** where reasonably necessary to meet legal obligations, resolve disputes, protect rights, or respond to security incidents.
 - **Successors or prospective purchasers:** where appropriate in connection with a merger, acquisition, restructuring, or transfer of business assets, subject to applicable safeguards.
 
-The proposed policy is not to sell personal information, share it for cross-context behavioral advertising, or disclose it for unrelated advertising purposes. Necessary service-provider disclosures are separately described above; their treatment under applicable law depends on actual contracts and data flows.
+The owner-approved policy is not to sell personal information, share it for cross-context behavioral advertising, or disclose it for unrelated advertising purposes. Necessary service-provider disclosures are separately described above; their treatment under applicable law depends on actual contracts and data flows.
 
-[Confirm the final no-sale and advertising policy, actual service providers, contractual data-protection safeguards, and any disclosures that qualify as sale or sharing under applicable privacy laws.]
+[Verify actual service providers, contractual data-protection safeguards, and any disclosures that qualify as sale or sharing under applicable privacy laws.]
 
 ## 7. Data retention and deletion
 
@@ -135,16 +137,16 @@ Different categories of information may require different retention periods:
 
 | Information category | Proposed retention approach |
 | --- | --- |
-| Account and gameplay data | While the account remains active; proposed deletion within 30 days of an eligible account deletion request. |
+| Account and gameplay data | While the account remains active; owner-approved deletion within 30 days of an eligible account deletion request, subject to legal retention requirements. |
 | AI conversations and session history | [Confirm retention period and whether users can delete individual conversations.] |
 | Operational logs and diagnostics | [Confirm retention periods for each monitoring provider and environment.] |
-| Backups | Proposed maximum of 90 days, subject to verified backup and restoration practices. |
+| Backups | Owner-approved expiry within 90 days, subject to legal retention requirements and verified backup and restoration practices. |
 | Billing and transaction records | As necessary to satisfy applicable accounting, tax, and legal obligations. |
 | Support and privacy requests | [Confirm retention period.] |
 
-Information may be retained beyond an ordinary deletion period where required by law or reasonably necessary to resolve disputes, prevent fraud, or protect the security of the Service. Retained exceptions should be limited to affected records, documented and periodically reviewed. Backups should be isolated from ordinary processing and expired on the verified schedule; restored copies should have applicable deletion requests reapplied. Account deletion is distinct from cancelling a subscription; users should be informed of the purchase-channel steps needed to stop future charges.
+Information subject to an eligible account deletion request may be retained beyond the approved deletion period only where required by applicable law. Other retention purposes must not defeat this commitment. Retained exceptions should be limited to affected records, documented and periodically reviewed. Backups should be isolated from ordinary processing and expired on the verified schedule; restored copies should have applicable deletion requests reapplied. Account deletion is distinct from cancelling a subscription; users should be informed of the purchase-channel steps needed to stop future charges.
 
-[Confirm deletion schedules, backup expiry, provider-side deletion capabilities, and procedures for handling restored backups. The proposed periods are not guaranteed until implementation has been verified.]
+[Confirm deletion schedules, backup expiry, provider-side deletion capabilities, and procedures for handling restored backups. The approved periods are release requirements; implementation must be verified before publication.]
 
 ## 8. Your privacy rights and choices
 
