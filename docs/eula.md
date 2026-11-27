@@ -15,7 +15,9 @@ This Agreement applies to authorized desktop and mobile distributions, including
 
 "You" and "your" refer to the individual accepting this Agreement or, where expressly authorized, an organization represented by that individual.
 
-[Confirm the legal name, registered address, and contracting identity of the Licensor.]
+The intended licensor and software publisher is SinLess Games under SinLess Industries, contingent on completion of company registrations.
+
+[Confirm completed registration, exact legal name, registered address and contracting identity before publication.]
 
 ## 2. Acceptance and related agreements
 
@@ -55,19 +57,19 @@ This license does not diminish rights independently granted under open-source, o
 
 ## 5. Permitted use and license scope
 
-The proposed standard license permits personal, non-commercial roleplaying and campaign management, including participation in tabletop games and assistance with non-commercial game mastering.
+The owner-approved standard license permits personal and commercial roleplaying and campaign management, including paid game mastering, monetized streaming and publication of your own campaigns, without a separate commercial-use license, subject to applicable rights and the Terms of Use.
 
 Subject to the applicable distribution channel and entitlement conditions, you may:
 
-- Install authorized copies on compatible devices you own or control.
+- Install authorized copies on unlimited compatible devices you own or control, subject to applicable distribution channel rules. Each individual must use their own account; account sharing between individuals is prohibited.
 - Use available features for their intended purposes.
 - Maintain a reasonable backup copy of an authorized installer where permitted by law and distribution terms.
 - Receive and install updates made available for your licensed version.
 - Access, retrieve, and use your own content through supported functionality, consistent with the Terms of Use.
 
-Payment for a subscription or feature does not itself grant permission to redistribute proprietary software, resell access, or operate a commercial service using the App.
+Payment for a subscription or feature does not itself grant permission to redistribute proprietary software, resell access, or provide unauthorized access to the App. The expressly permitted commercial roleplaying uses above are not prohibited.
 
-[Confirm device limits, professional game-master permissions, streaming, commercial campaign creation, and organizational or enterprise licensing. Do not represent any unapproved license tier as available.]
+[Verify platform usage rules and confirm organizational or enterprise licensing. Do not represent any unapproved license tier as available.]
 
 ## 6. Installation, accounts, and system requirements
 
@@ -140,7 +142,7 @@ Restrictions applicable to commercially licensed material do not diminish indepe
 
 AI-powered features may generate inaccurate, incomplete, inconsistent, inappropriate, or unexpected responses. They are intended for entertainment and gameplay assistance, not professional advice or consequential real-world decisions.
 
-The Terms of Use govern User Content, AI-generated output, and acceptable use. Under the proposed standard permission, you may use generated output from your sessions for personal, non-commercial purposes to the extent SinLess Games has rights to grant that permission.
+The Terms of Use govern User Content, AI-generated output, and acceptable use. Under the owner-approved standard permission, you may use generated output from your sessions for personal and commercial purposes, including paid game mastering, monetized streaming and publication of your own campaigns, to the extent SinLess Games has rights to grant that permission.
 
 This limitation does not diminish rights you already hold in your own material or rights granted independently under an applicable third-party license.
 
@@ -148,7 +150,7 @@ Generated material may incorporate third-party content or resemble material gene
 
 AI interactions and any provider-side processing are addressed in the Privacy Policy. This Agreement does not itself authorize training or fine-tuning models using personal AI conversations or other identifiable User Content. The owner-approved policy requires separate, informed, affirmative consent; ordinary gameplay, agreement acceptance and optional analytics consent are not substitutes. Declining optional training must not remove ordinary gameplay access. The Privacy Policy and Terms of Use govern scope and withdrawal of any such consent.
 
-[Confirm commercial output permissions, supported model providers, provider terms, and safety controls, consistent with the Terms of Use and Privacy Policy.]
+[Verify supported model providers, provider terms, third-party content rights and safety controls, consistent with the Terms of Use and Privacy Policy.]
 
 ## 12. Personal information and device permissions
 
@@ -240,7 +242,7 @@ Purchases, subscriptions, automatic renewals, cancellations, refunds, trial peri
 
 Purchasing access does not transfer ownership of the App. Uninstalling the App does not necessarily terminate an active subscription or delete an account.
 
-The proposed refund policy and associated consumer protections are described in the Terms of Use. Any additional application-store obligations or statutory withdrawal and refund rights remain applicable. Account deletion and uninstalling the App do not themselves establish that renewal has stopped; the applicable purchase channel's cancellation procedure must be disclosed.
+The owner-approved policy is no refunds except where required by applicable law or the purchasing platform; monthly and discounted annual subscription terms and consumer protections are described in the Terms of Use. Any additional application-store obligations or statutory withdrawal and refund rights remain applicable. Account deletion and uninstalling the App do not themselves establish that renewal has stopped; the applicable purchase channel's cancellation procedure must be disclosed.
 
 [Confirm billing, restoration of purchases, entitlement verification, subscription cancellation, and refund procedures.]
 
@@ -280,9 +282,9 @@ The cap is intended to apply collectively to claims arising under this Agreement
 
 ## 21. Governing law, disputes, and legal compliance
 
-Governing law and dispute resolution are addressed in Section 20 of the Terms of Use. The proposed governing law is that of the State of Idaho, United States, subject to mandatory protections applicable in your jurisdiction.
+Governing law and dispute resolution are addressed in Section 20 of the Terms of Use. The owner-approved governing law is that of the State of Idaho, United States, subject to mandatory protections applicable in your jurisdiction. The intended distribution scope is worldwide wherever legally permitted, subject to verified regional compliance and supported distribution channels.
 
-A 30-day informal dispute resolution period is proposed, without restricting urgent relief, statutory complaint mechanisms, or applicable legal deadlines. This draft does not adopt mandatory arbitration, an exclusive venue, or a class action waiver.
+The owner-approved approach requires a good-faith attempt at informal dispute resolution over a 30-day period, without restricting urgent relief, statutory complaint mechanisms, or applicable legal deadlines. The owner-approved approach requires neither mandatory arbitration nor a class-action waiver. This draft does not adopt an exclusive venue.
 
 You must comply with applicable export control, import, and sanctions laws when obtaining or using the App.
 
