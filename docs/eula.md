@@ -1,9 +1,9 @@
 # Endless Codex End-User License Agreement (EULA) (DRAFT)
 
 **Last updated:** November 26, 2026  
-**Proposed effective date:** November 26, 2026 (subject to approval and publication)
+**Effective date:** Not adopted; to be set at approval and publication.
 
-> **Draft status:** This agreement is prepared for internal review and legal counsel. It has not been adopted or published as a binding license. Bracketed decisions and distribution requirements must be resolved before publication. References to planned platforms and functionality do not establish that they are currently available.
+> **Draft status:** This agreement is prepared for internal review and legal counsel. It has not been adopted or published as a binding license. Bracketed decisions and distribution requirements must be resolved before publication. References to planned platforms and functionality do not establish that they are currently available. See the [internal release decision register](./legal-release-decisions.md) for outstanding decisions and evidence; remove this internal reference from the public version.
 
 ## 1. Introduction and scope
 
@@ -146,7 +146,7 @@ This limitation does not diminish rights you already hold in your own material o
 
 Generated material may incorporate third-party content or resemble material generated for other users. SinLess Games does not guarantee exclusivity, copyright eligibility, accuracy, or freedom from third-party claims.
 
-AI interactions and any provider-side processing are addressed in the Privacy Policy. This Agreement does not itself authorize training or fine-tuning models using personal AI conversations. The proposed policy requires affirmative consent for such training.
+AI interactions and any provider-side processing are addressed in the Privacy Policy. This Agreement does not itself authorize training or fine-tuning models using personal AI conversations or other identifiable User Content. The proposed policy requires separate, informed, affirmative consent; ordinary gameplay, agreement acceptance and optional analytics consent are not substitutes. Declining optional training must not remove ordinary gameplay access. The Privacy Policy and Terms of Use govern scope and withdrawal of any such consent.
 
 [Confirm commercial output permissions, supported model providers, provider terms, and safety controls, consistent with the Terms of Use and Privacy Policy.]
 
@@ -240,7 +240,7 @@ Purchases, subscriptions, automatic renewals, cancellations, refunds, trial peri
 
 Purchasing access does not transfer ownership of the App. Uninstalling the App does not necessarily terminate an active subscription or delete an account.
 
-The proposed refund policy and associated consumer protections are described in the Terms of Use. Any additional application-store obligations or statutory withdrawal and refund rights remain applicable.
+The proposed refund policy and associated consumer protections are described in the Terms of Use. Any additional application-store obligations or statutory withdrawal and refund rights remain applicable. Account deletion and uninstalling the App do not themselves establish that renewal has stopped; the applicable purchase channel's cancellation procedure must be disclosed.
 
 [Confirm billing, restoration of purchases, entitlement verification, subscription cancellation, and refund procedures.]
 
