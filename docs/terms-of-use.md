@@ -194,7 +194,7 @@ Third-party availability or changes may affect the Service. This does not remove
 
 ## 13. Purchases, subscriptions, and billing
 
-The owner-approved subscription offering includes monthly and discounted annual billing. If paid features are introduced, the applicable price, billing frequency, subscription term, and material purchase conditions will be disclosed before you authorize a transaction.
+The owner-approved base subscription pricing is USD 9.99 per month or USD 99.99 per year. Paid features are not yet represented as available. Before you authorize a transaction, the applicable price (including regional pricing and taxes as applicable), billing frequency, subscription term, and material purchase conditions will be disclosed.
 
 ### 13.1. Payment and entitlements
 
