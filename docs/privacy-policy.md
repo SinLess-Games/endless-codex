@@ -1,9 +1,9 @@
 # Endless Codex Privacy Policy (DRAFT)
 
 **Last updated:** November 26, 2026  
-**Proposed effective date:** November 26, 2026 (subject to approval and publication)
+**Effective date:** Not adopted; to be set at approval and publication.
 
-> **Draft status:** This document is prepared for internal review and legal counsel. It is not an effective or published privacy policy. Bracketed implementation and policy decisions must be resolved before publication. References to planned features describe intended practices, not assurances that those features are currently available.
+> **Draft status:** This document is prepared for internal review and legal counsel. It is not an effective or published privacy policy. Bracketed implementation and policy decisions must be resolved before publication. References to planned features describe intended practices, not assurances that those features are currently available. See the [internal release decision register](./legal-release-decisions.md) for outstanding decisions and evidence; remove this internal reference from the public version.
 
 ## 1. Introduction and scope
 
@@ -94,7 +94,9 @@ AI-powered features may rely on external model providers or other processing ser
 
 We distinguish processing necessary to generate AI responses from processing intended to train or fine-tune AI models. Using an AI feature does not, by itself, establish permission for unrelated model-training activities.
 
-The proposed policy is that personal AI conversations will not be used to train or fine-tune models without affirmative consent. Provider-side retention, human review, abuse monitoring, and training practices must also be evaluated separately.
+The proposed policy is that personal AI conversations and other identifiable User Content will not be used to train or fine-tune models without separate, informed, affirmative consent. Agreement acceptance, ordinary gameplay, and optional analytics consent do not authorize model training. Declining optional training must not prevent ordinary use of otherwise available gameplay features. Withdrawal stops new consent-based training use, subject to applicable law; it does not necessarily reverse training already performed lawfully.
+
+Before enabling an external AI provider, verify its handling of prompts, campaign context, output, retention, human review, abuse monitoring, subprocessors and training. The proposed default is to disable provider-side training on user content and not route requests to providers that cannot meet applicable policy and contractual requirements. Necessary inference, retrieval and technical processing are distinct from model training. No training permission supersedes third-party content licenses.
 
 [Confirm the AI training policy, model providers, provider-side data handling and retention, and the technical controls necessary to enforce the final policy.]
 
@@ -104,7 +106,7 @@ The Service may use cookies, device storage, and similar technologies to maintai
 
 Where implemented, operational monitoring may collect logs, metrics, traces, and diagnostic events to help identify errors, measure reliability, and investigate security incidents. Cloudflare and Grafana Cloud are planned infrastructure and observability services; their actual deployment and data processing must be verified before they are listed as active providers.
 
-Optional analytics and other nonessential technologies will be subject to applicable consent and privacy requirements. Essential technologies necessary to deliver or secure the Service may operate separately from optional analytics preferences.
+Optional analytics and other nonessential technologies will be subject to applicable consent and privacy requirements. The proposed implementation keeps optional analytics disabled until an affirmative choice and provides an accessible way to change that choice. Essential technologies necessary to deliver or secure the Service may operate separately from optional analytics preferences, subject to applicable law, necessity and minimization. A telemetry preference is not model-training consent.
 
 [Confirm the technologies used, retention periods, consent controls, and applicable cookie disclosures. Verify telemetry redaction and ensure that credentials, secrets, and unnecessary personal or campaign information are excluded from diagnostic data.]
 
@@ -121,7 +123,7 @@ Personal information may be disclosed only for legitimate purposes associated wi
 - **Professional advisers and authorities:** where reasonably necessary to meet legal obligations, resolve disputes, protect rights, or respond to security incidents.
 - **Successors or prospective purchasers:** where appropriate in connection with a merger, acquisition, restructuring, or transfer of business assets, subject to applicable safeguards.
 
-SinLess Games does not intend to sell personal information or disclose it for unrelated advertising purposes.
+The proposed policy is not to sell personal information, share it for cross-context behavioral advertising, or disclose it for unrelated advertising purposes. Necessary service-provider disclosures are separately described above; their treatment under applicable law depends on actual contracts and data flows.
 
 [Confirm the final no-sale and advertising policy, actual service providers, contractual data-protection safeguards, and any disclosures that qualify as sale or sharing under applicable privacy laws.]
 
@@ -140,7 +142,7 @@ Different categories of information may require different retention periods:
 | Billing and transaction records | As necessary to satisfy applicable accounting, tax, and legal obligations. |
 | Support and privacy requests | [Confirm retention period.] |
 
-Information may be retained beyond an ordinary deletion period where required by law or reasonably necessary to resolve disputes, prevent fraud, or protect the security of the Service.
+Information may be retained beyond an ordinary deletion period where required by law or reasonably necessary to resolve disputes, prevent fraud, or protect the security of the Service. Retained exceptions should be limited to affected records, documented and periodically reviewed. Backups should be isolated from ordinary processing and expired on the verified schedule; restored copies should have applicable deletion requests reapplied. Account deletion is distinct from cancelling a subscription; users should be informed of the purchase-channel steps needed to stop future charges.
 
 [Confirm deletion schedules, backup expiry, provider-side deletion capabilities, and procedures for handling restored backups. The proposed periods are not guaranteed until implementation has been verified.]
 
@@ -161,6 +163,8 @@ Depending on your jurisdiction and the circumstances, applicable law may grant y
 To submit a privacy request, contact sinless.industries@gmail.com. We may request proportionate information to verify your identity or the authority of someone acting on your behalf.
 
 Requests will be handled in accordance with applicable law. A 30-day internal response target is proposed, subject to any shorter statutory deadline or permitted extension.
+
+The proposed account-deletion design includes a discoverable in-app request and a publicly accessible web request path. Until implemented and verified, these mechanisms must not be represented as available.
 
 Where marketing communications are offered, the applicable unsubscribe mechanism will provide a means to stop receiving them. Necessary account, security, billing, and service communications may be treated separately.
 
