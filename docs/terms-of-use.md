@@ -13,7 +13,9 @@ The Service includes the website at https://endless-codex.com, supported desktop
 
 "You" and "your" refer to the individual using the Service or, where expressly authorized, the organization on whose behalf that individual acts.
 
-[Confirm the full legal name, registered address, and contracting identity of the entity operating the Service.]
+The intended contracting entity and publisher is SinLess Games under SinLess Industries, contingent on completion of company registrations.
+
+[Confirm completed registration, full legal name, registered address, and contracting identity before publication.]
 
 ## 2. Acceptance of these Terms
 
@@ -58,7 +60,7 @@ Roleplaying experiences may involve fictional violence, horror, sensitive themes
 When account functionality is available, you agree to:
 
 - Provide accurate and reasonably current account information.
-- Protect your authentication credentials and avoid sharing access to your account without authorization.
+- Protect your authentication credentials; each individual must have their own account and must not share their account with another individual. You may use your account on unlimited supported devices.
 - Notify us promptly if you suspect unauthorized access or misuse of your account.
 - Use only accounts you are authorized to access.
 - Avoid fraudulent registrations, impersonation, or creation of replacement accounts to evade valid enforcement actions.
@@ -71,11 +73,11 @@ SinLess Games may take proportionate measures to secure an account where there i
 
 Subject to these Terms and the applicable EULA, SinLess Games grants you a limited, non-exclusive, non-transferable, and non-sublicensable permission to access and use the Service for its intended purposes.
 
-The proposed standard permission covers personal, non-commercial roleplaying and campaign management. Access to paid features does not independently authorize resale, redistribution, commercial exploitation of proprietary materials, or uses outside the applicable license.
+The owner-approved standard permission covers personal and commercial roleplaying and campaign management, including paid game mastering, monetized streaming and publication of your own campaigns, without a separate commercial-use license, to the extent you have the necessary rights. Access to paid features does not independently authorize resale, redistribution, commercial exploitation of proprietary materials, or uses outside the applicable license.
 
 This permission does not transfer ownership of the Service or limit independent rights you hold under applicable law or third-party licenses.
 
-[Confirm whether paid game masters, commercial campaign creators, streamers, publishers, and organizations may use the Service and under which plans or licenses.]
+[Confirm organizational licensing, applicable third-party rights and any plan-specific feature limits.]
 
 ## 7. Acceptable use
 
@@ -96,7 +98,7 @@ You must not use the Service to:
 
 Restrictions on automated access, reverse engineering, copying, or redistribution do not prohibit conduct expressly permitted by applicable law or an applicable third-party license. They do not, however, confer a right to unauthorized access to our systems.
 
-Ordinary fictional conflict, fantasy violence, and other lawful roleplaying themes are distinct from conduct intended to harm or exploit real people. Fictional framing does not exempt otherwise prohibited conduct.
+Lawful mature fictional roleplaying themes, including fictional conflict and fantasy violence, are permitted subject to age-appropriate safeguards and applicable law. They are distinct from conduct intended to harm or exploit real people. Fictional framing does not exempt otherwise prohibited conduct.
 
 [Confirm the final content moderation rules, age-based restrictions, and any authorized API or security research arrangements.]
 
@@ -148,13 +150,13 @@ This provision does not revoke rights previously granted under an independent li
 
 AI-generated output may contain original material, elements of your User Content, independently licensed game content, or material subject to third-party rights.
 
-As between you and SinLess Games, the proposed standard permission is to use generated output from your sessions for personal, non-commercial purposes, to the extent SinLess Games has rights to grant that permission.
+As between you and SinLess Games, the owner-approved standard permission is to use generated output from your sessions for personal and commercial purposes, including paid game mastering, monetized streaming and publication of your own campaigns, to the extent SinLess Games has rights to grant that permission.
 
 We do not guarantee that generated output is unique, eligible for copyright protection, free of third-party rights, or suitable for commercial publication. Other users may receive similar output.
 
 Restrictions imposed by SinLess Games on proprietary output do not diminish your pre-existing rights in User Content or permissions independently granted under an applicable open-content or other third-party license.
 
-[Confirm commercial output permissions, streaming and publication rights, treatment of jointly created campaign material, and the relationship between output permissions and model-provider terms.]
+[Verify model-provider terms, third-party content rights and treatment of jointly created campaign material.]
 
 ## 11. Intellectual property and licensed game content
 
@@ -192,7 +194,7 @@ Third-party availability or changes may affect the Service. This does not remove
 
 ## 13. Purchases, subscriptions, and billing
 
-If paid features are introduced, the applicable price, billing frequency, subscription term, and material purchase conditions will be disclosed before you authorize a transaction.
+The owner-approved subscription offering includes monthly and discounted annual billing. If paid features are introduced, the applicable price, billing frequency, subscription term, and material purchase conditions will be disclosed before you authorize a transaction.
 
 ### 13.1. Payment and entitlements
 
@@ -214,11 +216,11 @@ Uninstalling the application does not necessarily cancel a subscription. Account
 
 Refund eligibility, any trial conversion terms, and applicable withdrawal or cancellation rights must be disclosed before purchase.
 
-The proposed default is that completed purchases are non-refundable except where a refund is required by law, the purchase channel's rules, or an expressly stated refund policy. This does not exclude mandatory remedies for defective, misdescribed or undelivered services. A refund request is distinct from cancelling future renewals. No paid checkout, trial conversion or automatic renewal should be enabled before the applicable purchase disclosures and cancellation mechanisms are verified.
+The owner-approved policy is that purchases are non-refundable except where a refund is required by applicable law or the purchasing platform's rules. This does not exclude mandatory remedies for defective, misdescribed or undelivered services. A refund request is distinct from cancelling future renewals. No paid checkout, trial conversion or automatic renewal should be enabled before the applicable purchase disclosures and cancellation mechanisms are verified.
 
 Material price changes will be communicated in accordance with applicable law and the relevant purchase terms. A price increase will not be applied retroactively to an already-paid billing period.
 
-[Confirm refund policy, free trials, failed payment handling, usage limits, price-change notices, cancellation mechanisms, and consumer protection requirements before accepting payments.]
+[Verify mandatory refund rights, platform rules, free trials, failed payment handling, usage limits, price-change notices, cancellation mechanisms, and consumer protection requirements before accepting payments.]
 
 ## 14. Content reports, moderation, and enforcement
 
@@ -226,7 +228,7 @@ You may report suspected violations of these Terms, harmful output, security con
 
 Where reasonably necessary and legally permitted, SinLess Games may investigate reports, restrict access to content, remove prohibited material, limit functionality, or suspend an account.
 
-Enforcement decisions should be proportionate to the nature and seriousness of the issue. Where appropriate and practicable, affected users should receive notice, reasons for the action, and an opportunity to request review.
+The owner-approved moderation approach includes a reporting mechanism, proportionate account suspensions and a formal appeals process. Enforcement decisions should be proportionate to the nature and seriousness of the issue. Where appropriate and practicable, affected users should receive notice, reasons for the action, and an opportunity to request review.
 
 Immediate restrictions may be necessary to address serious safety concerns, security incidents, unlawful conduct, or legal obligations. Notice or access to affected content may be limited where providing it would create additional harm or violate the law.
 
@@ -280,11 +282,11 @@ The proposed exclusions and limitations do not apply to liability that cannot la
 
 ## 20. Governing law and dispute resolution
 
-If a dispute arises, you may contact sinless.industries@gmail.com to seek an informal resolution. A 30-day informal resolution period is proposed, without restricting urgent relief, mandatory complaint mechanisms, or applicable legal deadlines.
+If a dispute arises, you may contact sinless.industries@gmail.com to seek an informal resolution. The owner-approved approach requires a good-faith attempt at informal resolution over a 30-day period, without restricting urgent relief, mandatory complaint mechanisms, or applicable legal deadlines.
 
-The proposed governing law is the law of the State of Idaho, United States, subject to mandatory protections applicable in your jurisdiction.
+The owner-approved governing law is the law of the State of Idaho, United States, subject to mandatory protections applicable in your jurisdiction. The intended launch scope is worldwide wherever legally permitted, subject to verified regional compliance and actual service availability.
 
-No binding arbitration requirement, exclusive venue, or class action waiver is adopted by this draft.
+The owner-approved approach requires neither mandatory arbitration nor a class-action waiver. No exclusive venue is adopted by this draft.
 
 [Confirm governing law, court venue or any arbitration procedure, small claims access, and the treatment of consumer disputes with counsel. Ensure the EULA uses the same dispute resolution provisions.]
 
