@@ -1,0 +1,10 @@
+{
+  "release": null,
+  "revision": null,
+  "status": "draft-not-for-distribution",
+  "publisherLegalEntity": null,
+  "items": [],
+  "originalOpenGameContent": [],
+  "approvedBy": null,
+  "notes": "Empty by design; no actual content or release scope established. Each item must record source ID, source version, source URI or locator, snapshot hash, item locator, distribution channels, OGC designation, Product Identity review, modification status, notice reference, reviewer and approval."
+}
