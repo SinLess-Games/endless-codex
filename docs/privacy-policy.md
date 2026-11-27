@@ -94,7 +94,7 @@ AI-powered features may rely on external model providers or other processing ser
 
 We distinguish processing necessary to generate AI responses from processing intended to train or fine-tune AI models. Using an AI feature does not, by itself, establish permission for unrelated model-training activities.
 
-The proposed policy is that personal AI conversations and other identifiable User Content will not be used to train or fine-tune models without separate, informed, affirmative consent. Agreement acceptance, ordinary gameplay, and optional analytics consent do not authorize model training. Declining optional training must not prevent ordinary use of otherwise available gameplay features. Withdrawal stops new consent-based training use, subject to applicable law; it does not necessarily reverse training already performed lawfully.
+The owner-approved policy is that personal AI conversations and other identifiable User Content will not be used to train or fine-tune models without separate, informed, affirmative consent. Agreement acceptance, ordinary gameplay, and optional analytics consent do not authorize model training. Declining optional training must not prevent ordinary use of otherwise available gameplay features. Withdrawal stops new consent-based training use, subject to applicable law; it does not necessarily reverse training already performed lawfully.
 
 Before enabling an external AI provider, verify its handling of prompts, campaign context, output, retention, human review, abuse monitoring, subprocessors and training. The proposed default is to disable provider-side training on user content and not route requests to providers that cannot meet applicable policy and contractual requirements. Necessary inference, retrieval and technical processing are distinct from model training. No training permission supersedes third-party content licenses.
 
@@ -172,7 +172,7 @@ Where marketing communications are offered, the applicable unsubscribe mechanism
 
 ## 9. Children and younger users
 
-The proposed minimum age for using Endless Codex is 13 years, or a higher minimum age where required by applicable law. Users who are below the age of majority may be subject to parental or legal guardian permission requirements.
+The owner-approved minimum age for using Endless Codex is 16 years, or a higher minimum age where required by applicable law. Users who are below the age of majority may be subject to parental or legal guardian permission requirements.
 
 The Service is not intended to knowingly collect personal information from children below the applicable minimum age. If we discover such information has been collected, the intended response is to investigate and take appropriate steps to restrict or delete it in accordance with applicable law.
 
