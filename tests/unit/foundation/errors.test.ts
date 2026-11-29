@@ -1,7 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
-import { AppError, ValidationError } from "@/worker/lib/errors/app-error";
+import {
+  AppError,
+  ValidationError,
+  AuthenticationError,
+  AuthorizationError,
+  ResourceNotFoundError,
+  MethodNotSupportedError,
+  ConflictError,
+  PayloadTooLargeError,
+  BusinessLogicError,
+  RateLimitError,
+  ClientCancelledError,
+  InternalError,
+  ExternalServiceError,
+  InfrastructureError,
+  DeadlineExceededError,
+} from "@/worker/lib/errors/app-error";
 import { ERROR_CATALOG, type ErrorCode } from "@/worker/lib/errors/catalog";
 import { serializeError } from "@/worker/lib/errors/serialize";
 
@@ -23,6 +39,38 @@ describe("public error catalog", () => {
       retryable: ERROR_CATALOG[code].retryable,
     });
     expect(JSON.stringify(result.body)).not.toContain("private");
+  });
+
+  it.each([
+    [ValidationError, "BAD_REQUEST"],
+    [AuthenticationError, "UNAUTHENTICATED"],
+    [AuthorizationError, "FORBIDDEN"],
+    [ResourceNotFoundError, "NOT_FOUND"],
+    [MethodNotSupportedError, "METHOD_NOT_SUPPORTED"],
+    [ConflictError, "CONFLICT"],
+    [PayloadTooLargeError, "PAYLOAD_TOO_LARGE"],
+    [BusinessLogicError, "BUSINESS_RULE_VIOLATION"],
+    [RateLimitError, "RATE_LIMIT_EXCEEDED"],
+    [ClientCancelledError, "CLIENT_CANCELLED"],
+    [InternalError, "INTERNAL_SERVER_ERROR"],
+    [ExternalServiceError, "EXTERNAL_SERVICE_FAILURE"],
+    [InfrastructureError, "SERVICE_UNAVAILABLE"],
+    [DeadlineExceededError, "DEADLINE_EXCEEDED"],
+  ] as const)("preserves typed error contract for %s", (ErrorType, code) => {
+    const cause = new Error("private-fixture");
+    const error = new ErrorType(cause);
+    expect(error).toBeInstanceOf(AppError);
+    expect(error.code).toBe(code);
+    expect(error.cause).toBe(cause);
+    expect(serializeError(error, id, timestamp)).toEqual(
+      serializeError(new AppError(code), id, timestamp),
+    );
+  });
+
+  it("does not expose unmapped HTTP exception statuses", () => {
+    expect(serializeError(new HTTPException(418, { message: "private" }), id).body.error.code).toBe(
+      "INTERNAL_SERVER_ERROR",
+    );
   });
 
   it("does not expose an HTTPException response or message", () => {

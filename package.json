@@ -38,6 +38,7 @@
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.1.1",
+    "@vitest/coverage-v8": "5.1.1",
     "drizzle-kit": "^0.31.11",
     "eslint": "9.39.2",
     "eslint-config-prettier": "^10.1.8",
@@ -46,7 +47,7 @@
     "globals": "16.5.0",
     "prettier": "^3.10.1",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.48.0",
+    "typescript-eslint": "8.74.0",
     "vite": "^7.0.0",
     "vitest": "^5.1.1",
     "wrangler": "4.166.0"
@@ -94,7 +95,11 @@
     "tauri:ios:simulator": "tauri ios build --target aarch64-sim",
     "tauri:ios:build": "tauri ios build --target aarch64",
     "tauri:info": "tauri info",
-    "test:foundation": "vitest run --config vitest.foundation.config.ts"
+    "test:foundation": "vitest run --config vitest.foundation.config.ts",
+    "test:coverage": "vitest run --config vitest.foundation.config.ts --coverage",
+    "test:worker": "node scripts/health/verify-local.mjs && node scripts/security/verify-local.mjs && node scripts/observability/verify-otlp-local.mjs && node scripts/observability/verify-request-measurements-local.mjs",
+    "test:browser": "node scripts/trpc/verify-local.mjs",
+    "test:native": "cargo test --locked --manifest-path src-tauri/Cargo.toml"
   },
   "type": "module"
 }
