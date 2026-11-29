@@ -16,7 +16,8 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 | 2.8       | Detailed health and dependency readiness endpoint                         | Local Worker readiness verified; hosted and CI pending           |
 | 2.9       | OTLP/HTTP ingestion endpoints and Grafana Cloud forwarding                | Local Queue and live development Grafana delivery verified       |
 | 2.10      | Backend integration/security tests, coverage and quality gates            | Local quality gates verified; latest CI and hosted gates remain  |
-| 2.11      | Documentation, build, security and release review                         | In progress                                                      |
+| 2.11      | Multi-layer caching foundation, invalidation and cache safety             | Planned                                                          |
+| 2.12      | Documentation, build, security and release review                         | Pending                                                          |
 
 ## Initial API contract
 
@@ -29,7 +30,7 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 
 ## Phase 2.2 verification
 
-The Node-based request harness covers HTTP route behavior and environment isolation. The 2026-11-25 GitHub Actions run passed Cloudflare type generation/freshness, TypeScript, lint, formatting, tests and build. Actual deployed Worker behavior and Cloudflare asset routing remain unverified. See [HTTP API v1](../api/v1/system.md) for local smoke checks. The version route remains no-store; public caching changes are deferred beyond Phase 2.8.
+The Node-based request harness covers HTTP route behavior and environment isolation. The 2026-11-25 GitHub Actions run passed Cloudflare type generation/freshness, TypeScript, lint, formatting, tests and build. Actual deployed Worker behavior and Cloudflare asset routing remain unverified. See [HTTP API v1](../api/v1/system.md) for local smoke checks. The version route remains no-store; public caching changes are scheduled for Phase 2.11.
 
 ## Phase 2.3 verification
 
@@ -118,7 +119,7 @@ Phase 2.8 replaces the previously planned caching milestone with a **detailed he
 
 **Acceptance:** Document the public detailed health API contract with D1, KV and Queues, implement safe dependency probes and failure semantics, add focused tests and operational documentation, and verify without modifying production. Until a real D1 binding is configured, return a truthful unavailable/not-configured status rather than inventing successful readiness.
 
-**Caching moved out of Phase 2.8:** ADR-009 remains accepted as a future caching strategy, but cache headers beyond current safe defaults, request memoization, and distributed caching will be scheduled separately after the health milestone. Do not treat those features as implemented.
+**Caching moved to Phase 2.11:** ADR-009 governs the cache foundation, including headers, request memoization and distributed-cache conventions. Do not treat those features as implemented until verified.
 
 ## Phase 2.9: OTLP ingestion and Grafana Cloud forwarding (revised scope, 2026-11-25)
 
@@ -139,7 +140,7 @@ Add a versioned OpenTelemetry Protocol over HTTP ingestion surface to the existi
 
 References: [OTLP specification](https://opentelemetry.io/docs/specs/otlp/), [Grafana Cloud OTLP ingestion](https://grafana.com/docs/grafana-cloud/send-data/otlp/send-data-otlp/), [Cloudflare Queues limits](https://developers.cloudflare.com/queues/platform/limits/), [queue retries](https://developers.cloudflare.com/queues/configuration/batching-retries/).
 
-Initial receiver boundary: the three POST paths are registered with a dedicated machine-only bearer token, existing rate limiting, no cookie/browser-origin requests, and an uncompressed 60 KiB streaming cap. The receiver fails closed with 503 until the opt-in signal flags, credentials and Queue binding are configured. Restricted binary validation, a Queue producer, a revalidating consumer and bounded Grafana OTLP delivery with retry/partial-success handling are implemented; see [OTLP validation profile](../api/v1/otlp.md). The Node request harness exercises the boundary; middleware-level errors may still use the normal API error format. Both Queue resources have been provisioned with 24-hour retention, and the local Wrangler bindings and generated types are updated. No hosted Worker or native Grafana destination has been activated. Local Worker Queue integration and live development delivery through the actual local consumer to Mimir, Loki and Tempo passed on November 28, 2026. The restricted producer, local rate-limit check, Loki HTTP 204 handling and sanitized upstream diagnostics are verified; the mock Queue smoke runs in CI. Hosted behavior, broader SDK interoperability and separate production credentials/activation remain release gates. This is not an authorized production export. Review ADR-006 and the security decisions before implementation. The previous Phase 2.9 quality gates move to 2.10; the final release review moves to 2.11. Existing tests remain required throughout.
+Initial receiver boundary: the three POST paths are registered with a dedicated machine-only bearer token, existing rate limiting, no cookie/browser-origin requests, and an uncompressed 60 KiB streaming cap. The receiver fails closed with 503 until the opt-in signal flags, credentials and Queue binding are configured. Restricted binary validation, a Queue producer, a revalidating consumer and bounded Grafana OTLP delivery with retry/partial-success handling are implemented; see [OTLP validation profile](../api/v1/otlp.md). The Node request harness exercises the boundary; middleware-level errors may still use the normal API error format. Both Queue resources have been provisioned with 24-hour retention, and the local Wrangler bindings and generated types are updated. No hosted Worker or native Grafana destination has been activated. Local Worker Queue integration and live development delivery through the actual local consumer to Mimir, Loki and Tempo passed on November 28, 2026. The restricted producer, local rate-limit check, Loki HTTP 204 handling and sanitized upstream diagnostics are verified; the mock Queue smoke runs in CI. Hosted behavior, broader SDK interoperability and separate production credentials/activation remain release gates. This is not an authorized production export. Review ADR-006 and the security decisions before implementation. The previous Phase 2.9 quality gates move to 2.10; the final release review moves to 2.12, following the caching foundation in 2.11. Existing tests remain required throughout.
 
 ## Phase 2.6 verification (2026-11-28)
 
@@ -158,12 +159,40 @@ Initial receiver boundary: the three POST paths are registered with a dedicated 
 - The pinned TruffleHog 3.100.1 verified-secret history scan passed locally; no verified findings. The npm high/critical audit gate passed. Updated TypeScript ESLint to 8.74.0; two moderate tooling advisories remain (Drizzle Kit's legacy esbuild loader and shadcn's ts-morph/minimatch chain). No unsafe major overrides.
 - See [quality gate runbook](../operations/quality-gates.md) for commands, exact scope and remaining limitations. Latest-head CI, pinned toolchain confirmation, actual hosted Worker/disconnect behavior, and native packages remain separate release gates.
 
+## Phase 2.11: Multi-layer caching foundation
+
+Owner-directed milestone assignment; implementation pending. Follow [ADR-009](../decisions/ADR-009-caching.md) and preserve the API lifecycle, security, privacy, database and observability contracts. Caching is an optimization, not an authoritative data source.
+
+### Proposed deliverables
+
+- Define typed cache interfaces and explicit cacheability policies: bounded request-local memoization, public/static content, and optional shared data caching for reviewed eventual-consistency workloads. Use the existing KV binding only when justified; do not create another namespace or durable coordinator without authorization.
+- Define safe versioned cache keys, TTL and size bounds, validated payloads, invalidation after authoritative mutations, and behavior on misses, expiry, corrupt entries and dependency failures. Use request-local deduplication without global mutable request state; do not retain rejected promises or leak request-specific values across requests.
+- Review Cloudflare Workers Cache, Cache API and static asset headers. Hashed build assets may use immutable caching; HTML, unversioned files and SPA fallback responses must remain revalidatable. The public HTTP version metadata has a proposed 300-second TTL. Preserve rate limiting, origin/CORS checks and fresh correlation headers on every API request; never cache whole API responses upstream of those controls. Prefer caching validated data behind middleware when necessary. Confirm actual pinned runtime support before using newer Workers Cache features.
+- Keep liveness/readiness, authentication, sessions, personalized campaign/character/inventory data, mutations, OTLP ingestion, errors and mixed tRPC batches non-cacheable at shared HTTP layers. Preserve default no-store and avoid user-specific data in the shared cache. Account-scoped client cache lifecycle remains Phase 3; any future account-data caching requires authorization and isolation review.
+- Define bounded hit/miss/bypass/error/invalidation diagnostics that do not expose keys, identifiers, query strings or payloads. Review memory, CPU, KV operation limits, cost, eventual consistency and local versus hosted cache behavior. Avoid adding a new external exporter or paid resource.
+- Add targeted tests for eligibility, key collision and isolation, expiration, invalidation, concurrent request deduplication, error recovery, stale-data policy and cache bypass. Verify security headers, CORS, rate limiting, request IDs, static asset headers and unchanged health behavior in the bundled Worker. Keep ADR-010 coverage and all existing quality gates passing.
+- Document cache policies, operator controls, invalidation and rollout/rollback procedures. Reassess cache readiness only if a concrete dependency is introduced; do not change ADR-017 health semantics merely to report a cache.
+
+### Acceptance
+
+- [ ] Explicit reviewed cache policy, bounded keys/TTL and failure handling.
+- [ ] Request-local memoization and safe public/static cache behavior verified.
+- [ ] Shared cache adapter/contract and invalidation tested for approved data; no private cache leakage.
+- [ ] Cache diagnostics, runtime security regressions, coverage and documentation verified.
+- [ ] No deployment, remote cache purge, paid provisioning or production activation without separate authorization.
+
+Official references reviewed November 28, 2026: [Workers Cache](https://developers.cloudflare.com/workers/cache/), [Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/), [static asset headers](https://developers.cloudflare.com/workers/static-assets/headers/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [KV limits](https://developers.cloudflare.com/kv/platform/limits/). Workers Cache hits may skip Worker execution; Cache API entries are data-center-local. KV is eventually consistent, has a 30-second minimum read cache TTL and permits one write per second to a given key. These properties inform the design; no distributed cache or hosted behavior is claimed.
+
+## Phase 2.12: Documentation and final release review
+
+Reconcile ADRs, API and operations documentation, PR scope and linked issues with actual implementation. Review security, privacy, dependency findings, toolchain pins, release-only packaging, deployment and rollback procedures. Record local verification and separate hosted/packaged acceptance gaps. Verify latest-head required checks and review readiness; do not mark the PR ready for merge while required checks are blocked. No merge or deployment is authorized by this milestone.
+
 ## Phase 2 acceptance
 
 - [x] Versioned routes, tRPC adapter and validated system procedures pass the Node Hono harness; actual deployed Worker verification remains outstanding.
 - [x] Unknown API routes return JSON in the request harness; Cloudflare asset-routing behavior remains unverified live.
 - [x] CORS, request limits, batch enforcement and sanitized errors have Node-harness tests; auth denial awaits Phase 6.
-- [x] Request isolation, cancellation, deadlines and logging have Node-harness tests; caching policy awaits Phase 2.8.
+- [x] Request isolation, cancellation, deadlines and logging have Node-harness tests; caching policy is scheduled for Phase 2.11.
 - [x] Typecheck, lint, formatting, production build and Node unit/API integration harness passed on `f8a6f6f`; real Worker integration remains outstanding.
 - [ ] Wrangler dry run passed on `f8a6f6f`, but coverage targets, latest-head checks, packaged Tauri and security review remain outstanding.
 

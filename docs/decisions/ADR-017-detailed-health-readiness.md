@@ -26,7 +26,7 @@ Public responses trade detailed internal diagnostics for a conservative status s
 
 ## Implementation scope
 
-Phase 2.8 covers implementation, contracts, tests and documentation for the detailed endpoint. Do not provision resources merely to implement health status. On November 28, 2026, the owner explicitly authorized provisioning the missing KV namespace for this phase. The dedicated namespace and non-sensitive health marker were created and verified via the Cloudflare management API; existing D1 and OTLP queues are reused. Local workerd smoke tests passed for the bundled Worker. No production Worker deployment or remote D1 migration was performed. Authentication and internal diagnostic access remain Phase 6 concerns. Backend caching remains deferred to an unassigned milestone under ADR-009.
+Phase 2.8 covers implementation, contracts, tests and documentation for the detailed endpoint. Do not provision resources merely to implement health status. On November 28, 2026, the owner explicitly authorized provisioning the missing KV namespace for this phase. The dedicated namespace and non-sensitive health marker were created and verified via the Cloudflare management API; existing D1 and OTLP queues are reused. Local workerd smoke tests passed for the bundled Worker. No production Worker deployment or remote D1 migration was performed. Authentication and internal diagnostic access remain Phase 6 concerns. Backend caching is assigned to Phase 2.11 under ADR-009; existing non-cacheable health contracts remain unchanged.
 
 ## References
 
