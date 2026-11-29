@@ -15,6 +15,7 @@ import { createHealthResponse } from "@/worker/routes/health";
 import { createDetailedHealthResponse } from "@/worker/routes/detailed-health";
 import { createVersionResponse } from "@/worker/routes/version";
 import { receiveOtlp, type OtlpAdmission } from "@/worker/routes/otlp";
+import { createQueueOtlpAdmission } from "@/worker/lib/observability/otlp-queue";
 import type { WorkerAppEnv } from "@/worker/types";
 
 export function createApp(
@@ -42,7 +43,7 @@ export function createApp(
         signal,
         c.env,
         c.get("deadline"),
-        otlpAdmission,
+        otlpAdmission ?? createQueueOtlpAdmission(c.env, signal),
       ),
     );
   }

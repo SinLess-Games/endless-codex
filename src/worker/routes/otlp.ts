@@ -1,12 +1,13 @@
 import type { RequestDeadline } from "@/worker/lib/request/deadline";
 
-export type OtlpSignal = "metrics" | "logs" | "traces";
-export const MAX_OTLP_BODY_BYTES = 60 * 1024;
+import { MAX_OTLP_BODY_BYTES, type OtlpSignal } from "@/shared/schemas/otlp";
+
+export { MAX_OTLP_BODY_BYTES, type OtlpSignal } from "@/shared/schemas/otlp";
 
 /**
  * This port must decode, validate and privacy-filter OTLP before durable
  * acceptance. Raw unvalidated payloads must never be queued or forwarded.
- * No production implementation is registered yet.
+ * The queue-backed implementation remains disabled until explicitly configured.
  */
 export type OtlpAdmission = (
   signal: OtlpSignal,
@@ -57,10 +58,7 @@ async function readBounded(
   deadline: RequestDeadline,
 ): Promise<Uint8Array | undefined> {
   const length = request.headers.get("Content-Length");
-  if (
-    length !== null &&
-    (!/^\d+$/.test(length) || Number(length) > MAX_OTLP_BODY_BYTES)
-  ) {
+  if (length !== null && (!/^\d+$/.test(length) || Number(length) > MAX_OTLP_BODY_BYTES)) {
     return undefined;
   }
   if (!request.body) return new Uint8Array();

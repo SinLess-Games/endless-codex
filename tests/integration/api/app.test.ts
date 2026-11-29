@@ -10,7 +10,10 @@ import worker from "@/worker/index";
 
 describe("Hono HTTP foundation (Node request harness)", () => {
   it("preserves the Worker entry point and legacy API response", async () => {
-    const response = await worker.request(API_PATHS.legacy, undefined, TEST_WORKER_ENV);
+    const response = await worker.fetch(
+      new Request(`https://endless-codex.com${API_PATHS.legacy}`),
+      TEST_WORKER_ENV,
+    );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ name: "Cloudflare" });
     expect(response.headers.get("Cache-Control")).toBe("no-store");

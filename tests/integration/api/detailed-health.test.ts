@@ -205,8 +205,12 @@ describe("Phase 2.8 public detailed health", () => {
   });
 
   it("treats queue binding presence as unknown, never consumer health", async () => {
-    const result = await createDetailedHealthResponse({ QUEUE: { send: async () => {} } });
-    expect(result.status).toBe("degraded");
-    expect(result.checks.queues.status).toBe("unknown");
+    const send = vi.fn();
+    for (const binding of ["QUEUE", "OTLP_QUEUE"]) {
+      const result = await createDetailedHealthResponse({ [binding]: { send } });
+      expect(result.status).toBe("degraded");
+      expect(result.checks.queues.status).toBe("unknown");
+    }
+    expect(send).not.toHaveBeenCalled();
   });
 });
