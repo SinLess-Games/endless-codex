@@ -1,6 +1,6 @@
 # ADR-019: Validated personal themes and accessibility
 
-**Status:** Accepted direction, November 28, 2026; implementation pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
+**Status:** Accepted direction, November 28, 2026; Phase 3.2 token boundaries and accessibility styling implemented; theme engine pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
 
 ## Context
 
@@ -16,4 +16,4 @@ Validate inputs and decoded assets, font rights, safe fallback and contrast; loc
 
 ## Implementation scope
 
-3.2, 3.4, 3.10 and 3.15; exact schema, tokens, fonts, storage limits and migration details to be designed and tested.
+3.2, 3.4, 3.10 and 3.15; see the [design system](../ui/design-system.md) for initial tokens and accessibility overrides. Theme schema, font uploads, storage limits and migration details remain pending.

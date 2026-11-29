@@ -1,6 +1,6 @@
 # ADR-018: Three UI surfaces and responsive navigation
 
-**Status:** Accepted direction, November 28, 2026; implementation pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
+**Status:** Accepted direction, November 28, 2026; Phase 3.2 initial semantic surfaces and shared controls implemented; navigation and page layouts pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
 
 ## Context
 
@@ -16,4 +16,4 @@ Do not embed the mockup as a functional page or imply its placeholder numbers, t
 
 ## Implementation scope
 
-3.2, 3.3, 3.5, 3.7, 3.10, 3.12, 3.14 and 3.15; route names and tokens are proposals in the UI specification. No runtime change in 3.1.
+3.2, 3.3, 3.5, 3.7, 3.10, 3.12, 3.14 and 3.15; route names and tokens are proposals in the UI specification. No runtime change in 3.1. See the [design system](../ui/design-system.md) for 3.2 implementation and verification.

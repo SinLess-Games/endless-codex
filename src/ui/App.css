@@ -1,7 +1,7 @@
 .starter-screen {
   max-width: 1280px;
   margin: 0 auto;
-  padding: 2rem;
+  padding: clamp(1rem, 3vw, 2rem);
   text-align: center;
   min-height: 100vh;
   display: flex;
@@ -42,24 +42,11 @@
 }
 
 .starter-screen .card {
-  padding: 2em;
+  padding: clamp(1rem, 3vw, 2rem);
 }
 
 .starter-screen .read-the-docs {
-  color: #888;
-}
-
-.starter-screen button {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.6rem 1.2rem;
-  background: var(--secondary);
-  color: var(--secondary-foreground);
-  cursor: pointer;
-}
-.starter-screen button:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+  color: var(--muted-foreground);
 }
 
 .telemetry-consent {

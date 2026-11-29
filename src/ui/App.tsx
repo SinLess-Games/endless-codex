@@ -6,6 +6,7 @@ import honoLogo from "./assets/hono.svg";
 import "./App.css";
 import { useQuery } from "@tanstack/react-query";
 import { trpc } from "@/ui/lib/trpc";
+import { Button } from "@/components/ui/button";
 import { TelemetryConsent } from "@/ui/TelemetryConsent";
 
 function App() {
@@ -35,15 +36,19 @@ function App() {
       </div>
       <h1>Vite + React + Hono + Cloudflare</h1>
       <div className="card">
-        <button onClick={() => setCount((count) => count + 1)} aria-label="increment">
+        <Button
+          variant="secondary"
+          onClick={() => setCount((count) => count + 1)}
+          aria-label="increment"
+        >
           count is {count}
-        </button>
+        </Button>
         <p>
           Edit <code>src/ui/App.tsx</code> and save to test HMR
         </p>
       </div>
       <div className="card">
-        <button
+        <Button
           type="button"
           disabled={checking}
           onClick={() => {
@@ -51,7 +56,7 @@ function App() {
           }}
         >
           {checking ? "Checking API…" : "Check API connection"}
-        </button>
+        </Button>
         <p aria-live="polite" data-testid="api-connection">
           {checking
             ? "Checking connection…"

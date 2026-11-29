@@ -63,7 +63,7 @@ Install browser/native prerequisites and follow the [quality-gate runbook](docs/
 ## Documentation
 
 - [docs/](docs/)
-- [Phase 3 UI specification](docs/ui/phase-03-ui-specification.md) and [roadmap](docs/roadmap/phase-03.md)
+- [Phase 3 UI specification](docs/ui/phase-03-ui-specification.md), [roadmap](docs/roadmap/phase-03.md) and [design system preview](docs/ui/design-system.md)
 - [Contributing](.github/CONTRIBUTING.md)
 - [Security policy](.github/SECURITY.md)
 - [AGENTS.md](AGENTS.md)

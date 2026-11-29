@@ -1,0 +1,39 @@
+# Phase 3.2: Design system foundation
+
+Status: initial implementation. See the [UI specification](phase-03-ui-specification.md), ADR-018 and ADR-019. This is not the completed landing page, theme engine, app shell or admin console.
+
+## Local preview
+
+Run `corepack pnpm exec vite --config scripts/ui/preview.config.mts` from the repository root and open http://127.0.0.1:5174/. Stop it with Ctrl+C. This isolated loopback gallery uses a separate HTML entry under tests/fixtures/ui, no Worker, no dotenv files, no public assets, and no AI/authentication/telemetry. It is not imported by the normal application entry. Do not expose the development server to a network.
+
+The gallery compares all three surfaces with live light/dark controls, high-contrast borders, reduced motion, right-to-left direction, form validation, a switch and a dialog. Sample data are illustrative, not actual account or game state.
+
+## Semantic tokens
+
+`src/ui/design/tokens.css` owns the three scope palettes. The default root is refined dark. `DesignSurface` establishes a full visual boundary and inherits accessibility and direction from its parent; cinematic always dark, refined and professional dark/light. A new surface resets all palette, typography and decorative tokens rather than inheriting player gold/ornaments into administration. Dialog portals receive the same surface preferences from React context.
+
+| Surface            | Background | Card    | Primary | Focus   |
+| ------------------ | ---------- | ------- | ------- | ------- |
+| Cinematic          | #0B1026    | #1E2048 | #FFC36A | #40DFFF |
+| Refined dark       | #0B1026    | #1E2048 | #B77CFF | #40DFFF |
+| Refined light      | #F5F1FA    | #FFFFFF | #6932A7 | #6932A7 |
+| Professional dark  | #10151D    | #1B2330 | #93C5FD | #93C5FD |
+| Professional light | #F1F5F9    | #FFFFFF | #1D4E91 | #1D4E91 |
+
+Use `bg-background text-foreground`, `bg-card text-card-foreground`, `bg-primary text-primary-foreground`, `text-muted-foreground`, `border-input` and `text-success/warning/info/destructive` rather than hardcoding component colors. Decorative ornament, glow and panel shadow are separate from focus and semantic status; only cinematic has a decorative gradient/glow. Use labels or icons alongside color to convey meaning. `ui-section` offers responsive section padding, `ui-reading` a 68ch reading width, `ui-transition` a controlled motion duration, and `ui-panel`/ `ui-ornament` the surface-specific decoration. Prefer logical CSS spacing, wrapping layouts and explicit keyboard focus. Compact controls are optional and should not be used for primary touch actions.
+
+## Typography and font licensing
+
+Use the existing locally bundled Inter Variable 5.3.0 for body and internal headings. Display/narrative roles use system Georgia/Times New Roman fallback; numerical role uses system monospace. Professional display/narrative roles use Inter, not fantasy typography. No additional font dependencies, external font requests or font uploads. The installed package's OFL-1.1 license and copyright text are preserved verbatim in public/licenses/inter-OFL.txt for inclusion in built assets. See the [software notice plan](../licenses/software-notices.md). Cinzel, Cormorant Garamond, Lora and JetBrains Mono remain candidate fonts until approved and their exact distributions and licenses reviewed.
+
+## Component conventions
+
+Shared primitives live in src/components/ui. Use Button (including celestial, secondary, outline, ghost, destructive and link variants), Card with header/title/description/content/footer, Input/Label/FieldMessage, Badge, Alert, Switch, Dialog and EmptyState. Buttons default to type=button; use explicit submit where appropriate. Icon-only controls need an accessible name. Input/label IDs and aria-describedby must be connected; use aria-invalid only for actual invalid input. Alert includes text and icon; choose role=alert or status only for appropriate dynamic announcements. Switch uses Radix, Dialog uses Radix focus containment/escape/return and requires a descriptive heading and description. Do not use visual roles or a theme surface as an authorization boundary. Dialog portal styling uses inherited surface context; no raw HTML.
+
+The current starter diagnostic and telemetry consent are retained with shared Button styling. The consent mechanism, API transport, Worker settings and Tauri permissions are unchanged. Do not widen the telemetry policy.
+
+## Verification and limits
+
+After installing Chromium, run `node scripts/ui/verify-design-system.mjs` (optional UI_TEST_CHROMIUM for a local wrapper). The test starts a loopback Vite server and aborts external browser requests. It measures actual computed semantic token contrast against solid surfaces (normal text >= 4.5:1; tested control borders/focus >= 3:1), tests light/dark scope, typography, 44px default button targets, input validation, keyboard switch, visible focus, modal focus containment and return, RTL, reduced-motion preference, high-contrast inheritance and horizontal reflow at 320/390/768/1280px. This is not a complete WCAG audit or actual native WebView test. Additional artwork/backdrop, forced-colors, screen-reader and real touch/native verification remain later gates. The preview is local-only, and user-defined theme validation/import, persistence, font upload and full settings UI are Phase 3.4+.
+
+CI adds the gallery smoke after Chromium installation without new dependencies. Preserve the existing foundation regression gates and check the normal production bundle does not include preview-only entry code.

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { isTauri } from "@tauri-apps/api/core";
 import { createFaroConsentController } from "@/lib/observability/faro-consent";
 import { resolveFaroBuildPolicy } from "@/lib/observability/faro-config";
@@ -30,7 +31,8 @@ export function TelemetryConsent() {
         receives network metadata such as your IP address. Your choice applies only to this page
         load.
       </p>
-      <button
+      <Button
+        variant="outline"
         type="button"
         aria-pressed={state === "on"}
         disabled={state === "withdrawn" || state === "unavailable"}
@@ -44,7 +46,7 @@ export function TelemetryConsent() {
         }}
       >
         {state === "on" ? "Stop sharing performance analytics" : "Allow performance analytics"}
-      </button>
+      </Button>
       <p role="status">
         {state === "on"
           ? "Sharing is allowed for this page. You can stop at any time."
