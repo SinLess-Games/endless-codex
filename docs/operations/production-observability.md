@@ -15,7 +15,7 @@ Run locally:
 pnpm typecheck
 pnpm lint
 pnpm format:check
-pnpm test:foundation
+pnpm test:coverage
 pnpm build
 pnpm exec wrangler deploy --dry-run
 node scripts/observability/preflight-production.mjs
@@ -25,7 +25,7 @@ The final check is read-only and intentionally exits nonzero if credentials are 
 
 ## Activation sequence (requires explicit owner approval)
 
-1. Confirm account, billing plan, retention and expected volume. Review the first-deployment impact on the domain and the application release readiness; no existing deployed version is available for rollback. Confirm zone/DNS records and permissions without replacing existing services. Keep both OTLP and Faro disabled in the first deployment. Use a non-public staging environment first if a release candidate is not approved; it needs separate resource names and credentials.
+1. Confirm account, billing plan, retention and expected volume. Review the first-deployment impact on the domain and the application release readiness; no existing deployed version is available for rollback. Confirm zone/DNS records and permissions without replacing existing services. Keep both OTLP and Faro disabled in the first deployment. Use a non-public isolated Worker first if separately authorized; it needs separate credentials and must not point at production D1. ADR-016 currently allows local and production D1 only; any staging D1 requires a separate decision.
 2. After separate deployment authorization and review of the exact built artifact, use Wrangler's supported `--secrets-file .env.production.secrets` flag on deployment to upload the four production settings as encrypted secret bindings. Do not execute the deployment command during preflight. Do not use `secret put` or `secret bulk` to stage secrets on a live Worker without approval: those commands can immediately deploy a new version. Confirm the deployed secret names without reading their values.
 3. Verify hosted readiness, legacy/API behavior, rate-limit enforcement, disabled OTLP response (503), Cloudflare log privacy and queue configuration. Record the deployed version as rollback baseline.
 4. After explicit activation approval, merge only the reviewed vars from [production-vars.example.json](../../config/observability/production-vars.example.json) into authoritative Wrangler configuration and regenerate Worker types. Keep secrets separate. Rebuild, rerun checks, deploy the reviewed configuration. Start with synthetic producer data and verify production environment labels in Mimir, Loki and Tempo. Check queue backlog, retry/DLQ counts, duplicate risk and CPU. Do not expose the machine bearer token to clients.

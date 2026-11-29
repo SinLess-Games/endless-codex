@@ -1,6 +1,6 @@
 # HTTP system API (v1)
 
-Implemented in Phase 2.2; runtime verification is pending. The API is versioned independently of the application release.
+Implemented in Phase 2.2 and verified in local workerd; hosted runtime verification is pending. The API is versioned independently of the application release.
 
 | Method    | Path                    | Contract                                                      |
 | --------- | ----------------------- | ------------------------------------------------------------- |

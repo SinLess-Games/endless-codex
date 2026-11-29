@@ -42,7 +42,7 @@ pnpm preview      # preview the production frontend build
 
 Tauri 2 package checks are configured for **Windows, Linux, macOS, Android and iOS**. Windows uses NSIS/MSI, Linux uses Debian/AppImage, macOS uses a universal DMG, and Android uses a debug APK for device testing. The iOS CI target validates an **unsigned simulator** build only; an installable iPhone IPA requires Apple Developer signing/provisioning.
 
-See [Tauri packaging and signing](docs/operations/tauri-packaging.md) for prerequisites, local `pnpm tauri:desktop:*` and `pnpm tauri:android:*`/`pnpm tauri:ios:*` commands, GitHub Actions artifacts and verification. The packaging workflow does not publish releases or deploy services. Mobile gameplay and responsive UI still require separate validation.
+See [Tauri packaging and signing](docs/operations/tauri-packaging.md) for prerequisites, local `pnpm tauri:desktop:*` and `pnpm tauri:android:*`/`pnpm tauri:ios:*` commands, GitHub Actions artifacts and verification. Packaging is triggered only by an already published release/prerelease; a separate manual workflow attaches verified test assets. Neither deploys services. Mobile gameplay and responsive UI still require separate validation.
 
 ## Checks
 
@@ -50,9 +50,15 @@ See [Tauri packaging and signing](docs/operations/tauri-packaging.md) for prereq
 pnpm typecheck
 pnpm lint
 pnpm format:check
-pnpm test:foundation
+pnpm test:coverage
 pnpm build
+pnpm test:worker
+pnpm test:browser
+pnpm test:native
+pnpm exec wrangler deploy --dry-run
 ```
+
+Install browser/native prerequisites and follow the [quality-gate runbook](docs/operations/quality-gates.md). The backend foundation is locally verified, not deployed. See [Phase 2 release review](docs/operations/phase-2-release-review.md) for merge and release gates.
 
 ## Documentation
 

@@ -19,8 +19,12 @@ Confirm these have actually been run, not only planned:
 - [ ] `pnpm typecheck`
 - [ ] `pnpm lint`
 - [ ] `pnpm format:check`
-- [ ] `pnpm test:foundation`
+- [ ] `pnpm test:coverage`
 - [ ] `pnpm build`
+- [ ] `pnpm test:worker`
+- [ ] `pnpm test:browser` (with Playwright prerequisites)
+- [ ] `pnpm test:native` (with native prerequisites)
+- [ ] Review dependency audit, verified-secret scan and latest-head CI
 - [ ] `pnpm exec wrangler deploy --dry-run`
 - [ ] If Wrangler bindings changed: `pnpm cf:typegen` was run and `worker-configuration.d.ts` is committed
 

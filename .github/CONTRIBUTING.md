@@ -6,7 +6,7 @@ Thanks for helping build Endless Codex, an AI-driven text RPG for web, desktop a
 
 - Read `README.md`, `AGENTS.md` and the docs and ADRs in `docs/`.
 - Use the pinned toolchains: Node.js 22 from `.nvmrc` (`engines.node` in `package.json`), pnpm 10.34.9 from `package.json` (`packageManager` and `engines.pnpm`), and Rust 1.90 from `rust-toolchain.toml`. Install dependencies with `pnpm install`.
-- Before you open a PR, run the checks listed in the PR template: `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test:foundation` and `pnpm build`.
+- Before you open a PR, run the checks listed in the PR template: `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test:coverage` and `pnpm build`. Also run the applicable Worker, browser and native checks in [quality gates](../docs/operations/quality-gates.md).
 
 ## Opening issues
 

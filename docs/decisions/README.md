@@ -14,7 +14,7 @@ Accepted decisions specify target behavior, not proof of implementation. See the
 - [ADR-010: Automated quality gates](ADR-010-testing.md)
 - [ADR-011: tRPC on Hono in the Cloudflare Worker](ADR-011-trpc-on-hono.md)
 - [ADR-012: Tauri multi-platform shell](ADR-012-tauri-shell.md)
-- [ADR-013: Workers rate-limit bindings with placeholder namespaces](ADR-013-rate-limit-bindings.md)
+- [ADR-013: Workers rate-limit bindings and account-unique namespaces](ADR-013-rate-limit-bindings.md)
 - [ADR-014: Origin check now, CSRF tokens in Phase 6](ADR-014-csrf-origin.md)
 - [ADR-015: Repository housekeeping automation](ADR-015-housekeeping.md)
 - [ADR-016: Cloudflare D1 with Drizzle and a separate domain layer](ADR-016-d1-drizzle-domain-layer.md)

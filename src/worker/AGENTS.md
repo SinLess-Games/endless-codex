@@ -28,7 +28,7 @@ These rules apply to `src/worker/**`. Also follow the repository-level [AGENTS.m
 
 ## Verification and deployment safety
 
-Run appropriate repository checks, including `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test:foundation`, `pnpm build`, and `pnpm exec wrangler deploy --dry-run`. Regenerate types after binding changes. Add targeted tests for new API and security behavior.
+Run appropriate repository checks, including `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test:coverage`, `pnpm build`, and `pnpm exec wrangler deploy --dry-run`. Regenerate types after binding changes. Add targeted tests for new API and security behavior.
 
 Use Wrangler's local development tools and Cloudflare DevTools/Local Explorer when investigating runtime behavior; test actual Worker semantics separately from the Node Hono request harness. For packaged Tauri behavior, validate desktop WebView origins and CSP on the target platform.
 

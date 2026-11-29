@@ -21,7 +21,7 @@ The workflow runs only when a GitHub release (including a prerelease) is publish
 - Builds on **Windows 2022**, **Ubuntu 22.04**, and **macOS 15** GitHub-hosted runners. The macOS runner installs both Rust desktop targets to build a universal bundle.
 - Builds a **debug Android arm64 APK** using the runner Android SDK/NDK after `tauri android init --ci`.
 - On a macOS runner, generates the Xcode project and attempts an **unsigned arm64 iOS simulator** compile.
-- Uploads desktop installers, the Android test APK and an iOS simulator ZIP as workflow artifacts for **7 days**. Artifact creation fails if expected files are missing. Source typecheck, lint, formatting, foundation tests and build must pass before the matrix starts.
+- Uploads desktop installers, the Android test APK and an iOS simulator ZIP as workflow artifacts for **7 days**. Artifact creation fails if expected files are missing. The source checks (including coverage) run in parallel with packaging; the entire run must succeed before manual verified-asset attachment.
 - Uses only `contents: read` permissions for builds. The separate attachment job uses `actions: read` and `contents: write` only. Neither workflow creates releases, deploys to Cloudflare, uploads to stores, enables native entitlements, or uses signing credentials.
 
 GitHub Actions consumes runner minutes, including potentially higher-cost macOS minutes. Keep the release-only trigger and per-tag concurrency controls to avoid consuming runner minutes on routine development. Because the workflow runs after publication, it is not a pre-release quality gate; validate locally before publishing.
