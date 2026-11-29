@@ -8,6 +8,7 @@ import {
   type LogSink,
   type RequestLogger,
 } from "@/worker/lib/observability/logger";
+import { scheduleRequestMeasurementExport } from "@/worker/lib/observability/request-measurements";
 import { createRequestTrace } from "@/worker/lib/observability/tracing";
 import { resolveApiVersion, type RequestContext } from "@/worker/lib/request/context";
 import { createDeadline, type RequestDeadline } from "@/worker/lib/request/deadline";
@@ -101,6 +102,17 @@ export function requestContextMiddleware(
       // Exactly one measurement of the final response, not one per error boundary.
       logger.completed(measurement);
       trace.finish(measurement);
+      const config = c.get("config");
+      if (config)
+        scheduleRequestMeasurementExport(
+          c.env,
+          executionCtx,
+          c.req.path,
+          config.environment,
+          dimensions,
+          measurement,
+          trace.identity,
+        );
     }
   };
 }

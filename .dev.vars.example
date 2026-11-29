@@ -19,6 +19,9 @@ OTLP_QUEUE_ENABLED=false
 OTLP_METRICS_ENABLED=false
 OTLP_LOGS_ENABLED=false
 OTLP_TRACES_ENABLED=false
+# Optional development/staging-only automatic request log and duration gauge.
+# Keep false unless deliberately testing; do not duplicate native exports.
+OTLP_REQUEST_MEASUREMENTS_ENABLED=false
 # Dedicated collector bearer token, 32–256 URL-safe characters.
 # OTLP_INGEST_TOKEN=
 # Worker-side credentials for the separate queued exporter, not native export.

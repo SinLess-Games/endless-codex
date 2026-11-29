@@ -101,6 +101,7 @@ try {
       "OTLP_METRICS_ENABLED",
       "OTLP_LOGS_ENABLED",
       "OTLP_TRACES_ENABLED",
+      "OTLP_REQUEST_MEASUREMENTS_ENABLED",
     ].every((key) => config.vars?.[key] === undefined || config.vars[key] === "false") &&
       config.observability?.traces?.enabled === false &&
       !config.observability?.logs?.destinations?.length &&

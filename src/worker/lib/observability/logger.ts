@@ -20,6 +20,7 @@ const routes = new Set<string>([
   API_PATHS.legacy,
   API_PATHS.infrastructureHealth,
   API_PATHS.health,
+  API_PATHS.detailedHealth,
   API_PATHS.version,
 ]);
 
