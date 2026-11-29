@@ -89,7 +89,7 @@
 
 /* Transitions are opt-in and use the semantic motion preference. */
 @utility ui-transition {
-  transition-property: background-color, color, border-color, box-shadow, opacity;
+  transition-property: background-color, color, border-color, box-shadow, opacity, transform;
   transition-duration: var(--ui-duration);
 }
 @utility ui-panel {
@@ -115,5 +115,106 @@
 @media (forced-colors: active) {
   :focus-visible {
     outline: 2px solid Highlight;
+  }
+}
+
+/* Native progress styling keeps the semantic element and forced-colors fallback. */
+.ui-progress {
+  appearance: none;
+  background: var(--muted);
+  color: var(--primary);
+}
+.ui-progress::-webkit-progress-bar {
+  background: var(--muted);
+}
+.ui-progress::-webkit-progress-value {
+  background: var(--primary);
+}
+.ui-progress::-moz-progress-bar {
+  background: var(--primary);
+}
+
+@keyframes celestial-reveal {
+  from {
+    transform: translateY(4px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* A short, optional reveal, never a perpetual animation or loading delay.
+   Tokens reset on every scope, including nested professional surfaces. */
+.ui-reveal {
+  animation-name: var(--ui-reveal-name);
+  animation-duration: var(--ui-reveal-duration);
+  animation-timing-function: ease-out;
+}
+.ui-celestial-divider svg {
+  display: var(--ui-ornament-display);
+}
+.ui-celestial-frame {
+  border-color: var(--ui-frame-border);
+  box-shadow: var(--ui-ornament-shadow);
+  background: var(--ui-panel-background);
+}
+@media (forced-colors: active) {
+  .ui-progress {
+    appearance: auto;
+  }
+  .ui-celestial-divider svg {
+    display: none;
+  }
+  .ui-reveal {
+    animation: none;
+  }
+  .ui-celestial-frame {
+    box-shadow: none;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+}
+
+/* Native checkbox/radio semantics with an explicit, contrasting visual border. */
+.ui-choice {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  border: 2px solid var(--input);
+  background: var(--background);
+  color: var(--primary-foreground);
+}
+.ui-choice[type="checkbox"] {
+  border-radius: 0.25rem;
+}
+.ui-choice[type="radio"] {
+  border-radius: 50%;
+}
+.ui-choice:checked {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.ui-choice::before {
+  content: "";
+  display: none;
+  width: 0.65rem;
+  height: 0.65rem;
+  background: currentColor;
+}
+.ui-choice:checked::before {
+  display: block;
+}
+.ui-choice[type="checkbox"]::before {
+  clip-path: polygon(0 45%, 15% 30%, 40% 55%, 85% 5%, 100% 20%, 40% 90%);
+}
+.ui-choice[type="radio"]::before {
+  border-radius: 50%;
+}
+@media (forced-colors: active) {
+  .ui-choice {
+    appearance: auto;
+  }
+  .ui-choice::before {
+    display: none !important;
   }
 }

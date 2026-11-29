@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ExtendedComponentPreview } from "./ExtendedComponentPreview";
 import { DesignSurface } from "./DesignSurface";
 import type { SurfaceKind, ColorScheme } from "./surface-context";
 
@@ -177,6 +178,7 @@ export function DesignSystemPreview() {
             <SurfaceExample key={surface} surface={surface} scheme={light ? "light" : "dark"} />
           ))}
         </div>
+        <ExtendedComponentPreview scheme={light ? "light" : "dark"} />
       </main>
     </DesignSurface>
   );

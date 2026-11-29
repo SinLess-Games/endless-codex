@@ -44,6 +44,10 @@
   --ui-panel-shadow: 0 4px 18px rgb(0 0 0 / 15%);
   --ui-ornament-shadow: none;
   --ui-panel-background: var(--card);
+  --ui-frame-border: var(--border);
+  --ui-ornament-display: none;
+  --ui-reveal-name: none;
+  --ui-reveal-duration: 0ms;
   --sidebar: var(--popover);
   --sidebar-foreground: var(--popover-foreground);
   --sidebar-primary: var(--primary);
@@ -95,6 +99,10 @@
   --ui-panel-shadow: 0 8px 30px rgb(0 0 0 / 24%);
   --ui-ornament-shadow: 0 0 18px rgb(183 124 255 / 24%);
   --ui-panel-background: linear-gradient(145deg, #28234b, #171d37);
+  --ui-frame-border: var(--ornament);
+  --ui-ornament-display: block;
+  --ui-reveal-name: celestial-reveal;
+  --ui-reveal-duration: 220ms;
 }
 
 [data-ui-surface="professional"] {
@@ -177,15 +185,23 @@
   --ui-panel-shadow: none;
   --ui-ornament-shadow: none;
   --ui-panel-background: var(--card);
+  --ui-ornament-display: none;
+  --ui-frame-border: var(--foreground);
+  --ui-reveal-name: none;
+  --ui-reveal-duration: 0ms;
 }
 [data-ui-surface][data-ui-motion="reduced"] {
   --ui-duration: 0ms;
+  --ui-reveal-name: none;
+  --ui-reveal-duration: 0ms;
   --ui-ornament-shadow: none;
 }
 @media (prefers-reduced-motion: reduce) {
   :root,
   [data-ui-surface] {
     --ui-duration: 0ms;
+    --ui-reveal-name: none;
+    --ui-reveal-duration: 0ms;
     --ui-ornament-shadow: none;
   }
 }

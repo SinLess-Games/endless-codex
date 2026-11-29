@@ -38,6 +38,14 @@ try {
   await page.goto(origin);
   await page.getByRole("heading", { name: "The Celestial Design System" }).waitFor();
   await page.evaluate(() => document.fonts.ready);
+  if (process.env.UI_TEST_SCREENSHOT)
+    await page.screenshot({ path: process.env.UI_TEST_SCREENSHOT, fullPage: true });
+
+  if (process.env.UI_TEST_MOBILE_SCREENSHOT) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: process.env.UI_TEST_MOBILE_SCREENSHOT, fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+  }
 
   const rgb = (hex) => {
     assert.match(hex, /^#[0-9a-f]{6}$/i);
@@ -156,6 +164,91 @@ try {
       ":1; scoped light/dark and typography",
   );
 
+  const forms = page.getByTestId("extended-forms");
+  await forms.getByLabel("Sample presentation").selectOption("hybrid");
+  const checkbox = forms.getByRole("checkbox", { name: "Captions" });
+  assert.equal(await checkbox.evaluate((el) => getComputedStyle(el).borderTopWidth), "2px");
+  await checkbox.check();
+  assert.ok(await forms.getByRole("checkbox", { name: "Captions" }).isChecked());
+  assert.ok(await forms.getByRole("checkbox", { name: "Unavailable sample" }).isDisabled());
+  const comfortable = forms.getByRole("radio", { name: "Comfortable" });
+  await comfortable.focus();
+  await page.keyboard.press("ArrowDown");
+  assert.ok(await forms.getByRole("radio", { name: "Compact" }).isChecked());
+  await forms.getByRole("button", { name: "Apply preview choices" }).click();
+  assert.equal(
+    await forms.getByLabel("Preview notes").evaluate((el) => el.validity.valueMissing),
+    true,
+  );
+  await forms.getByLabel("Preview notes").fill("Local test only");
+  await forms.getByRole("button", { name: "Apply preview choices" }).click();
+  await forms.getByText("Preview choices applied locally.").waitFor();
+
+  const table = page.getByTestId("extended-table");
+  const firstRecord = () => table.getByRole("row").nth(1).getByRole("cell").first().innerText();
+  assert.equal(await firstRecord(), "Arcane Atlas");
+  await table.getByRole("button", { name: "Pages" }).click();
+  assert.equal(await firstRecord(), "Celestial Lantern");
+  assert.equal(
+    await table.getByRole("columnheader", { name: "Pages" }).getAttribute("aria-sort"),
+    "ascending",
+  );
+  await table.getByRole("button", { name: "Pages" }).click();
+  assert.equal(await firstRecord(), "Moonlit Archive");
+  assert.equal(
+    await table.getByRole("columnheader", { name: "Pages" }).getAttribute("aria-sort"),
+    "descending",
+  );
+  await table.getByRole("button", { name: "Next" }).click();
+  await table.getByText("Page 2 of 3").waitFor();
+  await table.getByLabel("Filter sample records").fill("Artifact");
+  await table.getByText("Page 1 of 1").waitFor();
+  assert.ok(await table.getByRole("button", { name: "Next" }).isDisabled());
+  await table.getByLabel("Filter sample records").fill("no match");
+  await table.getByText("No matching records.").waitFor();
+  await table.getByLabel("Filter sample records").fill("");
+
+  const nav = page.getByTestId("extended-navigation");
+  assert.equal(
+    await nav.getByText("Extended components", { exact: true }).getAttribute("aria-current"),
+    "page",
+  );
+  const overview = nav.getByRole("tab", { name: "Overview" });
+  await overview.focus();
+  await page.keyboard.press("ArrowRight");
+  await nav.getByRole("tab", { name: "Details", selected: true }).waitFor();
+  await nav.getByRole("tabpanel").getByText("Details of a local sample panel.").waitFor();
+  await nav.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await nav.getByText("Expandable content uses the native disclosure element.").waitFor();
+  assert.equal(
+    await nav.getByRole("progressbar", { name: "Sample progress" }).getAttribute("value"),
+    "65",
+  );
+  const ornaments = page.getByTestId("extended-ornaments");
+  const reveal = page.getByTestId("celestial-reveal");
+  assert.equal(
+    await reveal.evaluate((el) => getComputedStyle(el).animationName),
+    "celestial-reveal",
+  );
+  assert.equal(
+    await ornaments
+      .locator(".ui-celestial-divider svg")
+      .first()
+      .evaluate((el) => getComputedStyle(el).display),
+    "block",
+  );
+  assert.equal(
+    await page
+      .getByTestId("nested-professional")
+      .locator(".ui-celestial-divider svg")
+      .evaluate((el) => getComputedStyle(el).display),
+    "none",
+  );
+  console.log(
+    "PASS: native form validation, keyboard choices, table sorting/filter/paging, panel navigation, progress and scoped ornaments",
+  );
+
   const admin = page.getByTestId("professional");
   const name = admin.getByLabel("Example name");
   await name.fill("x");
@@ -170,6 +263,18 @@ try {
   await page.getByRole("button", { name: "High contrast borders" }).click();
   await page.getByRole("button", { name: "Reduced motion" }).click();
   await page.getByRole("button", { name: "Right-to-left preview" }).click();
+  assert.equal(await reveal.evaluate((el) => getComputedStyle(el).animationName), "none");
+  assert.equal(
+    await ornaments
+      .locator(".ui-celestial-divider svg")
+      .first()
+      .evaluate((el) => getComputedStyle(el).display),
+    "none",
+  );
+  const detailsTab = nav.getByRole("tab", { name: "Details" });
+  await detailsTab.focus();
+  await page.keyboard.press("ArrowRight");
+  await nav.getByRole("tab", { name: "Overview", selected: true }).waitFor();
   const high = await vars(admin);
   assert.equal(high.ring, high.foreground);
   assert.equal(high.input, high.foreground);
@@ -202,6 +307,16 @@ try {
     "PASS: input validation, accessible switch, visible focus, dialog focus trap/return, scoped portal, RTL and motion preference",
   );
 
+  await page.emulateMedia({ forcedColors: "active" });
+  assert.equal(await reveal.evaluate((el) => getComputedStyle(el).animationName), "none");
+  assert.equal(await checkbox.evaluate((el) => getComputedStyle(el).appearance), "auto");
+  assert.equal(
+    await nav.getByRole("progressbar").evaluate((el) => getComputedStyle(el).appearance),
+    "auto",
+  );
+  await page.emulateMedia({ forcedColors: "none", reducedMotion: "no-preference" });
+  console.log("PASS: forced-colors native progress fallback and disabled decorative animation");
+
   for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     assert.ok(
@@ -212,8 +327,6 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
   console.log("PASS: responsive 320/390/768/1280px reflow; no page errors or external requests");
-  if (process.env.UI_TEST_SCREENSHOT)
-    await page.screenshot({ path: process.env.UI_TEST_SCREENSHOT, fullPage: true });
   await context.close();
 } finally {
   await browser?.close();
