@@ -61,3 +61,20 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+
+.telemetry-consent {
+  max-width: 42rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-align: left;
+}
+
+.telemetry-consent p {
+  margin: 0.75rem 0;
+}
+
+.telemetry-consent button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

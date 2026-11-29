@@ -4,6 +4,7 @@ import viteLogo from "/vite.svg";
 import cloudflareLogo from "./assets/Cloudflare_Logo.svg";
 import honoLogo from "./assets/hono.svg";
 import "./App.css";
+import { TelemetryConsent } from "@/ui/TelemetryConsent";
 
 function App() {
   const [count, setCount] = useState(0);
@@ -49,6 +50,7 @@ function App() {
           Edit <code>src/worker/index.ts</code> to change the name
         </p>
       </div>
+      <TelemetryConsent />
       <p className="read-the-docs">Click on the logos to learn more</p>
     </main>
   );
