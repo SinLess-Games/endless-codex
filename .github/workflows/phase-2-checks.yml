@@ -138,6 +138,10 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         run: node scripts/trpc/verify-local.mjs
 
+      - name: Verify cache isolation and static asset policy
+        if: steps.changes.outputs.docs_only != 'true'
+        run: node scripts/cache/verify-local.mjs
+
       - name: Verify Wrangler configuration without deployment
         if: steps.changes.outputs.docs_only != 'true'
         run: pnpm exec wrangler deploy --dry-run

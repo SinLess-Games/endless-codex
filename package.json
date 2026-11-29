@@ -97,7 +97,7 @@
     "tauri:info": "tauri info",
     "test:foundation": "vitest run --config vitest.foundation.config.ts",
     "test:coverage": "vitest run --config vitest.foundation.config.ts --coverage",
-    "test:worker": "node scripts/health/verify-local.mjs && node scripts/security/verify-local.mjs && node scripts/observability/verify-otlp-local.mjs && node scripts/observability/verify-request-measurements-local.mjs",
+    "test:worker": "node scripts/health/verify-local.mjs && node scripts/security/verify-local.mjs && node scripts/observability/verify-otlp-local.mjs && node scripts/observability/verify-request-measurements-local.mjs && node scripts/cache/verify-local.mjs",
     "test:browser": "node scripts/trpc/verify-local.mjs",
     "test:native": "cargo test --locked --manifest-path src-tauri/Cargo.toml"
   },
