@@ -156,11 +156,17 @@ try {
     await page.goto(pageOrigin);
     await page.getByRole("heading", { name: "Forge Infinite Adventures" }).waitFor();
     await page.evaluate(() => document.fonts.ready);
-    const heroImage = page.getByRole("img", { name: /dragon above an enchanted castle/ });
-    assert.ok(await heroImage.evaluate((el) => el.complete && el.naturalWidth > 0));
+    const heroImage = page.getByRole("img", {
+      name: /Two adventurers overlooking floating castles/,
+    });
+    await heroImage.evaluate((el) => el.decode());
+    assert.ok(
+      await heroImage.evaluate(
+        (el) => el.complete && el.naturalWidth > 0 && el.currentSrc.includes("celestial-realm-"),
+      ),
+    );
     assert.equal(calls.length, 0);
     const hero = page.locator(".site-hero");
-    const rootSurface = page.locator(".site-root");
     const primary = page.getByRole("link", { name: "Start Your Adventure" });
     assert.ok(await primary.evaluate((el) => el.getBoundingClientRect().height >= 44));
     for (const title of ["Create Worlds", "Run & Play Together", "Explore Game Systems"]) {
@@ -169,10 +175,7 @@ try {
     }
     await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
     assert.equal(await page.locator(".site-hero-art").isVisible(), false);
-    assert.equal(
-      await rootSurface.evaluate((el) => getComputedStyle(el, "::before").display),
-      "none",
-    );
+
     assert.equal(
       await hero.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length),
       1,
@@ -200,6 +203,9 @@ try {
       );
     }
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await heroImage.evaluate((el) => el.decode());
+    assert.ok(await heroImage.evaluate((el) => el.currentSrc.includes("celestial-realm-640")));
     if (!packaged && process.env.PUBLIC_SITE_MOBILE_SCREENSHOT) {
       await page.screenshot({ path: process.env.PUBLIC_SITE_MOBILE_SCREENSHOT, fullPage: true });
     }

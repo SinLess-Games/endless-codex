@@ -19,8 +19,9 @@ import { TelemetryConsent } from "@/ui/TelemetryConsent";
 import { ApiDiagnostic } from "./ApiDiagnostic";
 import { publicHref, publicRoutes, resolvePublicRoute, type PublicRoute } from "./routes";
 import emblem from "@/ui/assets/brand/book-emblem.webp";
-import landscapeSmall from "@/ui/assets/brand/landscape-west-480.webp";
-import landscapeLarge from "@/ui/assets/brand/landscape-west-960.webp";
+import landscapeSmall from "@/ui/assets/brand/celestial-realm-640.webp";
+import landscapeMedium from "@/ui/assets/brand/celestial-realm-1280.webp";
+import landscapeLarge from "@/ui/assets/brand/celestial-realm-1672.webp";
 import "./public-site.css";
 
 const navigation: PublicRoute[] = ["/", "/features", "/systems", "/community"];
@@ -311,14 +312,20 @@ function Home({ native }: { native: boolean }) {
       <section className="site-hero" aria-labelledby="home-heading">
         <div className="site-hero-art">
           <picture>
-            <source media="(max-width: 700px)" srcSet={landscapeSmall} />
             <img
               src={landscapeLarge}
-              srcSet={landscapeSmall + " 480w, " + landscapeLarge + " 960w"}
-              sizes="(max-width: 900px) 100vw, 65vw"
-              width="960"
-              height="873"
-              alt="A dragon above an enchanted castle, waterfalls and violet celestial magic"
+              srcSet={
+                landscapeSmall +
+                " 640w, " +
+                landscapeMedium +
+                " 1280w, " +
+                landscapeLarge +
+                " 1672w"
+              }
+              sizes="100vw"
+              width="1672"
+              height="941"
+              alt="Two adventurers overlooking floating castles, luminous waterfalls and a celestial moon"
               fetchPriority="high"
             />
           </picture>
