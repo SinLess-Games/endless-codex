@@ -250,6 +250,43 @@ try {
       await page.goto(pageOrigin + (packaged ? "/#/" : "/") + path);
       await page.getByRole("heading", { name: heading, exact: true, level: 1 }).waitFor();
       assert.equal(await page.locator("input[type=password]").count(), 0);
+      if (path === "community") {
+        const main = page.getByRole("main");
+        const footer = page.getByRole("navigation", { name: "Footer navigation" });
+        const destinations = [
+          ["Join Discord", "Discord", "https://discord.gg/q8YePmsK3r"],
+          [
+            "View GitHub repository",
+            "GitHub (access required)",
+            "https://github.com/SinLess-Games/endless-codex",
+          ],
+        ];
+        for (const [label, footerLabel, url] of destinations) {
+          if (packaged) {
+            await main.getByText(url, { exact: true }).waitFor();
+            assert.equal(await main.getByRole("link", { name: new RegExp(label) }).count(), 0);
+          } else {
+            for (const link of [
+              main.getByRole("link", { name: label + " (opens in a new tab)" }),
+              footer.getByRole("link", { name: footerLabel + " (opens in a new tab)" }),
+            ]) {
+              assert.equal(await link.getAttribute("href"), url);
+              assert.equal(await link.getAttribute("target"), "_blank");
+              assert.equal(await link.getAttribute("rel"), "noopener noreferrer");
+            }
+          }
+        }
+        await main.getByText(/currently private and requires authorized GitHub access/).waitFor();
+        if (packaged) {
+          assert.equal(
+            await footer.getByRole("link", { name: "Community", exact: true }).getAttribute("href"),
+            "/#/community",
+          );
+        }
+        console.log(
+          "PASS: official Discord and GitHub destinations, private repository notice and native safe fallback",
+        );
+      }
     }
     assert.equal(calls.length, 0);
     await page.goto(pageOrigin + (packaged ? "/#/" : "/"));

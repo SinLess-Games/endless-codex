@@ -3,6 +3,7 @@ import {
   ArrowRight,
   BookOpen,
   Compass,
+  ExternalLink,
   Infinity as InfinityIcon,
   Layers,
   Menu,
@@ -23,6 +24,9 @@ import landscapeSmall from "@/ui/assets/brand/celestial-realm-640.webp";
 import landscapeMedium from "@/ui/assets/brand/celestial-realm-1280.webp";
 import landscapeLarge from "@/ui/assets/brand/celestial-realm-1672.webp";
 import "./public-site.css";
+
+const discordInvite = "https://discord.gg/q8YePmsK3r";
+const githubRepository = "https://github.com/SinLess-Games/endless-codex";
 
 const navigation: PublicRoute[] = ["/", "/features", "/systems", "/community"];
 const footerLinks: PublicRoute[] = [
@@ -121,15 +125,15 @@ const pageContent: Partial<
     ],
   },
   "/community": {
-    intro: "A place to connect beyond the Codex, once the official public channels are ready.",
+    intro: "Connect with the SinLess Games community as Endless Codex takes shape.",
     sections: [
       {
         title: "Discord",
-        text: "Community conversations and events are planned. An official public invitation has not been configured.",
+        text: "Join the SinLess Games Discord server to connect with the community.",
       },
       {
         title: "GitHub",
-        text: "Development updates and public feedback are planned. Public access and feedback links are not available yet.",
+        text: "Visit the Endless Codex development repository. The repository is currently private and requires authorized GitHub access.",
       },
     ],
   },
@@ -404,6 +408,15 @@ function Home({ native }: { native: boolean }) {
   );
 }
 
+function CommunityLink({ children, ...props }: ComponentProps<"a">) {
+  return (
+    <a {...props} target="_blank" rel="noopener noreferrer">
+      {children} <ExternalLink aria-hidden="true" className="size-4 shrink-0" />
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  );
+}
+
 function PublicPage({ route, native }: { route: PublicRoute | null; native: boolean }) {
   const content = route ? pageContent[route] : undefined;
   const heading = route ? publicRoutes[route] : "Page not found";
@@ -428,6 +441,29 @@ function PublicPage({ route, native }: { route: PublicRoute | null; native: bool
             <CelestialFrame key={section.title}>
               <h2 className="font-heading text-xl font-semibold">{section.title}</h2>
               <p className="mt-3 leading-relaxed text-muted-foreground">{section.text}</p>
+              {route === "/community" &&
+                (section.title === "Discord" || section.title === "GitHub") && (
+                  <div className="mt-4 space-y-3">
+                    {native ? (
+                      <>
+                        <p className="text-sm text-muted-foreground">
+                          Open this address in your browser:
+                        </p>
+                        <p className="select-all break-all font-mono text-sm">
+                          {section.title === "Discord" ? discordInvite : githubRepository}
+                        </p>
+                      </>
+                    ) : (
+                      <Button asChild variant="celestial">
+                        <CommunityLink
+                          href={section.title === "Discord" ? discordInvite : githubRepository}
+                        >
+                          {section.title === "Discord" ? "Join Discord" : "View GitHub repository"}
+                        </CommunityLink>
+                      </Button>
+                    )}
+                  </div>
+                )}
             </CelestialFrame>
           ))}
         </div>
@@ -511,6 +547,16 @@ export function PublicSite() {
                 {publicRoutes[path]}
               </SiteLink>
             ))}
+            {native ? (
+              <SiteLink path="/community" native={native} current={route === "/community"}>
+                Community
+              </SiteLink>
+            ) : (
+              <>
+                <CommunityLink href={discordInvite}>Discord</CommunityLink>
+                <CommunityLink href={githubRepository}>GitHub (access required)</CommunityLink>
+              </>
+            )}
           </nav>
           <p>Endless Codex · SinLess Games · Development preview</p>
           <TelemetryConsent />
