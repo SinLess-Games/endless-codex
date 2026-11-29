@@ -705,3 +705,152 @@
     background: Canvas;
   }
 }
+
+/* Long-form legal documents reflow independently of the single-screen home. */
+.site-legal {
+  max-width: 58rem;
+  margin-inline: auto;
+}
+.site-legal-notice,
+.site-legal-document {
+  width: 100%;
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.site-legal-document {
+  display: grid;
+  gap: 1rem;
+}
+.site-legal-document h2,
+.site-legal-document h3 {
+  font-family: var(--ui-font-display);
+  font-weight: 600;
+  line-height: 1.3;
+  margin-top: 0.75rem;
+}
+.site-legal-document h2 {
+  font-size: 1.5rem;
+}
+.site-legal-document h3 {
+  font-size: 1.2rem;
+}
+.site-legal-document ul {
+  list-style: disc;
+  padding-inline-start: 1.5rem;
+}
+.site-legal-document p {
+  white-space: pre-line;
+}
+.site-legal-draft-note {
+  border-inline-start: 2px solid var(--ornament);
+  padding-inline-start: 1rem;
+  color: var(--muted-foreground);
+}
+.site-legal-table {
+  overflow-x: auto;
+}
+.site-legal-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.site-legal-table th,
+.site-legal-table td {
+  text-align: start;
+  vertical-align: top;
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+}
+
+/* Secondary pages share the brand palette without compromising reading contrast. */
+.site-public-detail {
+  gap: 1.5rem;
+}
+.site-detail-hero {
+  width: 100%;
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1.25rem, 4vw, 3rem);
+  border: 1px solid var(--border);
+  border-radius: 1.5rem;
+  background: linear-gradient(135deg, #32234e, #131b35 65%, #19364a);
+  box-shadow: inset 0 0 24px #b77cff20;
+}
+.site-highlight-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+  width: 100%;
+}
+.site-highlight,
+.site-detail-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.site-highlight {
+  display: grid;
+  align-content: start;
+  gap: 0.8rem;
+  background: var(--card);
+}
+.site-pricing {
+  display: grid;
+  gap: 1.25rem;
+  width: 100%;
+}
+.site-price {
+  color: var(--foreground);
+  font-family: var(--ui-font-display);
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.site-price span {
+  display: block;
+  font-family: var(--ui-font-body, sans-serif);
+  font-size: 0.95rem;
+  color: var(--muted-foreground);
+}
+.site-plan-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--muted-foreground);
+}
+.site-legal-code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+}
+.site-legal-document h4 {
+  font-weight: 600;
+}
+[data-ui-contrast="high"] .site-detail-hero {
+  background: var(--card);
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  .site-detail-hero {
+    background: Canvas;
+    box-shadow: none;
+  }
+}
+
+/* Long localized headings must not force the public grid beyond narrow viewports. */
+.site-subpage,
+.site-detail-hero,
+.site-detail-hero > * {
+  min-width: 0;
+}
+.site-subpage h1 {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

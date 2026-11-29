@@ -2,7 +2,7 @@
 // Built browser and desktop-origin simulation against the actual local Worker.
 // All browser requests are intercepted; no production network or secrets.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
@@ -11,6 +11,26 @@ const { Miniflare, convertV4MiniflareOptions } = createRequire(
   require.resolve("wrangler/package.json"),
 )("miniflare");
 const root = new URL("../../", import.meta.url);
+// Check emitted files, not just whether the internal review text is hidden in the DOM.
+const client = new URL("dist/client/", root);
+const internalDraftMarkers = [
+  "Internal legal review draft",
+  "Confirm completed registration",
+  "internal release decision register",
+  "This document is prepared for internal review and legal counsel",
+  "These Terms are prepared for internal review and legal counsel",
+  "This agreement is prepared for internal review and legal counsel",
+  "This is an internal draft for legal and release review",
+  "Copyright-chain audit",
+];
+for (const entry of await readdir(client, { recursive: true, withFileTypes: true })) {
+  if (!entry.isFile() || !/\.(?:js|mjs|html|json|map|md|txt)$/i.test(entry.name)) continue;
+  const contents = await readFile(entry.parentPath + "/" + entry.name, "utf8");
+  for (const marker of internalDraftMarkers) {
+    assert.ok(!contents.includes(marker), "Internal legal draft must not ship: " + entry.name);
+  }
+}
+console.log("PASS: internal legal drafts excluded from emitted client assets");
 const config = JSON.parse(
   await readFile(new URL("dist/endless_codex/wrangler.json", root), "utf8"),
 );
@@ -284,6 +304,8 @@ try {
     await utility.click();
     const utilityDialog = page.getByRole("dialog", { name: "Endless Codex" });
     await utilityDialog.getByRole("link", { name: "Service Status" }).waitFor();
+    await utilityDialog.getByRole("link", { name: "Privacy Policy", exact: true }).waitFor();
+    await utilityDialog.getByRole("link", { name: "Terms of Use", exact: true }).waitFor();
     const utilityNav = utilityDialog.getByRole("navigation", {
       name: "Additional site navigation",
     });
@@ -318,6 +340,50 @@ try {
     await page.waitForFunction(
       () => document.activeElement === document.querySelector(".site-utility-trigger"),
     );
+    // Exercise real links in both document-path and native-fragment navigation.
+    for (const [path, title] of [
+      ["privacy-policy", "Privacy Policy"],
+      ["terms-of-use", "Terms of Use"],
+      ["eula", "EULA"],
+      ["licenses", "Licenses & attributions"],
+    ]) {
+      await utility.click();
+      await utilityDialog.getByRole("link", { name: title, exact: true }).click();
+      await page.getByRole("heading", { name: title, level: 1, exact: true }).waitFor();
+      assert.ok(page.url().endsWith((packaged ? "/#/" : "/") + path));
+      await page.getByRole("heading", { name: "Pending approval" }).waitFor();
+      assert.equal(
+        await page.getByRole("article", { name: "Internal legal review draft" }).count(),
+        0,
+      );
+      const legalNav = page.getByRole("navigation", { name: "Related legal pages" });
+      const other = title === "Privacy Policy" ? "Terms of Use" : "Privacy Policy";
+      await legalNav.getByRole("link", { name: other, exact: true }).click();
+      await page.getByRole("heading", { name: other, level: 1, exact: true }).waitFor();
+      for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        assert.ok(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+          "Legal page must reflow without horizontal overflow",
+        );
+      }
+      await page
+        .getByRole("navigation", { name: "Related legal pages" })
+        .getByRole("link", { name: "Legal overview" })
+        .click();
+      await page.getByRole("heading", { name: "Legal", level: 1, exact: true }).waitFor();
+      for (const name of ["Privacy Policy", "Terms of Use", "EULA", "Licenses & attributions"]) {
+        await page.getByRole("main").getByRole("link", { name, exact: true }).waitFor();
+        await page
+          .getByRole("navigation", { name: "Footer navigation" })
+          .getByRole("link", { name, exact: true })
+          .waitFor();
+      }
+      await page.getByRole("main").getByRole("link", { name: "Return home", exact: true }).click();
+      await page.getByRole("heading", { name: "Forge Infinite Adventures" }).waitFor();
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
+    console.log("PASS: legal navigation, approval boundary and responsive layout");
     const menu = page.locator(".site-menu-toggle");
     await menu.click();
     assert.equal(await menu.getAttribute("aria-expanded"), "true");
@@ -348,6 +414,10 @@ try {
       ["status", "Service Status"],
       ["about", "About"],
       ["legal", "Legal"],
+      ["privacy-policy", "Privacy Policy"],
+      ["terms-of-use", "Terms of Use"],
+      ["eula", "EULA"],
+      ["licenses", "Licenses & attributions"],
       ["demo", "Interactive Demo"],
       ["login", "Sign In"],
       ["register", "Registration"],
@@ -359,6 +429,40 @@ try {
       await page.goto(pageOrigin + (packaged ? "/#/" : "/") + path);
       await page.getByRole("heading", { name: heading, exact: true, level: 1 }).waitFor();
       assert.equal(await page.locator("input[type=password]").count(), 0);
+      if (["privacy-policy", "terms-of-use", "eula", "licenses"].includes(path)) {
+        await page.getByRole("heading", { name: "Pending approval" }).waitFor();
+        assert.equal(
+          await page.getByRole("article", { name: "Internal legal review draft" }).count(),
+          0,
+        );
+        const related = page.getByRole("navigation", { name: "Related legal pages" });
+        await related
+          .getByRole("link", {
+            name: path === "privacy-policy" ? "Terms of Use" : "Privacy Policy",
+          })
+          .waitFor();
+      }
+      for (const width of [320, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        assert.ok(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+          "No horizontal overflow on " + path + " at " + width,
+        );
+      }
+      if (path === "pricing") {
+        const plans = page.locator(".site-price-card");
+        assert.equal(await plans.count(), 3);
+        for (const price of ["$0", "$9.99", "$99.99"]) {
+          await plans.getByText(price, { exact: false }).first().waitFor();
+        }
+        assert.equal(await plans.getByText("Not available for purchase").count(), 3);
+      }
+      if (path === "licenses") {
+        const notice = page
+          .getByRole("main")
+          .getByRole("link", { name: "Read the Inter font license" });
+        assert.equal(await notice.getAttribute("href"), "/licenses/inter-OFL.txt");
+      }
       if (path === "community") {
         const main = page.getByRole("main");
         const footer = page.getByRole("navigation", { name: "Footer navigation" });

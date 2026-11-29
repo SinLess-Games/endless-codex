@@ -11,6 +11,10 @@ export const publicRoutes = {
   "/status": "Service Status",
   "/about": "About",
   "/legal": "Legal",
+  "/privacy-policy": "Privacy Policy",
+  "/terms-of-use": "Terms of Use",
+  "/eula": "EULA",
+  "/licenses": "Licenses & attributions",
   "/demo": "Interactive Demo",
   "/login": "Sign In",
   "/register": "Registration",
@@ -34,4 +38,10 @@ export function resolvePublicRoute(
 
 export function publicHref(path: PublicRoute, native: boolean): string {
   return native ? "/#" + path : path;
+}
+
+export const legalRoutes = ["/privacy-policy", "/terms-of-use", "/eula", "/licenses"] as const;
+export type LegalRoute = (typeof legalRoutes)[number];
+export function isLegalRoute(route: string | null): route is LegalRoute {
+  return legalRoutes.some((item) => item === route);
 }
