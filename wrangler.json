@@ -42,6 +42,7 @@
       "remote": false
     }
   ],
+  "kv_namespaces": [{ "binding": "KV", "id": "96793619c5bc405aaed064809a928735", "remote": false }],
   "queues": {
     "producers": [{ "binding": "OTLP_QUEUE", "queue": "endless-codex-otlp" }],
     "consumers": [
