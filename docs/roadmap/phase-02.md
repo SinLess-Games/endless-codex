@@ -10,7 +10,7 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 | 2.2       | Hono app, versioned HTTP routes, JSON 404, API-first assets               | Implemented; CI Node tests passed; live Worker not verified      |
 | 2.3       | Request context, typed errors, deadlines, cooperative cancellation        | Implemented; CI Node tests passed; disconnect unverified live    |
 | 2.4       | Structured logging, native spans, Grafana/Faro foundations                | Development logs/metrics, Faro, k6 verified; hosted gates remain |
-| 2.5       | CORS, security headers, body limits, native rate limiting                 | Implemented; CI Node tests passed; live Worker not verified      |
+| 2.5       | CORS, security headers, body limits, native rate limiting                 | Local bundled Worker security verified; hosted gates remain      |
 | 2.6       | tRPC context, adapter, system procedures, batch bounds, web client        | Implemented; CI Node tests passed; packaged Tauri unverified     |
 | 2.7       | Cloudflare D1 setup, Drizzle schema/migrations and typed data access      | Local D1 migrations and adapters verified; CI pending            |
 | 2.8       | Detailed health and dependency readiness endpoint                         | Local Worker readiness verified; hosted and CI pending           |
@@ -56,11 +56,15 @@ Structured request measurements, bounded dimensions, native span annotation, pri
 - [ ] Hosted browser consent/CSP/CORS and individual Web Vitals verification; browser-to-API tracing remains intentionally disabled pending an explicit privacy review. Do not assume browser consent covers trace propagation.
 - [ ] Latest GitHub CI on pinned Node 22; previous jobs blocked by billing. Full security and packaged desktop verification are tracked separately.
 
-## Phase 2.5 security implementation and verification
+## Phase 2.5 security implementation and verification (2026-11-28)
 
-CORS allowlisting, cross-site origin screening, defensive API headers, a 1 MiB request-body limit and native rate-limiting middleware are committed. The Wrangler configuration now declares two native rate-limit bindings: `ANONYMOUS_RATE_LIMITER` (60 requests/60 seconds, namespace 1001) and `HEALTH_RATE_LIMITER` (120 requests/60 seconds, namespace 1002). Namespace IDs are account-scoped identifiers; confirm they do not collide with other applications before activation. Limits are approximate and location-local. IP-based quotas can affect users sharing an address; the middleware counts each procedure in a tRPC batch, while authenticated per-user quotas belong to later milestones.
+CORS allowlisting, cross-site origin screening, defensive API headers, a 1 MiB actual-body limit and native rate limiting are implemented. Ordinary API requests pass origin checks and rate limiting before the body is read; body reads honor the request deadline. OTLP remains separately bounded and machine-authorized. API defensive headers wrap request initialization as well as successful/error responses. CORS preflights vary on origin, requested method and requested headers; no ambient credential support is advertised. tRPC batches are counted after URL decoding, and at most 10 procedure names are allowed.
 
-**Verification:** The CI run on commit `f8a6f6f` passed generated binding type checks, 184 Node-harness tests, typecheck, lint, format, build and a Wrangler dry run. Still **not verified**: real Worker request behavior, desktop WebView origins, preflight, missing IP metadata, rate-limit errors and namespace collision checks. The configured numeric IDs are not separately provisioned namespaces (see ADR-013). No deployment or WAF provisioning is authorized.
+- Native rate-limit configuration remains 60/min anonymous (namespace 1001), 120/min health (namespace 1002). On November 28 the Cloudflare account script inventory/settings lookup returned four existing Workers, with no matching rate-limit namespace in their current settings; the auth Worker used 1003. This is a current-settings snapshot, not a guarantee for future deployments, inactive versions or other infrastructure not visible through the inventory. No binding change or namespace provisioning is needed.
+- The bundled Worker smoke test uses isolated local workerd with native rate-limit bindings and verifies CORS/preflight, allowed desktop-origin headers, forbidden origin combinations, API response headers, body sizes, weighted batch limits, separate health quota, forwarded-header non-use, missing/invalid configuration and binding failure. Node regression tests cover stalled-body deadlines, length validation and missing edge identity. The smoke test runs in CI after the build.
+- Hono was updated to a patched pinned version and the lockfile reconciled using pnpm 10.34.9. Dependency audit and full verification evidence are recorded in the release review.
+
+**Remaining release gates:** Hosted runtime and actual packaged WebView origin behavior, account namespace recheck before deployment, WAF and edge abuse controls, and latest CI. Session-bound CSRF tokens, secure cookies, trusted identities and per-user authorization remain in Phase 6; issue #4 stays open. No authentication or production security configuration was activated here.
 
 ## Phase 2.7: Database foundation (revised scope, 2026-11-25)
 

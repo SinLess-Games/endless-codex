@@ -23,8 +23,8 @@ Cross-origin access is limited to the trusted production website and exact built
 
 - tRPC uses the existing Hono request-scoped logger, request ID, cancellation signal and timeout budget.
 - One HTTP request owns one `X-Request-Id`, even for a tRPC batch; request context never crosses requests.
-- Up to 10 procedures may be sent per batch; the native Cloudflare rate limiter is charged by procedure count.
-- The application-level request body limit is 1 MiB. Existing CORS, origin/CSRF, and rate-limit middleware applies to tRPC routes.
+- Up to 10 procedures may be sent per batch; the native Cloudflare rate limiter is charged by decoded procedure count.
+- The application-level request body limit is 1 MiB of actual bytes; ordinary requests are rate-limited before reading the body, and stalled reads are subject to the request deadline. Existing CORS, origin/CSRF, and rate-limit middleware applies to tRPC routes.
 - Current cancellation is cooperative. The HTTP boundary rejects late responses but cannot roll back side effects from non-cooperative work. Procedures that perform writes or I/O must check/pass `ctx.signal` and check the deadline before irreversible effects.
 - Client-safe errors must not reveal stack traces, raw validation payloads, secrets, request bodies, or private exception messages.
 

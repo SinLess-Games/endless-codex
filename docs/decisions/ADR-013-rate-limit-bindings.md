@@ -11,11 +11,11 @@ ADR-002 selects native Cloudflare rate limiting bindings for anonymous traffic (
 Declare two [Workers rate limiting bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) in `wrangler.json`:
 
 - `ANONYMOUS_RATE_LIMITER`, `namespace_id` `"1001"`, simple limit 60, period 60. The middleware uses it for API paths that are not health.
-- `HEALTH_RATE_LIMITER`, `namespace_id` `"1002"`, simple limit 120, period 60. The middleware uses it for `/api/health` and `/api/v1/health`.
+- `HEALTH_RATE_LIMITER`, `namespace_id` `"1002"`, simple limit 120, period 60. The middleware uses it for `/api/health`, `/api/v1/health`, and `/api/v1/health/detailed`.
 
-The limiter key is the `cf-connecting-ip` header. The middleware does not read `X-Forwarded-For`. A tRPC batch adds one unit per procedure name. More than 10 names, or an empty name, returns 400 before the binding is called. A rejected limit returns 429 and `Retry-After: 60`. If `c.env` is missing, the Node harness skips the binding. If the binding is missing, development and test continue, and production and staging return 503. A thrown binding error returns 503.
+The limiter key is the `cf-connecting-ip` header. The middleware does not read `X-Forwarded-For`. A tRPC batch adds one unit per decoded procedure name. More than 10 names, or an empty name, returns 400 before the binding is called. A rejected limit returns 429 and `Retry-After: 60`. If `c.env` is missing, the Node harness skips the binding. If the binding is missing, development and test continue, and production and staging return 503. A thrown binding error returns 503.
 
-Cloudflare documents `namespace_id` as an integer identifier defined in the Wrangler rate-limit binding configuration, unique within the Cloudflare account. These are not separately provisioned namespaces like KV. The current values `1001` and `1002` are example choices; verify they are distinct from the identifiers used by other Workers in the same account before deployment. Replace them with suitable account-unique numbers if necessary.
+Cloudflare documents `namespace_id` as an integer identifier defined in the Wrangler rate-limit binding configuration, unique within the Cloudflare account. These are not separately provisioned namespaces like KV. The current values `1001` and `1002` were checked against the current settings of all four scripts returned by the connected account inventory on November 28, 2026. No collision was found; the auth Worker uses 1003. Recheck immediately before deployment, including any inactive versions or new resources not represented by this snapshot. Replace them with suitable account-unique numbers if necessary.
 
 ## Consequences
 
@@ -23,4 +23,4 @@ Counters stay location-local and approximate, as ADR-002 says. A namespace ID co
 
 ## Implementation scope
 
-The two configured bindings and middleware are on this branch. Account-wide namespace uniqueness, live rate-limit behavior, WAF rules, and Durable Object quotas are not verified or provisioned by this PR.
+The two configured bindings and middleware are on this branch. Current deployed script settings were checked for namespace collisions. Local workerd exercised native weighted counters, separate health quotas and denied requests; Node tests cover missing IP and binding failures. Hosted rate-limit behavior, WAF rules, and Durable Object quotas remain separate release or future gates. Cloudflare counters are approximate, and same-zone Worker subrequests can influence CF-Connecting-IP through x-real-ip; review trusted callers and edge controls before hosted activation.

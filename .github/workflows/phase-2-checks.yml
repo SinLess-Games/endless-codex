@@ -126,6 +126,10 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         run: node scripts/observability/verify-request-measurements-local.mjs
 
+      - name: Verify API security in local Worker runtime
+        if: steps.changes.outputs.docs_only != 'true'
+        run: node scripts/security/verify-local.mjs
+
       - name: Verify Wrangler configuration without deployment
         if: steps.changes.outputs.docs_only != 'true'
         run: pnpm exec wrangler deploy --dry-run
