@@ -1,3 +1,4 @@
+import type { RequestMemo } from "@/worker/lib/cache/request-memo";
 import { API_VERSION, VERSIONED_API_ROOT } from "@/shared/constants/api";
 import type { WorkerConfig } from "@/worker/config/environment";
 import type { RequestLogger, TraceIdentity } from "@/worker/lib/observability/logger";
@@ -15,6 +16,7 @@ export interface RequestContext {
   readonly deadline: RequestDeadline;
   readonly signal: AbortSignal;
   readonly logger: RequestLogger;
+  readonly memo: RequestMemo;
   readonly trace?: TraceIdentity;
 }
 

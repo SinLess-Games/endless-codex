@@ -1,3 +1,4 @@
+import { createRequestMemo } from "@/worker/lib/cache/request-memo";
 import type { Context, MiddlewareHandler } from "hono";
 import { API_ROOT } from "@/shared/constants/api";
 import { readWorkerConfig, type WorkerConfig } from "@/worker/config/environment";
@@ -80,6 +81,7 @@ export function requestContextMiddleware(
         deadline,
         signal: deadline.signal,
         logger,
+        memo: createRequestMemo(),
         trace: trace.identity,
       });
       c.set("config", config);

@@ -28,3 +28,6 @@ OTLP_REQUEST_MEASUREMENTS_ENABLED=false
 # GRAFANA_OTLP_ENDPOINT=
 # GRAFANA_OTLP_INSTANCE_ID=
 # GRAFANA_OTLP_TOKEN=
+
+# Optional named data-only Cache API for public build version metadata.
+CACHE_PUBLIC_VERSION_ENABLED=false
