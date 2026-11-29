@@ -17,13 +17,13 @@ The version handshake currently advertises `minimumClientVersion: "0.1.0"`. This
 
 The React browser client uses same-origin `/api/v1/trpc`. Packaged Tauri clients use `https://endless-codex.com/api/v1/trpc` because `/api/v1/trpc` on a packaged WebView would point at local application assets.
 
-Cross-origin access is limited to the trusted production website and exact built-in Tauri 2 origins `tauri://localhost` and `http://tauri.localhost`. The Tauri CSP also allows the HTTPS API origin. Desktop app dev mode loads `http://localhost:5173`; the Vite/Worker dev setup serves the same-origin API. Do not add wildcard CORS origins, accept `Origin: null` broadly, or treat CORS or the Tauri origin header as authentication. Non-browser requests can forge origins.
+Cross-origin access is limited to the trusted production website and exact built-in Tauri 2 origins `tauri://localhost` and `http://tauri.localhost`. The Tauri CSP also allows the HTTPS API origin. Desktop app dev mode loads `http://localhost:5173`; Vite development mode explicitly selects the same-origin API, including when Tauri is detected. Packaged builds target the fixed HTTPS production API. The current public client omits credentials; Phase 6 must design authenticated transport before enabling cookie or bearer sessions. Do not add wildcard CORS origins, accept `Origin: null` broadly, or treat CORS or the Tauri origin header as authentication. Non-browser requests can forge origins.
 
 ## Transport and request lifecycle
 
 - tRPC uses the existing Hono request-scoped logger, request ID, cancellation signal and timeout budget.
 - One HTTP request owns one `X-Request-Id`, even for a tRPC batch; request context never crosses requests.
-- Up to 10 procedures may be sent per batch; the native Cloudflare rate limiter is charged by decoded procedure count.
+- Up to 10 procedures may be sent per batch; the shared MAX_TRPC_BATCH_ITEMS constant configures both client batching and server enforcement. The client splits concurrent calls before dispatch; the native Cloudflare rate limiter is charged by decoded procedure count.
 - The application-level request body limit is 1 MiB of actual bytes; ordinary requests are rate-limited before reading the body, and stalled reads are subject to the request deadline. Existing CORS, origin/CSRF, and rate-limit middleware applies to tRPC routes.
 - Current cancellation is cooperative. The HTTP boundary rejects late responses but cannot roll back side effects from non-cooperative work. Procedures that perform writes or I/O must check/pass `ctx.signal` and check the deadline before irreversible effects.
 - Client-safe errors must not reveal stack traces, raw validation payloads, secrets, request bodies, or private exception messages.
@@ -44,6 +44,10 @@ pnpm test:foundation
 pnpm build
 pnpm exec wrangler deploy --dry-run
 ```
+
+The starter React screen includes a manual Check API connection diagnostic using the actual TanStack/tRPC client. It batches ping/version, displays server/API/minimum-client versions, and supports retry without displaying raw exception details. It makes no API request until clicked.
+
+After building, run `pnpm exec playwright install chromium --only-shell` (plus OS-specific browser dependencies) and `node scripts/trpc/verify-local.mjs`. This smoke test is in CI. It runs the built Worker and assets in local workerd, checks SPA navigation versus JSON API 404s, both approved desktop origins and preflights, version/error contracts and request correlation. Chromium tests the real UI, including a simulated Tauri origin using the production CSP and fixed hosted API URL intercepted into the local Worker. No real external requests occur. This is not a native packaged WebView test.
 
 Test desktop packaged WebViews on Windows/Linux/macOS in a safe staging setup before shipping a desktop release. In particular, verify platform-specific origin behavior, CORS preflights and the app CSP. A Node Hono request harness cannot establish that an actual desktop WebView works on every OS. Tests in `tests/integration/api/trpc-*.test.ts` cover the shared API and mocked desktop-origin behavior, not a packaged release.
 

@@ -14,11 +14,11 @@ Use one Tauri 2 shell for desktop and mobile, and keep the browser build as the 
 - `src-tauri/src/lib.rs` marks `run` with `#[cfg_attr(mobile, tauri::mobile_entry_point)]`, the Tauri entry used for iOS and Android builds. `Cargo.toml` sets `crate-type` to `staticlib`, `cdylib`, and `rlib` so that entry can link. `src-tauri/src/main.rs` is the desktop binary and calls `app_lib::run()`.
 - No `gen/android` or `gen/apple` project is checked in.
 - The production CSP `connect-src` allows `'self'`, `ipc:`, `http://ipc.localhost`, and `https://endless-codex.com`.
-- `SUPPORTED_TAURI_ORIGINS` in `src/shared/constants/application.ts` is `tauri://localhost` and `http://tauri.localhost`. CORS and the origin guard allow those origins. `isTauri()` in `src/ui/lib/trpc.ts` sends packaged clients to `https://endless-codex.com/api/v1/trpc`.
+- `SUPPORTED_TAURI_ORIGINS` in `src/shared/constants/application.ts` is `tauri://localhost` and `http://tauri.localhost`. CORS and the origin guard allow those origins. `isTauri()` in `src/ui/lib/trpc.ts` sends packaged clients to `https://endless-codex.com/api/v1/trpc`; Vite development builds use the same-origin local API.
 
 ## Consequences
 
-Web traffic stays a normal browser load of the Worker assets. Desktop builds, and iOS or Android builds after the native projects are generated, share the frontend bundle and the hosted API. The CSP entry for the production origin does not configure cookies or tokens. Each webview origin still has to be checked on a real packaged build before a mobile release.
+Web traffic stays a normal browser load of the Worker assets. Desktop builds, and iOS or Android builds after the native projects are generated, share the frontend bundle and the hosted API. The CSP entry for the production origin does not configure cookies or tokens. Each WebView origin still has to be checked on a real packaged build before desktop or mobile release. The local Chromium simulation uses the exact configured CSP and a desktop origin but does not establish native WebView compatibility.
 
 ## Implementation scope
 

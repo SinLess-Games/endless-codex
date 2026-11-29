@@ -130,6 +130,14 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         run: node scripts/security/verify-local.mjs
 
+      - name: Install pinned Playwright Chromium and system dependencies
+        if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm exec playwright install --with-deps chromium --only-shell
+
+      - name: Verify tRPC browser and Worker integration
+        if: steps.changes.outputs.docs_only != 'true'
+        run: node scripts/trpc/verify-local.mjs
+
       - name: Verify Wrangler configuration without deployment
         if: steps.changes.outputs.docs_only != 'true'
         run: pnpm exec wrangler deploy --dry-run

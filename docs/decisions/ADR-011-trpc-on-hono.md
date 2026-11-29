@@ -14,7 +14,7 @@ Mount tRPC on that Hono app with `@hono/trpc-server`.
 - `createContext` passes the Hono request context (`c.get("requestContext")`).
 - `src/worker/trpc/root.ts` mounts only `system`. `system.ping` and `system.version` validate input and output with the shared Zod DTOs and call `ctx.deadline.throwIfAborted()`.
 - The error formatter in `src/worker/trpc/trpc.ts` returns a fixed client-safe message, the tRPC code, the HTTP status, and `requestId`. It does not copy `error.cause` or the rest of `shape.data`.
-- `src/ui/lib/trpc.ts` calls the API with `httpBatchLink`. The browser uses the same-origin path. `isTauri()` switches the URL to `https://endless-codex.com/api/v1/trpc`.
+- `src/ui/lib/trpc.ts` calls the API with `httpBatchLink`. The browser and Vite development WebViews use the same-origin path. `isTauri()` switches the URL to `https://endless-codex.com/api/v1/trpc` only for a non-development build. The public client omits ambient credentials and uses the shared ten-procedure batch bound.
 - Files for auth, campaigns, characters, inventory, dungeon master, and settings under `src/worker/trpc/routers/` are empty and are not exported from `src/worker/trpc/routers/index.ts`. `src/lib/trpc/client.ts`, `src/lib/trpc/provider.tsx`, `src/worker/trpc/context.ts`, `src/worker/trpc/init.ts`, and `src/worker/trpc/router.ts` are empty. The wired client is `src/ui/lib/trpc.ts`.
 
 ## Consequences
@@ -23,4 +23,4 @@ One Worker serves the versioned HTTP routes and tRPC. A batch path is rate-limit
 
 ## Implementation scope
 
-The Hono adapter and the system procedures are on this branch. Auth, authorization, and domain routers are later milestones.
+The Hono adapter and system procedures are on this branch. A manual React diagnostic and the local Worker/browser integration smoke test verify typed ping/version, batching, sanitized errors and connection recovery. A Chromium desktop-origin/CSP simulation verifies the production URL selection without contacting production; native packaged WebViews remain separate release gates. Auth, authorization, and domain routers are later milestones.

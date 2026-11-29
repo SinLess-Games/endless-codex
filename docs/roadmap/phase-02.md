@@ -11,7 +11,7 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 | 2.3       | Request context, typed errors, deadlines, cooperative cancellation        | Implemented; CI Node tests passed; disconnect unverified live    |
 | 2.4       | Structured logging, native spans, Grafana/Faro foundations                | Development logs/metrics, Faro, k6 verified; hosted gates remain |
 | 2.5       | CORS, security headers, body limits, native rate limiting                 | Local bundled Worker security verified; hosted gates remain      |
-| 2.6       | tRPC context, adapter, system procedures, batch bounds, web client        | Implemented; CI Node tests passed; packaged Tauri unverified     |
+| 2.6       | tRPC context, adapter, system procedures, batch bounds, web client        | Local Worker/browser verified; packaged/hosted gates remain      |
 | 2.7       | Cloudflare D1 setup, Drizzle schema/migrations and typed data access      | Local D1 migrations and adapters verified; CI pending            |
 | 2.8       | Detailed health and dependency readiness endpoint                         | Local Worker readiness verified; hosted and CI pending           |
 | 2.9       | OTLP/HTTP ingestion endpoints and Grafana Cloud forwarding                | Local Queue and live development Grafana delivery verified       |
@@ -141,12 +141,14 @@ References: [OTLP specification](https://opentelemetry.io/docs/specs/otlp/), [Gr
 
 Initial receiver boundary: the three POST paths are registered with a dedicated machine-only bearer token, existing rate limiting, no cookie/browser-origin requests, and an uncompressed 60 KiB streaming cap. The receiver fails closed with 503 until the opt-in signal flags, credentials and Queue binding are configured. Restricted binary validation, a Queue producer, a revalidating consumer and bounded Grafana OTLP delivery with retry/partial-success handling are implemented; see [OTLP validation profile](../api/v1/otlp.md). The Node request harness exercises the boundary; middleware-level errors may still use the normal API error format. Both Queue resources have been provisioned with 24-hour retention, and the local Wrangler bindings and generated types are updated. No hosted Worker or native Grafana destination has been activated. Local Worker Queue integration and live development delivery through the actual local consumer to Mimir, Loki and Tempo passed on November 28, 2026. The restricted producer, local rate-limit check, Loki HTTP 204 handling and sanitized upstream diagnostics are verified; the mock Queue smoke runs in CI. Hosted behavior, broader SDK interoperability and separate production credentials/activation remain release gates. This is not an authorized production export. Review ADR-006 and the security decisions before implementation. The previous Phase 2.9 quality gates move to 2.10; the final release review moves to 2.11. Existing tests remain required throughout.
 
-## Phase 2.6 remaining release-readiness checks
+## Phase 2.6 verification (2026-11-28)
 
-- Validate actual Worker behavior in an authorized non-production environment: versioned routes, SPA/API routing, rate-limit bindings and namespace uniqueness, preflight, 1 MiB body enforcement, error sanitization, correlation IDs, timeouts, and cancellation.
-- Check a packaged desktop build on the intended Windows, Linux and macOS targets: hosted tRPC URL, WebView `Origin`, preflight headers, CORS, CSP `connect-src`, successful `system.version` handshake and error handling. The Node Hono harness cannot establish packaged WebView compatibility.
-- Keep cookie authentication disabled pending Phase 6 session-bound CSRF and authorization. The current origin guard is interim protection, not an authentication boundary.
-- Recheck GitHub Actions for the newest commit and complete security/manual review. CI does not cover packaged Tauri, live Cloudflare behavior, Playwright, Rust tests or ADR-010 coverage thresholds.
+- The root system router exposes only ping and version, using strict shared input/output DTOs and request-scoped context. No domain routes or authentication are introduced.
+- The React client selects the same-origin API for web and Tauri development, the fixed HTTPS API for packaged clients, omits ambient credentials and splits batches at the shared ten-procedure limit. Tests verify 23 simultaneous calls split into 10/10/3.
+- The manual React connection diagnostic uses the actual TanStack/tRPC transport, with loading, version handshake, sanitized error and retry states. No request is issued until the button is clicked.
+- The built Worker and static assets were exercised in local workerd. SPA navigation returns the frontend; API navigation to unknown routes returns JSON 404. Both desktop origin strings, preflights, typed results and sanitized error/request IDs passed.
+- Actual Chromium UI checks passed for same-origin web and simulated packaged Tauri origin/CSP, with the hosted URL intercepted into local workerd and no external network. The test is wired into CI. This is not native WebView or hosted verification.
+- Node tests retain deadline, cancellation, batch and context isolation coverage. Linux cargo check --locked --offline passed with the installed WebKitGTK 2.54.0 / GTK 3.24.52 development libraries and local Rust 1.98.1 (the project pins 1.90). This is a compile/type check only, not a package build or launch. Native package/runtime, hosted deployment and latest CI remain separate release gates; see [tRPC API](../api/v1/trpc.md).
 
 ## Phase 2 acceptance
 
