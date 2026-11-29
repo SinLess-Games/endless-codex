@@ -4,19 +4,19 @@
 
 One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and legacy GET /api/ behavior are preserved. Architecture decisions ADR-001 through ADR-017 are recorded; see [ADRs](../decisions/README.md). Numerical defaults are adjustable and are not Cloudflare platform limits.
 
-| Milestone | Deliverables                                                              | Status in this branch                                         |
-| --------- | ------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| 2.1       | Shared constants, strict contracts, environment parser, boundaries, tests | Implemented; CI Node tests passed; live Worker not verified   |
-| 2.2       | Hono app, versioned HTTP routes, JSON 404, API-first assets               | Implemented; CI Node tests passed; live Worker not verified   |
-| 2.3       | Request context, typed errors, deadlines, cooperative cancellation        | Implemented; CI Node tests passed; disconnect unverified live |
-| 2.4       | Structured logging, native spans, Grafana/Faro foundations                | Implemented in part; external telemetry not activated         |
-| 2.5       | CORS, security headers, body limits, native rate limiting                 | Implemented; CI Node tests passed; live Worker not verified   |
-| 2.6       | tRPC context, adapter, system procedures, batch bounds, web client        | Implemented; CI Node tests passed; packaged Tauri unverified  |
-| 2.7       | Cloudflare D1 setup, Drizzle schema/migrations and typed data access      | Local D1 migrations and adapters verified; CI pending         |
-| 2.8       | Detailed health and dependency readiness endpoint                         | Local Worker readiness verified; hosted and CI pending        |
-| 2.9       | OTLP/HTTP ingestion endpoints and Grafana Cloud forwarding                | Local Queue and live development Grafana delivery verified    |
-| 2.10      | Backend integration/security tests, coverage and quality gates            | Partly tested; coverage and Worker integration pending        |
-| 2.11      | Documentation, build, security and release review                         | In progress                                                   |
+| Milestone | Deliverables                                                              | Status in this branch                                            |
+| --------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 2.1       | Shared constants, strict contracts, environment parser, boundaries, tests | Implemented; CI Node tests passed; live Worker not verified      |
+| 2.2       | Hono app, versioned HTTP routes, JSON 404, API-first assets               | Implemented; CI Node tests passed; live Worker not verified      |
+| 2.3       | Request context, typed errors, deadlines, cooperative cancellation        | Implemented; CI Node tests passed; disconnect unverified live    |
+| 2.4       | Structured logging, native spans, Grafana/Faro foundations                | Development logs/metrics, Faro, k6 verified; hosted gates remain |
+| 2.5       | CORS, security headers, body limits, native rate limiting                 | Implemented; CI Node tests passed; live Worker not verified      |
+| 2.6       | tRPC context, adapter, system procedures, batch bounds, web client        | Implemented; CI Node tests passed; packaged Tauri unverified     |
+| 2.7       | Cloudflare D1 setup, Drizzle schema/migrations and typed data access      | Local D1 migrations and adapters verified; CI pending            |
+| 2.8       | Detailed health and dependency readiness endpoint                         | Local Worker readiness verified; hosted and CI pending           |
+| 2.9       | OTLP/HTTP ingestion endpoints and Grafana Cloud forwarding                | Local Queue and live development Grafana delivery verified       |
+| 2.10      | Backend integration/security tests, coverage and quality gates            | Partly tested; coverage and Worker integration pending           |
+| 2.11      | Documentation, build, security and release review                         | In progress                                                      |
 
 ## Initial API contract
 
@@ -35,25 +35,26 @@ The Node-based request harness covers HTTP route behavior and environment isolat
 
 See [request lifecycle](../architecture/request-lifecycle.md) and [error catalog](../api/error-codes.md). The Node harness adds deadline, cancellation, error mapping and lifecycle regression tests. CI covered type generation and full Node-harness checks. Actual Worker disconnection behavior and platform-specific cancellation remain unverified.
 
-## Phase 2.4 verification
+## Phase 2.4 verification (2026-11-28)
 
-See [observability architecture](../architecture/observability.md) and [Grafana Cloud activation runbook](../operations/grafana-cloud.md). Structured request measurements and native span annotation are implemented. Dual retention is explicit, candidate Loki recording rules and the SDK-independent Faro privacy policy are implemented. A bounded direct Prometheus Remote Write transport and mock tests are added; durable aggregation, scheduling, secret binding and live ingestion remain pending. Faro SDK dependencies are declared in `package.json`, but SDK initialization, consent UI wiring, external export, and recording-rule installation remain pending. The base Worker does not export to Grafana or enable native tracing. CI passed the Node-harness tests; live telemetry and trace propagation are unverified.
+Structured request measurements, bounded dimensions, native span annotation, privacy-safe correlation, optional Remote Write transport and restricted Faro integration are implemented. Phase 2.9 established validated Queue delivery to Mimir, Loki and Tempo. Phase 2.4 now adds an opt-in development/staging request producer that sends the same allowlisted measurement event and a scalar duration gauge through that Queue, without inventing spans or cumulative counters. Cloudflare-native request logs remain enabled. The producer is hard-disabled in production until a separate decision on sampling, quotas, cost, duplicate series and privacy. See [observability architecture](../architecture/observability.md) and [Grafana Cloud runbook](../operations/grafana-cloud.md).
 
-## Phase 2.4 remaining implementation checklist (2026-11-24)
+### Development acceptance evidence
 
-This is a gap checklist, not a claim that Grafana ingestion or browser instrumentation is active. Preserve existing request logging and Cloudflare-native telemetry; avoid duplicate SDKs and Sentry.
+- [x] Verify bounded service/environment/version, HTTP dimensions, correlation, redaction and cancellation/deadline distinctions in unit and integration tests.
+- [x] Verify actual automatic development request telemetry in Grafana: Loki event and Mimir duration sample for the detailed health route, plus native trace/span metadata on the Loki record; Phase 2.9 separately verified synthetic log-to-Tempo correlation.
+- [x] Wire affirmative per-page Faro consent and numeric CLS/FCP/INP/LCP/TTFB allowlist; test actual SDK output, no pre-consent sends, withdrawal and rotation. Live development FCP/TTFB were previously independently verified; individual live LCP/INP/CLS values remain unverified.
+- [x] Exercise queue/retry/DLQ, optional per-signal configuration, privacy, non-blocking failure and non-recursion. Run mocked request and OTLP integration checks after the Worker build in CI.
+- [x] Review Pyroscope support. Native Workers profiling and browser DevTools are appropriate for their respective runtimes; Rust SDK or Alloy profiling needs a separately authorized supported operator/dev target. No unsupported Node profiler or desktop profiling token is shipped.
+- [x] Execute k6 on an isolated workerd instance with exporter off/on, external IO mocked, 2 VUs for 20 seconds per run. Enforce existing absolute thresholds plus a proposed local 25 ms p95 overhead budget.
+- [x] Validate queued measurement Loki selectors and document a distinct development recording-rule template. A missing failure/cancellation stream is not evidence of zero failures.
 
-- [ ] Verify OpenTelemetry-compatible naming, bounded attributes and consistent service/environment/release metadata across log, trace and metric signals.
-- [ ] Confirm end-to-end correlation from consented Faro browser telemetry through API request IDs to native traces and Loki logs; never trust inbound trace context as authentication.
-- [ ] Wire the already-declared Faro SDK dependencies to explicit consent-gated initialization; verify Core Web Vitals (LCP, INP, CLS), privacy-safe telemetry, and separately reviewed trace propagation. Do not enable raw exception capture without a privacy review.
-- [ ] Validate staging Loki logs, Tempo traces and Prometheus-compatible metrics against the documented signal flow; do not misrepresent log-derived measurements as native Prometheus metrics.
-- [ ] Review Pyroscope support per runtime; do not introduce unsupported continuous profiling into Workers. Add profiling only for supported targets.
-- [x] Add a local-only k6 API baseline and regression thresholds (`tests/performance/api-baseline.js`). The baseline has not been executed.
-- [ ] Test allowlisted telemetry schemas, redaction, bounded metric cardinality, error versus cancellation classification and privacy/consent boundaries.
-- [ ] Verify bounded exporter buffering, retries, flush/drop behavior where supported, non-blocking failure behavior and failure diagnostics without recursive telemetry.
-- [ ] Validate optional configuration and ensure missing credentials disable only the affected exporter; keep secrets out of VITE_* and committed files.
-- [ ] Add integration tests for signal correlation and transport failure, plus measured instrumentation overhead budgets with baseline comparison.
-- [x] CI on commit `f8a6f6f` passed typecheck, lint, format, 184 unit/API harness tests, production build, Wrangler typegen, and dry run. Revalidate later documentation and code commits; this is not a live Worker or telemetry integration test.
+### Separate release gates
+
+- [ ] Authorize and verify a hosted staging/production Worker, Cloudflare native log/trace destinations (including platform metadata redaction), queue attachment and sampling/retention/cost. Do not double-export the same measurement.
+- [ ] Configure separate production Grafana credentials; install only the selected recording-rule family once hosted data shape and permissions are confirmed. Existing production alerts remain paused until telemetry is available.
+- [ ] Hosted browser consent/CSP/CORS and individual Web Vitals verification; browser-to-API tracing remains intentionally disabled pending an explicit privacy review. Do not assume browser consent covers trace propagation.
+- [ ] Latest GitHub CI on pinned Node 22; previous jobs blocked by billing. Full security and packaged desktop verification are tracked separately.
 
 ## Phase 2.5 security implementation and verification
 

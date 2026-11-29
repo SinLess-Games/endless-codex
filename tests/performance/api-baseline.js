@@ -1,4 +1,4 @@
-/* global __ENV, URL */
+/* global __ENV */
 import http from "k6/http";
 import { check, sleep } from "k6";
 
@@ -7,16 +7,10 @@ import { check, sleep } from "k6";
  * Run: k6 run tests/performance/api-baseline.js
  */
 const target = (__ENV.BASE_URL || "http://127.0.0.1:5173").replace(/\/$/, "");
-const parsed = new URL(target);
-if (
-  !["http:", "https:"].includes(parsed.protocol) ||
-  !["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname) ||
-  parsed.username ||
-  parsed.password ||
-  parsed.search ||
-  parsed.hash ||
-  parsed.pathname !== "/"
-) {
+// k6 does not provide the browser URL global. Accept only a literal
+// loopback origin and a valid optional port, never paths or credentials.
+const match = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::([0-9]{1,5}))?$/.exec(target);
+if (!match || (match[1] && (Number(match[1]) < 1 || Number(match[1]) > 65535))) {
   throw new Error("Load tests are restricted to local loopback targets");
 }
 
@@ -41,6 +35,7 @@ export default function () {
     tags: { endpoint: "health" },
     headers: { Accept: "application/json" },
     timeout: "5s",
+    redirects: 0,
   });
   check(response, {
     "health returns 200": (r) => r.status === 200,

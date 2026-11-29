@@ -122,6 +122,10 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         run: node scripts/observability/verify-otlp-local.mjs
 
+      - name: Verify optional request telemetry in local Worker
+        if: steps.changes.outputs.docs_only != 'true'
+        run: node scripts/observability/verify-request-measurements-local.mjs
+
       - name: Verify Wrangler configuration without deployment
         if: steps.changes.outputs.docs_only != 'true'
         run: pnpm exec wrangler deploy --dry-run
