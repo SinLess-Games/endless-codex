@@ -1,6 +1,6 @@
 # ADR-016: Cloudflare D1 with Drizzle and a separate domain layer
 
-**Status:** Accepted architecture decision. Phase 2.7 implementation is pending.
+**Status:** Accepted architecture decision. Phase 2.7 foundation implemented and locally verified; hosted rollout remains separately gated.
 
 ## Context
 
@@ -37,7 +37,7 @@ Retain ADR-003's hybrid authentication model (HttpOnly web cookies and secure Ta
 
 ## Implementation scope and verification
 
-Phase 2.7 must add the Drizzle runtime and D1 binding after environment decisions, a minimal typed schema, reviewed migrations, repository adapters, isolated local D1 integration tests, and error handling. Regenerate Wrangler types after adding a D1 binding. Verify migrations and database behavior locally; production provisioning, connectivity, migration and data changes require separate explicit approval. No D1 instance has been provisioned or deployed by this ADR.
+Phase 2.7 must add the Drizzle runtime and D1 binding after environment decisions, a minimal typed schema, reviewed migrations, repository adapters, isolated local D1 integration tests, and error handling. Regenerate Wrangler types after adding a D1 binding. Verify migrations and database behavior locally; production provisioning, connectivity, migration and data changes require separate explicit approval. The owner supplied an existing production D1 database ID; its metadata was verified and the binding configured. The initial migration, reconciled Drizzle history, and ephemeral D1 repository tests pass locally. No remote SQL or deployment has been performed.
 
 References:
 
