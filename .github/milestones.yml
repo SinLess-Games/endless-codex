@@ -12,9 +12,12 @@ milestones:
     due_on: null
     description: >
       One Hono/tRPC Worker, API v1, React and Tauri clients. Covers roadmap
-      milestones 2.1 through 2.10 in docs/roadmap/phase-02.md. No database,
-      real authentication, AI gameplay, offline storage, or production
-      deployment is in scope.
+      milestones 2.1 through 2.12 in docs/roadmap/phase-02.md, including D1 and caching. Authentication, AI gameplay and production deployment remain out of scope.
+  - title: 'Phase 3: User interface and application shell'
+    state: open
+    due_on: null
+    description: >
+      UI design, shared components, navigation, responsive screen layouts and frontend verification; see docs/roadmap/phase-03.md.
 
 # Assign issues and PRs to a milestone by label. The first matching rule
 # wins. An issue or PR that already has a milestone is never changed.
