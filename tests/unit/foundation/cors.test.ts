@@ -48,4 +48,34 @@ describe("Phase 2.5 API CORS", () => {
     });
     expect(deniedMethod.status).toBe(403);
   });
+  it("varies allowed and denied preflights by all relevant request headers", async () => {
+    for (const origin of ["https://endless-codex.com", "https://foreign.example"]) {
+      const response = await createApp().request("https://endless-codex.com/api/v1/health", {
+        method: "OPTIONS",
+        headers: { Origin: origin, "Access-Control-Request-Method": "GET" },
+      });
+      expect(response.status).toBe(origin === "https://endless-codex.com" ? 204 : 403);
+      for (const header of [
+        "origin",
+        "access-control-request-method",
+        "access-control-request-headers",
+      ])
+        expect(response.headers.get("vary")?.toLowerCase()).toContain(header);
+    }
+  });
+
+  it("requires a serialized exact loopback origin, not a URL with extra components", async () => {
+    const url = "http://127.0.0.1:8787/api/v1/health";
+    for (const origin of [
+      "http://127.0.0.1:8787/path",
+      "http://user@127.0.0.1:8787",
+      "http://127.0.0.1:8787?x=y",
+    ]) {
+      const response = await createApp().request(url, { headers: { Origin: origin } }, {
+        APP_ENV: "test",
+      } as Env);
+      expect(response.headers.get("access-control-allow-origin")).toBeNull();
+      expect(response.headers.get("vary")).toContain("Origin");
+    }
+  });
 });

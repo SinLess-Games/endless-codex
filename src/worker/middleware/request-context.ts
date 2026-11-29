@@ -69,7 +69,9 @@ export function requestContextMiddleware(
       logger = makeLogger(config);
       const requestContext: RequestContext = Object.freeze({
         requestId,
-        request: c.req.raw,
+        get request() {
+          return c.req.raw;
+        },
         env,
         executionCtx,
         config,

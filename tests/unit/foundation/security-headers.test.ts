@@ -23,4 +23,15 @@ describe("Phase 2.5 API security headers", () => {
     const response = await createApp().request("http://localhost/unknown");
     expect(response.headers.get("x-frame-options")).toBeNull();
   });
+  it("protects early request initialization failures", async () => {
+    const response = await createApp().request(
+      "https://endless-codex.com/api/v1/health",
+      undefined,
+      { APP_ENV: "invalid-private-value" } as unknown as Env,
+    );
+    expect(response.status).toBe(500);
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.text()).not.toContain("invalid-private-value");
+  });
 });

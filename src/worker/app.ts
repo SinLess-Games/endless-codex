@@ -25,8 +25,8 @@ export function createApp(
 ) {
   const app = new Hono<WorkerAppEnv>();
 
-  app.use("*", requestContextMiddleware(selectTimeout, sink));
   app.use("*", apiSecurityHeaders);
+  app.use("*", requestContextMiddleware(selectTimeout, sink));
   app.use("*", apiCors);
   // Machine-only receiver routes use dedicated bearer authorization instead of
   // ambient browser cookies. The ordinary API origin guard remains unchanged.
@@ -49,8 +49,8 @@ export function createApp(
   }
 
   app.use("*", csrfOriginGuard);
-  app.use("*", apiBodyLimit);
   app.use("*", apiRateLimit);
+  app.use("*", apiBodyLimit);
 
   // Reject unsupported HTTP methods before the tRPC content-type parser.
   app.use(`${API_PATHS.trpc}/*`, async (c, next) => {

@@ -26,7 +26,18 @@ export const apiRateLimit: MiddlewareHandler<WorkerAppEnv> = async (c, next) => 
 
   const health = healthPaths.has(c.req.path);
   const isTrpc = c.req.path.startsWith(`${API_PATHS.trpc}/`);
-  const procedures = isTrpc ? c.req.path.slice(API_PATHS.trpc.length + 1).split(",") : [];
+  let procedures: string[] = [];
+  if (isTrpc) {
+    try {
+      const prefix = API_PATHS.trpc + "/";
+      const rawPath = new URL(c.req.url).pathname;
+      if (!rawPath.startsWith(prefix)) return c.json({ error: "Invalid procedure path" }, 400);
+      // Match the adapter's decoding before counting comma-delimited calls.
+      procedures = decodeURIComponent(rawPath.slice(prefix.length)).split(",");
+    } catch {
+      return c.json({ error: "Invalid procedure path" }, 400);
+    }
+  }
   const delta = isTrpc ? procedures.length : 1;
   if (isTrpc && (delta > 10 || procedures.some((name) => name.length === 0))) {
     return c.json({ error: "Too many batched procedures" }, 400);
