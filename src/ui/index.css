@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 @import "./design/tokens.css";
+@import "./themes/personal-theme.css";
 
 /* Scan reusable components even when the standalone preview has another root. */
 @source "../components";

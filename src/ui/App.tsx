@@ -1,3 +1,4 @@
+import { HelpSearch } from "@/ui/support/HelpSearch";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import {
   ArrowRight,
@@ -313,7 +314,12 @@ function SiteHeader({ route, native }: { route: PublicRoute | null; native: bool
             {publicRoutes[path]}
           </SiteLink>
         ))}
-        <Button asChild variant="celestial" className="site-nav-cta">
+        <Button
+          asChild
+          variant="celestial"
+          className="site-nav-cta"
+          tooltip="View game availability"
+        >
           <SiteLink path="/app" native={native} onClick={() => setOpen(false)}>
             <Sparkles aria-hidden="true" /> Play Now
           </SiteLink>
@@ -417,12 +423,23 @@ function Home({ native }: { native: boolean }) {
             supported game systems, all in one magical codex.
           </p>
           <div className="site-actions">
-            <Button asChild variant="celestial" size="lg" className="site-primary">
+            <Button
+              asChild
+              variant="celestial"
+              size="lg"
+              className="site-primary"
+              tooltip="View the development preview and game availability"
+            >
               <SiteLink path="/app" native={native}>
                 Start Your Adventure <Sparkles aria-hidden="true" />
               </SiteLink>
             </Button>
-            <Button asChild variant="outline" size="lg">
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              tooltip="Discover planned Endless Codex features"
+            >
               <SiteLink path="/features" native={native}>
                 Explore Features <ArrowRight aria-hidden="true" />
               </SiteLink>
@@ -483,7 +500,11 @@ function HomeUtilities({ native }: { native: boolean }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="outline" className="site-utility-trigger">
+        <Button
+          variant="outline"
+          className="site-utility-trigger"
+          tooltip="Site information, legal documents and privacy preferences"
+        >
           More &amp; privacy
         </Button>
       </DialogTrigger>
@@ -613,6 +634,7 @@ function PublicPage({ route, native }: { route: PublicRoute | null; native: bool
           ))}
         </nav>
       )}
+      {route === "/help" && <HelpSearch />}
       {route === "/help" && (
         <Button asChild variant="outline">
           <SiteLink path="/status" native={native}>

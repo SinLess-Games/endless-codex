@@ -1,6 +1,6 @@
 # ADR-020: Dockable workspaces and command controls
 
-**Status:** Accepted direction, November 28, 2026; implementation pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
+**Status:** Accepted direction, November 28, 2026; Phase 3.5 navigation, workspace selection and command controls implemented in an isolated preview; Phase 3.6 docking and layout manager locally verified; Phase 3.7 fixed dashboard locally verified. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
 
 ## Context
 
@@ -16,4 +16,4 @@ Persist validated layout/preferences locally with safe defaults and account isol
 
 ## Implementation scope
 
-3.5–3.7, 3.10, 3.14–3.15; docking/router/shortcut library evaluation and native windowing integration remain open.
+3.5–3.7, 3.10, 3.14–3.15; The [workspace manager](../ui/workspace-manager.md) documents the initial bounded docking approach; native windowing integration remains open.

@@ -1,0 +1,98 @@
+/* Only refined surfaces opt in. All variables are emitted by the validated engine. */
+[data-ui-surface="refined"][data-personal-theme] {
+  --background: var(--personal-background);
+  --foreground: var(--personal-text);
+  --card: var(--personal-surface);
+  --card-foreground: var(--personal-card-text);
+  --popover: var(--card);
+  --popover-foreground: var(--card-foreground);
+  --primary: var(--personal-primary);
+  --primary-foreground: var(--personal-primary-text);
+  --secondary: var(--card);
+  --secondary-foreground: var(--card-foreground);
+  --muted: var(--card);
+  --muted-foreground: var(--card-foreground);
+  --accent: var(--personal-accent);
+  --accent-foreground: var(--personal-accent-text);
+  --border: var(--personal-border);
+  --input: var(--personal-border);
+  --ring: var(--personal-focus);
+  --success: var(--personal-success);
+  --warning: var(--personal-warning);
+  --info: var(--personal-info);
+  --destructive: var(--personal-danger);
+  --destructive-foreground: var(--card);
+  --ornament: var(--personal-ornament);
+  --ornament-secondary: var(--personal-ornament);
+  --radius: var(--personal-radius);
+  --ui-font-body: var(--personal-body);
+  --ui-font-heading: var(--personal-heading);
+  --ui-font-display: var(--personal-heading);
+  --ui-font-narrative: var(--personal-narrative);
+  --ui-space-section: calc(1.25rem * var(--personal-density));
+  --ui-panel-background: var(--card);
+  --ui-panel-shadow: var(--personal-shadow);
+  --ui-ornament-shadow: var(--personal-glow);
+  --ui-frame-border: var(--border);
+  font-size: calc(1rem * var(--personal-scale));
+}
+[data-ui-surface="refined"][data-personal-theme][data-ui-contrast="high"] {
+  --border: var(--foreground);
+  --input: var(--foreground);
+  --ring: var(--foreground);
+  --ornament: var(--foreground);
+  --ui-panel-shadow: none;
+  --ui-ornament-shadow: none;
+}
+[data-ui-surface="refined"][data-personal-theme][data-ui-motion="reduced"] {
+  --ui-ornament-shadow: none;
+}
+.personal-theme-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: var(--personal-border-width) solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--ui-space-section);
+}
+.personal-theme-stage::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image: var(--personal-image), var(--personal-gradient);
+  background-position: var(--personal-image-position);
+  background-size: cover;
+  opacity: var(--personal-image-opacity);
+  filter: blur(var(--personal-image-blur));
+  pointer-events: none;
+}
+.personal-theme-stage .theme-sample-heading {
+  font-size: 1.5em;
+}
+.personal-theme-stage .theme-sample-copy {
+  font-size: 1em;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-ui-surface="refined"][data-personal-theme] {
+    --ui-ornament-shadow: none;
+  }
+}
+@media (forced-colors: active) {
+  [data-ui-surface="refined"][data-personal-theme] {
+    --ui-ornament-shadow: none;
+    --ui-panel-shadow: none;
+  }
+  .personal-theme-stage::before {
+    display: none;
+  }
+}
+
+/* Focus inside an opaque card must contrast with its own surface. */
+.personal-theme-stage[data-ui-surface="refined"][data-personal-theme] > [data-slot="card"] {
+  --ring: var(--personal-card-focus);
+}
+.personal-theme-stage[data-ui-surface="refined"][data-personal-theme][data-ui-contrast="high"]
+  > [data-slot="card"] {
+  --ring: var(--card-foreground);
+}

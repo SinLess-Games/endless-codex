@@ -1,6 +1,6 @@
 # ADR-022: Managed AI routing, transparency and immersion
 
-**Status:** Accepted direction, November 28, 2026; implementation pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
+**Status:** Accepted direction, November 28, 2026; Initial isolated UI previews implemented; authoritative integration and remaining acceptance requirements pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
 
 ## Context
 
@@ -17,3 +17,5 @@ No client provider secrets, recording without consent, fake usage or bypass sett
 ## Implementation scope
 
 3.9–3.11 and 3.13–3.15 for UI only. Provider choice, generation, moderation and usage enforcement remain later work; ADR-006 and legal register apply.
+
+See [Phase 3 implementation and review](../ui/phase-03-final-review.md) for verified scope and outstanding requirements.

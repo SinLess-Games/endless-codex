@@ -1,0 +1,34 @@
+.native-startup {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+.startup-orbit {
+  display: grid;
+  place-items: center;
+  width: 7rem;
+  height: 7rem;
+  border: 1px solid var(--ornament);
+  border-radius: 50%;
+  color: var(--ornament);
+  position: relative;
+}
+.startup-orbit::before {
+  content: "";
+  position: absolute;
+  inset: -0.6rem;
+  border: 2px dashed var(--ornament-secondary);
+  border-radius: 50%;
+  animation: startup-rotation 7s linear infinite;
+}
+@keyframes startup-rotation {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .startup-orbit::before {
+    animation: none;
+  }
+}

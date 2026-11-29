@@ -1,0 +1,172 @@
+.dock-manager {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  container-type: inline-size;
+}
+.dock-library {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.dock-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dock-toolbar > * {
+  max-width: 100%;
+}
+.dock-viewport {
+  position: relative;
+  min-width: 0;
+}
+.dock-tree {
+  min-width: 0;
+  height: clamp(36rem, 65dvh, 55rem);
+  min-height: 0;
+  display: grid;
+}
+.dock-split {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  gap: 0;
+}
+.dock-horizontal {
+  grid-template-columns: minmax(0, var(--dock-ratio)) 12px minmax(0, 1fr);
+}
+.dock-vertical {
+  grid-template-rows: minmax(0, var(--dock-ratio)) 12px minmax(0, 1fr);
+}
+.dock-divider {
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  min-height: 12px;
+  min-width: 12px;
+  color: var(--foreground);
+}
+.dock-horizontal > .dock-divider {
+  cursor: col-resize;
+}
+.dock-vertical > .dock-divider {
+  cursor: row-resize;
+}
+.dock-divider span {
+  background: var(--border);
+  border-radius: 4px;
+}
+.dock-horizontal > .dock-divider span {
+  width: 3px;
+  height: 60%;
+  min-height: 20px;
+}
+.dock-vertical > .dock-divider span {
+  height: 3px;
+  width: 60%;
+}
+.dock-group {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  background: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+  overflow: auto;
+  --ring: var(--personal-card-focus);
+}
+.dock-group button {
+  white-space: normal;
+  max-width: 100%;
+  min-width: 0;
+}
+.dock-placeholder {
+  padding: 0.6rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.dock-targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.dock-targets > div {
+  flex: 1;
+  min-width: 3rem;
+  padding: 0.6rem;
+  border: 1px dashed var(--border);
+  text-align: center;
+}
+.dock-targets > div:hover {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.dock-floating-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.dock-float {
+  position: absolute;
+  z-index: 1;
+  pointer-events: auto;
+  min-width: 0;
+  box-shadow: var(--ui-panel-shadow);
+}
+.dock-float:focus-within {
+  z-index: 2;
+}
+.dock-float-controls {
+  display: grid;
+  gap: 0.4rem;
+}
+.dock-float-controls input {
+  width: 100%;
+  accent-color: var(--primary);
+}
+@container (max-width:720px) {
+  .dock-horizontal,
+  .dock-vertical {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 0.5rem;
+  }
+  .dock-divider {
+    display: none;
+  }
+  .dock-tree {
+    height: auto;
+  }
+  .dock-floating-layer {
+    position: static;
+    pointer-events: auto;
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    min-height: 0;
+  }
+  .dock-float {
+    position: static;
+    width: 100% !important;
+    max-height: none !important;
+  }
+  .dock-float-controls {
+    display: none;
+  }
+}
+
+.dock-group[data-minimized="true"] {
+  align-self: start;
+}
+.player-shell[data-ui-contrast="high"] .dock-group {
+  --ring: var(--card-foreground);
+}

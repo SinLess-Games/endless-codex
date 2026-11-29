@@ -1,6 +1,6 @@
 # ADR-024: Free tier, metered AI, credits and cosmetics
 
-**Status:** Accepted direction, November 28, 2026; implementation pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
+**Status:** Accepted direction, November 28, 2026; Initial isolated UI previews implemented; authoritative integration and remaining acceptance requirements pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
 
 ## Context
 
@@ -17,3 +17,5 @@ Credit names/units, limits, entitlements, packs, prices, legal/store policies, r
 ## Implementation scope
 
 3.11 and 3.12 UI surfaces; later billing, AI metering, progression and commerce phases. Not binding legal terms; see legal-release-decisions.md.
+
+See [Phase 3 implementation and review](../ui/phase-03-final-review.md) for verified scope and outstanding requirements.

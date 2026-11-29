@@ -1,6 +1,6 @@
 # ADR-021: System-aware online gameplay presentation
 
-**Status:** Accepted direction, November 28, 2026; implementation pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
+**Status:** Accepted direction, November 28, 2026; Initial isolated UI previews implemented; authoritative integration and remaining acceptance requirements pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
 
 ## Context
 
@@ -17,3 +17,5 @@ Phase 3 prototypes cannot claim real AI, rules enforcement, multiplayer or persi
 ## Implementation scope
 
 3.8–3.10 and 3.15 UI layouts and contracts only; later domain phases implement engines, storage and media. See ADR-008, ADR-009, ADR-011, ADR-016.
+
+See [Phase 3 implementation and review](../ui/phase-03-final-review.md) for verified scope and outstanding requirements.

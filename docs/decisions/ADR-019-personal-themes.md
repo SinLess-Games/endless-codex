@@ -1,6 +1,6 @@
 # ADR-019: Validated personal themes and accessibility
 
-**Status:** Accepted direction, November 28, 2026; Phase 3.2 token boundaries and accessibility styling implemented; theme engine pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
+**Status:** Accepted direction, November 28, 2026; Phase 3.2 token boundaries and accessibility styling implemented; Phase 3.4 personal theme engine and local editor implemented; player shell integration pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
 
 ## Context
 
@@ -16,4 +16,4 @@ Validate inputs and decoded assets, font rights, safe fallback and contrast; loc
 
 ## Implementation scope
 
-3.2, 3.4, 3.10 and 3.15; see the [design system](../ui/design-system.md) for initial tokens and accessibility overrides. Theme schema, font uploads, storage limits and migration details remain pending.
+3.2, 3.4, 3.10 and 3.15; see the [design system](../ui/design-system.md) for initial tokens and accessibility overrides. Version-1 theme schema, local storage limits and safe installed-font selection are documented in [personal themes](../ui/personal-themes.md). Arbitrary font uploads and account sync remain deferred.

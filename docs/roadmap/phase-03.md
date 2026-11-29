@@ -4,29 +4,37 @@ Owner direction, November 28, 2026: UI development after the Phase 2 merge. The 
 
 ## Implementation milestones
 
-| Milestone | Deliverable                                              | Acceptance focus                                                                                                             | Status                           |
-| --------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| 3.1       | UI specification and design architecture                 | Record decisions, conflicts, scope and ADRs                                                                                  | Documented                       |
-| 3.2       | Design tokens, typography and reusable component library | Semantic tokens, focus, contrast, responsive primitives, license checks                                                      | Locally verified                 |
-| 3.3       | Cinematic public website                                 | Owner mockup hierarchy, responsive layout, honest feature availability, public routes                                        | Locally verified; review pending |
-| 3.4       | Personal theme engine and editor                         | Safe versioned schema, preview, import/export, reset, accessible overrides                                                   | Planned                          |
-| 3.5       | App shell and navigation                                 | Collapsible sidebar, single active workspace, command palette, shortcut conflicts, route boundaries                          | Planned                          |
-| 3.6       | Docking and workspace manager                            | Split/resize/tab panels, save/reset layouts, keyboard alternatives, corrupted layout recovery                                | Planned                          |
-| 3.7       | Fixed dashboard and onboarding                           | Real empty states, fixed responsive layout, skippable tutorial and hints                                                     | Planned                          |
-| 3.8       | Campaign and character interfaces                        | Multi-campaign/character views, Quick Start/Advanced and 3 creation flows, system-aware sheets                               | Planned                          |
-| 3.9       | Gameplay, inventory and combat interfaces                | Hybrid narrative, three party/DM/control/combat options, 3 inventory views, dice/history/rich text                           | Planned                          |
-| 3.10      | Settings, accessibility, localization and UI data layer  | Searchable settings, English/RTL readiness, typed loading/error/cancel/cache boundaries, audio/media/AI preferences, consent | Planned                          |
-| 3.11      | Account, subscription and profile interfaces             | Selected providers, public visibility, usage/credits/cosmetics/achievement concepts; no fake auth/payment                    | Planned                          |
-| 3.12      | Professional administration interface                    | Fixed-role layouts and permitted actions, no exposed private/admin data                                                      | Planned                          |
-| 3.13      | Support center and limited scripted demo                 | Isolated demo, no AI calls or saves; support and external community paths                                                    | Planned                          |
-| 3.14      | Touch-first mobile and native startup                    | Bottom navigation, safe areas, adaptive panels, skip animation and real startup state                                        | Planned                          |
-| 3.15      | UI verification and final review                         | Browser/Worker regression, accessibility, performance, localization, native limitations, documentation                       | Planned                          |
+| Milestone | Deliverable                                              | Acceptance focus                                                                                                             | Status                                        |
+| --------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| 3.1       | UI specification and design architecture                 | Record decisions, conflicts, scope and ADRs                                                                                  | Documented                                    |
+| 3.2       | Design tokens, typography and reusable component library | Semantic tokens, focus, contrast, responsive primitives, license checks                                                      | Locally verified                              |
+| 3.3       | Cinematic public website                                 | Owner mockup hierarchy, responsive layout, honest feature availability, public routes                                        | Locally verified; review pending              |
+| 3.4       | Personal theme engine and editor                         | Safe versioned schema, preview, import/export, reset, accessible overrides                                                   | Locally verified; integration pending         |
+| 3.5       | App shell and navigation                                 | Collapsible sidebar, single active workspace, command palette, shortcut conflicts, route boundaries                          | Locally verified; integration pending         |
+| 3.6       | Docking and workspace manager                            | Split/resize/tab panels, save/reset layouts, keyboard alternatives, corrupted layout recovery                                | Locally verified; integration pending         |
+| 3.7       | Fixed dashboard and onboarding                           | Real empty states, fixed responsive layout, skippable tutorial and hints                                                     | Locally verified; integration pending         |
+| 3.8       | Campaign and character interfaces                        | Multi-campaign/character views, Quick Start/Advanced and 3 creation flows, system-aware sheets                               | Local preview verified; gaps remain           |
+| 3.9       | Gameplay, inventory and combat interfaces                | Hybrid narrative, three party/DM/control/combat options, 3 inventory views, dice/history/rich text                           | Local preview verified; gaps remain           |
+| 3.10      | Settings, accessibility, localization and UI data layer  | Searchable settings, English/RTL readiness, typed loading/error/cancel/cache boundaries, audio/media/AI preferences, consent | Local preview verified; gaps remain           |
+| 3.11      | Account, subscription and profile interfaces             | Selected providers, public visibility, usage/credits/cosmetics/achievement concepts; no fake auth/payment                    | Local preview verified; gaps remain           |
+| 3.12      | Professional administration interface                    | Fixed-role layouts and permitted actions, no exposed private/admin data                                                      | Local preview verified; gaps remain           |
+| 3.13      | Support center and limited scripted demo                 | Isolated demo, no AI calls or saves; support and external community paths                                                    | Local preview verified; gaps remain           |
+| 3.14      | Touch-first mobile and native startup                    | Bottom navigation, safe areas, adaptive panels, skip animation and real startup state                                        | Local startup verified; device review pending |
+| 3.15      | UI verification and final review                         | Browser/Worker regression, accessibility, performance, localization, native limitations, documentation                       | Local checks passed; review pending           |
 
 The expanded roadmap supersedes the original 3.1–3.10 plan. 3.1 is a documentation milestone only; no approved UI behavior is implemented by marking it documented. Specific visual details and route hierarchy remain proposed.
 
 See the [design system foundation](../ui/design-system.md) for 3.2 implementation and local gallery. Phase 3.2 provides the verified baseline primitives and typography. Owner visual feedback and any refined display-font/artwork choices can be incorporated during 3.3; do not mistake the gallery for final page approval.
 
 See the [public website implementation](../ui/public-website.md) for the refined 3.3 website, verified navigation and remaining visual/release gates.
+
+See [personal theme engine](../ui/personal-themes.md) for the 3.4 local editor, runtime, limits and integration gates.
+
+See [player application shell](../ui/player-shell.md) for 3.5 navigation, shortcuts, contextual workspace presets and authentication boundaries.
+
+See [workspace manager](../ui/workspace-manager.md) for 3.6 docking, bounded layouts and keyboard alternatives. See [dashboard and onboarding](../ui/dashboard-onboarding.md) for 3.7 fixed layout, optional orientation and unavailable-service boundaries.
+
+See [Phase 3 implementation and review](../ui/phase-03-final-review.md) for the remaining interface previews, implementation gaps, and release boundaries.
 
 ## Boundaries and dependencies
 

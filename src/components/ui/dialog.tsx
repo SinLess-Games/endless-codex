@@ -1,6 +1,7 @@
 import { Dialog as Primitive } from "radix-ui";
 import { X } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import { Tooltip } from "./tooltip";
 import { cn } from "@/lib/utils";
 import { surfaceAttributes, useSurface } from "@/ui/design/surface-context";
 
@@ -22,6 +23,7 @@ export function DialogContent({
       <Primitive.Content
         {...props}
         {...surfaceAttributes(preferences)}
+        style={{ ...props.style, ...preferences.personalVariables }}
         className={cn(
           "fixed inset-inline-0 top-1/2 z-50 mx-auto grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-y-1/2 gap-4 overflow-y-auto rounded-xl border bg-card p-5 text-card-foreground shadow-xl",
           className,
@@ -36,12 +38,14 @@ export function DialogContent({
               {description}
             </Primitive.Description>
           </div>
-          <Primitive.Close
-            aria-label="Close dialog"
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-muted"
-          >
-            <X className="size-5" aria-hidden="true" />
-          </Primitive.Close>
+          <Tooltip text="Close dialog">
+            <Primitive.Close
+              aria-label="Close dialog"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-muted"
+            >
+              <X className="size-5" aria-hidden="true" />
+            </Primitive.Close>
+          </Tooltip>
         </header>
         {children}
       </Primitive.Content>

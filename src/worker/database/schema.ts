@@ -102,3 +102,28 @@ export const characterInventory = sqliteTable(
     check("character_inventory_quantity_positive", sql`${table.quantity} > 0`),
   ],
 );
+
+// An append-only change ledger makes the flag state and its audit entry a
+// single atomic insert. Missing records represent disabled revision zero.
+export const featureFlagChanges = sqliteTable(
+  "feature_flag_changes",
+  {
+    key: text("key").notNull(),
+    revision: integer("revision").notNull(),
+    enabled: integer("enabled", { mode: "boolean" }).notNull(),
+    actorId: text("actor_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    reason: text("reason").notNull(),
+    createdAt: timestamp("created_at"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.key, table.revision] }),
+    check(
+      "feature_flag_revision_positive",
+      sql`${table.revision} > 0 AND ${table.revision} <= 2147483647`,
+    ),
+    check("feature_flag_enabled_boolean", sql`${table.enabled} IN (0, 1)`),
+    check("feature_flag_reason_length", sql`length(trim(${table.reason})) BETWEEN 1 AND 500`),
+  ],
+);

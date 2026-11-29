@@ -2,11 +2,62 @@ import { createRoot } from "react-dom/client";
 import { StrictMode } from "react";
 import { DesignSystemPreview } from "@/ui/design/DesignSystemPreview";
 import "@/ui/index.css";
+import { PlayerShellPreview } from "@/ui/shell/PlayerShell";
+import { ThemeEditor } from "@/ui/themes/ThemeEditor";
+import { FeatureFlagsPreview } from "@/ui/admin/FeatureFlagsPreview";
 
+import { AdminConsolePreview } from "@/ui/admin/AdminConsolePreview";
+import { AccountPreview } from "@/ui/account/AccountPreview";
+import { NativeStartup } from "@/ui/startup/NativeStartup";
+import { ScriptedDemo } from "@/ui/support/ScriptedDemo";
+
+let startupAttempts = 0;
+const loadStartupFixture = () =>
+  ++startupAttempts <= 2
+    ? Promise.reject(new Error("Fixture initialization failed"))
+    : import("./StartupReady");
+const preview = new URLSearchParams(window.location.search).get("preview");
+const fixtureFlags = [
+  { key: "campaigns", enabled: true, revision: 0 },
+  { key: "characters", enabled: true, revision: 0 },
+] as const;
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing preview root");
 createRoot(root).render(
   <StrictMode>
-    <DesignSystemPreview />
+    {preview === "startup" ? (
+      <NativeStartup load={loadStartupFixture} />
+    ) : preview === "shell-flags-disabled" ? (
+      <PlayerShellPreview themeFlag={null} />
+    ) : preview === "admin" ? (
+      <AdminConsolePreview />
+    ) : preview === "account" ? (
+      <AccountPreview />
+    ) : preview === "demo" ? (
+      <ScriptedDemo
+        flag={{ key: "scriptedDemo", enabled: true, revision: 0 }}
+        capabilityAvailable={true}
+      />
+    ) : preview === "demo-disabled" ? (
+      <ScriptedDemo flag={null} capabilityAvailable={false} />
+    ) : preview === "shell" ? (
+      <PlayerShellPreview
+        themeFlag={{ key: "themeEditor", enabled: true, revision: 1 }}
+        domainFlags={fixtureFlags}
+      />
+    ) : preview === "shell-themes-disabled" ? (
+      <PlayerShellPreview themeFlag={null} domainFlags={fixtureFlags} />
+    ) : preview === "themes" ? (
+      <ThemeEditor
+        flag={{ key: "themeEditor", enabled: true, revision: 1 }}
+        capabilityAvailable={true}
+      />
+    ) : preview === "themes-disabled" ? (
+      <ThemeEditor flag={null} capabilityAvailable={false} />
+    ) : preview === "feature-flags" ? (
+      <FeatureFlagsPreview />
+    ) : (
+      <DesignSystemPreview />
+    )}
   </StrictMode>,
 );

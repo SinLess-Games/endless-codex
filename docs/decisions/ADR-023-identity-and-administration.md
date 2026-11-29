@@ -1,6 +1,6 @@
 # ADR-023: Identity providers, public profiles and fixed admin roles
 
-**Status:** Accepted direction, November 28, 2026; implementation pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
+**Status:** Accepted direction, November 28, 2026; Initial isolated UI previews implemented; authoritative integration and remaining acceptance requirements pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
 
 ## Context
 
@@ -17,3 +17,5 @@ Account linking, MFA, recovery, age/visibility controls, moderation, store requi
 ## Implementation scope
 
 3.11–3.12 and 3.15 UI states; Phase 6 identity/authorization and later account/profile operations. Clarifies ADR-003/004; see legal register.
+
+See [Phase 3 implementation and review](../ui/phase-03-final-review.md) for verified scope and outstanding requirements.

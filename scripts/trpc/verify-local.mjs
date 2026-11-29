@@ -335,6 +335,10 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
     console.log("PASS: utility strip padding and modal button spacing");
 
+    if (await page.locator('[data-slot="button-tooltip"]').count()) {
+      await page.keyboard.press("Escape");
+      await page.locator('[data-slot="button-tooltip"]').waitFor({ state: "hidden" });
+    }
     await page.keyboard.press("Escape");
     await utilityDialog.waitFor({ state: "hidden" });
     await page.waitForFunction(

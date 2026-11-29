@@ -8,6 +8,13 @@
       "when": 1795914142271,
       "tag": "0001_foundation",
       "breakpoints": false
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795941831916,
+      "tag": "0002_feature_flags",
+      "breakpoints": true
     }
   ]
 }

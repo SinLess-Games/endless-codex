@@ -1,0 +1,59 @@
+import { z } from "zod";
+
+export const featureFlagKeys = [
+  "registration",
+  "campaigns",
+  "characters",
+  "aiGameMaster",
+  "multiplayer",
+  "billing",
+  "aiCredits",
+  "cosmetics",
+  "publicProfiles",
+  "themeEditor",
+  "scriptedDemo",
+] as const;
+
+export const featureFlagKeySchema = z.enum(featureFlagKeys);
+export type FeatureFlagKey = z.infer<typeof featureFlagKeySchema>;
+
+export const featureFlagLabels: Readonly<Record<FeatureFlagKey, string>> = {
+  registration: "Account registration",
+  campaigns: "Campaign creation",
+  characters: "Character creation",
+  aiGameMaster: "AI Game Master",
+  multiplayer: "Multiplayer",
+  billing: "Subscriptions and billing",
+  aiCredits: "Purchased AI credits",
+  cosmetics: "Cosmetics",
+  publicProfiles: "Public profiles",
+  themeEditor: "Personal theme editor",
+  scriptedDemo: "Scripted demo",
+};
+
+export const featureFlagChangeSchema = z.strictObject({
+  key: featureFlagKeySchema,
+  enabled: z.boolean(),
+  expectedRevision: z.number().int().min(0).max(2147483646),
+  reason: z.string().trim().min(1).max(500),
+});
+export type FeatureFlagChange = z.infer<typeof featureFlagChangeSchema>;
+
+export interface FeatureFlagState {
+  key: FeatureFlagKey;
+  enabled: boolean;
+  revision: number;
+}
+
+export function defaultFeatureFlag(key: FeatureFlagKey): FeatureFlagState {
+  return { key, enabled: false, revision: 0 };
+}
+
+// A release switch can only restrict an independently implemented and authorized
+// capability; enabling a switch cannot grant permission or make code available.
+export function isFeatureEnabled(
+  state: FeatureFlagState | null,
+  capabilityAvailable: boolean,
+): boolean {
+  return capabilityAvailable === true && state?.enabled === true;
+}
