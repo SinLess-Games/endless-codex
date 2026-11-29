@@ -405,7 +405,16 @@ describe("OTLP queue and Grafana delivery", () => {
       expect(message.ack).toHaveBeenCalledOnce();
       expect(message.retry).not.toHaveBeenCalled();
     }
-    expect(sink.mock.calls.flat()).toEqual(["retry", "retry", "rejected", "partial", "ambiguous"]);
+    expect(sink.mock.calls.map(([outcome]) => outcome)).toEqual([
+      "retry",
+      "retry",
+      "rejected",
+      "partial",
+      "ambiguous",
+    ]);
+    expect(sink).toHaveBeenCalledWith("retry", { signal: "logs", status: 429 });
+    expect(sink).toHaveBeenCalledWith("rejected", { signal: "logs", status: 400 });
+    expect(JSON.stringify(sink.mock.calls)).not.toContain("secret");
   });
 
   it("classifies protocol responses and retries only OTLP transient HTTP status codes", async () => {
@@ -423,6 +432,33 @@ describe("OTLP queue and Grafana delivery", () => {
       const result = await deliverOtlp(config, "logs", freshLog(), send);
       expect(result.outcome).toBe([429, 502, 503, 504].includes(status) ? "retry" : "rejected");
     }
+  });
+
+  it("accepts Grafana Loki's verified empty 204 without retry or false rejection", async () => {
+    const config = readOtlpDeliveryConfig(configEnv)!;
+    const send = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => new Response(null, { status: 204 }));
+    expect(await deliverOtlp(config, "logs", freshLog(), send)).toEqual({ outcome: "sent" });
+    for (const signal of ["metrics", "traces"] as const) {
+      expect(
+        await deliverOtlp(
+          { ...config, signals: { metrics: true, logs: true, traces: true } },
+          signal,
+          freshLog(),
+          send,
+        ),
+      ).toEqual({
+        outcome: "rejected",
+        status: 204,
+      });
+    }
+    const message = item();
+    const sink = vi.fn();
+    await consumeOtlpBatch(queue(message), configEnv, send, sink);
+    expect(message.ack).toHaveBeenCalledOnce();
+    expect(message.retry).not.toHaveBeenCalled();
+    expect(sink).not.toHaveBeenCalled();
   });
 
   it("cancels a stalled success body and does not resend an ambiguous acknowledgement", async () => {

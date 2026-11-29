@@ -39,7 +39,8 @@ type Diagnostic =
   | "ambiguous"
   | "rejected"
   | "retry";
-type Sink = (outcome: Diagnostic) => void;
+type DiagnosticDetails = { signal: OtlpSignal; status?: number };
+type Sink = (outcome: Diagnostic, details?: DiagnosticDetails) => void;
 
 function encode(payload: Uint8Array): string {
   let binary = "";
@@ -79,9 +80,9 @@ export function createQueueOtlpAdmission(
   }, environment);
 }
 
-const defaultSink: Sink = (outcome) => {
+const defaultSink: Sink = (outcome, details) => {
   // Fixed operational event only; never log payloads, IDs, URLs or error text.
-  console.warn({ event: "otlp.delivery", outcome });
+  console.warn({ event: "otlp.delivery", outcome, ...details });
 };
 
 export async function consumeOtlpBatch(
@@ -93,9 +94,10 @@ export async function consumeOtlpBatch(
   if (batch.queue !== OTLP_QUEUE_NAME) throw new Error("Unsupported queue");
   const environment = readWorkerConfig(env).environment;
   const config = readOtlpDeliveryConfig(env);
-  const report = (outcome: Diagnostic) => {
+  const report = (outcome: Diagnostic, details?: DiagnosticDetails) => {
     try {
-      sink(outcome);
+      if (details) sink(outcome, details);
+      else sink(outcome);
     } catch {
       /* diagnostics cannot change delivery */
     }
@@ -134,10 +136,11 @@ export async function consumeOtlpBatch(
     }
     const result = await deliverOtlp(config, envelope.signal, payload, send);
     if (result.outcome === "retry") {
-      report("retry");
+      report("retry", { signal: envelope.signal, status: result.status });
       retry(message, result.delaySeconds);
     } else {
-      if (result.outcome !== "sent") report(result.outcome);
+      if (result.outcome !== "sent")
+        report(result.outcome, { signal: envelope.signal, status: result.status });
       message.ack();
     }
   }

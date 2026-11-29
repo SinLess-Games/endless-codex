@@ -46,8 +46,8 @@ export function readOtlpDeliveryConfig(env: unknown): OtlpDeliveryConfig | undef
 }
 
 export type DeliveryResult =
-  | { outcome: "sent" | "partial" | "ambiguous" | "rejected" }
-  | { outcome: "retry"; delaySeconds?: number };
+  | { outcome: "sent" | "partial" | "ambiguous" | "rejected"; status?: number }
+  | { outcome: "retry"; delaySeconds?: number; status?: number };
 
 const MAX_RESPONSE_BYTES = 4096;
 export const MAX_RETRY_DELAY_SECONDS = 3600;
@@ -155,6 +155,11 @@ export async function deliverOtlp(
       signal: controller.signal,
       body: Uint8Array.from(payload),
     });
+    // Grafana Cloud's Loki OTLP gateway returned 204 for a log batch whose
+    // exact timestamp and trace/span IDs were independently retrieved in Loki.
+    // Keep this gateway-specific exception restricted to logs; standard OTLP
+    // full/partial success is still HTTP 200 with a protobuf response.
+    if (signal === "logs" && response.status === 204) return { outcome: "sent" };
     if (response.status === 200) {
       if (
         response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !==
@@ -168,9 +173,13 @@ export async function deliverOtlp(
     }
     void response.body?.cancel().catch(() => undefined);
     if ([429, 502, 503, 504].includes(response.status)) {
-      return { outcome: "retry", delaySeconds: retryAfter(response.headers.get("Retry-After")) };
+      return {
+        outcome: "retry",
+        delaySeconds: retryAfter(response.headers.get("Retry-After")),
+        status: response.status,
+      };
     }
-    return { outcome: "rejected" };
+    return { outcome: "rejected", status: response.status };
   } catch {
     // A success status with an unreadable body may already have been accepted.
     // Do not blindly resend; record a fixed ambiguous outcome instead.
