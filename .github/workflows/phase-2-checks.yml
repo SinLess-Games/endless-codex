@@ -15,7 +15,7 @@ jobs:
   verify:
     name: Typecheck, lint, tests and Worker dry run
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
 
     steps:
       - name: Check out proposed changes
@@ -104,9 +104,9 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         run: pnpm format:check
 
-      - name: Run foundation and API integration tests
+      - name: Run foundation tests and enforce ADR-010 coverage
         if: steps.changes.outputs.docs_only != 'true'
-        run: pnpm test:foundation
+        run: pnpm test:coverage
 
       # TypeScript is already validated by the dedicated pnpm typecheck gate.
       # Keep package.json's full build script unchanged for local/release use.
@@ -141,6 +141,42 @@ jobs:
       - name: Verify Wrangler configuration without deployment
         if: steps.changes.outputs.docs_only != 'true'
         run: pnpm exec wrangler deploy --dry-run
+
+      # This build is a synthetic privacy fixture, never a deployable artifact.
+      - name: Verify Faro browser consent and withdrawal
+        if: steps.changes.outputs.docs_only != 'true'
+        env:
+          VITE_FARO_ENABLED: 'true'
+          VITE_FARO_URL: https://faro-collector-example.grafana.net/collect/local-smoke
+          VITE_FARO_ENVIRONMENT: test
+        run: |
+          pnpm exec vite build
+          node scripts/observability/verify-faro-browser.mjs
+          VITE_FARO_ENABLED=false VITE_FARO_URL= VITE_FARO_ENVIRONMENT= pnpm exec vite build
+
+      # Tests only; all installer packaging remains release-triggered.
+      - name: Install Linux native test prerequisites
+        if: steps.changes.outputs.docs_only != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev
+
+      - name: Install pinned Rust toolchain
+        if: steps.changes.outputs.docs_only != 'true'
+        run: |
+          rustup toolchain install 1.90 --profile minimal
+          rustc --version
+
+      - name: Cache native test compilation
+        if: steps.changes.outputs.docs_only != 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri -> target
+          key: phase-2-native-tests
+
+      - name: Run locked Rust configuration contract tests
+        if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm test:native
 
       - name: Ensure verification leaves a clean checkout
         if: steps.changes.outputs.docs_only != 'true'

@@ -15,7 +15,7 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 | 2.7       | Cloudflare D1 setup, Drizzle schema/migrations and typed data access      | Local D1 migrations and adapters verified; CI pending            |
 | 2.8       | Detailed health and dependency readiness endpoint                         | Local Worker readiness verified; hosted and CI pending           |
 | 2.9       | OTLP/HTTP ingestion endpoints and Grafana Cloud forwarding                | Local Queue and live development Grafana delivery verified       |
-| 2.10      | Backend integration/security tests, coverage and quality gates            | Partly tested; coverage and Worker integration pending           |
+| 2.10      | Backend integration/security tests, coverage and quality gates            | Local quality gates verified; latest CI and hosted gates remain  |
 | 2.11      | Documentation, build, security and release review                         | In progress                                                      |
 
 ## Initial API contract
@@ -149,6 +149,14 @@ Initial receiver boundary: the three POST paths are registered with a dedicated 
 - The built Worker and static assets were exercised in local workerd. SPA navigation returns the frontend; API navigation to unknown routes returns JSON 404. Both desktop origin strings, preflights, typed results and sanitized error/request IDs passed.
 - Actual Chromium UI checks passed for same-origin web and simulated packaged Tauri origin/CSP, with the hosted URL intercepted into local workerd and no external network. The test is wired into CI. This is not native WebView or hosted verification.
 - Node tests retain deadline, cancellation, batch and context isolation coverage. Linux cargo check --locked --offline passed with the installed WebKitGTK 2.54.0 / GTK 3.24.52 development libraries and local Rust 1.98.1 (the project pins 1.90). This is a compile/type check only, not a package build or launch. Native package/runtime, hosted deployment and latest CI remain separate release gates; see [tRPC API](../api/v1/trpc.md).
+
+## Phase 2.10 quality gates (2026-11-28)
+
+- The V8 coverage gate includes all Worker/shared TypeScript and frontend observability/tRPC transport modules. The initial ADR-010 thresholds (80% statements/functions/lines and 75% branches) are enforced by the PR workflow and release source checks. The latest local result: 270 tests in 30 files, 92.00% statements, 88.23% functions, 95.34% lines and 89.85% branches.
+- Added typed error-catalog regression coverage and three Rust/Tauri configuration contract tests for application identity/assets, production CSP and least-privilege capabilities. The Linux tests passed using locked Cargo dependencies. Native installation and packaged WebView runtime are not covered by these tests.
+- Automated local Worker smoke tests, real Chromium browser transport and Faro consent checks, coverage, native test compilation and existing security checks are wired into CI. No PR job packages installers or deploys infrastructure.
+- The pinned TruffleHog 3.100.1 verified-secret history scan passed locally; no verified findings. The npm high/critical audit gate passed. Updated TypeScript ESLint to 8.74.0; two moderate tooling advisories remain (Drizzle Kit's legacy esbuild loader and shadcn's ts-morph/minimatch chain). No unsafe major overrides.
+- See [quality gate runbook](../operations/quality-gates.md) for commands, exact scope and remaining limitations. Latest-head CI, pinned toolchain confirmation, actual hosted Worker/disconnect behavior, and native packages remain separate release gates.
 
 ## Phase 2 acceptance
 

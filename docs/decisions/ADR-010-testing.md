@@ -1,6 +1,6 @@
 # ADR-010: Automated quality gates
 
-**Status:** Accepted architecture; implementation tracked separately.
+**Status:** Accepted architecture; initial coverage and local quality gates implemented in Phase 2.10. Hosted and latest-head CI verification remain separate.
 
 ## Context
 
@@ -16,4 +16,4 @@ Coverage is not proof of correctness. Test security boundaries and behavioral ou
 
 ## Implementation scope
 
-2.1: focused shared/config tests. 2.9: backend checks and coverage. Phase 4: comprehensive test and CI infrastructure.
+2.1: focused shared/config tests. 2.10: automated coverage and integration gates. Phase 4: broader infrastructure and future application-feature coverage. The initial V8 coverage gate includes all Worker/shared TypeScript and frontend observability/typed API transport; rendered React and native Rust behavior are checked separately. No thresholds are reduced. Native tests on PRs compile/test the shell contract without building installers; release-only packaging remains unchanged. See the Phase 2 quality runbook.
