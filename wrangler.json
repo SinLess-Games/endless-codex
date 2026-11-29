@@ -33,6 +33,15 @@
       "simple": { "limit": 120, "period": 60 }
     }
   ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "endless-codex",
+      "database_id": "5aff6aca-1fd1-4697-bd02-fce806e6bd10",
+      "migrations_dir": "migrations",
+      "remote": false
+    }
+  ],
   "queues": {
     "producers": [{ "binding": "OTLP_QUEUE", "queue": "endless-codex-otlp" }],
     "consumers": [

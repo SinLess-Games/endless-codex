@@ -6,7 +6,7 @@
 
 Use **local and production** only; no staging D1 database. Phase 2.7 must be tested locally before production is considered. Production provisioning, database IDs, migration application, restore, or data changes require a separately authorized target and maintenance plan. Nothing in this runbook authorizes deployment or remote D1 access.
 
-Cloudflare D1 bindings require `binding`, `database_name`, and a **real** `database_id`. Never invent a production database UUID or commit credentials. Until an authorized ID exists, keep `wrangler.json` free of any fake production D1 binding. A local-only test configuration may be prepared separately, but it must not be used for deployment. When the real binding is configured, regenerate `worker-configuration.d.ts` via `pnpm cf:typegen` and review the generated changes.
+Cloudflare D1 bindings require `binding`, `database_name`, and a **real** `database_id`. Never invent a production database UUID or commit credentials. The owner supplied the ID and the Cloudflare metadata lookup verified the database name `endless-codex`. The authoritative `wrangler.json` now binds it as `DB`, with `remote: false` for local development. Do not use remote bindings or remote migration commands without explicit approval. When the real binding is configured, regenerate `worker-configuration.d.ts` via `pnpm cf:typegen` and review the generated changes.
 
 ## Migration and ORM status
 
@@ -21,7 +21,7 @@ Cloudflare D1 bindings require `binding`, `database_name`, and a **real** `datab
 
 1. Use Node 22 and pnpm 10.34.9. Resolve `pnpm-lock.yaml` with `pnpm install` and commit the resulting lockfile. **Do not edit pnpm integrity hashes manually**.
 2. Run `pnpm db:verify:sqlite`. Review any migration failures; don't alter a previously applied migration in production.
-3. With an approved local-only binding/configuration that names the local database and migration directory, run `pnpm exec wrangler d1 migrations apply <LOCAL_DB_NAME> --local --config <LOCAL_CONFIG>`. Ensure no `--remote` or remote binding is selected.
+3. With the configured binding, run `pnpm exec wrangler d1 migrations apply endless-codex --local --config wrangler.json --persist-to .wrangler/d1-foundation-verification`. Ensure no `--remote` or remote binding is selected.
 4. Run local Worker/Miniflare integration tests against the actual D1 binding, including insert/select, joins, soft deletion, inventory visibility, repeated migration checks, error handling and generated types. Keep test data ephemeral. This step is **not verified yet**.
 5. Run `pnpm cf:typegen` after any real Wrangler binding change, followed by `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test:foundation`, `pnpm build`, and `pnpm exec wrangler deploy --dry-run`. Record the actual outcomes, not assumed passes.
 
@@ -36,6 +36,6 @@ Cloudflare D1 bindings require `binding`, `database_name`, and a **real** `datab
 
 ## Operational safeguards
 
-The repository currently has **no production D1 ID**, no verified local D1 Worker integration and no active production migration. `src/worker/database/connection.ts` is request-binding based, but the Worker has no configured D1 binding yet. Protected tRPC domain endpoints must not be enabled until the Phase 6 auth/authorization controls exist.
+The repository has a verified D1 database identity and configured `DB` binding. On November 28, 2026, Wrangler applied `0001_foundation.sql` to isolated local persistence at `.wrangler/d1-foundation-verification`; the migration list reported no pending migrations, all six application tables existed, and `PRAGMA foreign_key_check` returned no violations. No remote SQL was executed. Actual Worker/Drizzle repository integration and reconciliation of the Drizzle snapshot/journal remain pending. Protected tRPC domain endpoints must not be enabled until the Phase 6 auth/authorization controls exist.
 
 Official references: [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/), [D1 local development](https://developers.cloudflare.com/d1/best-practices/local-development/), [Wrangler D1 configuration](https://developers.cloudflare.com/workers/wrangler/configuration/), [Drizzle Kit generation](https://orm.drizzle.team/docs/drizzle-kit-generate).
