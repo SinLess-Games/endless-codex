@@ -15,3 +15,6 @@ export const API_PATHS = {
 } as const;
 
 export const MAX_PING_MESSAGE_LENGTH = 256;
+
+/** Maximum procedure count shared by the client and Worker. */
+export const MAX_TRPC_BATCH_ITEMS = 10;

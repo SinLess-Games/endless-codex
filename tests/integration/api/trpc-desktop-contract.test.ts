@@ -12,8 +12,13 @@ import { createApp } from "@/worker/app";
 
 describe("desktop API v1 compatibility contract", () => {
   it("uses relative requests on the web and the hosted API in packaged Tauri", () => {
-    expect(resolveTrpcUrl(false)).toBe(API_PATHS.trpc);
-    expect(resolveTrpcUrl(true)).toBe(`${PRODUCTION_ORIGIN}${API_PATHS.trpc}`);
+    expect(resolveTrpcUrl(false, false)).toBe(API_PATHS.trpc);
+    expect(resolveTrpcUrl(true, false)).toBe(`${PRODUCTION_ORIGIN}${API_PATHS.trpc}`);
+  });
+
+  it("uses Vite same-origin API in Tauri development", () => {
+    expect(resolveTrpcUrl(true, true)).toBe(API_PATHS.trpc);
+    expect(resolveTrpcUrl(false, true)).toBe(API_PATHS.trpc);
   });
 
   it("keeps the API major version independent of the application release", () => {

@@ -1,10 +1,9 @@
 import { TEST_WORKER_ENV } from "../../helpers/worker-env";
 import { QueryClient } from "@tanstack/react-query";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createSystemApiClient } from "@/ui/lib/trpc";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "@/worker/app";
-import type { AppRouter } from "@/worker/trpc/root";
 
 const clients: QueryClient[] = [];
 afterEach(() => {
@@ -14,20 +13,18 @@ afterEach(() => {
 
 function createTestClient() {
   const app = createApp();
-  const client = createTRPCClient<AppRouter>({
-    links: [
-      httpBatchLink({
-        url: "http://localhost/api/v1/trpc",
-        fetch: (input, init) => app.request(new Request(input, init), undefined, TEST_WORKER_ENV),
-      }),
-    ],
+  const requests: Request[] = [];
+  const client = createSystemApiClient("http://localhost/api/v1/trpc", async (input, init) => {
+    const request = new Request(input, init);
+    requests.push(request);
+    return app.request(request, undefined, TEST_WORKER_ENV);
   });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   clients.push(queryClient);
   const trpc = createTRPCOptionsProxy<AppRouter>({ client, queryClient });
-  return { client, queryClient, trpc };
+  return { client, queryClient, trpc, requests };
 }
 
 describe("tRPC frontend transport integration", () => {
@@ -56,5 +53,16 @@ describe("tRPC frontend transport integration", () => {
     ).rejects.toMatchObject({
       data: expect.objectContaining({ code: "NOT_FOUND" }),
     });
+  });
+  it("splits concurrent requests into server-compatible batches and omits credentials", async () => {
+    const { client, requests } = createTestClient();
+    const result = await Promise.all(Array.from({ length: 23 }, () => client.system.ping.query()));
+    expect(result).toHaveLength(23);
+    expect(
+      requests.map(
+        (request) => decodeURIComponent(new URL(request.url).pathname).split(",").length,
+      ),
+    ).toEqual([10, 10, 3]);
+    expect(requests.every((request) => request.credentials === "omit")).toBe(true);
   });
 });

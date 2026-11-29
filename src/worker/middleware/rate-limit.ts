@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from "hono";
-import { API_PATHS } from "@/shared/constants/api";
+import { API_PATHS, MAX_TRPC_BATCH_ITEMS } from "@/shared/constants/api";
 import { isApiPath } from "@/worker/middleware/request-context";
 import type { WorkerAppEnv } from "@/worker/types";
 
@@ -39,7 +39,7 @@ export const apiRateLimit: MiddlewareHandler<WorkerAppEnv> = async (c, next) => 
     }
   }
   const delta = isTrpc ? procedures.length : 1;
-  if (isTrpc && (delta > 10 || procedures.some((name) => name.length === 0))) {
+  if (isTrpc && (delta > MAX_TRPC_BATCH_ITEMS || procedures.some((name) => name.length === 0))) {
     return c.json({ error: "Too many batched procedures" }, 400);
   }
   // Hono request() without env is a unit harness, not a deployed Worker.

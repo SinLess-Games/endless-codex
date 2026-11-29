@@ -4,11 +4,18 @@ import viteLogo from "/vite.svg";
 import cloudflareLogo from "./assets/Cloudflare_Logo.svg";
 import honoLogo from "./assets/hono.svg";
 import "./App.css";
+import { useQuery } from "@tanstack/react-query";
+import { trpc } from "@/ui/lib/trpc";
 import { TelemetryConsent } from "@/ui/TelemetryConsent";
 
 function App() {
   const [count, setCount] = useState(0);
-  const [name, setName] = useState("unknown");
+  const ping = useQuery(trpc.system.ping.queryOptions(undefined, { enabled: false, retry: false }));
+  const version = useQuery(
+    trpc.system.version.queryOptions(undefined, { enabled: false, retry: false }),
+  );
+  const checking = ping.isFetching || version.isFetching;
+  const failed = ping.isError || version.isError;
 
   return (
     <main className="starter-screen">
@@ -37,17 +44,22 @@ function App() {
       </div>
       <div className="card">
         <button
+          type="button"
+          disabled={checking}
           onClick={() => {
-            fetch("/api/")
-              .then((res) => res.json() as Promise<{ name: string }>)
-              .then((data) => setName(data.name));
+            void Promise.all([ping.refetch(), version.refetch()]);
           }}
-          aria-label="get name"
         >
-          Name from API is: {name}
+          {checking ? "Checking API…" : "Check API connection"}
         </button>
-        <p>
-          Edit <code>src/worker/index.ts</code> to change the name
+        <p aria-live="polite" data-testid="api-connection">
+          {checking
+            ? "Checking connection…"
+            : failed
+              ? "API unavailable. Try again."
+              : ping.data && version.data
+                ? `Connected: ${version.data.apiVersion}, server ${version.data.applicationVersion}, minimum client ${version.data.minimumClientVersion}`
+                : "API connection not checked."}
         </p>
       </div>
       <TelemetryConsent />
