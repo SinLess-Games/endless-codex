@@ -17,16 +17,16 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 | 2.9       | OTLP/HTTP ingestion endpoints and Grafana Cloud forwarding                | Local Queue and live development Grafana delivery verified       |
 | 2.10      | Backend integration/security tests, coverage and quality gates            | Local quality gates verified; latest CI and hosted gates remain  |
 | 2.11      | Multi-layer caching foundation, invalidation and cache safety             | Local cache foundation verified; hosted gates remain             |
-| 2.12      | Documentation, build, security and release review                         | Pending                                                          |
+| 2.12      | Documentation, build, security and release review                         | Local review complete; merge blocked by CI                       |
 
 ## Initial API contract
 
-- GET /api/ retains its current response until the starter UI is replaced.
+- GET /api/ retains its legacy response for compatibility.
 - GET /api/health is infrastructure liveness; GET /api/v1/health and GET /api/v1/version are versioned endpoints.
 - GET/POST /api/v1/trpc/* routes supported tRPC procedures; only `system.version` and `system.ping` are registered. Neither is a mutation; no domain routers are mounted.
-- OPTIONS /api/* supports permitted preflight. Desktop production uses https://endless-codex.com/api/v1/trpc after frontend wiring and origin verification.
+- OPTIONS /api/* supports permitted preflight. Packaged desktop selects https://endless-codex.com/api/v1/trpc; local browser simulation is verified, actual packaged connectivity remains pending.
 - Enforced 1 MiB API request body, maximum 10 procedures per tRPC batch and 600-second preflight cache. Current system procedures accept optional strict empty-object input.
-- Default private API responses no-store; health no-store. Public version caching may be enabled separately for non-personalized HTTP metadata.
+- All HTTP API responses remain no-store. Optional internal public-version data caching is off by default.
 
 ## Phase 2.2 verification
 
@@ -183,18 +183,20 @@ See [cache operations](../operations/caching.md) for commands, cost and consiste
 
 ## Phase 2.12: Documentation and final release review
 
-Reconcile ADRs, API and operations documentation, PR scope and linked issues with actual implementation. Review security, privacy, dependency findings, toolchain pins, release-only packaging, deployment and rollback procedures. Record local verification and separate hosted/packaged acceptance gaps. Verify latest-head required checks and review readiness; do not mark the PR ready for merge while required checks are blocked. No merge or deployment is authorized by this milestone.
+Local review completed November 28, 2026. The feature branch was synchronized with master after a clean trial merge, and nine inherited legal Markdown documents were formatted without changing their substantive text. The dependency inventory was refreshed from the actual lockfiles; license clearance is not implied. See [Phase 2 release review](../operations/phase-2-release-review.md) for evidence, the merge gate and separate hosted/public release requirements.
 
 ## Phase 2 acceptance
 
-- [x] Versioned routes, tRPC adapter and validated system procedures pass the Node Hono harness; actual deployed Worker verification remains outstanding.
-- [x] Unknown API routes return JSON in the request harness; Cloudflare asset-routing behavior remains unverified live.
-- [x] CORS, request limits, batch enforcement and sanitized errors have Node-harness tests; auth denial awaits Phase 6.
-- [x] Request isolation, cancellation, deadlines and logging have Node-harness tests; Phase 2.11 caching is locally verified.
-- [x] Typecheck, lint, formatting, production build and Node unit/API integration harness passed on `f8a6f6f`; real Worker integration remains outstanding.
-- [ ] Wrangler dry run passed on `f8a6f6f`, but coverage targets, latest-head checks, packaged Tauri and security review remain outstanding.
+- [x] Versioned API, strict shared DTOs, typed errors and system tRPC verified in Node and local bundled Worker; no authenticated domain procedures.
+- [x] Local Worker asset routing, CORS, origin checks, actual body limits, weighted rate limiting, cache isolation and health behavior verified.
+- [x] Local D1 migration and repository behavior, Queue retry/DLQ and live development Grafana delivery verified.
+- [x] Automated coverage, browser transport/consent and Linux native contract tests implemented and locally verified.
+- [x] Repository docs, ADRs, release controls and known gaps reconciled.
+- [ ] Latest combined-revision GitHub Actions and pinned-toolchain checks pass. Billing remains a blocker; do not bypass required checks.
+- [ ] Owner review and merge authorization. PR remains draft.
+- [ ] Separately authorized hosted and packaged runtime verification, production credentials/activation, and legal/public distribution gates.
 
-No database, real authentication, AI gameplay, offline storage, frontend tRPC integration, production provisioning or deployment is part of Phase 2.4.
+Phase 2 establishes infrastructure and a public system-only API. It does not implement authentication, gameplay, payments, agreement acceptance, privacy-rights workflows or production distribution. No deployment or PR merge is authorized by this review.
 
 ## References
 
