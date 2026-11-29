@@ -5,8 +5,8 @@ import { defineConfig } from "drizzle-kit";
  * access are intentionally not configured here.
  *
  * Keep generated migrations and Wrangler's local migration workflow aligned.
- * The manually authored 0001_foundation.sql must be reconciled with Drizzle's
- * generated journal/snapshot before accepting subsequent generated migrations.
+ * The original 0001_foundation.sql is reconciled with Drizzle metadata.
+ * Preserve its name and bytes; Wrangler applies reviewed SQL explicitly.
  */
 export default defineConfig({
   dialect: "sqlite",

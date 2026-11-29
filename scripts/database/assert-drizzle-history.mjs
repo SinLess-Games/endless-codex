@@ -1,33 +1,47 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 
-const migration = new URL("../../migrations/0001_foundation.sql", import.meta.url);
-const journal = new URL("../../migrations/meta/_journal.json", import.meta.url);
+const directory = new URL("../../migrations/", import.meta.url);
+const journal = new URL("meta/_journal.json", directory);
 
 /**
- * Until the manually authored first migration is reconciled with a Drizzle Kit
- * snapshot/journal, generating a new migration can duplicate all six tables.
- * Fail closed rather than create incompatible migration history.
+ * Wrangler owns migration application. Drizzle Kit owns schema generation.
+ * Fail closed on missing, duplicated or untracked migration history.
  */
-if (existsSync(migration)) {
-  if (!existsSync(journal)) {
-    throw new Error(
-      "Migration baseline is not reconciled: migrations/meta/_journal.json is missing. " +
-        "Compare a Drizzle-generated baseline against 0001_foundation.sql before running db:generate.",
-    );
+if (!existsSync(journal)) {
+  throw new Error("Migration journal is missing; generation is blocked.");
+}
+const parsed = JSON.parse(readFileSync(journal, "utf8"));
+if (
+  parsed.dialect !== "sqlite" ||
+  !Array.isArray(parsed.entries) ||
+  parsed.entries[0]?.tag !== "0001_foundation" ||
+  parsed.entries[0]?.idx !== 1
+) {
+  throw new Error("Invalid D1 migration baseline; generation is blocked.");
+}
+const tags = new Set();
+let previous = 0;
+for (const entry of parsed.entries) {
+  if (
+    !Number.isSafeInteger(entry.idx) ||
+    entry.idx !== previous + 1 ||
+    typeof entry.tag !== "string" ||
+    !new RegExp("^" + String(entry.idx).padStart(4, "0") + "_[a-zA-Z0-9_-]+$").test(entry.tag) ||
+    tags.has(entry.tag)
+  ) {
+    throw new Error("Invalid or duplicate migration journal entry.");
   }
-
-  const parsed = JSON.parse(readFileSync(journal, "utf8"));
-  if (!Array.isArray(parsed.entries) || parsed.entries.length === 0) {
-    throw new Error("Migration baseline journal has no entries. Generation is blocked.");
+  const snapshot = new URL(
+    "meta/" + String(entry.idx).padStart(4, "0") + "_snapshot.json",
+    directory,
+  );
+  if (!existsSync(new URL(entry.tag + ".sql", directory)) || !existsSync(snapshot)) {
+    throw new Error("Migration SQL or snapshot missing for " + entry.tag);
   }
-
-  const snapshots = [
-    new URL("../../migrations/meta/0000_snapshot.json", import.meta.url),
-    new URL("../../migrations/meta/0001_snapshot.json", import.meta.url),
-  ];
-  if (!snapshots.some((file) => existsSync(file))) {
-    throw new Error(
-      "Migration baseline snapshot is missing. Generation is blocked until Drizzle history is reconciled.",
-    );
-  }
+  tags.add(entry.tag);
+  previous = entry.idx;
+}
+const sqlFiles = readdirSync(directory).filter((name) => name.endsWith(".sql"));
+if (sqlFiles.length !== tags.size || sqlFiles.some((name) => !tags.has(name.slice(0, -4)))) {
+  throw new Error("Untracked migration SQL; reconcile the journal before generating.");
 }
