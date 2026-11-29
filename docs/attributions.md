@@ -127,7 +127,6 @@ The Hypertext d20 SRD Copyright 2004, Jans W Carton; transferred to BoLS Interac
 
 For distribution using any of these four entries, incorporate the applicable exact copyright notices into the complete OGL 1.0a accompanying the distributed Open Game Content, clearly identify the covered portions, and add any required notice for original Open Game Content distributed by Endless Codex. The shared notice does not independently approve other listed works or grant trademark rights. It is not a reconstruction of the original Monster Manual II page 222. Direct extraction from that book remains on hold; the 3.5 entries have distinct provenance. No broader catalog approvals or release clearance are implied.
 
-
 ### Unearthed Arcana
 
 - **Edition:** D&D 3.5 (2004).
@@ -137,14 +136,14 @@ For distribution using any of these four entries, incorporate the applicable exa
 - **Eligibility:** Designated Open Game Content only; exclude Product Identity and the specifically excluded githyanki/githzerai, slaad and yuan-ti bloodlines in Chapter 1.
 - **Evidence and Section 15:** [Reproduced book license](https://manuals.plus/m/41d120a71a7166401270e1d3ec625a580d5e21b400789bc213e88a60877af5a9); [downstream corroboration](https://www.d20srd.org/ogl.htm). **Chain status: all six notice entries identified in the reproduced book.** Its Section 15 identifies the following works:
 
-  | Credited work | Copyright year | Credited holder |
-  | --- | --- | --- |
-  | Open Game License (notice labels version 1.0) | 2000 | Wizards of the Coast, Inc. |
-  | System Reference Document | 2000–2003 | Wizards of the Coast, Inc. |
-  | Modern System Reference Document | 2002 | Wizards of the Coast, Inc. |
-  | Swords of Our Fathers | 2003 | The Game Mechanics |
-  | Mutants & Masterminds | 2002 | Green Ronin Publishing |
-  | Unearthed Arcana | 2004 | Wizards of the Coast, Inc. |
+  | Credited work                                 | Copyright year | Credited holder            |
+  | --------------------------------------------- | -------------- | -------------------------- |
+  | Open Game License (notice labels version 1.0) | 2000           | Wizards of the Coast, Inc. |
+  | System Reference Document                     | 2000–2003      | Wizards of the Coast, Inc. |
+  | Modern System Reference Document              | 2002           | Wizards of the Coast, Inc. |
+  | Swords of Our Fathers                         | 2003           | The Game Mechanics         |
+  | Mutants & Masterminds                         | 2002           | Green Ronin Publishing     |
+  | Unearthed Arcana                              | 2004           | Wizards of the Coast, Inc. |
 
   The book's SRD author list contains eight names, rather than the eleven in the downstream Hypertext compilation. The Modern SRD has its own author and original-material credits. Use the book's exact Section 15 when constructing the release license, including the historical version label; do not substitute the downstream compilation's expanded list. Upstream credits do not authorize separate ingestion of the credited works.
 
@@ -479,18 +478,19 @@ Zombie, Juju from the Tome of Horrors, Revised, © 2002, Necromancer Games, Inc.
 - **Book writers:** Rob Baxter, Brian Gute, Chad Huffman, Joe Martin and Doug Seacat (book credits, distinct from Section 15).
 - **Evidence and Section 15:** [Reproduced book license and declarations](https://dokumen.pub/iron-kingdoms-character-guide.html); [second reproduction](https://www.scribd.com/document/358106201/Iron-Kingdoms-Full-Metall-Fantasy-Vol1-Character-Guide). **Chain status: complete set of credited works identified from two reproductions.**
 
-  | Credited work | Copyright year | Credited holder |
-  | --- | --- | --- |
-  | Open Game License (notice labels version 1.0) | 2000 | Wizards of the Coast, Inc. |
-  | System Reference Document | 2000–2003 | Wizards of the Coast, Inc. |
-  | Witchfire Trilogy: The Longest Night | 2001 | Privateer Press, Inc. |
-  | Witchfire Trilogy: Shadow of the Exile | 2001 | Privateer Press, Inc. |
-  | Witchfire Trilogy: Legion of Lost Souls | 2001 | Privateer Press, Inc. |
-  | Monsternomicon: Volume I, Denizens of the Iron Kingdoms | 2002 | Privateer Press, Inc. |
-  | Lock & Load: Iron Kingdoms Character Primer | 2002 | Privateer Press, Inc. |
-  | Iron Kingdoms Full Metal Fantasy Character Guide | 2004 | Privateer Press, Inc. |
+  | Credited work                                           | Copyright year | Credited holder            |
+  | ------------------------------------------------------- | -------------- | -------------------------- |
+  | Open Game License (notice labels version 1.0)           | 2000           | Wizards of the Coast, Inc. |
+  | System Reference Document                               | 2000–2003      | Wizards of the Coast, Inc. |
+  | Witchfire Trilogy: The Longest Night                    | 2001           | Privateer Press, Inc.      |
+  | Witchfire Trilogy: Shadow of the Exile                  | 2001           | Privateer Press, Inc.      |
+  | Witchfire Trilogy: Legion of Lost Souls                 | 2001           | Privateer Press, Inc.      |
+  | Monsternomicon: Volume I, Denizens of the Iron Kingdoms | 2002           | Privateer Press, Inc.      |
+  | Lock & Load: Iron Kingdoms Character Primer             | 2002           | Privateer Press, Inc.      |
+  | Iron Kingdoms Full Metal Fantasy Character Guide        | 2004           | Privateer Press, Inc.      |
 
   The SRD notice contains eleven author names. The original notice groups the trilogy and the two 2002 publications rather than listing them separately. Preserve its grouped wording, symbols and punctuation from a verified copy. The eight credited works above are not eight independent content approvals.
+
 - **Rights-holder note:** Privateer Press is the original publisher; verify current legacy publication rights with Steamforged Games. Review the later Monsternomicon Volume II Product Identity declaration against the earlier grants.
 
 **Section 15 working transcription:** From the [book reproduction](https://dokumen.pub/iron-kingdoms-character-guide.html), retaining its grouped credits and visible copyright symbols. Compare against the printed license page before release.
@@ -514,19 +514,20 @@ Witchfire Trilogy: The Longest Night, Witchfire Trilogy: Shadow of the Exile, an
 - **Book writers:** Rob Baxter, Brian Gute, Joe Martin, Doug Seacat and Jason Soles (book credits, distinct from Section 15).
 - **Evidence and Section 15:** [Reproduced book license and declaration](https://www.scribd.com/document/358106236/Iron-Kingdoms-Full-Metall-Fantasy-Vol2-World-Guide); [second reproduction](https://www.scribd.com/doc/316761736/D-D-3rd-Ed-iron-Kingdoms-World-Guide); [earlier page 2 evidence](https://www.yumpu.com/en/document/view/20458045/02-iron-kingdoms-w-captain-spud-is-amazing/2). **Chain status: complete set of credited works identified in reproduced text.**
 
-  | Credited work | Copyright year | Credited holder |
-  | --- | --- | --- |
-  | Open Game License (notice labels version 1.0) | 2000 | Wizards of the Coast, Inc. |
-  | System Reference Document | 2000–2003 | Wizards of the Coast, Inc. |
-  | Witchfire Trilogy: The Longest Night | 2001 | Privateer Press, Inc. |
-  | Witchfire Trilogy: Shadow of the Exile | 2001 | Privateer Press, Inc. |
-  | Witchfire Trilogy: Legion of Lost Souls | 2001 | Privateer Press, Inc. |
-  | Monsternomicon: Volume I, Denizens of the Iron Kingdoms | 2002 | Privateer Press, Inc. |
-  | Lock & Load: Iron Kingdoms Character Primer | 2002 | Privateer Press, Inc. |
-  | Iron Kingdoms Full Metal Fantasy Character Guide | 2004 | Privateer Press, Inc. |
-  | Iron Kingdoms Full Metal Fantasy World Guide | 2005 | Privateer Press, Inc. |
+  | Credited work                                           | Copyright year | Credited holder            |
+  | ------------------------------------------------------- | -------------- | -------------------------- |
+  | Open Game License (notice labels version 1.0)           | 2000           | Wizards of the Coast, Inc. |
+  | System Reference Document                               | 2000–2003      | Wizards of the Coast, Inc. |
+  | Witchfire Trilogy: The Longest Night                    | 2001           | Privateer Press, Inc.      |
+  | Witchfire Trilogy: Shadow of the Exile                  | 2001           | Privateer Press, Inc.      |
+  | Witchfire Trilogy: Legion of Lost Souls                 | 2001           | Privateer Press, Inc.      |
+  | Monsternomicon: Volume I, Denizens of the Iron Kingdoms | 2002           | Privateer Press, Inc.      |
+  | Lock & Load: Iron Kingdoms Character Primer             | 2002           | Privateer Press, Inc.      |
+  | Iron Kingdoms Full Metal Fantasy Character Guide        | 2004           | Privateer Press, Inc.      |
+  | Iron Kingdoms Full Metal Fantasy World Guide            | 2005           | Privateer Press, Inc.      |
 
   The chain matches the Character Guide's credited works and adds the World Guide. The two available text reproductions may share the same extraction and omit punctuation and symbols, including the SRD year-range hyphen; compare the final transcription against the printed license page. The open-content declaration is present in both reproductions. The historical Section 15 version label is not a determination that the license body is version 1.0 rather than 1.0a.
+
 - **Rights-holder note:** Privateer Press is the original publisher; verify current legacy rights and the effect of later Product Identity declarations with counsel.
 
 **Section 15 working transcription:** The [additional text reproduction](https://pdfcoffee.com/dampd-3rd-ed-iron-kingdoms-world-guide-pdf-free.html) restores copyright symbols, quotation marks and the SRD year-range en dash omitted in the earlier Scribd extraction. Compared on November 26, 2026; paragraph breaks and narrow spacing are normalized. This is still not an authenticated original printed page. Obtain the publisher PDF or a lawful physical copy for final comparison.

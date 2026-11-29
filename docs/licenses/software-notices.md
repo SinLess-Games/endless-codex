@@ -12,61 +12,61 @@ This is a reproducible inventory and collection plan, not a completed third-part
 
 ### Direct JavaScript dependencies
 
-| Package | Locked version | Manifest category |
-| --- | --- | --- |
-| @fontsource-variable/inter | 5.3.0 | dependency |
-| @hono/trpc-server | 0.4.2 | dependency |
-| @tailwindcss/vite | 4.3.5 | dependency |
-| @tanstack/react-query | 5.108.3 | dependency |
-| @tauri-apps/api | 2.12.5 | dependency |
-| @trpc/client | 11.29.7 | dependency |
-| @trpc/server | 11.29.7 | dependency |
-| @trpc/tanstack-react-query | 11.29.7 | dependency |
-| class-variance-authority | 0.7.1 | dependency |
-| clsx | 2.1.1 | dependency |
-| cn | 0.5.2 | dependency |
-| hono | 4.11.1 | dependency |
-| lucide-react | 1.78.0 | dependency |
-| radix-ui | 1.8.1 | dependency |
-| react | 19.2.1 | dependency |
-| react-dom | 19.2.1 | dependency |
-| shadcn | 4.23.0 | dependency |
-| tailwind-merge | 3.7.1 | dependency |
-| tailwindcss | 4.3.5 | dependency |
-| tw-animate-css | 1.4.0 | dependency |
-| zod | 4.6.7 | dependency |
-| @cloudflare/vite-plugin | 1.52.1 | development |
-| @cloudflare/vitest-plugin | 1.9.0 | development |
-| @eslint/js | 9.39.1 | development |
-| @playwright/test | 1.65.1 | development |
-| @tauri-apps/cli | 2.12.6 | development |
-| @types/node | 24.10.1 | development |
-| @types/react | 19.2.7 | development |
-| @types/react-dom | 19.2.3 | development |
-| @vitejs/plugin-react | 5.1.1 | development |
-| drizzle-kit | 0.31.11 | development |
-| eslint | 9.39.2 | development |
-| eslint-config-prettier | 10.1.8 | development |
-| eslint-plugin-react-hooks | 7.0.1 | development |
-| eslint-plugin-react-refresh | 0.4.24 | development |
-| globals | 16.5.0 | development |
-| prettier | 3.10.1 | development |
-| typescript | 5.9.3 | development |
-| typescript-eslint | 8.48.0 | development |
-| vite | 7.3.8 | development |
-| vitest | 5.1.1 | development |
-| wrangler | 4.166.0 | development |
+| Package                     | Locked version | Manifest category |
+| --------------------------- | -------------- | ----------------- |
+| @fontsource-variable/inter  | 5.3.0          | dependency        |
+| @hono/trpc-server           | 0.4.2          | dependency        |
+| @tailwindcss/vite           | 4.3.5          | dependency        |
+| @tanstack/react-query       | 5.108.3        | dependency        |
+| @tauri-apps/api             | 2.12.5         | dependency        |
+| @trpc/client                | 11.29.7        | dependency        |
+| @trpc/server                | 11.29.7        | dependency        |
+| @trpc/tanstack-react-query  | 11.29.7        | dependency        |
+| class-variance-authority    | 0.7.1          | dependency        |
+| clsx                        | 2.1.1          | dependency        |
+| cn                          | 0.5.2          | dependency        |
+| hono                        | 4.11.1         | dependency        |
+| lucide-react                | 1.78.0         | dependency        |
+| radix-ui                    | 1.8.1          | dependency        |
+| react                       | 19.2.1         | dependency        |
+| react-dom                   | 19.2.1         | dependency        |
+| shadcn                      | 4.23.0         | dependency        |
+| tailwind-merge              | 3.7.1          | dependency        |
+| tailwindcss                 | 4.3.5          | dependency        |
+| tw-animate-css              | 1.4.0          | dependency        |
+| zod                         | 4.6.7          | dependency        |
+| @cloudflare/vite-plugin     | 1.52.1         | development       |
+| @cloudflare/vitest-plugin   | 1.9.0          | development       |
+| @eslint/js                  | 9.39.1         | development       |
+| @playwright/test            | 1.65.1         | development       |
+| @tauri-apps/cli             | 2.12.6         | development       |
+| @types/node                 | 24.10.1        | development       |
+| @types/react                | 19.2.7         | development       |
+| @types/react-dom            | 19.2.3         | development       |
+| @vitejs/plugin-react        | 5.1.1          | development       |
+| drizzle-kit                 | 0.31.11        | development       |
+| eslint                      | 9.39.2         | development       |
+| eslint-config-prettier      | 10.1.8         | development       |
+| eslint-plugin-react-hooks   | 7.0.1          | development       |
+| eslint-plugin-react-refresh | 0.4.24         | development       |
+| globals                     | 16.5.0         | development       |
+| prettier                    | 3.10.1         | development       |
+| typescript                  | 5.9.3          | development       |
+| typescript-eslint           | 8.48.0         | development       |
+| vite                        | 7.3.8          | development       |
+| vitest                      | 5.1.1          | development       |
+| wrangler                    | 4.166.0        | development       |
 
 ### Direct Rust dependencies
 
-| Crate | Locked version | Manifest category |
-| --- | --- | --- |
-| log | 0.4.35 | dependency |
-| serde | 1.0.229 | dependency |
-| serde_json | 1.0.154 | dependency |
-| tauri | 2.12.7 | dependency |
-| tauri-build | 2.7.6 | build |
-| tauri-plugin-log | 2.10.2 | dependency |
+| Crate            | Locked version | Manifest category |
+| ---------------- | -------------- | ----------------- |
+| log              | 0.4.35         | dependency        |
+| serde            | 1.0.229        | dependency        |
+| serde_json       | 1.0.154        | dependency        |
+| tauri            | 2.12.7         | dependency        |
+| tauri-build      | 2.7.6          | build             |
+| tauri-plugin-log | 2.10.2         | dependency        |
 
 ## Collection on the actual release checkout
 
