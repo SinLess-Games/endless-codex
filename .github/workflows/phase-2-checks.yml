@@ -114,6 +114,10 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         run: pnpm exec vite build
 
+      - name: Verify detailed health in local Worker runtime
+        if: steps.changes.outputs.docs_only != 'true'
+        run: node scripts/health/verify-local.mjs
+
       - name: Verify Wrangler configuration without deployment
         if: steps.changes.outputs.docs_only != 'true'
         run: pnpm exec wrangler deploy --dry-run

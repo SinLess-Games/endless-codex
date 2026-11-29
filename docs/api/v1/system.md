@@ -18,13 +18,23 @@ API responses have server-generated X-Request-Id and Cache-Control: no-store. Cl
 
 `GET /api/v1/health/detailed` is intentionally **unauthenticated** and exposes only allowlisted status, service/version and timestamp, and four named checks: `runtime`, `database` (Cloudflare D1), `kv` (Workers KV), and `queues` (Cloudflare Queues). A check reports `ok`, `degraded`, `unhealthy`, `unknown`, or `not_configured`. A measured check also includes `durationMs`. Overall status is `healthy`, `degraded`, or `unhealthy`. The service returns HTTP `503` when any configured dependency has a confirmed failed probe; otherwise it returns HTTP `200` and reports any uncertainty as degraded.
 
-D1 uses a read-only `SELECT 1` when the Worker has a `DB` binding. KV looks up only a fixed non-sensitive health marker on the `KV` binding and reports `unknown` if that marker is absent. The `QUEUE` producer binding never sends messages during a health request, and its presence reports `unknown` until reliable consumer processing metrics are integrated. Missing bindings report `not_configured`. Binding names are implementation-only and **are not sent** in the public response. Neither queue existence nor missing dependencies are presented as successful probes.
+D1 uses a read-only `SELECT 1` when the Worker has a `DB` binding. KV looks up only a fixed non-sensitive health marker on the `KV` binding and reports `unknown` if that marker is absent. The `OTLP_QUEUE` (or legacy `QUEUE`) producer binding never sends messages during a health request, and its presence reports `unknown` until reliable consumer processing metrics are integrated. Missing bindings report `not_configured`. Binding names are implementation-only and **are not sent** in the public response. Neither queue existence nor missing dependencies are presented as successful probes.
 
 The endpoint preserves no-store caching, request ID, CORS/security middleware, health-specific rate limits, and a short deadline. It returns no raw exception text, credentials, resource identifiers, or storage values. It does not implement internal admin diagnostics or authentication.
 
-Existing `/api/health` and `/api/v1/health` remain simple, unchanged liveness checks. D1/KV/Queues are **not configured in the production Wrangler config in this branch**, so the default detailed endpoint reports those dependencies as `not_configured`. This is not evidence that the deployed systems are healthy.
+Existing `/api/health` and `/api/v1/health` remain simple, unchanged liveness checks. D1, KV and the OTLP queue are configured in Wrangler. The production KV marker was created and read back through the management API, not a hosted Worker. Local KV is isolated; initialize its marker explicitly if desired. The expected overall status with successful D1/KV reads and a configured queue is `degraded` until consumer health is independently verified. A successful D1 probe checks connectivity, not schema/migration readiness. The production Worker is not deployed.
 
 ## Local smoke checks
+
+Run `pnpm build` and `node scripts/health/verify-local.mjs` to exercise the bundled Worker in workerd with ephemeral D1, KV, Queue and rate-limiter bindings. The smoke checks cover marker absence/presence, invalid/absent bindings, liveness isolation, CORS, headers, HEAD, method rejection, and local rate limiting. Node tests cover hanging or rejecting probes and no writes or enqueues. Neither test reaches production.
+
+For a persistent local development namespace, initialize only the local marker:
+
+```sh
+pnpm exec wrangler kv key put --binding KV --local __endless_codex_health__ ok
+```
+
+The marker is fixed, non-sensitive and has no TTL. A marker read can be cached by KV, including a missing value; it is not a freshness or global replication guarantee. Each detailed health call uses at most one D1 query and one KV read; keep monitoring frequency modest and account for shared usage quotas.
 
 Start `pnpm dev` in one terminal, then run:
 

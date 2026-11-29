@@ -1,10 +1,10 @@
 # ADR-017: Public detailed health and dependency readiness
 
-**Status:** Accepted target architecture; Phase 2.8 implementation pending.
+**Status:** Accepted architecture; Phase 2.8 implementation and local Worker verification complete. Hosted verification remains separately gated.
 
 ## Context
 
-Endless Codex already exposes lightweight infrastructure liveness at `GET /api/health` and `GET /api/v1/health`. Phase 2.8 has been reassigned from caching to detailed health and dependency readiness. It must support Cloudflare D1, Workers KV, and Queues without disclosing sensitive details or making expensive/unsafe requests. Dependencies do not yet have verified production bindings in this branch.
+Endless Codex already exposes lightweight infrastructure liveness at `GET /api/health` and `GET /api/v1/health`. Phase 2.8 has been reassigned from caching to detailed health and dependency readiness. It must support Cloudflare D1, Workers KV, and Queues without disclosing sensitive details or making expensive/unsafe requests. D1, KV and the OTLP queue now have verified resource identities and Wrangler bindings; the production Worker is not deployed.
 
 ## Decision
 
@@ -26,7 +26,7 @@ Public responses trade detailed internal diagnostics for a conservative status s
 
 ## Implementation scope
 
-Phase 2.8 covers implementation, contracts, tests and documentation for the detailed endpoint. Do not provision KV, Queues, D1 or any production resources merely to implement health status. Authentication and internal diagnostic access remain Phase 6 concerns. Backend caching remains deferred to an unassigned milestone under ADR-009.
+Phase 2.8 covers implementation, contracts, tests and documentation for the detailed endpoint. Do not provision resources merely to implement health status. On November 28, 2026, the owner explicitly authorized provisioning the missing KV namespace for this phase. The dedicated namespace and non-sensitive health marker were created and verified via the Cloudflare management API; existing D1 and OTLP queues are reused. Local workerd smoke tests passed for the bundled Worker. No production Worker deployment or remote D1 migration was performed. Authentication and internal diagnostic access remain Phase 6 concerns. Backend caching remains deferred to an unassigned milestone under ADR-009.
 
 ## References
 
