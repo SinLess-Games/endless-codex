@@ -121,8 +121,9 @@ const outboundService = async (request) => {
   }
   calls.push({ signal, payload, at: Date.now() });
   const response = failures.get(signal)?.shift();
+  const status = response?.status ?? (signal === "logs" ? 204 : 200);
   return new MockResponse(response?.body ?? null, {
-    status: response?.status ?? 200,
+    status,
     headers: { "Content-Type": "application/x-protobuf", ...response?.headers },
   });
 };
@@ -141,6 +142,16 @@ const options = {
       queueProducers: { OTLP_QUEUE: queue },
       queueConsumers: {
         [queue]: { maxBatchSize: 10, maxBatchTimeout: 1, maxRetries: 1, deadLetterQueue: dlq },
+      },
+      ratelimits: {
+        ANONYMOUS_RATE_LIMITER: {
+          namespace_id: "otlp-local-anon",
+          simple: { limit: 10, period: 60 },
+        },
+        HEALTH_RATE_LIMITER: {
+          namespace_id: "otlp-local-health",
+          simple: { limit: 10, period: 60 },
+        },
       },
       outboundService,
     },
@@ -171,10 +182,15 @@ async function until(predicate, description, timeout = 8000) {
   }
   throw new Error("Timed out: " + description);
 }
-async function post(signal, payload, credential = token) {
+async function post(signal, payload, credential = token, extraHeaders = {}) {
   return mf.dispatchFetch(origin + "/api/v1/otlp/v1/" + signal, {
     method: "POST",
-    headers: { Authorization: "Bearer " + credential, "Content-Type": "application/x-protobuf" },
+    headers: {
+      Authorization: "Bearer " + credential,
+      "Content-Type": "application/x-protobuf",
+      "CF-Connecting-IP": "192.0.2.1",
+      ...extraHeaders,
+    },
     body: payload,
   });
 }
@@ -187,16 +203,31 @@ function expectPayload(signal, payload) {
 try {
   await mf.ready;
   console.log("Local workerd and Queues ready.");
-  const legacy = await mf.dispatchFetch(origin + "/api/");
+  const legacy = await mf.dispatchFetch(origin + "/api/", {
+    headers: { "CF-Connecting-IP": "192.0.2.2" },
+  });
   assert.equal(legacy.status, 200);
   assert.deepEqual(await legacy.json(), { name: "Cloudflare" });
-  const health = await mf.dispatchFetch(origin + "/api/v1/health/detailed");
+  const health = await mf.dispatchFetch(origin + "/api/v1/health/detailed", {
+    headers: { "CF-Connecting-IP": "192.0.2.2" },
+  });
   assert.equal(health.status, 200);
   assert.equal((await health.json()).checks.queues.status, "unknown");
   assert.equal((await post("logs", log(), "incorrect-token")).status, 401);
   assert.equal((await post("logs", Buffer.from([10, 0]))).status, 400);
   assert.equal((await post("logs", log("private-message"))).status, 400);
   assert.equal((await post("logs", Buffer.alloc(60 * 1024 + 1))).status, 413);
+  assert.equal((await post("logs", log(), token, { Origin: origin })).status, 401);
+  assert.equal((await post("logs", log(), token, { "Content-Encoding": "gzip" })).status, 415);
+  for (let i = 0; i < 10; i++)
+    assert.equal(
+      (await post("logs", log(), "wrong-token", { "CF-Connecting-IP": "192.0.2.99" })).status,
+      401,
+    );
+  assert.equal(
+    (await post("logs", log(), token, { "CF-Connecting-IP": "192.0.2.99" })).status,
+    429,
+  );
   assert.equal(calls.length, 0);
   console.log("PASS: HTTP entry point, health, authentication, privacy, size limits.");
 
@@ -217,7 +248,10 @@ try {
   // retry. One retry is a deliberate shorter smoke-test setting, not production.
   failures.set("metrics", [{ status: 503 }, { status: 503 }]);
   const retryPayload = expectPayload("metrics", metric());
-  assert.equal((await post("metrics", retryPayload)).status, 200);
+  assert.equal(
+    (await post("metrics", retryPayload, token, { "CF-Connecting-IP": "192.0.2.3" })).status,
+    200,
+  );
   const matching = () => calls.filter((call) => call.payload.equals(retryPayload));
   await until(() => matching().length === 1, "first retryable response");
   await until(() => matching().length === 2, "native delayed retry", 25000);
@@ -231,7 +265,10 @@ try {
 
   failures.set("logs", [{ status: 200, body: Buffer.from([10, 2, 8, 1]) }]);
   const partial = expectPayload("logs", log());
-  assert.equal((await post("logs", partial)).status, 200);
+  assert.equal(
+    (await post("logs", partial, token, { "CF-Connecting-IP": "192.0.2.3" })).status,
+    200,
+  );
   await until(() => calls.some((call) => call.payload.equals(partial)), "partial-success response");
   const count = calls.length;
   // Directly inject malformed envelope into the actual queue; it must not export.

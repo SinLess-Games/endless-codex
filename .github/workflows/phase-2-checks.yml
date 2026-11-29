@@ -118,6 +118,10 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         run: node scripts/health/verify-local.mjs
 
+      - name: Verify OTLP ingestion and Queue delivery in local Worker
+        if: steps.changes.outputs.docs_only != 'true'
+        run: node scripts/observability/verify-otlp-local.mjs
+
       - name: Verify Wrangler configuration without deployment
         if: steps.changes.outputs.docs_only != 'true'
         run: pnpm exec wrangler deploy --dry-run

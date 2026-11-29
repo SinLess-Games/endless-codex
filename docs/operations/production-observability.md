@@ -1,6 +1,6 @@
 # Production observability preparation
 
-Status: prepared locally, not deployed. Target: the top-level `endless-codex` Worker in the account hosting `endless-codex.com`, with the custom domain from `wrangler.json`. Do not use a named Wrangler environment: that would target a different Worker. November 28, 2026 inventory verified no existing Worker with this name or domain attachment, and both provisioned OTLP queues have no producers or consumers. Other four account Workers' visible rate-limit bindings did not use namespace IDs 1001 or 1002.
+Status: prepared locally, not deployed. Development Queue-to-Grafana delivery for all three signals verified November 28, 2026; production preflight still blocks on the separate production Grafana token. Target: the top-level `endless-codex` Worker in the account hosting `endless-codex.com`, with the custom domain from `wrangler.json`. Do not use a named Wrangler environment: that would target a different Worker. November 28, 2026 inventory verified no existing Worker with this name or domain attachment, and both provisioned OTLP queues have no producers or consumers. Other four account Workers' visible rate-limit bindings did not use namespace IDs 1001 or 1002.
 
 ## Configuration and gates
 
