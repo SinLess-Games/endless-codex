@@ -4,13 +4,13 @@ No live configuration or deployment is authorized by this PR. Use a non-producti
 
 ## Configuration ownership
 
-| Location                                         | Purpose                                                               |
-| ------------------------------------------------ | --------------------------------------------------------------------- |
-| .env.example                                     | Public Faro enabled flag, collector URL and optional environment      |
-| .dev.vars.example                                | Local Worker APP_ENV and LOG_LEVEL; no Grafana credentials            |
-| config/observability/grafana.env.example         | Optional external operator/collector configuration; ignored real copy |
-| Cloudflare Observability > Destinations          | Native OTLP endpoint and secret Authorization header                  |
-| config/observability/grafana-worker.example.json | Dual persistence/export configuration, activated after staging review |
+| Location                                         | Purpose                                                                           |
+| ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| .env.example                                     | Public Faro enabled flag, collector URL and optional environment                  |
+| .dev.vars.example                                | Local Worker settings and optional disabled Phase 2.9 queued-export configuration |
+| config/observability/grafana.env.example         | Optional external operator/collector configuration; ignored real copy             |
+| Cloudflare Observability > Destinations          | Native OTLP endpoint and secret Authorization header                              |
+| config/observability/grafana-worker.example.json | Dual persistence/export configuration, activated after staging review             |
 
 The standard OTLP base endpoint and headers are supplied by Grafana Cloud. Do not add server tokens to Worker bindings for native exports, and do not source operator credentials into Vite. The operator template documents optional direct Loki/Tempo API credentials for separate tooling only; those fields are not read by the application.
 
@@ -66,37 +66,35 @@ For Cloudflare account/zone/Worker analytics beyond observed application events,
 
 Review [the Alloy template](../../config/observability/cloudflare-metrics.example.alloy). Run Alloy outside the Worker, on an operator-managed host or cluster. Supply the four required exporter address/remote-write variables via that host's secret manager; provision the exporter separately and use its supported authentication configuration. Keep its scrape endpoint private. Do not run both a duplicate exporter/rule pipeline and the same dashboards without checking series ownership. The template has not been run or deployed.
 
-## 3. Faro (SDK dependencies installed; runtime integration pending)
+## 3. Faro (consent-gated browser SDK)
 
-Create a Grafana Frontend Observability application and obtain its public collector URL. Do not use the server OTLP authorization token. `@grafana/faro-web-sdk` and `@grafana/faro-web-tracing` are already declared in `package.json` with their resolved dependencies in `pnpm-lock.yaml`. This is dependency installation, **not** active telemetry. When instrumentation is authorized, integrate before React initialization (once, not inside a StrictMode component), only in a browser with explicit telemetry permission. Start disabled. Review and restrict instrumentations, sanitize URLs, disable console capture, omit user data, redact error messages/stacks, and drop any events that cannot be sanitized before transmission. Prefer an allowlist of performance measurements. Verify the SDK's version-specific privacy hooks and session settings; do not ship a raw SDK default configuration.
+The Endless Codex Development and Production Frontend Observability applications exist in the SinLess Industries stack. Keep separate public collector URLs in ignored development and production Vite configuration. Never use a server OTLP token as a Faro application key. The development app allows localhost and 127.0.0.1 on port 5173; production allows the Endless Codex HTTPS origin. The operator must configure the deployment build independently of local files.
 
-The checked-in `src/lib/observability/faro-policy.ts` rejects non-Grafana HTTPS collectors, requires explicit consent and web platform, and reconstructs only bounded Web Vitals measurements and trusted app metadata. It deliberately discards logs, exceptions, spans, events, user/session identifiers, URLs and attribution. This is a conservative first profile, not full RUM. It is unit-testable but is not an installed Faro SDK or connected telemetry source.
+The React application now presents an accessible, optional performance analytics control when a valid public build configuration enables it. Consent is affirmative, off on every page load, and not persisted. No SDK instance is started until the user opts in. The consent controller is page-scoped, not created inside a StrictMode effect. Packaged Tauri is excluded. The user can withdraw at any time; optional monitoring is not required for the application.
 
-The SDK dependencies are already installed in the lockfile. Do not reinstall merely to enable Faro, and do not activate tracing just because the tracing package is present. Review the installed SDK API and consent hooks before adding any initialization. Commit any future dependency and lockfile changes together. The following is an integration example to adapt to the installed SDK types and the future consent service; do not copy an always-true consent callback:
+Faro 2.15 initializes only WebVitalsInstrumentation with default metadata and session tracking disabled. Logs, exceptions, browser traces, navigation instrumentation, incoming page/user/session IDs, URLs, console capture and attribution are not exported. The beforeSend hook and the final custom transport both reconstruct the same bounded numeric allowlist (CLS, FCP, INP, LCP, TTFB and trusted app identity). The final transport adds the installed Faro SDK name/version and an owner-approved random UUID in the required X-Faro-Session-Id header only. It is generated after opt-in, kept only in memory, never linked to an account, and discarded on withdrawal or reload. It permits within-page correlation, not persistent tracking. No automatic retries, persistent storage, batching, unload beacons or cookies are used for delivery. The transport omits referrers, forbids redirects, allows at most ten requests per opted-in page and two in flight, and aborts pending requests on withdrawal or after five seconds. Already transmitted records cannot be recalled. Browser requests still disclose network metadata such as IP and user agent to Grafana.
 
-```ts
-import { initializeFaro, WebVitalsInstrumentation } from "@grafana/faro-web-sdk";
-import { resolveFaroPolicy, sanitizeFaroMeasurement } from "@/lib/observability/faro-policy";
+The SDK's Web Vitals observers do not expose teardown. Withdrawal permanently pauses that page's SDK instance and closes its transport; the user must reload to opt in again. This prevents reuse of the withdrawn interval. Browser performance APIs may include timings from page load before opt-in; these are only transmitted after affirmative consent. Do not silently broaden this initial conservative profile into full RUM. Session/page dashboards and trace correlation may be incomplete by design.
 
-// Call once on explicit opt-in, not inside a StrictMode effect.
-// options must be built from trusted build config and real consent/platform state.
-const policy = resolveFaroPolicy(options);
-if (policy) {
-  initializeFaro({
-    url: policy.url,
-    app: policy.app,
-    instrumentations: [new WebVitalsInstrumentation()],
-    beforeSend: (item) => {
-      const safe = sanitizeFaroMeasurement(item, policy, hasTelemetryConsent());
-      return safe ? { type: item.type, payload: safe.payload, meta: safe.meta } : null;
-    },
-  });
-}
+Public variables: `VITE_FARO_ENABLED` (default false), `VITE_FARO_URL`, and `VITE_FARO_ENVIRONMENT` (defaults to Vite MODE). Build-time enablement is only feature availability, not consent. Production stays disabled until the collector payload, CORS, privacy, retention, sampling/cost and any hosted CSP are reviewed. The initial cap is not a probabilistic sampling policy. Native Tauri CSP remains unchanged.
+
+Local browser verification (no external delivery):
+
+```sh
+VITE_FARO_ENABLED=true \
+  VITE_FARO_URL=https://faro-collector-example.grafana.net/collect/local-smoke \
+  VITE_FARO_ENVIRONMENT=test pnpm build
+node scripts/observability/verify-faro-browser.mjs
+pnpm build
 ```
 
-Wire revocation to SDK transport pause, clear any buffered data using the reviewed SDK API, and verify no sends after revocation; an already transmitted record cannot be recalled by this hook. Inspect actual network payloads, request metadata and Grafana-side processing, as browser requests still reveal transport IP/user-agent to the receiver. Never send a server secret. SDK-generated browser/session metadata is intentionally stripped by the policy, so built-in session or page dashboards may be incomplete. Review collector requirements in staging rather than weakening the policy silently.
+The script serves the built frontend on loopback, intercepts every non-loopback request, and verifies actual SDK measurement shape and consent withdrawal. An installed Playwright Chromium is required; `FARO_TEST_CHROMIUM` optionally selects an existing compatible binary. The last build restores normal environment settings after the synthetic build. Local browser verification passed November 28, 2026; development live ingestion is verified below; hosted CORS and production ingestion remain separate release checks.
 
-The SDK-independent resolveFaroBuildPolicy adapter accepts these fields and Vite MODE, and fails closed on invalid environments or absent consent. Public configuration names are documented in .env.example: VITE_FARO_URL, VITE_FARO_ENABLED (default false), and optional VITE_FARO_ENVIRONMENT; these do not activate anything today. Restrict the collector origin via CSP only after it is known. Validate Tauri webview support separately; no packaged desktop telemetry by default. Configure trace propagation only to intended API origins; extend CORS with approved W3C headers in 2.5 if needed. Cloudflare native propagation has limitations, so prove browser-to-Worker trace continuity in staging instead of claiming it works automatically. Do not load an unpinned remote CDN script as a workaround.
+### Live collector compatibility (November 28, 2026)
+
+A synthetic opt-in browser session produced approved FCP and TTFB measurements, but the actual development collector rejected both with HTTP 400. Consent, withdrawal and the payload allowlist worked. Controlled synthetic requests isolated two collector requirements: the `X-Faro-Session-Id` header and `meta.sdk` with Faro name/version. A random synthetic session header and SDK metadata, without session metadata in the JSON body, returned HTTP 202; the Grafana Frontend Observability Web Vitals query confirmed the synthetic FCP of 124 ms.
+
+The owner approved this narrowly scoped identifier on November 28, 2026. The corrected application passed the intercepted browser consent and identifier-rotation checks and the live development collector test. Both real SDK measurements returned HTTP 202; Loki confirmed FCP 104 ms and TTFB approximately 11.6 ms at 23:47:41 UTC. Grafana adds its own processing metadata (including a default page ID and browser classification); the browser payload remains restricted. Already accepted measurements cannot be recalled. Production stays disabled pending hosted configuration, privacy/cost review and deployment approval. Do not enable Faro's default session instrumentation as a workaround.
 
 ## Verification checklist
 
@@ -104,7 +102,7 @@ The SDK-independent resolveFaroBuildPolicy adapter accepts these fields and Vite
 - Inspect Local Explorer and local console for one measurement per response, correct error/cancel status and no secrets in app records.
 - Review native metadata, destination credentials, scope, sampling and retention before enabling external export.
 - Verify all three Grafana data sources, query labels and dashboards using approved staging traffic.
-- Confirm Faro consent, payload sanitization, CSP, and trace propagation before enabling client collection.
+- Confirm production Faro ingestion, payload privacy, hosted CORS/CSP and cost before production build enablement. Browser trace propagation is intentionally disabled.
 
 ## Official references
 
@@ -116,3 +114,9 @@ The SDK-independent resolveFaroBuildPolicy adapter accepts these fields and Vite
 - https://grafana.com/docs/tempo/latest/metrics-from-traces/span-metrics/
 - https://grafana.com/docs/grafana-cloud/observe-and-act/monitor-applications/frontend-observability/settings-and-policies/
 - https://grafana.com/docs/grafana-cloud/observe-and-act/monitor-applications/frontend-observability/instrument/
+
+## Phase 2.9 queued OTLP receiver (separate from native export)
+
+See [OTLP validation and delivery](../api/v1/otlp.md) for the restricted collector contract, producer, consumer, retry policy and example Queue configuration. Unlike native Cloudflare destinations, this optional pipeline uses Worker-side Grafana write credentials, stored as secrets. The Queue resources and local Wrangler binding are configured; the exporter remains disabled by default and hosted deployment is pending. Review least-privilege token scopes for each enabled signal, duplicate exports, queue operations and retention costs, data location and DLQ access before approving provisioning or activation. Do not send raw browser telemetry or application secrets to this endpoint. Never auto-replay DLQ messages without checking the current validation profile and duplicate risk.
+
+See [production observability preparation](production-observability.md) for the separate credential preflight, first deployment, activation and rollback sequence.
