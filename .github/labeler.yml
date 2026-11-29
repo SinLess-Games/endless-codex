@@ -1,0 +1,166 @@
+# Path-based PR labels for actions/labeler (pinned at v7.0.0).
+# Area globs come from Lead Coder's 11:14 PM MT survey of
+# feature/phase-2-backend-foundation (ede90b7). Brace globs are split into
+# separate lines. Some test files intentionally match both their feature
+# area and 'area: tests'.
+# iOS and Android folders do not exist yet; the globs use the standard
+# Tauri 2 generated paths so they apply once those projects are generated.
+
+# --- Platform ---
+web:
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/ui/**
+          - index.html
+          - public/**
+
+desktop:
+  - changed-files:
+      - any-glob-to-any-file:
+          - src-tauri/**
+
+iOS:
+  - changed-files:
+      - any-glob-to-any-file:
+          - src-tauri/gen/apple/**
+
+Android:
+  - changed-files:
+      - any-glob-to-any-file:
+          - src-tauri/gen/android/**
+
+# --- Areas (17) ---
+'area: api':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/worker/app.ts
+          - src/worker/index.ts
+          - src/worker/types.ts
+          - src/worker/routes/**
+          - src/worker/config/**
+          - src/worker/lib/request/**
+          - src/worker/middleware/request-context.ts
+          - worker-configuration.d.ts
+          - wrangler.json
+          - .dev.vars.example
+
+'area: trpc':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/worker/trpc/*.ts
+          - src/worker/trpc/routers/index.ts
+          - src/worker/trpc/routers/system.router.ts
+          - src/lib/trpc/**
+          - src/ui/lib/trpc.ts
+          - tests/integration/api/trpc-*.test.ts
+
+'area: auth':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/worker/trpc/routers/auth.ts
+
+'area: campaigns':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/worker/trpc/routers/campaigns.ts
+
+'area: characters':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/worker/trpc/routers/characters.ts
+
+'area: inventory':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/worker/trpc/routers/inventory.ts
+
+'area: dungeon-master':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/worker/trpc/routers/dungeon-master.ts
+
+'area: settings':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/worker/trpc/routers/settings.ts
+
+'area: security':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/worker/middleware/cors.ts
+          - src/worker/middleware/csrf-origin.ts
+          - src/worker/middleware/security-headers.ts
+          - src/worker/middleware/body-limit.ts
+          - src/worker/middleware/rate-limit.ts
+          - tests/unit/foundation/cors.test.ts
+          - tests/unit/foundation/csrf-origin.test.ts
+          - tests/unit/foundation/security-headers.test.ts
+          - tests/unit/foundation/body-limit.test.ts
+          - tests/unit/foundation/rate-limit.test.ts
+          - tests/integration/api/trpc-security.test.ts
+
+'area: errors':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/worker/lib/errors/**
+          - src/worker/middleware/error-handler.ts
+          - src/shared/schemas/errors.ts
+          - src/shared/dto/error.dto.ts
+          - tests/unit/foundation/errors.test.ts
+
+'area: observability':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/worker/lib/observability/**
+          - src/lib/observability/**
+          - config/observability/**
+          - tests/unit/foundation/observability*.test.ts
+          - tests/unit/foundation/faro-*.test.ts
+          - tests/unit/foundation/prometheus-remote-write.test.ts
+          - tests/integration/api/observability.test.ts
+
+'area: shared':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/shared/**
+          - tsconfig.shared.json
+          - tests/unit/foundation/contracts.test.ts
+
+'area: ui-components':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/components/**
+          - src/lib/utils.ts
+          - components.json
+
+'area: tests':
+  - changed-files:
+      - any-glob-to-any-file:
+          - tests/**
+          - vitest.foundation.config.ts
+
+'area: ci':
+  - changed-files:
+      - any-glob-to-any-file:
+          - .github/**
+
+'area: tooling':
+  - changed-files:
+      - any-glob-to-any-file:
+          - package.json
+          - pnpm-lock.yaml
+          - pnpm-workspace.yaml
+          - eslint.config.mjs
+          - prettier.config.mjs
+          - .prettierignore
+          - .editorconfig
+          - tsconfig*.json
+          - vite.config.ts
+          - .env.example
+
+'area: docs':
+  - changed-files:
+      - any-glob-to-any-file:
+          - docs/**
+          - README.md
+          - AGENTS.md

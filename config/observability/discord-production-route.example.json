@@ -1,0 +1,12 @@
+{
+  "receiver": "Discord-EndlessCodex-Prod",
+  "object_matchers": [
+    ["service", "=", "endless-codex"],
+    ["environment", "=", "production"]
+  ],
+  "group_by": ["alertname", "severity"],
+  "group_wait": "30s",
+  "group_interval": "5m",
+  "repeat_interval": "1h",
+  "continue": false
+}

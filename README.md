@@ -1,50 +1,68 @@
 # Endless Codex
 
-Endless Codex is an early-stage web and desktop application built with React, Vite, Cloudflare Workers, Hono and Tauri.
+Endless Codex is an AI-driven text RPG for web, desktop and mobile, built with Tauri, Vite and React, plus a Cloudflare Worker API.
 
-## Development
+The current foundation targets web and desktop. Mobile and AI gameplay come in later phases.
 
-Install Node.js and pnpm (the workspace uses pnpm 11+ build approvals). For desktop development, install Rust 1.90 or newer and the [Tauri system prerequisites](https://v2.tauri.app/start/prerequisites/).
+## Repository layout
+
+| Path             | Purpose                                        |
+| ---------------- | ---------------------------------------------- |
+| `src/ui`         | React frontend                                 |
+| `src/components` | Shared UI components                           |
+| `src/lib`        | Frontend utilities                             |
+| `src/shared`     | Shared constants and API schemas               |
+| `src/worker`     | Cloudflare Worker API                          |
+| `src-tauri`      | Tauri native shell                             |
+| `docs/`          | Roadmap, architecture, API and operations docs |
+| `tests/`         | Foundation and project tests                   |
+
+## Prerequisites
+
+`package.json` pins Node.js 22.x and pnpm 10.34.9 (`engines` and `packageManager`), `.nvmrc` pins Node.js 22, and `rust-toolchain.toml` pins Rust 1.90. Desktop development additionally requires the [Tauri system prerequisites](https://v2.tauri.app/start/prerequisites/).
+
+## Setup
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm dev
 ```
 
-Open http://localhost:5173. The current starter screen demonstrates the Hono GET /api/ endpoint. The tRPC files are placeholders; persistence and authentication are not yet configured.
+Copy `.env.example` or `.dev.vars.example` only if you need local config, and never commit `.env` or `.dev.vars`. Do not put secrets in `VITE_*` variables.
 
-## Commands
+## Development
 
-| Command | Purpose |
-| --- | --- |
-| pnpm dev | Start frontend and local Worker development |
-| pnpm typecheck | Type-check project references |
-| pnpm build | Type-check and build |
-| pnpm lint | Run ESLint |
-| pnpm format:check | Check formatting |
-| pnpm check | Build, lint and perform a Wrangler deployment dry run |
-| pnpm cf:typegen | Regenerate Worker types (cf-typegen is an alias) |
-| pnpm preview | Preview the built application |
-| pnpm tauri:dev | Start desktop development |
-| pnpm tauri:build | Build the desktop application |
-| pnpm tauri:info | Inspect the native toolchain |
+```bash
+pnpm dev          # web app and local Worker (http://localhost:5173)
+pnpm tauri:dev    # desktop development
+pnpm tauri:build  # package the desktop app
+pnpm preview      # preview the production frontend build
+```
 
-On NixOS, use an environment providing the required native libraries, including liblzma where necessary. No root Nix shell is currently checked in.
+## Native packages
 
-## Architecture
+Tauri 2 package checks are configured for **Windows, Linux, macOS, Android and iOS**. Windows uses NSIS/MSI, Linux uses Debian/AppImage, macOS uses a universal DMG, and Android uses a debug APK for device testing. The iOS CI target validates an **unsigned simulator** build only; an installable iPhone IPA requires Apple Developer signing/provisioning.
 
-- src/ui: React frontend and global styles.
-- src/components/ui: shared shadcn-style components.
-- src/lib: frontend utilities and planned tRPC integration.
-- src/worker: Hono Worker and planned tRPC routers.
-- src-tauri: native desktop shell.
+See [Tauri packaging and signing](docs/operations/tauri-packaging.md) for prerequisites, local `pnpm tauri:desktop:*` and `pnpm tauri:android:*`/`pnpm tauri:ios:*` commands, GitHub Actions artifacts and verification. Packaging is triggered only by an already published release/prerelease; a separate manual workflow attaches verified test assets. Neither deploys services. Mobile gameplay and responsive UI still require separate validation.
 
-The web application uses same-origin API calls. Packaged desktop API routing and CORS still need implementation and verification. The desktop CSP permits connections to the planned production origin, but that alone does not configure an API client.
+## Checks
 
-## Environment and deployment
+```bash
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm test:coverage
+pnpm build
+pnpm test:worker
+pnpm test:browser
+pnpm test:native
+pnpm exec wrangler deploy --dry-run
+```
 
-Copy example environment files only when needed. Never put secrets into VITE_* variables or commit .env or .dev.vars files.
+Install browser/native prerequisites and follow the [quality-gate runbook](docs/operations/quality-gates.md). The backend foundation is locally verified, not deployed. See [Phase 2 release review](docs/operations/phase-2-release-review.md) for merge and release gates.
 
-The intended production Worker is endless-codex, with custom domain https://endless-codex.com. The domain must be available in the target Cloudflare account before deployment. No production deployment is implied by this configuration. Run pnpm deploy only after explicit approval and confirmation of the target account and domain.
+## Documentation
 
-See [AGENTS.md](AGENTS.md) for Cloudflare-specific engineering instructions.
+- [docs/](docs/)
+- [Contributing](.github/CONTRIBUTING.md)
+- [Security policy](.github/SECURITY.md)
+- [AGENTS.md](AGENTS.md)

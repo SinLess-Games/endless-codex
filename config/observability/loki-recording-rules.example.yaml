@@ -1,0 +1,19 @@
+# Template: verify the Loki stream selector and JSON field mapping in staging.
+# Install only via a reviewed Loki ruler/Grafana Cloud configuration.
+# These are rates derived from observed logs, not authoritative counters.
+groups:
+  - name: endless-codex-http
+    interval: 1m
+    rules:
+      - record: endless_codex:http_requests_per_second:rate5m
+        expr: >-
+          sum by (ec_env) (rate({service_name="endless-codex"} | json ec_event="event", ec_env="environment", ec_outcome="outcome" | ec_event="http.request.measurement" | __error__="" [5m]))
+      - record: endless_codex:http_server_errors_per_second:rate5m
+        expr: >-
+          sum by (ec_env) (rate({service_name="endless-codex"} | json ec_event="event", ec_env="environment", ec_outcome="outcome" | ec_event="http.request.measurement" | ec_outcome=~"server_error|deadline" | __error__="" [5m]))
+      - record: endless_codex:http_cancellations_per_second:rate5m
+        expr: >-
+          sum by (ec_env) (rate({service_name="endless-codex"} | json ec_event="event", ec_env="environment", ec_outcome="outcome" | ec_event="http.request.measurement" | ec_outcome="cancelled" | __error__="" [5m]))
+      - record: endless_codex:http_request_duration_ms:p95_5m
+        expr: >-
+          quantile_over_time(0.95, {service_name="endless-codex"} | json ec_event="event", ec_env="environment", ec_duration_ms="durationMs" | ec_event="http.request.measurement" | unwrap ec_duration_ms | __error__="" [5m]) by (ec_env)

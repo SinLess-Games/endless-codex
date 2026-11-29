@@ -1,0 +1,22 @@
+# Assignment rules for issues and pull requests.
+# The workflow checks out the default branch (master), so changes take
+# effect only after they are merged.
+#
+# Only verified collaborator on SinLess-Games/endless-codex: Sinless777.
+
+# GitHub logins assigned when an issue has no assignee.
+issue_assignees:
+  - Sinless777
+
+# Extra assignees for pull requests. The PR author is always assigned and
+# is not duplicated.
+pull_request_assignees: []
+
+# Reviewers requested on non-draft pull requests. The PR author is skipped.
+# TODO: add GitHub logins for additional reviewers. Sinless777 is currently
+# the only collaborator, and GitHub will not request a review from the author.
+reviewers: []
+
+# Optional org teams to request, e.g. SinLess-Games/maintainers.
+# TODO: add team slugs if review teams are created.
+teams: []

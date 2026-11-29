@@ -22,15 +22,15 @@ If records differ, retain the more restrictive ingestion hold until the discrepa
 
 ## 2. Editions and licensing evidence
 
-| Source | Edition / date | License evidence | Endless Codex disposition |
-| --- | --- | --- | --- |
-| Original System Reference Document | D&D 3.0, 2000 | Historical OGL release; 2000 copyright notice corroborated in the Paizo PRD | Owner-approved for designated OGC only; verify exact original files, declaration and notices before ingestion or distribution |
-| Original psionics reference files | D&D 3.0, 2001–2003 historical evidence | Early archive status unclear; contemporary reports indicate a subsequent release | Hold: verify the matching files, version and notice |
-| Revised System Reference Document, core | D&D 3.5, 2003 revision; later updates | OGL 1.0a; preserved Legal.rtf with copyright 2000–2003 and two Section 15 entries | Conditionally eligible, designated core OGC only |
-| Revised SRD, planar, psionic, epic and divine files | D&D 3.5 | Included in archived distribution index; parent legal notice located | Conditional for 27 retrieved RTFs and two explicitly licensed HTML alternatives; original two RTFs still on hold |
-| Unearthed Arcana | D&D 3.5, 2004 | Separate book-specific OGL 1.0a declaration | Conditionally eligible within that declaration; not an official SRD download |
-| Monster Manual II | D&D 3.0, 2002 | Two-creature open-content declaration located; original license page missing | Direct extraction on hold; prefer separately licensed 3.5 entries |
-| Hypertext d20 SRD: Razor Boar and Scorpionfolk | D&D 3.5 community reference | Both entries explicitly designated OGC; shared nine-entry copyright chain | Preferred alternative source for those two entries only; release gates still apply |
+| Source                                              | Edition / date                         | License evidence                                                                  | Endless Codex disposition                                                                                                     |
+| --------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Original System Reference Document                  | D&D 3.0, 2000                          | Historical OGL release; 2000 copyright notice corroborated in the Paizo PRD       | Owner-approved for designated OGC only; verify exact original files, declaration and notices before ingestion or distribution |
+| Original psionics reference files                   | D&D 3.0, 2001–2003 historical evidence | Early archive status unclear; contemporary reports indicate a subsequent release  | Hold: verify the matching files, version and notice                                                                           |
+| Revised System Reference Document, core             | D&D 3.5, 2003 revision; later updates  | OGL 1.0a; preserved Legal.rtf with copyright 2000–2003 and two Section 15 entries | Conditionally eligible, designated core OGC only                                                                              |
+| Revised SRD, planar, psionic, epic and divine files | D&D 3.5                                | Included in archived distribution index; parent legal notice located              | Conditional for 27 retrieved RTFs and two explicitly licensed HTML alternatives; original two RTFs still on hold              |
+| Unearthed Arcana                                    | D&D 3.5, 2004                          | Separate book-specific OGL 1.0a declaration                                       | Conditionally eligible within that declaration; not an official SRD download                                                  |
+| Monster Manual II                                   | D&D 3.0, 2002                          | Two-creature open-content declaration located; original license page missing      | Direct extraction on hold; prefer separately licensed 3.5 entries                                                             |
+| Hypertext d20 SRD: Razor Boar and Scorpionfolk      | D&D 3.5 community reference            | Both entries explicitly designated OGC; shared nine-entry copyright chain         | Preferred alternative source for those two entries only; release gates still apply                                            |
 
 The original SRD and revised SRD are distinct source versions. Do not reuse revised statistics as original 3.0 statistics or silently substitute a later revision.
 
@@ -40,25 +40,25 @@ The preserved Revised SRD copyright range describes its legal notice, not the pu
 
 The [archived distribution index reproduced by Carcer](https://carcer.co.uk/35srd/) lists the individual RTF documents and grouped downloads. The following is a practical mapping of those files into rules domains, not a claim that each item has been individually inspected or implemented.
 
-| Domain | Content in the distribution index | Project status |
-| --- | --- | --- |
-| Character fundamentals | Ability scores, alignment, descriptions | Conditional core |
-| Races | Character race rules | Conditional core |
-| Classes | Character classes, NPC classes, prestige classes | Conditional core |
-| Skills | Skill rules and descriptions | Conditional core |
-| Feats | Feat rules and descriptions | Conditional core |
-| Equipment | Gear and special materials | Conditional core |
-| Combat | Basic combat, movement, modifiers, special actions | Conditional core |
-| Conditions and abilities | Conditions and special abilities | Conditional core |
-| Magic system | Magic overview and spell lists | Conditional core |
-| Spells | Alphabetically organized spell entries | Conditional core |
-| Magic items | Creation, equipment, consumables, charged items, wondrous items, intelligent and cursed items, artifacts | Conditional core |
-| Monsters | Creature entries, animals, vermin, types, subtypes, advancement, monster feats and playable monsters | Conditional core |
-| Adventuring | Carrying, movement, exploration, treasure, wilderness, weather, environment and traps | Conditional core |
-| Planar rules | Planes | Conditional designated OGC |
-| Psionics | Races, classes, skills, feats, powers, monsters, items and spells | Conditional for 11 matched RTFs and two separately licensed HTML alternatives |
-| Epic rules | Epic basics, classes, prestige classes, skills, feats, spells, items, monsters and obstacles | Conditional designated OGC |
-| Divine rules | Ranks, powers, abilities, feats, domains, spells and minions | Conditional designated OGC |
+| Domain                   | Content in the distribution index                                                                        | Project status                                                                |
+| ------------------------ | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Character fundamentals   | Ability scores, alignment, descriptions                                                                  | Conditional core                                                              |
+| Races                    | Character race rules                                                                                     | Conditional core                                                              |
+| Classes                  | Character classes, NPC classes, prestige classes                                                         | Conditional core                                                              |
+| Skills                   | Skill rules and descriptions                                                                             | Conditional core                                                              |
+| Feats                    | Feat rules and descriptions                                                                              | Conditional core                                                              |
+| Equipment                | Gear and special materials                                                                               | Conditional core                                                              |
+| Combat                   | Basic combat, movement, modifiers, special actions                                                       | Conditional core                                                              |
+| Conditions and abilities | Conditions and special abilities                                                                         | Conditional core                                                              |
+| Magic system             | Magic overview and spell lists                                                                           | Conditional core                                                              |
+| Spells                   | Alphabetically organized spell entries                                                                   | Conditional core                                                              |
+| Magic items              | Creation, equipment, consumables, charged items, wondrous items, intelligent and cursed items, artifacts | Conditional core                                                              |
+| Monsters                 | Creature entries, animals, vermin, types, subtypes, advancement, monster feats and playable monsters     | Conditional core                                                              |
+| Adventuring              | Carrying, movement, exploration, treasure, wilderness, weather, environment and traps                    | Conditional core                                                              |
+| Planar rules             | Planes                                                                                                   | Conditional designated OGC                                                    |
+| Psionics                 | Races, classes, skills, feats, powers, monsters, items and spells                                        | Conditional for 11 matched RTFs and two separately licensed HTML alternatives |
+| Epic rules               | Epic basics, classes, prestige classes, skills, feats, spells, items, monsters and obstacles             | Conditional designated OGC                                                    |
+| Divine rules             | Ranks, powers, abilities, feats, domains, spells and minions                                             | Conditional designated OGC                                                    |
 
 Conditional core means use only designated Open Game Content (OGC) in the verified source version after release checks. It does not clear protected names, text from other editions, or every entry in a third-party compilation. The separate [Unearthed Arcana](./attributions.md#unearthed-arcana) variant rules are not an eighteenth official SRD domain.
 
@@ -70,53 +70,53 @@ The [preserved download index](https://carcer.co.uk/35srd/) lists the legal docu
 
 Retrieved 27 of the 29 supplementary files as RTF from the [preserved original-format collection](https://github.com/katekorsaro/dnd3.5e-srd/tree/next/01.original-rtf). This is file-availability and distribution-level license verification, not a byte comparison against the unavailable publisher downloads or a rule-by-rule accuracy or Product Identity audit.
 
-| Domain | Original-format files retrieved | Status |
-| --- | ---: | --- |
-| Planes | 1 of 1 | Conditional designated OGC |
-| Epic | 11 of 11 | Conditional designated OGC |
-| Divine | 4 of 4 | Conditional designated OGC |
-| Psionics | 11 of 13 | Conditional for 11 RTFs plus two Hypertext HTML alternatives |
+| Domain   | Original-format files retrieved | Status                                                       |
+| -------- | ------------------------------: | ------------------------------------------------------------ |
+| Planes   |                          1 of 1 | Conditional designated OGC                                   |
+| Epic     |                        11 of 11 | Conditional designated OGC                                   |
+| Divine   |                          4 of 4 | Conditional designated OGC                                   |
+| Psionics |                        11 of 13 | Conditional for 11 RTFs plus two Hypertext HTML alternatives |
 
 The following Git blob identifiers record the specific copies inspected. They are not publisher-issued checksums.
 
-| File | Git blob SHA |
-| --- | --- |
-| Planes.rtf | `6e1e5db03ad071176269a038daf093f0e6399f00` |
-| PsionicRaces.rtf | `9ed0dfbf9c5c0c2eb3e0de628ecf54b7da52862b` |
-| PsionicClasses.rtf | `750bff8275cf25f9800764ab8f481d244378ccad` |
-| PsionicSkills.rtf | `d75dff9ea6c8df7a212d84777c31656f671810cf` |
-| PowerList.rtf | `811419819c26740fe5514da1eeaba3e3bf11c690` |
-| PsionicPowersA-C.rtf | `0ee8047566be0d8a2a9df17d8eda48ce2df57e71` |
-| PsionicPowersD-F.rtf | `4a3159da8dd75664b8154de51935a61d4855b775` |
-| PsionicPowersG-P.rtf | `573ff19344f1cd8bd19fc0a2f5c6a459264d94d3` |
-| PsionicPowersQ-W.rtf | `c00c2b7d293e1d78a11ef473e8dbaed44b0616de` |
-| PsionicMonsters.rtf | `5d2cb484ed6643661d55e7b338515c139fc66e1d` |
-| PsionicItems.rtf | `55fd12a1d081c14241ad0a233a6f4748db94bbee` |
-| PsionicSpells.rtf | `0d0ab71bc8698884490975a6d5adf1e038c213ad` |
-| EpicLevelBasics.rtf | `285629f68504ce852bfa9caa38ac9b28a7ace712` |
-| EpicClasses.rtf | `5b0c2536372c17f5eb5e0e8e52c14977b4d6624a` |
-| EpicPrestigeClasses.rtf | `6362ca5707266b3c9ce1e581f87354ca8d93f95b` |
-| EpicSkills.rtf | `6d76d325d14b32c4f55925f0cb141778d32a0dbf` |
-| EpicFeats.rtf | `ee0440b8479d939d3dace1607e713a0acb7d94bc` |
-| EpicSpells.rtf | `cc932f5fe2ad2231b348b2008ba880d4b6e19281` |
-| EpicMagicItems1.rtf | `bb4a986338984ca0f4b62361bb42c5bca182fb70` |
-| EpicMagicItems2.rtf | `79a7006bd3d027ba0a1e656cb73c7668755f9eb8` |
-| EpicMonsters(A-E).rtf | `0595d978a1025bc25e86ce40931dd66d857b4b` |
-| EpicMonsters(G-W).rtf | `5c010221fe6f4474ee160447b671f642b2684d5d` |
-| EpicObstacles.rtf | `c6358cf47e5e3bbc9df56ac49159e72f96c45877` |
-| DivineRanksandPowers.rtf | `1611e4ac3377915fac97b62c31855f9a279cb7f4` |
+| File                        | Git blob SHA                               |
+| --------------------------- | ------------------------------------------ |
+| Planes.rtf                  | `6e1e5db03ad071176269a038daf093f0e6399f00` |
+| PsionicRaces.rtf            | `9ed0dfbf9c5c0c2eb3e0de628ecf54b7da52862b` |
+| PsionicClasses.rtf          | `750bff8275cf25f9800764ab8f481d244378ccad` |
+| PsionicSkills.rtf           | `d75dff9ea6c8df7a212d84777c31656f671810cf` |
+| PowerList.rtf               | `811419819c26740fe5514da1eeaba3e3bf11c690` |
+| PsionicPowersA-C.rtf        | `0ee8047566be0d8a2a9df17d8eda48ce2df57e71` |
+| PsionicPowersD-F.rtf        | `4a3159da8dd75664b8154de51935a61d4855b775` |
+| PsionicPowersG-P.rtf        | `573ff19344f1cd8bd19fc0a2f5c6a459264d94d3` |
+| PsionicPowersQ-W.rtf        | `c00c2b7d293e1d78a11ef473e8dbaed44b0616de` |
+| PsionicMonsters.rtf         | `5d2cb484ed6643661d55e7b338515c139fc66e1d` |
+| PsionicItems.rtf            | `55fd12a1d081c14241ad0a233a6f4748db94bbee` |
+| PsionicSpells.rtf           | `0d0ab71bc8698884490975a6d5adf1e038c213ad` |
+| EpicLevelBasics.rtf         | `285629f68504ce852bfa9caa38ac9b28a7ace712` |
+| EpicClasses.rtf             | `5b0c2536372c17f5eb5e0e8e52c14977b4d6624a` |
+| EpicPrestigeClasses.rtf     | `6362ca5707266b3c9ce1e581f87354ca8d93f95b` |
+| EpicSkills.rtf              | `6d76d325d14b32c4f55925f0cb141778d32a0dbf` |
+| EpicFeats.rtf               | `ee0440b8479d939d3dace1607e713a0acb7d94bc` |
+| EpicSpells.rtf              | `cc932f5fe2ad2231b348b2008ba880d4b6e19281` |
+| EpicMagicItems1.rtf         | `bb4a986338984ca0f4b62361bb42c5bca182fb70` |
+| EpicMagicItems2.rtf         | `79a7006bd3d027ba0a1e656cb73c7668755f9eb8` |
+| EpicMonsters(A-E).rtf       | `0595d978a1025bc25e86ce40931dd66d857b4b`   |
+| EpicMonsters(G-W).rtf       | `5c010221fe6f4474ee160447b671f642b2684d5d` |
+| EpicObstacles.rtf           | `c6358cf47e5e3bbc9df56ac49159e72f96c45877` |
+| DivineRanksandPowers.rtf    | `1611e4ac3377915fac97b62c31855f9a279cb7f4` |
 | DivineAbilitiesandFeats.rtf | `eb12c581131cf02aeb25fdf7e393b6cfbb9db0ce` |
-| DivineDomainsandSpells.rtf | `a15d60b554e2101ea578334de78a99c528e5360e` |
-| DivineMinions.rtf | `6c217769ee212a6ea1078ae029f39e32d36115f7` |
+| DivineDomainsandSpells.rtf  | `a15d60b554e2101ea578334de78a99c528e5360e` |
+| DivineMinions.rtf           | `6c217769ee212a6ea1078ae029f39e32d36115f7` |
 
 The index also lists PsionicFeats.rtf and PowerOverview.rtf. A second retrieval attempt could not inspect the RTF or ZIP bytes (the archive endpoints return unsupported binary media types to the available web reader, and the previously inspected GitHub paths did not return files). Do not mark these original RTFs verified.
 
 **Follow-up audit (November 26, 2026):** Both remaining rules sections have separately licensed, inspected HTML alternatives in The Hypertext d20 SRD. Each page explicitly designates its text as OGC under OGL 1.0a and links to the same published nine-entry Section 15 notice already transcribed in [Attributions](./attributions.md#the-hypertext-d20-srd-shared-section-15-copyright-notice). The independent [feats conversion](https://palikhov.github.io/srd-v3.5/psionics/psionic-feats.html) and [powers overview conversion](https://palikhov.github.io/srd-v3.5/psionics/psionic-powers-overview.html) also carry explicit OGL 1.0a notices and corroborate section identity.
 
-| Original indexed section | Preferred alternative source | Scope |
-| --- | --- | --- |
-| PsionicFeats.rtf | [Psionic Feats](https://www.d20srd.org/srd/psionic/psionicFeats.htm) | Conditionally eligible designated page text only |
-| PowerOverview.rtf | [Psionic Powers Overview](https://www.d20srd.org/srd/psionic/psionicPowersOverview.htm) | Conditionally eligible designated page text only |
+| Original indexed section | Preferred alternative source                                                            | Scope                                            |
+| ------------------------ | --------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| PsionicFeats.rtf         | [Psionic Feats](https://www.d20srd.org/srd/psionic/psionicFeats.htm)                    | Conditionally eligible designated page text only |
+| PowerOverview.rtf        | [Psionic Powers Overview](https://www.d20srd.org/srd/psionic/psionicPowersOverview.htm) | Conditionally eligible designated page text only |
 
 All 29 supplementary sections now have documented conditional source coverage (27 preserved RTFs and two HTML alternatives); only 27 original-format files have actually been inspected. The HTML source is a separate compilation with possible corrections or additions, not a byte-identical original RTF. Preserve the actual selected source and its [complete notice](https://www.d20srd.org/ogl.htm), snapshot/hash the source before ingestion, and perform rule and Product Identity checks. This does not approve the entire Hypertext site, the original commercial books, trademarks, artwork, AI training, or production ingestion.
 
@@ -139,21 +139,21 @@ Protected campaign settings include material associated with Forgotten Realms, E
 
 The following are historical source relationships, not licenses to the printed books. Years are reported publication years unless separately verified in the catalogs.
 
-| Publication | Year | Relationship and permitted source route |
-| --- | --- | --- |
-| Player's Handbook (3.0) | 2000 | Original SRD core rules; use only the verified SRD when cleared |
-| Dungeon Master's Guide (3.0) | 2000 | Original SRD referee rules and items; use SRD when cleared |
-| Monster Manual (3.0) | 2000 | Original SRD creatures; use SRD when cleared |
-| Psionics Handbook | 2001 | Original psionics; source-specific verification remains open |
-| Manual of the Planes | 2001 | Some planar rule overlap reported; use independently verified SRD only |
-| Deities and Demigods | 2002 | Divine rules in Revised SRD; conditional designated OGC from matched SRD files |
-| Epic Level Handbook | 2002 | Epic rules in Revised SRD; conditional designated OGC from matched SRD files |
-| Player's Handbook v.3.5 | 2003 | Revised core rules; use designated SRD OGC |
-| Dungeon Master's Guide v.3.5 | 2003 | Revised referee rules; use designated SRD OGC |
-| Monster Manual v.3.5 | 2003 | Revised monster rules; use designated SRD OGC |
-| Expanded Psionics Handbook | 2004 | Revised psionics rules; 11 matched SRD RTFs and two separately licensed HTML alternatives conditional |
-| Unearthed Arcana | 2004 | Separate OGL declaration; see Section 6 |
-| Monster Manual II | 2002 | Two declared open creatures; use separate 3.5 source route |
+| Publication                  | Year | Relationship and permitted source route                                                               |
+| ---------------------------- | ---- | ----------------------------------------------------------------------------------------------------- |
+| Player's Handbook (3.0)      | 2000 | Original SRD core rules; use only the verified SRD when cleared                                       |
+| Dungeon Master's Guide (3.0) | 2000 | Original SRD referee rules and items; use SRD when cleared                                            |
+| Monster Manual (3.0)         | 2000 | Original SRD creatures; use SRD when cleared                                                          |
+| Psionics Handbook            | 2001 | Original psionics; source-specific verification remains open                                          |
+| Manual of the Planes         | 2001 | Some planar rule overlap reported; use independently verified SRD only                                |
+| Deities and Demigods         | 2002 | Divine rules in Revised SRD; conditional designated OGC from matched SRD files                        |
+| Epic Level Handbook          | 2002 | Epic rules in Revised SRD; conditional designated OGC from matched SRD files                          |
+| Player's Handbook v.3.5      | 2003 | Revised core rules; use designated SRD OGC                                                            |
+| Dungeon Master's Guide v.3.5 | 2003 | Revised referee rules; use designated SRD OGC                                                         |
+| Monster Manual v.3.5         | 2003 | Revised monster rules; use designated SRD OGC                                                         |
+| Expanded Psionics Handbook   | 2004 | Revised psionics rules; 11 matched SRD RTFs and two separately licensed HTML alternatives conditional |
+| Unearthed Arcana             | 2004 | Separate OGL declaration; see Section 6                                                               |
+| Monster Manual II            | 2002 | Two declared open creatures; use separate 3.5 source route                                            |
 
 The Hypertext d20 SRD's [FAQ](https://www.d20srd.org/faq.htm) identifies the six main sourcebooks contributing to the official Revised SRD and separately identifies the supplemental open material. Its [changes page](https://www.d20srd.org/changes.htm) documents independent corrections and additions. Treat the compilation as a distinct source with its own copyright chain.
 
@@ -167,14 +167,14 @@ The [January 2002 Open Gaming Foundation snapshot](https://web.archive.org/web/2
 
 ## 6. Separate 3.x supplements and other systems
 
-| Source | Scope and status |
-| --- | --- |
-| [Unearthed Arcana](./attributions.md#unearthed-arcana) | Designated OGC, excluding Product Identity and the githyanki/githzerai, slaad and yuan-ti bloodlines in Chapter 1. Six-entry Section 15 working transcription retained. |
-| [Razor Boar (3.5)](https://www.d20srd.org/srd/monsters/razorBoar.htm) | Preferred explicitly OGL-licensed creature text; credit Jeff Holt for original material and preserve the compilation notice. |
-| [Scorpionfolk (3.5)](https://www.d20srd.org/srd/monsters/scorpionfolk.htm) | Preferred explicitly OGL-licensed community conversion; credit Benjamin Monk for original material and preserve the compilation notice. |
+| Source                                                                             | Scope and status                                                                                                                                                                              |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Unearthed Arcana](./attributions.md#unearthed-arcana)                             | Designated OGC, excluding Product Identity and the githyanki/githzerai, slaad and yuan-ti bloodlines in Chapter 1. Six-entry Section 15 working transcription retained.                       |
+| [Razor Boar (3.5)](https://www.d20srd.org/srd/monsters/razorBoar.htm)              | Preferred explicitly OGL-licensed creature text; credit Jeff Holt for original material and preserve the compilation notice.                                                                  |
+| [Scorpionfolk (3.5)](https://www.d20srd.org/srd/monsters/scorpionfolk.htm)         | Preferred explicitly OGL-licensed community conversion; credit Benjamin Monk for original material and preserve the compilation notice.                                                       |
 | [Pathfinder First Edition PRD](https://www.legacy.aonprd.com/openGameLicense.html) | Separate OGL reference document; conditional designated OGC. Its 145-record working notice transcription needs final comparison. Do not treat the original rulebooks or Golarion as approved. |
-| Iron Kingdoms Character Guide (2004) | Generic class descriptions and explicitly designated rule sections only; other chapters require inspection. |
-| Iron Kingdoms World Guide (2005) | Designated mechanics only; protected names, stories, characters, illustrations and setting content excluded. |
+| Iron Kingdoms Character Guide (2004)                                               | Generic class descriptions and explicitly designated rule sections only; other chapters require inspection.                                                                                   |
+| Iron Kingdoms World Guide (2005)                                                   | Designated mechanics only; protected names, stories, characters, illustrations and setting content excluded.                                                                                  |
 
 The Iron Kingdoms books have separate attribution chains and unresolved final transcription checks. See the [individual credits](./attributions.md) and [commercial catalog](./books-commercial-license.md). They are not official D&D SRD content.
 
@@ -209,15 +209,15 @@ The repository's reference OGL includes the SRD 5.1 notice; it is not a release-
 
 This is a proposed documentation contract for later ingestion work, not a database schema or a claim of implementation.
 
-| Record field | Purpose |
-| --- | --- |
-| Source ID and edition | Keep original ruleset, revision and supplements distinguishable |
-| Source URL, file and version/hash | Reproduce the exact input and its provenance |
-| Item locator | Trace each included rule, creature or excerpt to its source |
-| License and declaration reference | Identify the legal basis and precise OGC boundaries |
-| Copyright-chain reference | Preserve source-specific Section 15 notices |
-| Eligibility and review status | Keep pending and restricted items out of production |
-| Transformation history | Track adaptations, corrections and independently written descriptions |
+| Record field                               | Purpose                                                                  |
+| ------------------------------------------ | ------------------------------------------------------------------------ |
+| Source ID and edition                      | Keep original ruleset, revision and supplements distinguishable          |
+| Source URL, file and version/hash          | Reproduce the exact input and its provenance                             |
+| Item locator                               | Trace each included rule, creature or excerpt to its source              |
+| License and declaration reference          | Identify the legal basis and precise OGC boundaries                      |
+| Copyright-chain reference                  | Preserve source-specific Section 15 notices                              |
+| Eligibility and review status              | Keep pending and restricted items out of production                      |
+| Transformation history                     | Track adaptations, corrections and independently written descriptions    |
 | Allowed processing and distribution review | Record the reviewed use and any separate rights or provider restrictions |
 
 Default to exclusion where scope, provenance or permission is unresolved. Do not interpret a book title, upstream credit, d20 logo, or bibliographic year as a permission grant. Maintain source-specific ruleset boundaries and avoid unapproved setting text or artwork. No ingestion, database change or AI processing is authorized by this documentation update.
@@ -253,66 +253,66 @@ The full research and book-by-book decisions are maintained in the two catalogs.
 
 Reported publication years are retained for navigation, not asserted as verified copyright years. Use the [commercial catalog](./books-commercial-license.md) for per-book declarations, partial open-content exceptions and rights-holder evidence. The restrictions below concern protected sourcebook material, not separately licensed content or uncopyrightable mechanics.
 
-| Title | Reported year | Edition | Sourcebook disposition |
-| --- | --- | --- | --- |
-| Defenders of the Faith | 2001 | 3.0 | Protected book material not cleared; see commercial catalog. |
-| Manual of the Planes | 2001 | 3.0 | Protected book material not cleared; see commercial catalog. |
-| Oriental Adventures | 2001 | 3.0 | Protected book material not cleared; see commercial catalog. |
-| Psionics Handbook | 2001 | 3.0 | Protected book material not cleared; see commercial catalog. |
-| Song and Silence | 2001 | 3.0 | Protected book material not cleared; see commercial catalog. |
-| Sword and Fist | 2001 | 3.0 | Protected book material not cleared; see commercial catalog. |
-| Tome and Blood | 2001 | 3.0 | Protected book material not cleared; see commercial catalog. |
-| Book of Vile Darkness | 2002 | 3.0 | Protected book material not cleared; see commercial catalog. |
-| Faiths and Pantheons | 2002 | 3.0 | Protected book material not cleared; see commercial catalog. |
-| Masters of the Wild | 2002 | 3.0 | Protected book material not cleared; see commercial catalog. |
-| Monster Manual II | 2002 | 3.0 | Direct book use on hold; use the separately credited 3.5 creature entries. |
-| Stronghold Builder's Guidebook | 2002 | 3.0 | Protected book material not cleared; see commercial catalog. |
-| Arms and Equipment Guide | 2003 | 3.0 | Protected book material not cleared; see commercial catalog. |
-| Book of Exalted Deeds | 2003 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Complete Warrior | 2003 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Draconomicon | 2003 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Fiend Folio | 2003 | 3.0 | Protected book material not cleared; see commercial catalog. |
-| Miniatures Handbook | 2003 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Races of Faerûn | 2003 | 3.0 | Protected book material not cleared; see commercial catalog. |
-| Savage Species | 2003 | 3.0 | Protected book material not cleared; see commercial catalog. |
-| Complete Arcane | 2004 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Complete Divine | 2004 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Frostburn | 2004 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Libris Mortis | 2004 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Monster Manual III | 2004 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Planar Handbook | 2004 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Races of Destiny | 2004 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Races of Stone | 2004 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Complete Adventurer | 2005 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Dungeon Master's Guide II | 2005 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Heroes of Battle | 2005 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Heroes of Horror | 2005 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Lords of Madness | 2005 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Magic of Incarnum | 2005 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Races of Eberron | 2005 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Races of the Wild | 2005 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Sandstorm | 2005 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Spell Compendium | 2005 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Stormwrack | 2005 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Weapons of Legacy | 2005 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Cityscape | 2006 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Complete Mage | 2006 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Complete Psionic | 2006 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Dragon Magic | 2006 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Fiendish Codex I: Hordes of the Abyss | 2006 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Fiendish Codex II: Tyrants of the Nine Hells | 2006 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Monster Manual IV | 2006 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Player's Handbook II | 2006 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Races of the Dragon | 2006 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Tome of Battle: The Book of Nine Swords | 2006 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Tome of Magic | 2006 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Complete Champion | 2007 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Complete Scoundrel | 2007 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Drow of the Underdark | 2007 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Dungeonscape | 2007 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Magic Item Compendium | 2007 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Monster Manual V | 2007 | 3.5 | Protected book material not cleared; see commercial catalog. |
-| Rules Compendium | 2007 | 3.5 | Protected book material not cleared; see commercial catalog. |
+| Title                                        | Reported year | Edition | Sourcebook disposition                                                     |
+| -------------------------------------------- | ------------- | ------- | -------------------------------------------------------------------------- |
+| Defenders of the Faith                       | 2001          | 3.0     | Protected book material not cleared; see commercial catalog.               |
+| Manual of the Planes                         | 2001          | 3.0     | Protected book material not cleared; see commercial catalog.               |
+| Oriental Adventures                          | 2001          | 3.0     | Protected book material not cleared; see commercial catalog.               |
+| Psionics Handbook                            | 2001          | 3.0     | Protected book material not cleared; see commercial catalog.               |
+| Song and Silence                             | 2001          | 3.0     | Protected book material not cleared; see commercial catalog.               |
+| Sword and Fist                               | 2001          | 3.0     | Protected book material not cleared; see commercial catalog.               |
+| Tome and Blood                               | 2001          | 3.0     | Protected book material not cleared; see commercial catalog.               |
+| Book of Vile Darkness                        | 2002          | 3.0     | Protected book material not cleared; see commercial catalog.               |
+| Faiths and Pantheons                         | 2002          | 3.0     | Protected book material not cleared; see commercial catalog.               |
+| Masters of the Wild                          | 2002          | 3.0     | Protected book material not cleared; see commercial catalog.               |
+| Monster Manual II                            | 2002          | 3.0     | Direct book use on hold; use the separately credited 3.5 creature entries. |
+| Stronghold Builder's Guidebook               | 2002          | 3.0     | Protected book material not cleared; see commercial catalog.               |
+| Arms and Equipment Guide                     | 2003          | 3.0     | Protected book material not cleared; see commercial catalog.               |
+| Book of Exalted Deeds                        | 2003          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Complete Warrior                             | 2003          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Draconomicon                                 | 2003          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Fiend Folio                                  | 2003          | 3.0     | Protected book material not cleared; see commercial catalog.               |
+| Miniatures Handbook                          | 2003          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Races of Faerûn                              | 2003          | 3.0     | Protected book material not cleared; see commercial catalog.               |
+| Savage Species                               | 2003          | 3.0     | Protected book material not cleared; see commercial catalog.               |
+| Complete Arcane                              | 2004          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Complete Divine                              | 2004          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Frostburn                                    | 2004          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Libris Mortis                                | 2004          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Monster Manual III                           | 2004          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Planar Handbook                              | 2004          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Races of Destiny                             | 2004          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Races of Stone                               | 2004          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Complete Adventurer                          | 2005          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Dungeon Master's Guide II                    | 2005          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Heroes of Battle                             | 2005          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Heroes of Horror                             | 2005          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Lords of Madness                             | 2005          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Magic of Incarnum                            | 2005          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Races of Eberron                             | 2005          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Races of the Wild                            | 2005          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Sandstorm                                    | 2005          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Spell Compendium                             | 2005          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Stormwrack                                   | 2005          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Weapons of Legacy                            | 2005          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Cityscape                                    | 2006          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Complete Mage                                | 2006          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Complete Psionic                             | 2006          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Dragon Magic                                 | 2006          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Fiendish Codex I: Hordes of the Abyss        | 2006          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Fiendish Codex II: Tyrants of the Nine Hells | 2006          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Monster Manual IV                            | 2006          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Player's Handbook II                         | 2006          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Races of the Dragon                          | 2006          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Tome of Battle: The Book of Nine Swords      | 2006          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Tome of Magic                                | 2006          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Complete Champion                            | 2007          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Complete Scoundrel                           | 2007          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Drow of the Underdark                        | 2007          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Dungeonscape                                 | 2007          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Magic Item Compendium                        | 2007          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Monster Manual V                             | 2007          | 3.5     | Protected book material not cleared; see commercial catalog.               |
+| Rules Compendium                             | 2007          | 3.5     | Protected book material not cleared; see commercial catalog.               |
 
 ## 10. Remaining verification and evidence
 

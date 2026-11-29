@@ -1,0 +1,9 @@
+# Candidate for native structured JSON logs only; verify staging stream shape.
+# No live rule installation. Outcomes are observations, not exact counters.
+groups:
+  - name: endless-codex-cache
+    interval: 1m
+    rules:
+      - record: endless_codex:cache_events_per_second:rate5m
+        expr: >-
+          sum by (ec_env, ec_outcome) (rate({service_name="endless-codex"} | json ec_event="event", ec_env="environment", ec_outcome="outcome" | ec_event="cache.public_version" | ec_outcome=~"hit|miss|bypass|error|invalidation" | __error__="" [5m]))

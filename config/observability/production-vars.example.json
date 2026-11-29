@@ -1,0 +1,10 @@
+{
+  "vars": {
+    "APP_ENV": "production",
+    "LOG_LEVEL": "info",
+    "OTLP_QUEUE_ENABLED": "true",
+    "OTLP_METRICS_ENABLED": "true",
+    "OTLP_LOGS_ENABLED": "true",
+    "OTLP_TRACES_ENABLED": "true"
+  }
+}

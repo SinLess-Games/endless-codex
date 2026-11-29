@@ -1,0 +1,99 @@
+name: Attach verified Tauri prerelease test assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing published prerelease tag
+        required: true
+        type: string
+      build_run_id:
+        description: Successful Tauri release build run ID
+        required: true
+        type: string
+      runtime_verified:
+        description: I tested installation, launch and API access on all five targets and reviewed signing limitations
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: tauri-release-assets-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  attach:
+    name: Attach verified test assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      RUN_ID: ${{ inputs.build_run_id }}
+      RUNTIME_VERIFIED: ${{ inputs.runtime_verified }}
+    steps:
+      - name: Validate operator attestation, release and build identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUNTIME_VERIFIED" == true ]]
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          # Only test prereleases may receive unsigned/debug/simulator assets.
+          release="$(gh release view --json tagName,isDraft,isPrerelease -- "$RELEASE_TAG")"
+          jq -e --arg tag "$RELEASE_TAG" '.tagName == $tag and .isDraft == false and .isPrerelease == true' <<< "$release"
+          encoded_tag="$(jq -rn --arg tag "$RELEASE_TAG" '$tag | @uri')"
+          tag_sha="$(gh api "repos/$GH_REPO/commits/$encoded_tag" --jq .sha)"
+          run="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")"
+          jq -e --arg sha "$tag_sha" --arg repo "$GH_REPO" --arg tag "$RELEASE_TAG" '
+            .event == "release" and .conclusion == "success" and .head_sha == $sha and
+            .head_branch == $tag and .head_repository.full_name == $repo and
+            (.path | split("@")[0]) == ".github/workflows/tauri-packages.yml"
+          ' <<< "$run"
+
+      - name: Download exact verified run artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p downloaded assets
+          for platform in windows-x64 linux-x64 macos-universal android-arm64-debug ios-arm64-simulator; do
+            gh run download "$RUN_ID" --name "endless-codex-$platform" --dir "downloaded/$platform"
+          done
+
+      - name: Validate package set and produce checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          collect() {
+            local platform="$1" extension="$2" source target
+            local -a matches=()
+            mapfile -d '' matches < <(find "downloaded/$platform" -type f -name "*.$extension" -print0)
+            [[ "${#matches[@]}" -eq 1 ]]
+            source="${matches[0]}"
+            [[ -s "$source" ]]
+            target="$(basename "$source")"
+            target="${target// /-}"
+            cp -- "$source" "assets/$platform-test-$target"
+          }
+          collect windows-x64 exe
+          collect windows-x64 msi
+          collect linux-x64 deb
+          collect linux-x64 AppImage
+          collect macos-universal dmg
+          collect android-arm64-debug apk
+          collect ios-arm64-simulator zip
+          (cd assets && sha256sum -- * > SHA256SUMS.txt)
+
+      - name: Attach test assets to existing prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          # No --clobber: never silently replace previously published assets.
+          gh release upload -- "$RELEASE_TAG" assets/*

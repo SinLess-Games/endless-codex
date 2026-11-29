@@ -1,0 +1,187 @@
+name: Phase 2 foundation checks
+
+on:
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: Typecheck, lint, tests and Worker dry run
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Check out proposed changes
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      # Docs-only means every changed path matches one of:
+      #   *.md, *.mdx, *.markdown
+      #   docs/**
+      #   .github/ISSUE_TEMPLATE/**
+      #   LICENSE, LICENCE, COPYING, NOTICE, AUTHORS, CODE_OF_CONDUCT, UNLICENSE
+      #   and the same names with an extension
+      # The required job still runs. Later steps are skipped, not a path filter
+      # on the workflow trigger.
+      - name: Classify pull request changes
+        id: changes
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          docs_only=true
+          while IFS= read -r path; do
+            [ -n "$path" ] || continue
+            case "$path" in
+              *.md|*.mdx|*.markdown|docs/*|.github/ISSUE_TEMPLATE/*|LICENSE|LICENSE.*|LICENCE|LICENCE.*|COPYING|COPYING.*|NOTICE|NOTICE.*|AUTHORS|AUTHORS.*|CODE_OF_CONDUCT|CODE_OF_CONDUCT.*|UNLICENSE)
+                ;;
+              *)
+                docs_only=false
+                printf 'Non-docs path: %s\n' "$path"
+                ;;
+            esac
+          done < <(git diff --name-only "$BASE_SHA" HEAD)
+          echo "docs_only=${docs_only}" >> "$GITHUB_OUTPUT"
+          if [ "$docs_only" = true ]; then
+            echo "Docs-only pull request. Heavy steps will be skipped."
+          else
+            echo "Non-docs changes found. Heavy steps will run."
+          fi
+
+      - name: Install pnpm
+        if: steps.changes.outputs.docs_only != 'true'
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - name: Set up Node.js
+        if: steps.changes.outputs.docs_only != 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # Keep the warm installed dependency cache: it outperformed store-only
+      # installation in the Phase 2 CI benchmark.
+      - name: Restore cached node_modules
+        if: steps.changes.outputs.docs_only != 'true'
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node22-pnpm10-${{ hashFiles('pnpm-lock.yaml') }}
+          save-always: true
+
+      - name: Install locked dependencies
+        if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Regenerate Cloudflare binding types
+        if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm cf:typegen
+
+      - name: Check generated binding types are committed
+        if: steps.changes.outputs.docs_only != 'true'
+        run: git diff --exit-code -- worker-configuration.d.ts
+
+      - name: Check TypeScript
+        if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm typecheck
+
+      - name: Check ESLint
+        if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm lint
+
+      - name: Check formatting
+        if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm format:check
+
+      - name: Run foundation tests and enforce ADR-010 coverage
+        if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm test:coverage
+
+      # TypeScript is already validated by the dedicated pnpm typecheck gate.
+      # Keep package.json's full build script unchanged for local/release use.
+      - name: Compile production assets
+        if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm exec vite build
+
+      - name: Verify detailed health in local Worker runtime
+        if: steps.changes.outputs.docs_only != 'true'
+        run: node scripts/health/verify-local.mjs
+
+      - name: Verify OTLP ingestion and Queue delivery in local Worker
+        if: steps.changes.outputs.docs_only != 'true'
+        run: node scripts/observability/verify-otlp-local.mjs
+
+      - name: Verify optional request telemetry in local Worker
+        if: steps.changes.outputs.docs_only != 'true'
+        run: node scripts/observability/verify-request-measurements-local.mjs
+
+      - name: Verify API security in local Worker runtime
+        if: steps.changes.outputs.docs_only != 'true'
+        run: node scripts/security/verify-local.mjs
+
+      - name: Install pinned Playwright Chromium and system dependencies
+        if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm exec playwright install --with-deps chromium --only-shell
+
+      - name: Verify tRPC browser and Worker integration
+        if: steps.changes.outputs.docs_only != 'true'
+        run: node scripts/trpc/verify-local.mjs
+
+      - name: Verify cache isolation and static asset policy
+        if: steps.changes.outputs.docs_only != 'true'
+        run: node scripts/cache/verify-local.mjs
+
+      - name: Verify Wrangler configuration without deployment
+        if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm exec wrangler deploy --dry-run
+
+      # This build is a synthetic privacy fixture, never a deployable artifact.
+      - name: Verify Faro browser consent and withdrawal
+        if: steps.changes.outputs.docs_only != 'true'
+        env:
+          VITE_FARO_ENABLED: 'true'
+          VITE_FARO_URL: https://faro-collector-example.grafana.net/collect/local-smoke
+          VITE_FARO_ENVIRONMENT: test
+        run: |
+          pnpm exec vite build
+          node scripts/observability/verify-faro-browser.mjs
+          VITE_FARO_ENABLED=false VITE_FARO_URL= VITE_FARO_ENVIRONMENT= pnpm exec vite build
+
+      # Tests only; all installer packaging remains release-triggered.
+      - name: Install Linux native test prerequisites
+        if: steps.changes.outputs.docs_only != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev
+
+      - name: Install pinned Rust toolchain
+        if: steps.changes.outputs.docs_only != 'true'
+        run: |
+          rustup toolchain install 1.90 --profile minimal
+          rustc --version
+
+      - name: Cache native test compilation
+        if: steps.changes.outputs.docs_only != 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri -> target
+          key: phase-2-native-tests
+
+      - name: Run locked Rust configuration contract tests
+        if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm test:native
+
+      - name: Ensure verification leaves a clean checkout
+        if: steps.changes.outputs.docs_only != 'true'
+        run: git diff --exit-code

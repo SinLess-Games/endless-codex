@@ -4,61 +4,68 @@ import viteLogo from "/vite.svg";
 import cloudflareLogo from "./assets/Cloudflare_Logo.svg";
 import honoLogo from "./assets/hono.svg";
 import "./App.css";
+import { useQuery } from "@tanstack/react-query";
+import { trpc } from "@/ui/lib/trpc";
+import { TelemetryConsent } from "@/ui/TelemetryConsent";
 
 function App() {
-	const [count, setCount] = useState(0);
-	const [name, setName] = useState("unknown");
+  const [count, setCount] = useState(0);
+  const ping = useQuery(trpc.system.ping.queryOptions(undefined, { enabled: false, retry: false }));
+  const version = useQuery(
+    trpc.system.version.queryOptions(undefined, { enabled: false, retry: false }),
+  );
+  const checking = ping.isFetching || version.isFetching;
+  const failed = ping.isError || version.isError;
 
-	return (
-		<main className="starter-screen">
-			<div>
-				<a href="https://vite.dev" target="_blank">
-					<img src={viteLogo} className="logo" alt="Vite logo" />
-				</a>
-				<a href="https://react.dev" target="_blank">
-					<img src={reactLogo} className="logo react" alt="React logo" />
-				</a>
-				<a href="https://hono.dev/" target="_blank">
-					<img src={honoLogo} className="logo cloudflare" alt="Hono logo" />
-				</a>
-				<a href="https://workers.cloudflare.com/" target="_blank">
-					<img
-						src={cloudflareLogo}
-						className="logo cloudflare"
-						alt="Cloudflare logo"
-					/>
-				</a>
-			</div>
-			<h1>Vite + React + Hono + Cloudflare</h1>
-			<div className="card">
-				<button
-					onClick={() => setCount((count) => count + 1)}
-					aria-label="increment"
-				>
-					count is {count}
-				</button>
-				<p>
-					Edit <code>src/ui/App.tsx</code> and save to test HMR
-				</p>
-			</div>
-			<div className="card">
-				<button
-					onClick={() => {
-						fetch("/api/")
-							.then((res) => res.json() as Promise<{ name: string }>)
-							.then((data) => setName(data.name));
-					}}
-					aria-label="get name"
-				>
-					Name from API is: {name}
-				</button>
-				<p>
-					Edit <code>src/worker/index.ts</code> to change the name
-				</p>
-			</div>
-			<p className="read-the-docs">Click on the logos to learn more</p>
-		</main>
-	);
+  return (
+    <main className="starter-screen">
+      <div>
+        <a href="https://vite.dev" target="_blank">
+          <img src={viteLogo} className="logo" alt="Vite logo" />
+        </a>
+        <a href="https://react.dev" target="_blank">
+          <img src={reactLogo} className="logo react" alt="React logo" />
+        </a>
+        <a href="https://hono.dev/" target="_blank">
+          <img src={honoLogo} className="logo cloudflare" alt="Hono logo" />
+        </a>
+        <a href="https://workers.cloudflare.com/" target="_blank">
+          <img src={cloudflareLogo} className="logo cloudflare" alt="Cloudflare logo" />
+        </a>
+      </div>
+      <h1>Vite + React + Hono + Cloudflare</h1>
+      <div className="card">
+        <button onClick={() => setCount((count) => count + 1)} aria-label="increment">
+          count is {count}
+        </button>
+        <p>
+          Edit <code>src/ui/App.tsx</code> and save to test HMR
+        </p>
+      </div>
+      <div className="card">
+        <button
+          type="button"
+          disabled={checking}
+          onClick={() => {
+            void Promise.all([ping.refetch(), version.refetch()]);
+          }}
+        >
+          {checking ? "Checking API…" : "Check API connection"}
+        </button>
+        <p aria-live="polite" data-testid="api-connection">
+          {checking
+            ? "Checking connection…"
+            : failed
+              ? "API unavailable. Try again."
+              : ping.data && version.data
+                ? `Connected: ${version.data.apiVersion}, server ${version.data.applicationVersion}, minimum client ${version.data.minimumClientVersion}`
+                : "API connection not checked."}
+        </p>
+      </div>
+      <TelemetryConsent />
+      <p className="read-the-docs">Click on the logos to learn more</p>
+    </main>
+  );
 }
 
 export default App;

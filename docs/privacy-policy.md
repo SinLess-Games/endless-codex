@@ -135,14 +135,14 @@ Personal information is intended to be retained only for as long as reasonably n
 
 Different categories of information may require different retention periods:
 
-| Information category | Proposed retention approach |
-| --- | --- |
-| Account and gameplay data | While the account remains active; owner-approved deletion within 30 days of an eligible account deletion request, subject to legal retention requirements. |
-| AI conversations and session history | [Confirm retention period and whether users can delete individual conversations.] |
-| Operational logs and diagnostics | [Confirm retention periods for each monitoring provider and environment.] |
-| Backups | Owner-approved expiry within 90 days, subject to legal retention requirements and verified backup and restoration practices. |
-| Billing and transaction records | As necessary to satisfy applicable accounting, tax, and legal obligations. |
-| Support and privacy requests | [Confirm retention period.] |
+| Information category                 | Proposed retention approach                                                                                                                                |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account and gameplay data            | While the account remains active; owner-approved deletion within 30 days of an eligible account deletion request, subject to legal retention requirements. |
+| AI conversations and session history | [Confirm retention period and whether users can delete individual conversations.]                                                                          |
+| Operational logs and diagnostics     | [Confirm retention periods for each monitoring provider and environment.]                                                                                  |
+| Backups                              | Owner-approved expiry within 90 days, subject to legal retention requirements and verified backup and restoration practices.                               |
+| Billing and transaction records      | As necessary to satisfy applicable accounting, tax, and legal obligations.                                                                                 |
+| Support and privacy requests         | [Confirm retention period.]                                                                                                                                |
 
 Information subject to an eligible account deletion request may be retained beyond the approved deletion period only where required by applicable law. Other retention purposes must not defeat this commitment. Retained exceptions should be limited to affected records, documented and periodically reviewed. Backups should be isolated from ordinary processing and expired on the verified schedule; restored copies should have applicable deletion requests reapplied. Account deletion is distinct from cancelling a subscription; users should be informed of the purchase-channel steps needed to stop future charges.
 

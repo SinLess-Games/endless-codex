@@ -4,10 +4,10 @@ Last updated: November 26, 2026.
 
 This directory preserves reference copies of licenses applicable to specific third-party tabletop roleplaying content. The presence of a license here does not license the Endless Codex repository or proprietary application under that license, approve any particular content for ingestion or distribution, or establish that a commercial license has been granted.
 
-| License | Reference copy | Authoritative source |
-| --- | --- | --- |
-| Creative Commons Attribution 4.0 International (CC BY 4.0) | [CC-BY-4.0.txt](./CC-BY-4.0.txt) | [Creative Commons legal code](https://creativecommons.org/licenses/by/4.0/legalcode.en) |
-| Open Game License Version 1.0a (OGL 1.0a) | [OGL-1.0a.txt](./OGL-1.0a.txt) | [Wizards of the Coast SRD 5.1 OGL edition, pages 1–2](https://media.dndbeyond.com/compendium-images/srd/5.1/SRD-OGL_V5.1.pdf) |
+| License                                                    | Reference copy                   | Authoritative source                                                                                                          |
+| ---------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Creative Commons Attribution 4.0 International (CC BY 4.0) | [CC-BY-4.0.txt](./CC-BY-4.0.txt) | [Creative Commons legal code](https://creativecommons.org/licenses/by/4.0/legalcode.en)                                       |
+| Open Game License Version 1.0a (OGL 1.0a)                  | [OGL-1.0a.txt](./OGL-1.0a.txt)   | [Wizards of the Coast SRD 5.1 OGL edition, pages 1–2](https://media.dndbeyond.com/compendium-images/srd/5.1/SRD-OGL_V5.1.pdf) |
 
 ## Content and distribution requirements
 

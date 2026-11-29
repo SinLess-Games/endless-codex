@@ -1,0 +1,52 @@
+# Code owners for SinLess-Games/endless-codex.
+# GitHub auto-requests review from the owners of the changed paths.
+# The last matching pattern wins. Every section is currently owned by
+# @Sinless777; add team or user handles per area when more maintainers join.
+
+# Default owner for everything
+* @Sinless777
+
+# --- area: api (Worker entry, routes, config) ---
+/src/worker/app.ts @Sinless777
+/src/worker/index.ts @Sinless777
+/src/worker/routes/ @Sinless777
+/src/worker/config/ @Sinless777
+/wrangler.json @Sinless777
+
+# --- area: trpc and domain routers (auth, campaigns, characters, inventory, dungeon-master, settings) ---
+/src/worker/trpc/ @Sinless777
+/src/lib/trpc/ @Sinless777
+
+# --- area: security (middleware) and area: errors ---
+/src/worker/middleware/ @Sinless777
+/src/worker/lib/errors/ @Sinless777
+
+# --- area: observability ---
+/src/worker/lib/observability/ @Sinless777
+/src/lib/observability/ @Sinless777
+/config/observability/ @Sinless777
+
+# --- area: shared ---
+/src/shared/ @Sinless777
+
+# --- web and area: ui-components ---
+/src/ui/ @Sinless777
+/src/components/ @Sinless777
+
+# --- desktop, iOS and Android (Tauri) ---
+/src-tauri/ @Sinless777
+
+# --- area: tests ---
+/tests/ @Sinless777
+
+# --- area: tooling ---
+/package.json @Sinless777
+/pnpm-lock.yaml @Sinless777
+
+# --- area: ci and repository automation ---
+/.github/ @Sinless777
+
+# --- area: docs ---
+/docs/ @Sinless777
+/README.md @Sinless777
+/AGENTS.md @Sinless777

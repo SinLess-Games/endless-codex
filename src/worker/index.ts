@@ -1,6 +1,9 @@
-import { Hono } from "hono";
-const app = new Hono<{ Bindings: Env }>();
+import { createApp } from "@/worker/app";
+import { consumeOtlpBatch } from "@/worker/lib/observability/otlp-queue";
 
-app.get("/api/", (c) => c.json({ name: "Cloudflare" }));
+const app = createApp();
 
-export default app;
+export default {
+  fetch: app.fetch,
+  queue: (batch: MessageBatch<unknown>, env: Env) => consumeOtlpBatch(batch, env),
+} satisfies ExportedHandler<Env>;

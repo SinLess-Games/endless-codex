@@ -1,0 +1,21 @@
+// Optional external Alloy configuration, not a Worker binding or deployment.
+// Run only with a separately provisioned private Cloudflare Prometheus exporter.
+// Environment variables are supplied to Alloy by the operator's secret manager.
+prometheus.scrape "cloudflare" {
+  targets = [{
+    __address__ = sys.env("CLOUDFLARE_EXPORTER_ADDRESS"),
+  }]
+  job_name = "integrations/cloudflare"
+  scrape_interval = "60s"
+  forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+prometheus.remote_write "grafana_cloud" {
+  endpoint {
+    url = sys.env("GRAFANA_CLOUD_PROMETHEUS_REMOTE_WRITE_URL")
+    basic_auth {
+      username = sys.env("GRAFANA_CLOUD_PROMETHEUS_USERNAME")
+      password = sys.env("GRAFANA_CLOUD_PROMETHEUS_TOKEN")
+    }
+  }
+}

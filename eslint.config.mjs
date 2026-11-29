@@ -278,6 +278,99 @@ export default defineConfig(
     },
   },
 
+  // Shared modules may import Zod, other shared modules, and the package version.
+  {
+    name: "endless-codex/shared-boundary",
+    files: ["src/shared/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex:
+                "^(?!(?:zod|@/shared(?:/[A-Za-z0-9_.-]+)+|\\./[A-Za-z0-9_.-]+|\\.\\./\\.\\./\\.\\./package\\.json)$).+",
+              message: "Shared modules may import only Zod, @/shared modules and package metadata.",
+            },
+          ],
+        },
+      ],
+      "no-restricted-globals": [
+        "error",
+        "window",
+        "document",
+        "localStorage",
+        "sessionStorage",
+        "process",
+        "navigator",
+        "fetch",
+        "crypto",
+        "console",
+        "Buffer",
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "ImportExpression",
+          message: "Use static shared imports so boundaries can be checked.",
+        },
+        {
+          selector: "TSImportEqualsDeclaration",
+          message: "Use standard shared ES module imports.",
+        },
+        {
+          selector: "CallExpression[callee.name='require']",
+          message: "Use standard shared ES module imports.",
+        },
+      ],
+    },
+  },
+  {
+    name: "endless-codex/worker-import-boundary",
+    files: ["src/worker/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@/ui",
+                "@/ui/**",
+                "@/components",
+                "@/components/**",
+                "@/hooks",
+                "@/hooks/**",
+                "@/lib",
+                "@/lib/**",
+                "**/ui",
+                "**/ui/**",
+                "**/components",
+                "**/components/**",
+                "**/hooks",
+                "**/hooks/**",
+                "react",
+                "react/**",
+                "react-dom",
+                "react-dom/**",
+                "@tauri-apps/*",
+                "@tauri-apps/**",
+                "@tanstack/react-query",
+                "@trpc/client",
+                "@trpc/tanstack-react-query",
+              ],
+              message: "Worker runtime code must not depend on frontend modules.",
+            },
+            {
+              regex: "^(?:\\.\\./)+lib(?:/|$)|^(?:\\.\\./)+src/lib(?:/|$)",
+              message: "Use @/worker/lib or @/shared rather than frontend lib imports.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // ============================================================
   // Node.js tooling and configuration
   // ============================================================

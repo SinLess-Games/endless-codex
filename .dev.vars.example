@@ -1,2 +1,33 @@
-# Local Worker secrets belong in .dev.vars (ignored by Git).
-# No Worker secrets are currently required.
+# Local Worker configuration. Copy into .dev.vars (ignored); merge into existing files.
+APP_ENV=development
+LOG_LEVEL=debug
+
+# No Grafana secrets are needed by the Worker for native Cloudflare OTLP export.
+# Configure Grafana OTLP authorization in Cloudflare Observability > Destinations.
+# See config/observability/grafana.env.example for OPTIONAL operator/collector credentials.
+# Never put Grafana tokens in VITE_* or send them to the frontend.
+
+# Optional direct Prometheus Remote Write transport (not wired to a producer yet).
+# Do not enable or populate real credentials until staging approval.
+# PROMETHEUS_REMOTE_WRITE_URL=https://<instance>.grafana.net/api/prom/push
+# PROMETHEUS_USERNAME=
+# PROMETHEUS_PASSWORD=
+
+# Phase 2.9 machine-only OTLP receiver and queued exporter (disabled by default).
+# These flags do not create or attach a queue. See docs/api/v1/otlp.md.
+OTLP_QUEUE_ENABLED=false
+OTLP_METRICS_ENABLED=false
+OTLP_LOGS_ENABLED=false
+OTLP_TRACES_ENABLED=false
+# Optional development/staging-only automatic request log and duration gauge.
+# Keep false unless deliberately testing; do not duplicate native exports.
+OTLP_REQUEST_MEASUREMENTS_ENABLED=false
+# Dedicated collector bearer token, 32–256 URL-safe characters.
+# OTLP_INGEST_TOKEN=
+# Worker-side credentials for the separate queued exporter, not native export.
+# GRAFANA_OTLP_ENDPOINT=
+# GRAFANA_OTLP_INSTANCE_ID=
+# GRAFANA_OTLP_TOKEN=
+
+# Optional named data-only Cache API for public build version metadata.
+CACHE_PUBLIC_VERSION_ENABLED=false

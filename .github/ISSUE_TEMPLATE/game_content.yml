@@ -1,0 +1,48 @@
+name: Game content
+description: Report an error in, or request, game content such as rules, spells, items, classes or monsters.
+title: 'content: '
+labels: ['enhancement']
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Request type
+      options:
+        - Correction to existing content
+        - New content
+        - Licensing or attribution question
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Content category
+      options:
+        - Rules
+        - Spells or powers
+        - Items or equipment
+        - Classes or races
+        - Feats or skills
+        - Monsters
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: What is wrong or what should be added? Include the exact entry names.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: Book, SRD section or other source, with page numbers if possible.
+  - type: checkboxes
+    id: license
+    attributes:
+      label: Licensing
+      options:
+        - label: The content I am requesting is available under an open license (for example the OGL or SRD), or I have noted the licensing question above.
+          required: true
