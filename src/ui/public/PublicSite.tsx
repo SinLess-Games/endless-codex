@@ -1,0 +1,507 @@
+import { useEffect, useRef, useState, type ComponentProps } from "react";
+import {
+  ArrowRight,
+  BookOpen,
+  Compass,
+  Infinity as InfinityIcon,
+  Layers,
+  Menu,
+  Shield,
+  Sparkles,
+  Users,
+  X,
+} from "lucide-react";
+import { isTauri } from "@tauri-apps/api/core";
+import { Button } from "@/components/ui/button";
+import { CelestialDivider, CelestialFrame } from "@/components/ui/celestial-ornament";
+import { DesignSurface } from "@/ui/design/DesignSurface";
+import { TelemetryConsent } from "@/ui/TelemetryConsent";
+import { ApiDiagnostic } from "./ApiDiagnostic";
+import { publicHref, publicRoutes, resolvePublicRoute, type PublicRoute } from "./routes";
+import emblem from "@/ui/assets/brand/emblem.webp";
+import realmSmall from "@/ui/assets/brand/realm-640.webp";
+import realmLarge from "@/ui/assets/brand/realm-1280.webp";
+import "./public-site.css";
+
+const navigation: PublicRoute[] = ["/", "/features", "/systems", "/community"];
+const footerLinks: PublicRoute[] = [
+  "/pricing",
+  "/downloads",
+  "/roadmap",
+  "/changelog",
+  "/help",
+  "/status",
+  "/about",
+  "/legal",
+];
+
+const features = [
+  {
+    icon: BookOpen,
+    title: "Create Worlds",
+    description: "Shape settings, characters and lore with planned worldbuilding tools.",
+  },
+  {
+    icon: Users,
+    title: "Run & Play Together",
+    description: "Human, AI and AI-assisted Game Master experiences are part of the vision.",
+  },
+  {
+    icon: Layers,
+    title: "Explore Game Systems",
+    description: "A system-aware platform for supported, appropriately licensed rulesets.",
+  },
+] as const;
+
+const pageContent: Partial<
+  Record<PublicRoute, { intro: string; sections: { title: string; text: string }[] }>
+> = {
+  "/features": {
+    intro: "The experience we are building, one chapter at a time.",
+    sections: [
+      {
+        title: "Campaigns and characters",
+        text: "The planned application supports multiple campaigns and characters, guided and manual creation, and system-aware sheets.",
+      },
+      {
+        title: "Storytelling and adventure",
+        text: "The planned experience includes AI, human and AI-assisted Game Masters, narrative and tactical combat, and contextual journals.",
+      },
+      {
+        title: "Make it your own",
+        text: "Personal themes, configurable accessibility, dockable workspaces and optional audio and cinematic media are planned.",
+      },
+    ],
+  },
+  "/systems": {
+    intro:
+      "One platform, distinct rulesets. Supported content will be listed only after implementation and licensing verification.",
+    sections: [
+      {
+        title: "System-aware design",
+        text: "Each campaign will use a supported game system. Rules, character sheets and mechanics will reflect that system.",
+      },
+      {
+        title: "Content rights",
+        text: "Original or appropriately licensed material is required. No third-party ruleset is claimed as playable in this preview.",
+      },
+    ],
+  },
+  "/pricing": {
+    intro:
+      "Planned subscription structure. Billing is not active; exact entitlements, taxes and regional pricing are not finalized.",
+    sections: [
+      {
+        title: "Free · $0",
+        text: "A permanent free tier is planned, with defined AI usage allowances.",
+      },
+      { title: "Monthly · $9.99 USD", text: "Planned base monthly subscription price." },
+      { title: "Annual · $99.99 USD", text: "Planned base annual subscription price." },
+      {
+        title: "Additional AI credits",
+        text: "Optional purchased AI credits will not expire. Pack pricing and usage allowances remain undecided.",
+      },
+    ],
+  },
+  "/downloads": {
+    intro: "Native applications are in development. No verified public installer is listed here.",
+    sections: [
+      {
+        title: "Desktop",
+        text: "Windows, Linux and macOS packaging are planned. Verified public downloads will appear after release approval.",
+      },
+      {
+        title: "Mobile",
+        text: "Android and iOS support are planned. No public mobile release is available here.",
+      },
+    ],
+  },
+  "/community": {
+    intro: "A place to connect beyond the Codex, once the official public channels are ready.",
+    sections: [
+      {
+        title: "Discord",
+        text: "Community conversations and events are planned. An official public invitation has not been configured.",
+      },
+      {
+        title: "GitHub",
+        text: "Development updates and public feedback are planned. Public access and feedback links are not available yet.",
+      },
+    ],
+  },
+  "/roadmap": {
+    intro: "A transparent look at the development direction, not a release calendar.",
+    sections: [
+      {
+        title: "Foundation",
+        text: "The system API, local integration tests and initial design system are established in development.",
+      },
+      {
+        title: "Interface",
+        text: "The public website, themes, workspace navigation, campaign and character interfaces are in the UI development plan.",
+      },
+      {
+        title: "Gameplay and accounts",
+        text: "Authentication, licensed rules, game execution, AI services and commerce require further implementation and verification.",
+      },
+    ],
+  },
+  "/changelog": {
+    intro: "Public release notes will be listed here after verified releases.",
+    sections: [
+      {
+        title: "Development preview",
+        text: "No public release history has been published through this page.",
+      },
+    ],
+  },
+  "/help": {
+    intro: "The support center is planned. The available diagnostic can help check the system API.",
+    sections: [
+      {
+        title: "Connection troubleshooting",
+        text: "Use Service Status to check the client's connection. If the check fails, verify connectivity and retry.",
+      },
+      {
+        title: "Future support",
+        text: "Searchable guides, support tickets and documentation-grounded AI assistance are planned.",
+      },
+    ],
+  },
+  "/about": {
+    intro: "Endless Codex is an evolving roleplaying application by SinLess Games.",
+    sections: [
+      {
+        title: "Our direction",
+        text: "A cinematic public experience, a comfortable player workspace and system-aware roleplaying tools. Development is ongoing.",
+      },
+    ],
+  },
+  "/legal": {
+    intro:
+      "Legal policies and licensing notices are under review. This preview does not present draft agreements as adopted terms.",
+    sections: [
+      {
+        title: "Privacy, terms and EULA",
+        text: "Final public documents, effective dates and release approvals are pending.",
+      },
+      {
+        title: "Software and content",
+        text: "Verified notices and attributions will accompany the approved release. The bundled Inter font license is available in the application assets.",
+      },
+    ],
+  },
+  "/demo": {
+    intro: "A limited scripted public adventure is planned for a later UI milestone.",
+    sections: [
+      {
+        title: "Coming in Phase 3.13",
+        text: "The demo will not require live AI or permanent saves. It is not available in this build.",
+      },
+    ],
+  },
+  "/login": {
+    intro: "Account authentication is not available in this build.",
+    sections: [
+      {
+        title: "Planned sign-in methods",
+        text: "Native email and password, Discord, Google and GitHub. No credentials are collected here.",
+      },
+    ],
+  },
+  "/register": {
+    intro: "Registration is not available in this build.",
+    sections: [
+      {
+        title: "Account creation",
+        text: "The account and security systems must be implemented and verified before registration opens.",
+      },
+    ],
+  },
+  "/app": {
+    intro: "The gameplay application is not available in this build.",
+    sections: [
+      {
+        title: "Under development",
+        text: "The application shell, authentication and gameplay systems are planned. This page does not grant account or campaign access.",
+      },
+    ],
+  },
+  "/admin": { intro: "Administration is not available.", sections: [] },
+};
+
+function SiteLink({
+  path,
+  native,
+  current,
+  children,
+  ...props
+}: Omit<ComponentProps<"a">, "href"> & {
+  path: PublicRoute;
+  native: boolean;
+  current?: boolean;
+}) {
+  return (
+    <a {...props} href={publicHref(path, native)} aria-current={current ? "page" : undefined}>
+      {children}
+    </a>
+  );
+}
+
+function SiteHeader({ route, native }: { route: PublicRoute | null; native: boolean }) {
+  const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLButtonElement>(null);
+  return (
+    <header
+      className="site-header"
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          setOpen(false);
+          menu.current?.focus();
+        }
+      }}
+    >
+      <SiteLink path="/" native={native} className="site-brand" onClick={() => setOpen(false)}>
+        <img src={emblem} alt="" width="192" height="192" />
+        <span className="site-wordmark">
+          <span>Endless</span>
+          <span>Codex</span>
+        </span>
+      </SiteLink>
+      <Button
+        variant="outline"
+        size="icon"
+        ref={menu}
+        className="site-menu-toggle"
+        aria-label={open ? "Close navigation" : "Open navigation"}
+        aria-expanded={open}
+        aria-controls="site-navigation"
+        onClick={() => setOpen(!open)}
+      >
+        {open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+      </Button>
+      <nav id="site-navigation" aria-label="Main navigation" className="site-nav" data-open={open}>
+        {navigation.map((path) => (
+          <SiteLink
+            key={path}
+            path={path}
+            native={native}
+            current={route === path}
+            onClick={() => setOpen(false)}
+          >
+            {publicRoutes[path]}
+          </SiteLink>
+        ))}
+        <Button asChild variant="celestial" className="site-nav-cta">
+          <SiteLink path="/app" native={native} onClick={() => setOpen(false)}>
+            <Sparkles aria-hidden="true" /> Discover the Codex
+          </SiteLink>
+        </Button>
+      </nav>
+    </header>
+  );
+}
+
+function Home({ native }: { native: boolean }) {
+  return (
+    <>
+      <section className="site-hero" aria-labelledby="home-heading">
+        <div className="site-hero-art">
+          <picture>
+            <source media="(max-width: 700px)" srcSet={realmSmall} />
+            <img
+              src={realmLarge}
+              srcSet={realmSmall + " 640w, " + realmLarge + " 1280w"}
+              sizes="(max-width: 900px) 100vw, 50vw"
+              width="1280"
+              height="640"
+              alt="An enchanted open codex surrounded by floating castles, waterfalls and celestial magic"
+              fetchPriority="high"
+            />
+          </picture>
+        </div>
+        <div className="site-hero-panel">
+          <CelestialDivider />
+          <div className="site-infinity" aria-hidden="true">
+            <InfinityIcon />
+          </div>
+          <p className="site-eyebrow">An adventure in the making</p>
+          <h1 id="home-heading">
+            Forge Infinite <span>Adventures</span>
+          </h1>
+          <p className="site-hero-copy">
+            A new roleplaying platform in development. Create worlds, tell epic stories and explore
+            a universe of possibilities, all within one magical codex.
+          </p>
+          <div className="site-actions">
+            <Button asChild variant="celestial" size="lg" className="site-primary">
+              <SiteLink path="/app" native={native}>
+                Start Your Adventure <Sparkles aria-hidden="true" />
+              </SiteLink>
+            </Button>
+            <Button asChild variant="outline" size="lg">
+              <SiteLink path="/features" native={native}>
+                Explore Features <ArrowRight aria-hidden="true" />
+              </SiteLink>
+            </Button>
+          </div>
+          <p className="site-preview-note">
+            Development preview · Gameplay and accounts are not available yet.
+          </p>
+          <div className="site-pillars">
+            <span>
+              <Compass aria-hidden="true" /> Worldbuilding
+            </span>
+            <span>
+              <BookOpen aria-hidden="true" /> Storytelling
+            </span>
+            <span>
+              <InfinityIcon aria-hidden="true" /> Endless possibilities
+            </span>
+          </div>
+          <CelestialDivider />
+        </div>
+      </section>
+      <section aria-label="Planned platform features" className="site-feature-grid">
+        {features.map(({ icon: Icon, title, description }) => (
+          <CelestialFrame key={title} className="site-feature-card">
+            <Icon aria-hidden="true" className="size-9 text-ornament" />
+            <h2>{title}</h2>
+            <p>{description}</p>
+          </CelestialFrame>
+        ))}
+      </section>
+      <div className="site-benefits">
+        <span className="site-eyebrow">Built for roleplaying</span>
+        <SiteLink path="/systems" native={native}>
+          <Layers aria-hidden="true" /> Planned rulesets
+        </SiteLink>
+        <SiteLink path="/features" native={native}>
+          <Sparkles aria-hidden="true" /> Creative tools
+        </SiteLink>
+        <SiteLink path="/downloads" native={native}>
+          <Compass aria-hidden="true" /> Web & native direction
+        </SiteLink>
+        <SiteLink path="/roadmap" native={native}>
+          <Shield aria-hidden="true" /> Development roadmap
+        </SiteLink>
+      </div>
+    </>
+  );
+}
+
+function PublicPage({ route, native }: { route: PublicRoute | null; native: boolean }) {
+  const content = route ? pageContent[route] : undefined;
+  const heading = route ? publicRoutes[route] : "Page not found";
+  return (
+    <section className="site-subpage">
+      <p className="site-eyebrow">Endless Codex · Development preview</p>
+      <h1>{heading}</h1>
+      <CelestialDivider />
+      {route === "/status" ? (
+        <p className="site-subpage-intro">
+          The connection diagnostic below checks the system API on demand. Hosted uptime and
+          individual service health are not reported by this page.
+        </p>
+      ) : (
+        <p className="site-subpage-intro">
+          {content?.intro ?? "The requested page is not available. Return to the Codex homepage."}
+        </p>
+      )}
+      {content && content.sections.length > 0 && (
+        <div className="site-subpage-grid">
+          {content.sections.map((section) => (
+            <CelestialFrame key={section.title}>
+              <h2 className="font-heading text-xl font-semibold">{section.title}</h2>
+              <p className="mt-3 leading-relaxed text-muted-foreground">{section.text}</p>
+            </CelestialFrame>
+          ))}
+        </div>
+      )}
+      {route === "/legal" && (
+        <a className="site-text-link" href="/licenses/inter-OFL.txt">
+          Inter font license
+        </a>
+      )}
+      {route === "/help" && (
+        <Button asChild variant="outline">
+          <SiteLink path="/status" native={native}>
+            Service Status
+          </SiteLink>
+        </Button>
+      )}
+      <Button asChild variant="outline">
+        <SiteLink path="/" native={native}>
+          Return home
+        </SiteLink>
+      </Button>
+    </section>
+  );
+}
+
+export function PublicSite() {
+  const native = isTauri();
+  const [route, setRoute] = useState(() =>
+    resolvePublicRoute(window.location.pathname, window.location.hash, native),
+  );
+  useEffect(() => {
+    const update = () =>
+      setRoute(resolvePublicRoute(window.location.pathname, window.location.hash, native));
+    window.addEventListener("hashchange", update);
+    window.addEventListener("popstate", update);
+    return () => {
+      window.removeEventListener("hashchange", update);
+      window.removeEventListener("popstate", update);
+    };
+  }, [native]);
+  const previous = useRef(route);
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (previous.current !== route) {
+      main.current?.focus();
+      window.scrollTo(0, 0);
+      previous.current = route;
+    }
+    document.title =
+      route === "/"
+        ? "Endless Codex | Forge Infinite Adventures"
+        : (route ? publicRoutes[route] : "Page not found") + " | Endless Codex";
+  }, [route]);
+  return (
+    <DesignSurface surface="cinematic" className="site-root min-h-screen">
+      <a
+        className="site-skip"
+        href="#site-main"
+        onClick={(event) => {
+          event.preventDefault();
+          main.current?.focus();
+          main.current?.scrollIntoView();
+        }}
+      >
+        Skip to main content
+      </a>
+      <div className="site-container">
+        <SiteHeader key={route ?? "missing"} route={route} native={native} />
+        <main ref={main} id="site-main" tabIndex={-1} className="site-main">
+          {route === "/" ? <Home native={native} /> : <PublicPage route={route} native={native} />}
+          {(route === "/" || route === "/status") && (
+            <div className="site-diagnostics">
+              <ApiDiagnostic />
+            </div>
+          )}
+        </main>
+        <footer className="site-footer">
+          <nav aria-label="Footer navigation">
+            {footerLinks.map((path) => (
+              <SiteLink key={path} path={path} native={native} current={route === path}>
+                {publicRoutes[path]}
+              </SiteLink>
+            ))}
+          </nav>
+          <p>Endless Codex · SinLess Games · Development preview</p>
+          <TelemetryConsent />
+        </footer>
+      </div>
+    </DesignSurface>
+  );
+}

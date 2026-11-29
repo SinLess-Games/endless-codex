@@ -1,3 +1,4 @@
+/* global document, innerWidth */
 // Built browser and desktop-origin simulation against the actual local Worker.
 // All browser requests are intercepted; no production network or secrets.
 import assert from "node:assert/strict";
@@ -153,6 +154,76 @@ try {
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
     await page.goto(pageOrigin);
+    await page.getByRole("heading", { name: "Forge Infinite Adventures" }).waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const heroImage = page.getByRole("img", { name: /enchanted open codex/ });
+    assert.ok(await heroImage.evaluate((el) => el.complete && el.naturalWidth > 0));
+    assert.equal(calls.length, 0);
+    if (!packaged && process.env.PUBLIC_SITE_SCREENSHOT) {
+      await page.setViewportSize({ width: 1648, height: 928 });
+      await page.screenshot({ path: process.env.PUBLIC_SITE_SCREENSHOT, fullPage: true });
+    }
+    for (const width of [320, 390, 768, 1280, 1648]) {
+      await page.setViewportSize({ width, height: 928 });
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        "Homepage overflows at " + width,
+      );
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    if (!packaged && process.env.PUBLIC_SITE_MOBILE_SCREENSHOT) {
+      await page.screenshot({ path: process.env.PUBLIC_SITE_MOBILE_SCREENSHOT, fullPage: true });
+    }
+    const menu = page.locator(".site-menu-toggle");
+    await menu.click();
+    assert.equal(await menu.getAttribute("aria-expanded"), "true");
+    await page.keyboard.press("Escape");
+    assert.equal(await menu.getAttribute("aria-expanded"), "false");
+    await menu.click();
+    await page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: "Features" })
+      .click();
+    await page.getByRole("heading", { name: "Features", exact: true }).waitFor();
+    assert.ok(page.url().endsWith(packaged ? "/#/features" : "/features"));
+    await page.getByRole("link", { name: "Skip to main content" }).focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await page.locator("main").evaluate((el) => el === document.activeElement), true);
+    assert.ok(page.url().endsWith(packaged ? "/#/features" : "/features"));
+    await page.goBack();
+    await page.getByRole("heading", { name: "Forge Infinite Adventures" }).waitFor();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const directRoutes = [
+      ["systems", "Game Systems"],
+      ["pricing", "Pricing"],
+      ["downloads", "Downloads"],
+      ["community", "Community"],
+      ["roadmap", "Roadmap"],
+      ["changelog", "Changelog"],
+      ["help", "Help Center"],
+      ["status", "Service Status"],
+      ["about", "About"],
+      ["legal", "Legal"],
+      ["demo", "Interactive Demo"],
+      ["login", "Sign In"],
+      ["register", "Registration"],
+      ["app", "Application"],
+      ["admin", "Administration"],
+      ["not-a-page", "Page not found"],
+    ];
+    for (const [path, heading] of directRoutes) {
+      await page.goto(pageOrigin + (packaged ? "/#/" : "/") + path);
+      await page.getByRole("heading", { name: heading, exact: true, level: 1 }).waitFor();
+      assert.equal(await page.locator("input[type=password]").count(), 0);
+    }
+    assert.equal(calls.length, 0);
+    await page.goto(pageOrigin + (packaged ? "/#/" : "/"));
+    await page.getByRole("heading", { name: "Forge Infinite Adventures" }).waitFor();
+    console.log(
+      "PASS: homepage art, responsive navigation, skip link, history, public route entry and unavailable protected pages (" +
+        (packaged ? "simulated native" : "web") +
+        ")",
+    );
     const button = page.getByRole("button", { name: "Check API connection" });
     await button.waitFor();
     assert.equal(calls.length, 0);

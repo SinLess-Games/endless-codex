@@ -106,12 +106,6 @@
 @utility ui-reading {
   max-inline-size: var(--ui-reading-width);
 }
-@media (prefers-reduced-motion: reduce) {
-  .starter-screen .logo {
-    animation: none;
-    transition: none;
-  }
-}
 @media (forced-colors: active) {
   :focus-visible {
     outline: 2px solid Highlight;

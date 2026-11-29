@@ -38,7 +38,7 @@ Additional primitives:
 - Progress uses a native progress element, displays bounded percentages and supports an indeterminate value without an invented percentage. Use it only when actual progress is known or work is truly pending.
 - CelestialFrame, CelestialDivider and Reveal use surface tokens; only cinematic receives ornamental glyphs, glow and a short one-shot transform. No infinite decorative animations. High contrast and reduced-motion preferences suppress the relevant effects; professional never inherits fantasy decoration. Forced colors restores native form controls and suppresses ornamental effects.
 
-The current starter diagnostic and telemetry consent are retained with shared Button styling. The consent mechanism, API transport, Worker settings and Tauri permissions are unchanged. Do not widen the telemetry policy.
+The manual API diagnostic and telemetry consent use shared Button styling and are retained in the Phase 3.3 public website. The consent mechanism, API transport, Worker settings and Tauri permissions are unchanged. Do not widen the telemetry policy.
 
 ## Verification and limits
 

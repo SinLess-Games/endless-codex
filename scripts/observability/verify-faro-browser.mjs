@@ -11,7 +11,7 @@ const collector = "https://faro-collector-example.grafana.net/collect/local-smok
 const server = createServer(async (req, res) => {
   const path = resolve(
     root,
-    "." + new URL(req.url, "http://localhost").pathname.replace(/^\/$/, "/index.html"),
+    "." + new URL(req.url, "http://localhost").pathname.replace(/^\/(?:features)?$/, "/index.html"),
   );
   if (!path.startsWith(root + sep)) {
     res.writeHead(403).end();
@@ -103,8 +103,11 @@ try {
   assert.equal(await allow.isDisabled(), true);
   assert.match(await page.getByRole("status").textContent(), /Sharing stopped/);
   const count = requests.length;
-  await page.getByRole("button", { name: "increment" }).click();
+  await page.getByRole("link", { name: "Explore Features" }).click();
+  await page.getByRole("heading", { name: "Features", exact: true }).waitFor();
   await page.waitForTimeout(600);
+  await page.goto(origin);
+  await allow.waitFor();
   await page.reload();
   await allow.waitFor();
   await page.waitForTimeout(500);

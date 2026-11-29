@@ -18,6 +18,7 @@ export default defineConfig({
         "src/shared/**/*.ts",
         "src/lib/observability/**/*.ts",
         "src/ui/lib/trpc.ts",
+        "src/ui/public/routes.ts",
       ],
       reporter: ["text", "json-summary", "html"],
       thresholds: { statements: 80, functions: 80, lines: 80, branches: 75 },
