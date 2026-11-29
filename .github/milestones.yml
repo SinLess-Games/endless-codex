@@ -17,7 +17,7 @@ milestones:
     state: open
     due_on: null
     description: >
-      UI design, shared components, navigation, responsive screen layouts and frontend verification; see docs/roadmap/phase-03.md.
+      Milestones 3.1 through 3.15: UI specification, design system, public site, themes, shell, workspaces, gameplay and account interface layouts, admin, demo, mobile and verification; see docs/roadmap/phase-03.md.
 
 # Assign issues and PRs to a milestone by label. The first matching rule
 # wins. An issue or PR that already has a milestone is never changed.

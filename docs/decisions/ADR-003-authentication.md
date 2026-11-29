@@ -8,7 +8,7 @@ Endless Codex shares a Cloudflare Worker backend between its React web applicati
 
 ## Decision
 
-Use secure HttpOnly session cookies with CSRF defense for web; desktop uses short-lived access tokens and rotating refresh tokens in native secure storage. Defaults: 15-minute access tokens, 30-day refresh tokens, revocation, multiple devices and logout-all. Use one trusted identity/session model.
+Use secure HttpOnly session cookies with CSRF defense for web; desktop uses short-lived access tokens and rotating refresh tokens in native secure storage. Defaults: 15-minute access tokens, 30-day refresh tokens, revocation, multiple devices and logout-all. Use one trusted identity/session model. Phase 3.1 selects native email/password, Discord, Google and GitHub sign-in (ADR-023); provider protocols, secure linking, session controls and store requirements are later implementation decisions.
 
 ## Consequences
 

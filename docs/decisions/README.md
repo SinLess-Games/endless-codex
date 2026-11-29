@@ -1,6 +1,6 @@
 # Architecture decisions
 
-Accepted decisions specify target behavior, not proof of implementation. See the [Phase 2 roadmap](../roadmap/phase-02.md).
+Accepted decisions specify target behavior, not proof of implementation. See the [Phase 2 roadmap](../roadmap/phase-02.md) and [Phase 3 UI specification](../ui/phase-03-ui-specification.md).
 
 - [ADR-001: URL-based API versioning](ADR-001-api-versioning.md)
 - [ADR-002: Hybrid rate limiting](ADR-002-rate-limiting.md)
@@ -19,3 +19,11 @@ Accepted decisions specify target behavior, not proof of implementation. See the
 - [ADR-015: Repository housekeeping automation](ADR-015-housekeeping.md)
 - [ADR-016: Cloudflare D1 with Drizzle and a separate domain layer](ADR-016-d1-drizzle-domain-layer.md)
 - [ADR-017: Public detailed health and dependency readiness](ADR-017-detailed-health-readiness.md)
+
+- [ADR-018: Three UI surfaces and responsive navigation](ADR-018-ui-experience.md)
+- [ADR-019: Validated personal themes and accessibility](ADR-019-personal-themes.md)
+- [ADR-020: Dockable workspaces and command controls](ADR-020-dockable-workspaces.md)
+- [ADR-021: System-aware online gameplay presentation](ADR-021-online-gameplay-ui.md)
+- [ADR-022: Managed AI routing, transparency and immersion](ADR-022-ai-experience.md)
+- [ADR-023: Identity providers, public profiles and fixed admin roles](ADR-023-identity-and-administration.md)
+- [ADR-024: Free tier, metered AI, credits and cosmetics](ADR-024-entitlements-and-cosmetics.md)

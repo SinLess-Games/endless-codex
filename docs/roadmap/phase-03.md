@@ -1,30 +1,35 @@
 # Phase 3: User interface and application shell
 
-Owner direction, November 28, 2026: begin UI development after the Phase 2 foundation merge. Detailed visual and product decisions remain proposed until reviewed. Track [issue #8](https://github.com/SinLess-Games/endless-codex/issues/8).
+Owner direction, November 28, 2026: UI development after the Phase 2 merge. The [UI specification](../ui/phase-03-ui-specification.md) records the 3.1 discussion and separates approved, proposed, deferred and excluded features. Track [issue #8](https://github.com/SinLess-Games/endless-codex/issues/8) and draft [PR #9](https://github.com/SinLess-Games/endless-codex/pull/9).
 
-## Proposed milestones
+## Implementation milestones
 
-| Milestone | Deliverables                                                                    | Status  |
-| --------- | ------------------------------------------------------------------------------- | ------- |
-| 3.1       | Brand direction, information architecture, design tokens and responsive layouts | Next    |
-| 3.2       | Reusable accessible UI primitives and component conventions                     | Planned |
-| 3.3       | Application shell, navigation and route structure                               | Planned |
-| 3.4       | Public landing and onboarding screen layouts                                    | Planned |
-| 3.5       | Campaign library and character-management screen layouts                        | Planned |
-| 3.6       | Gameplay workspace, AI Dungeon Master conversation and inventory layouts        | Planned |
-| 3.7       | Settings, connection diagnostics and telemetry consent                          | Planned |
-| 3.8       | Typed frontend data access, loading/error/empty states and cache lifecycle      | Planned |
-| 3.9       | Responsive, keyboard, accessibility and web/Tauri UI verification               | Planned |
-| 3.10      | UI documentation and final review                                               | Planned |
+| Milestone | Deliverable                                              | Acceptance focus                                                                                                             | Status     |
+| --------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| 3.1       | UI specification and design architecture                 | Record decisions, conflicts, scope and ADRs                                                                                  | Documented |
+| 3.2       | Design tokens, typography and reusable component library | Semantic tokens, focus, contrast, responsive primitives, license checks                                                      | Next       |
+| 3.3       | Cinematic public website                                 | Owner mockup hierarchy, responsive layout, honest feature availability, public routes                                        | Planned    |
+| 3.4       | Personal theme engine and editor                         | Safe versioned schema, preview, import/export, reset, accessible overrides                                                   | Planned    |
+| 3.5       | App shell and navigation                                 | Collapsible sidebar, single active workspace, command palette, shortcut conflicts, route boundaries                          | Planned    |
+| 3.6       | Docking and workspace manager                            | Split/resize/tab panels, save/reset layouts, keyboard alternatives, corrupted layout recovery                                | Planned    |
+| 3.7       | Fixed dashboard and onboarding                           | Real empty states, fixed responsive layout, skippable tutorial and hints                                                     | Planned    |
+| 3.8       | Campaign and character interfaces                        | Multi-campaign/character views, Quick Start/Advanced and 3 creation flows, system-aware sheets                               | Planned    |
+| 3.9       | Gameplay, inventory and combat interfaces                | Hybrid narrative, three party/DM/control/combat options, 3 inventory views, dice/history/rich text                           | Planned    |
+| 3.10      | Settings, accessibility, localization and UI data layer  | Searchable settings, English/RTL readiness, typed loading/error/cancel/cache boundaries, audio/media/AI preferences, consent | Planned    |
+| 3.11      | Account, subscription and profile interfaces             | Selected providers, public visibility, usage/credits/cosmetics/achievement concepts; no fake auth/payment                    | Planned    |
+| 3.12      | Professional administration interface                    | Fixed-role layouts and permitted actions, no exposed private/admin data                                                      | Planned    |
+| 3.13      | Support center and limited scripted demo                 | Isolated demo, no AI calls or saves; support and external community paths                                                    | Planned    |
+| 3.14      | Touch-first mobile and native startup                    | Bottom navigation, safe areas, adaptive panels, skip animation and real startup state                                        | Planned    |
+| 3.15      | UI verification and final review                         | Browser/Worker regression, accessibility, performance, localization, native limitations, documentation                       | Planned    |
 
-## Boundaries
+The expanded roadmap supersedes the original 3.1–3.10 plan. 3.1 is a documentation milestone only; no approved UI behavior is implemented by marking it documented. Specific visual details and route hierarchy remain proposed.
 
-Keep React, TypeScript, Vite, Tailwind CSS 4, the existing Radix-based shadcn configuration, Lucide and TanStack Query. Reuse the existing Endless Codex branding assets. The current application is a starter screen with a typed public system API diagnostic and restricted per-page telemetry consent; preserve those working contracts while replacing the starter experience.
+## Boundaries and dependencies
 
-No authenticated domain procedures, campaign persistence, character creation, AI gameplay, purchases, offline play or account-data cache is implied by the visual layouts. Use clearly identified local fixtures or unavailable states until the respective backend features exist. Do not introduce account-data caching without an approved isolation/lifecycle design. Keep production credentials out of frontend code and do not enable optional telemetry by default.
+Keep React, TypeScript, Vite, Tailwind CSS 4, the existing Radix-based shadcn configuration, Lucide and TanStack Query/tRPC. Reuse existing branding assets; the selected mockup is a composition reference, not a functional raster page. Preserve the actual system API diagnostic and restricted per-page Faro consent. Do not add server domains or production dependencies for visual placeholders. Only system procedures exist. No account, payment, campaign, media, admin, support or AI functionality may be presented as live until its backend and authorization are implemented and tested. Use local development-only labeled fixtures, except the deliberately limited public scripted demo. No account-scoped cache until the isolation/lifecycle design and real auth are available. No offline gameplay.
 
-Start with 3.1 and confirm the visual style, information architecture and screen priorities before designing the full application. Web and desktop share the frontend; mobile layouts should be responsive without claiming actual packaged mobile verification. Continue to use the existing quality gates and do not deploy or publish a release without separate authorization.
+Later: fully integrated map editor, world encyclopedia/knowledge graph (much later), homebrew editor, advanced saves/branching, live rules engine, AI/media, billing/entitlements, progression/seasonal operations, multiplayer and native detach/runtime verification as their dependencies permit. No theme marketplace, application-level tabs, dashboard widgets, custom sheet designer, systemless mode, manual model selection/BYOK, custom admin roles, internal social platform, paid battle pass or competitive leaderboards.
 
 ## Carry-forward gates
 
-Phase 2 was squash-merged at 73aeff32b9547e8d5bd84943563451dcf412c6ae at the owner's explicit direction despite GitHub Actions being unable to start because of billing. Local verification passed; latest pinned-toolchain CI, hosted behavior, actual native packages and public distribution approval are still outstanding. Production Grafana configuration passed the read-only preflight after the token was supplied, but scopes and actual production ingestion remain unverified. See the [Phase 2 review](../operations/phase-2-release-review.md).
+Phase 2 was squash-merged at 73aeff32b9547e8d5bd84943563451dcf412c6ae at the owner's explicit direction despite GitHub Actions being unable to start because of billing. Local verification passed; latest pinned-toolchain CI, hosted behavior, actual native packages and public distribution approval are outstanding. Production Grafana configuration passed read-only preflight; token scopes and production ingestion remain unverified. See [Phase 2 review](../operations/phase-2-release-review.md), [quality gates](../operations/quality-gates.md), [legal decisions](../legal-release-decisions.md) and [ADR index](../decisions/README.md). No deployment or release authorized.
