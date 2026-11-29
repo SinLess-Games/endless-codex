@@ -13,10 +13,17 @@ const controller = createFaroConsentController(config, platform, createFaroSdkSt
 
 if (import.meta.hot) import.meta.hot.dispose(() => controller.dispose());
 
+type ConsentState = "off" | "on" | "withdrawn" | "unavailable";
+// The dialog may unmount and remount; withdrawal must remain in effect for
+// the same document. This is in-memory only, never local or session storage.
+let pageConsentState: ConsentState = "off";
+
 export function TelemetryConsent() {
-  const [state, setState] = useState<"off" | "on" | "withdrawn" | "unavailable">(
-    controller.isActive() ? "on" : "off",
-  );
+  const [state, updateState] = useState<ConsentState>(pageConsentState);
+  function setState(next: ConsentState) {
+    pageConsentState = next;
+    updateState(next);
+  }
 
   if (!available) return null;
 

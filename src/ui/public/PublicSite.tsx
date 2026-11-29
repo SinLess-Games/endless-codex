@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { isTauri } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { CelestialDivider, CelestialFrame } from "@/components/ui/celestial-ornament";
 import { DesignSurface } from "@/ui/design/DesignSurface";
 import { TelemetryConsent } from "@/ui/TelemetryConsent";
@@ -24,6 +25,7 @@ import landscapeSmall from "@/ui/assets/brand/celestial-realm-640.webp";
 import landscapeMedium from "@/ui/assets/brand/celestial-realm-1280.webp";
 import landscapeLarge from "@/ui/assets/brand/celestial-realm-1672.webp";
 import "./public-site.css";
+import "./home-page.css";
 
 const discordInvite = "https://discord.gg/q8YePmsK3r";
 const githubRepository = "https://github.com/SinLess-Games/endless-codex";
@@ -302,11 +304,67 @@ function SiteHeader({ route, native }: { route: PublicRoute | null; native: bool
         ))}
         <Button asChild variant="celestial" className="site-nav-cta">
           <SiteLink path="/app" native={native} onClick={() => setOpen(false)}>
-            <Sparkles aria-hidden="true" /> Discover the Codex
+            <Sparkles aria-hidden="true" /> Play Now
           </SiteLink>
         </Button>
       </nav>
     </header>
+  );
+}
+
+// Decorative vector ornaments are independent of text, hit targets and focus.
+function HeroCrest({ bottom = false }: { bottom?: boolean }) {
+  return (
+    <svg
+      className={"site-hero-crest" + (bottom ? " site-hero-crest-bottom" : "")}
+      viewBox="0 0 320 38"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M2 19 Q52 1 109 13 L142 19 M178 19 L211 13 Q268 1 318 19"
+        stroke="#65dfff"
+        strokeWidth="1.1"
+        opacity=".7"
+      />
+      <path
+        d="M2 19 H139 Q151 19 160 2 Q169 19 181 19 H318 M110 19 Q147 20 160 36 Q173 20 210 19"
+        stroke="#ffd394"
+        strokeWidth="1.2"
+      />
+      <path
+        d="M160 2 Q163 15 175 19 Q163 23 160 36 Q157 23 145 19 Q157 15 160 2Z"
+        fill="#d898ff"
+        stroke="#fff1db"
+        strokeWidth="1.3"
+      />
+      <path d="M160 11 L166 19 L160 27 L154 19Z" fill="#fff5dd" />
+    </svg>
+  );
+}
+
+function FeatureCrest() {
+  return (
+    <svg
+      className="site-card-crest"
+      viewBox="0 0 320 26"
+      preserveAspectRatio="none"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M2 24 H105 C129 24 132 5 160 5 C188 5 191 24 215 24 H318"
+        stroke="#201934"
+        strokeWidth="8"
+      />
+      <path
+        d="M2 24 H105 C129 24 132 5 160 5 C188 5 191 24 215 24 H318"
+        stroke="#ffd394"
+        strokeWidth="1.4"
+      />
+    </svg>
   );
 }
 
@@ -335,17 +393,17 @@ function Home({ native }: { native: boolean }) {
           </picture>
         </div>
         <div className="site-hero-panel">
-          <CelestialDivider />
+          <HeroCrest />
           <div className="site-infinity" aria-hidden="true">
             <InfinityIcon />
           </div>
-          <p className="site-eyebrow">An adventure in the making</p>
           <h1 id="home-heading">
             Forge Infinite <span>Adventures</span>
           </h1>
+          <div className="site-headline-flare" aria-hidden="true" />
           <p className="site-hero-copy">
-            A new roleplaying platform in development. Create worlds, tell epic stories and explore
-            a universe of possibilities, all within one magical codex.
+            A roleplaying platform in development. Create worlds, tell epic stories and explore
+            supported game systems, all in one magical codex.
           </p>
           <div className="site-actions">
             <Button asChild variant="celestial" size="lg" className="site-primary">
@@ -373,13 +431,14 @@ function Home({ native }: { native: boolean }) {
               <InfinityIcon aria-hidden="true" /> Endless possibilities
             </span>
           </div>
-          <CelestialDivider />
+          <HeroCrest bottom />
         </div>
       </section>
       <section aria-label="Planned platform features" className="site-feature-grid">
         {features.map(({ icon: Icon, title, description, path }) => (
           <CelestialFrame key={title} className="site-feature-card">
-            <Icon aria-hidden="true" className="size-9 text-ornament" />
+            <FeatureCrest />
+            <Icon aria-hidden="true" className="site-card-icon size-9 text-ornament" />
             <h2>
               <SiteLink path={path} native={native}>
                 {title}
@@ -403,8 +462,41 @@ function Home({ native }: { native: boolean }) {
         <SiteLink path="/roadmap" native={native}>
           <Shield aria-hidden="true" /> Development roadmap
         </SiteLink>
+        <HomeUtilities native={native} />
       </div>
     </>
+  );
+}
+
+function HomeUtilities({ native }: { native: boolean }) {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline" className="site-utility-trigger">
+          More &amp; privacy
+        </Button>
+      </DialogTrigger>
+      <DialogContent
+        heading="Endless Codex"
+        description="Site information, support and optional privacy preferences."
+      >
+        <nav aria-label="Additional site navigation" className="grid grid-cols-2 gap-2">
+          {footerLinks.map((path) => (
+            <Button key={path} asChild variant="outline">
+              <SiteLink path={path} native={native}>
+                {publicRoutes[path]}
+              </SiteLink>
+            </Button>
+          ))}
+          <Button asChild variant="outline">
+            <SiteLink path="/community" native={native}>
+              Community
+            </SiteLink>
+          </Button>
+        </nav>
+        <TelemetryConsent />
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -533,34 +625,40 @@ export function PublicSite() {
       <div className="site-container">
         <SiteHeader key={route ?? "missing"} route={route} native={native} />
         <main ref={main} id="site-main" tabIndex={-1} className="site-main">
-          {route === "/" ? <Home native={native} /> : <PublicPage route={route} native={native} />}
-          {(route === "/" || route === "/status") && (
+          {route === "/" ? (
+            <Home key="home" native={native} />
+          ) : (
+            <PublicPage route={route} native={native} />
+          )}
+          {route === "/status" && (
             <div className="site-diagnostics">
               <ApiDiagnostic />
             </div>
           )}
         </main>
-        <footer className="site-footer">
-          <nav aria-label="Footer navigation">
-            {footerLinks.map((path) => (
-              <SiteLink key={path} path={path} native={native} current={route === path}>
-                {publicRoutes[path]}
-              </SiteLink>
-            ))}
-            {native ? (
-              <SiteLink path="/community" native={native} current={route === "/community"}>
-                Community
-              </SiteLink>
-            ) : (
-              <>
-                <CommunityLink href={discordInvite}>Discord</CommunityLink>
-                <CommunityLink href={githubRepository}>GitHub (access required)</CommunityLink>
-              </>
-            )}
-          </nav>
-          <p>Endless Codex · SinLess Games · Development preview</p>
-          <TelemetryConsent />
-        </footer>
+        {route !== "/" && (
+          <footer className="site-footer">
+            <nav aria-label="Footer navigation">
+              {footerLinks.map((path) => (
+                <SiteLink key={path} path={path} native={native} current={route === path}>
+                  {publicRoutes[path]}
+                </SiteLink>
+              ))}
+              {native ? (
+                <SiteLink path="/community" native={native} current={route === "/community"}>
+                  Community
+                </SiteLink>
+              ) : (
+                <>
+                  <CommunityLink href={discordInvite}>Discord</CommunityLink>
+                  <CommunityLink href={githubRepository}>GitHub (access required)</CommunityLink>
+                </>
+              )}
+            </nav>
+            <p>Endless Codex · SinLess Games · Development preview</p>
+            <TelemetryConsent />
+          </footer>
+        )}
       </div>
     </DesignSurface>
   );

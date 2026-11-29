@@ -65,6 +65,8 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(origin);
+  const openPrivacy = () => page.getByRole("button", { name: "More & privacy" }).click();
+  await openPrivacy();
   const allow = page.getByRole("button", { name: "Allow performance analytics" });
   await allow.waitFor();
   await page.waitForTimeout(600);
@@ -103,12 +105,18 @@ try {
   assert.equal(await allow.isDisabled(), true);
   assert.match(await page.getByRole("status").textContent(), /Sharing stopped/);
   const count = requests.length;
+  await page.keyboard.press("Escape");
+  await openPrivacy();
+  assert.equal(await allow.isDisabled(), true, "Withdrawal survives dialog remount");
+  await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Explore Features" }).click();
   await page.getByRole("heading", { name: "Features", exact: true }).waitFor();
   await page.waitForTimeout(600);
   await page.goto(origin);
+  await openPrivacy();
   await allow.waitFor();
   await page.reload();
+  await openPrivacy();
   await allow.waitFor();
   await page.waitForTimeout(500);
   assert.equal(

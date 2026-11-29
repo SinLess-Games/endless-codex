@@ -1,4 +1,4 @@
-/* global document, innerWidth, getComputedStyle, window */
+/* global document, innerWidth, innerHeight, getComputedStyle, window */
 // Built browser and desktop-origin simulation against the actual local Worker.
 // All browser requests are intercepted; no production network or secrets.
 import assert from "node:assert/strict";
@@ -169,6 +169,7 @@ try {
     const hero = page.locator(".site-hero");
     const primary = page.getByRole("link", { name: "Start Your Adventure" });
     assert.ok(await primary.evaluate((el) => el.getBoundingClientRect().height >= 44));
+    await page.setViewportSize({ width: 1648, height: 928 });
     for (const title of ["Create Worlds", "Run & Play Together", "Explore Game Systems"]) {
       const link = page.getByRole("link", { name: title, exact: true });
       assert.ok(await link.evaluate((el) => el.getBoundingClientRect().height >= 44));
@@ -195,6 +196,44 @@ try {
       await page.setViewportSize({ width: 1648, height: 928 });
       await page.screenshot({ path: process.env.PUBLIC_SITE_SCREENSHOT, fullPage: true });
     }
+    // The reference composition must fit the first screen at the reference
+    // size and at the owner's shorter desktop viewport. Never clip content.
+    for (const [width, height] of [
+      [1648, 928],
+      [1366, 685],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const bounds = await page.evaluate(() => {
+        const rect = (selector) => {
+          const { x, y, width, height, bottom } = document
+            .querySelector(selector)
+            .getBoundingClientRect();
+          return { x, y, width, height, bottom };
+        };
+        return {
+          panel: rect(".site-hero-panel"),
+          cards: rect(".site-feature-grid"),
+          strip: rect(".site-benefits"),
+        };
+      });
+      console.log("Mockup composition " + width + "x" + height + ": " + JSON.stringify(bounds));
+      assert.ok(bounds.panel.x >= width * 0.45, "Hero panel must remain on the right");
+      assert.ok(
+        bounds.cards.bottom <= height + 1,
+        "Feature cards must be above the fold at " + width + "x" + height,
+      );
+      assert.ok(
+        bounds.strip.bottom <= height + 1,
+        "Capability strip must be above the fold at " + width + "x" + height,
+      );
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1),
+        "Homepage must not scroll at " + width + "x" + height,
+      );
+      if (!packaged && width === 1366 && process.env.PUBLIC_SITE_COMPACT_SCREENSHOT) {
+        await page.screenshot({ path: process.env.PUBLIC_SITE_COMPACT_SCREENSHOT });
+      }
+    }
     for (const width of [320, 390, 768, 1280, 1648]) {
       await page.setViewportSize({ width, height: 928 });
       assert.ok(
@@ -209,6 +248,26 @@ try {
     if (!packaged && process.env.PUBLIC_SITE_MOBILE_SCREENSHOT) {
       await page.screenshot({ path: process.env.PUBLIC_SITE_MOBILE_SCREENSHOT, fullPage: true });
     }
+    for (const [width, height] of [
+      [390, 844],
+      [320, 568],
+      [768, 1024],
+    ]) {
+      await page.setViewportSize({ width, height });
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1),
+        "Compact home must not scroll at " + width + "x" + height,
+      );
+      await page.getByRole("link", { name: "Explore Features" }).waitFor();
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const utility = page.getByRole("button", { name: "More & privacy" });
+    await utility.click();
+    const utilityDialog = page.getByRole("dialog", { name: "Endless Codex" });
+    await utilityDialog.getByRole("link", { name: "Service Status" }).waitFor();
+    await page.keyboard.press("Escape");
+    await utilityDialog.waitFor({ state: "hidden" });
+    assert.ok(await utility.evaluate((el) => document.activeElement === el));
     const menu = page.locator(".site-menu-toggle");
     await menu.click();
     assert.equal(await menu.getAttribute("aria-expanded"), "true");
@@ -296,6 +355,12 @@ try {
         (packaged ? "simulated native" : "web") +
         ")",
     );
+    await page.getByRole("button", { name: "More & privacy" }).click();
+    await page
+      .getByRole("dialog", { name: "Endless Codex" })
+      .getByRole("link", { name: "Service Status" })
+      .click();
+    await page.getByRole("heading", { name: "Service Status", exact: true, level: 1 }).waitFor();
     const button = page.getByRole("button", { name: "Check API connection" });
     await button.waitFor();
     assert.equal(calls.length, 0);
