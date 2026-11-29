@@ -480,15 +480,20 @@ function HomeUtilities({ native }: { native: boolean }) {
         heading="Endless Codex"
         description="Site information, support and optional privacy preferences."
       >
-        <nav aria-label="Additional site navigation" className="grid grid-cols-2 gap-2">
+        <nav aria-label="Additional site navigation" className="grid min-w-0 grid-cols-2 gap-3">
           {footerLinks.map((path) => (
-            <Button key={path} asChild variant="outline">
+            <Button
+              key={path}
+              asChild
+              variant="outline"
+              className="min-w-0 px-3 py-2 leading-snug break-words"
+            >
               <SiteLink path={path} native={native}>
                 {publicRoutes[path]}
               </SiteLink>
             </Button>
           ))}
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" className="col-span-2 min-w-0 px-3 py-2 leading-snug">
             <SiteLink path="/community" native={native}>
               Community
             </SiteLink>

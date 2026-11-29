@@ -230,6 +230,25 @@ try {
         await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1),
         "Homepage must not scroll at " + width + "x" + height,
       );
+      const spacing = await page.locator(".site-utility-trigger").evaluate((button) => {
+        const rect = button.getBoundingClientRect();
+        const strip = button.parentElement.getBoundingClientRect();
+        const previous = button.previousElementSibling.getBoundingClientRect();
+        return {
+          top: rect.top - strip.top,
+          bottom: strip.bottom - rect.bottom,
+          gap: rect.left - previous.right,
+          height: rect.height,
+        };
+      });
+      assert.ok(
+        spacing.top >= 6 && spacing.bottom >= 6,
+        "Utility button needs breathing room inside the strip",
+      );
+      assert.ok(
+        spacing.gap >= 12 && spacing.height >= 44,
+        "Utility button needs separation and a full touch target",
+      );
       if (!packaged && width === 1366 && process.env.PUBLIC_SITE_COMPACT_SCREENSHOT) {
         await page.screenshot({ path: process.env.PUBLIC_SITE_COMPACT_SCREENSHOT });
       }
@@ -265,9 +284,40 @@ try {
     await utility.click();
     const utilityDialog = page.getByRole("dialog", { name: "Endless Codex" });
     await utilityDialog.getByRole("link", { name: "Service Status" }).waitFor();
+    const utilityNav = utilityDialog.getByRole("navigation", {
+      name: "Additional site navigation",
+    });
+    for (const width of [390, 320, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      const layout = await utilityNav.evaluate((nav) => {
+        const items = [...nav.querySelectorAll("a")].map((link) => link.getBoundingClientRect());
+        return {
+          columnGap: items[1].left - items[0].right,
+          rowGap: items[2].top - items[0].bottom,
+          minHeight: Math.min(...items.map((item) => item.height)),
+          lastWidth: items.at(-1).width,
+          navWidth: nav.getBoundingClientRect().width,
+          overflow: nav.scrollWidth > nav.clientWidth,
+        };
+      });
+      assert.ok(layout.columnGap >= 12 && layout.rowGap >= 12, "Utility menu button spacing");
+      assert.ok(
+        layout.minHeight >= 44 && !layout.overflow,
+        "Utility links must fit and remain touch accessible",
+      );
+      assert.ok(
+        Math.abs(layout.lastWidth - layout.navWidth) <= 1,
+        "Last utility link spans both columns",
+      );
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    console.log("PASS: utility strip padding and modal button spacing");
+
     await page.keyboard.press("Escape");
     await utilityDialog.waitFor({ state: "hidden" });
-    assert.ok(await utility.evaluate((el) => document.activeElement === el));
+    await page.waitForFunction(
+      () => document.activeElement === document.querySelector(".site-utility-trigger"),
+    );
     const menu = page.locator(".site-menu-toggle");
     await menu.click();
     assert.equal(await menu.getAttribute("aria-expanded"), "true");
