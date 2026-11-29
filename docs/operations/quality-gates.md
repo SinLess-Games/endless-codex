@@ -27,7 +27,7 @@ The separate Faro consent smoke needs a synthetic build with VITE_FARO_ENABLED=t
 
 ADR-010 initial global thresholds: 80% statements/functions/lines, 75% branches. V8 coverage includes all Worker/shared TypeScript and the frontend observability and typed transport modules. React rendering is tested separately in Chromium; Rust has its own tests. Empty placeholders and type-only modules have no executable statements and are not manually excluded. HTML and machine-readable coverage reports are ignored build artifacts under coverage/. Coverage is a regression gate, not a proof of correctness or whole-repository coverage.
 
-The local Worker smoke suite uses the built application and isolated Miniflare/workerd instances with mocked network/queue delivery and temporary bindings. The browser suite tests the actual typed React transport, simulated packaged desktop CSP/origin, and consent behavior. The native Rust tests cover shell configuration, not installed WebView execution. The prior k6 low-rate benchmark remains local evidence, not hosted capacity proof.
+The local Worker smoke suite includes the Phase 2.11 named Cache API and generated static header verification. It uses the built application and isolated Miniflare/workerd instances with mocked network/queue delivery and temporary bindings. The browser suite tests the actual typed React transport, simulated packaged desktop CSP/origin, and consent behavior. The native Rust tests cover shell configuration, not installed WebView execution. The prior k6 low-rate benchmark remains local evidence, not hosted capacity proof.
 
 ## Security and toolchain
 

@@ -1,6 +1,6 @@
 # ADR-009: Multi-layer caching
 
-**Status:** Accepted architecture; implementation tracked separately.
+**Status:** Accepted architecture; Phase 2.11 foundation implemented and verified locally. Hosted behavior and future mutable/account-scoped caches remain pending.
 
 ## Context
 
@@ -16,4 +16,4 @@ Cache is not authority. Never publicly cache private data; do not use KV for imm
 
 ## Implementation scope
 
-Phase 2.8 has been reassigned to detailed health and dependency readiness. Backend cache headers beyond existing conservative defaults, request memoization and key/invalidation conventions are **scheduled for Phase 2.11**. Phase 3: client cache; Phase 5+: storage; Phase 9: offline synchronization. This ADR remains an accepted target architecture, not evidence of implementation. Phase 2.11 follows the initial quality gates and precedes Phase 2.12 final review. Keep the existing no-store behavior until the specific public/static policy is tested. Whole-response caching must not bypass API security middleware or reuse request-specific headers. See the Phase 2 roadmap for proposed deliverables and acceptance criteria.
+Phase 2.11 implements request-owned memoization, named data-only Cache API for the immutable public version DTO, and generated exact immutable headers for fingerprinted assets. The HTTP version response remains no-store to preserve rate limits, CORS and per-request IDs. The internal cache uses a five-minute TTL but remains opt-in; the measured local hit path was slower than directly returning bundled metadata. No whole-response Workers Cache or KV data cache is activated. Cache API deletion is local to a data center; key revision/version changes isolate old entries. Future mutable-data invalidation needs a consistency review and an authoritative revision. The existing KV health marker is unaffected. Phase 3: account-scoped client cache; Phase 5+: storage; Phase 9: offline synchronization (subject to the current online-only product direction). Phase 2.12 performs final review. See [cache operations](../operations/caching.md).
