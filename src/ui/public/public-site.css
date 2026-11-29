@@ -421,3 +421,310 @@
     margin-block: 1.15rem 1.5rem;
   }
 }
+
+/* Cinematic art direction: separate illustration from functional content.
+   The two locally bundled crops are decorative; no image contains UI text. */
+.site-root {
+  position: relative;
+  isolation: isolate;
+  --site-scene-height: clamp(46rem, 58vw, 68rem);
+}
+.site-root[data-home="true"]::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  width: 64%;
+  height: var(--site-scene-height);
+  z-index: -1;
+  background: url("../assets/brand/landscape-east-960.webp") center top / cover no-repeat;
+  mask-image:
+    linear-gradient(to right, transparent, #000 32%),
+    linear-gradient(to bottom, #000 72%, transparent);
+  mask-composite: intersect;
+  opacity: 0.8;
+  pointer-events: none;
+}
+.site-root[data-home="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--site-scene-height);
+  z-index: -1;
+  background: linear-gradient(
+    to bottom,
+    #090d20e8,
+    #090d2020 18%,
+    #090d2000 50%,
+    #0b1026b0 86%,
+    #0b1026
+  );
+  pointer-events: none;
+}
+.site-header {
+  position: relative;
+  z-index: 2;
+}
+.site-brand img {
+  width: clamp(4rem, 8vw, 7.25rem);
+  border-radius: 0.5rem;
+  filter: drop-shadow(0 0 0.6rem #c285ff55);
+}
+.site-wordmark {
+  text-shadow: 0 2px 8px #050718;
+}
+.site-nav > a:not(.site-nav-cta) {
+  text-shadow: 0 2px 5px #050718;
+}
+.site-hero-panel {
+  background: linear-gradient(135deg, #b77cff, #ffc36a 24%, #7b50dc 54%, #40dfff 82%, #dfb1ff)
+    border-box;
+  isolation: isolate;
+  box-shadow:
+    0 0 2rem #a459ff55,
+    0 0 3rem #40dfff20,
+    0 18px 50px #06091a80;
+}
+.site-hero-panel::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 2% 0%, #4a307d 0%, transparent 42%),
+    radial-gradient(ellipse at 100% 95%, #1c4261 0%, transparent 42%),
+    linear-gradient(145deg, #242044f5, #10152af7);
+  box-shadow: inset 0 0 2rem #b77cff30;
+}
+.site-hero-panel::after {
+  content: "";
+  position: absolute;
+  width: 0.9rem;
+  height: 0.9rem;
+  inset-inline-start: calc(50% - 0.45rem);
+  inset-block-start: -0.45rem;
+  transform: rotate(45deg);
+  background: #fff1db;
+  border: 2px solid #ffc36a;
+  box-shadow:
+    0 0 12px #fff1db,
+    0 0 24px #b77cff;
+  pointer-events: none;
+}
+.site-hero h1 {
+  text-shadow:
+    0 2px 4px #0b1026,
+    0 0 1.25rem #ffc36a55;
+}
+.site-hero-panel .ui-celestial-divider {
+  max-width: 22rem;
+  filter: drop-shadow(0 0 5px #ffc36a80);
+}
+.site-infinity {
+  color: #ffe3b7;
+  filter: drop-shadow(0 0 8px #e879f9);
+}
+.site-primary,
+.site-nav-cta {
+  color: #24132f;
+  background: linear-gradient(110deg, #ffe5a3 0%, #ffc36a 42%, #f8b0d8 100%);
+  border: 2px solid #fff0bd;
+  box-shadow:
+    0 0 0 2px #b66ce899,
+    0 0 16px #ffc36a70,
+    inset 0 0 10px #fff1db80;
+  font-weight: 650;
+  min-height: 48px;
+}
+.site-actions > a:not(.site-primary) {
+  background: #191b35;
+  border-color: #b77cff;
+  border-radius: 999px;
+  box-shadow: inset 0 0 12px #b77cff30;
+}
+.site-feature-card {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(130deg, #ffcf80, #b77cff 35%, #40dfff 78%, #ffcf80) border-box;
+  border: 1px solid transparent;
+  box-shadow: 0 0 1.25rem #a459ff40;
+}
+.site-feature-card::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  border-radius: inherit;
+  background:
+    linear-gradient(155deg, #221c40f5, #121a32f2),
+    url("../assets/brand/landscape-east-960.webp") center 67% / cover;
+}
+.site-feature-card:nth-child(2)::before {
+  background:
+    linear-gradient(155deg, #282043f5, #121a32f2),
+    url("../assets/brand/landscape-west-480.webp") center 38% / cover;
+}
+.site-feature-card > svg {
+  filter: drop-shadow(0 0 7px #f8b0d888);
+}
+.site-feature-card h2 a {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.25em;
+}
+.site-feature-card h2 a:hover,
+.site-feature-card h2 a:focus-visible {
+  text-decoration-color: currentColor;
+}
+.site-benefits {
+  background: #11162df5;
+  border-color: #aa84cf;
+  box-shadow: 0 0 1rem #b77cff22;
+  border-radius: 999px;
+}
+@media (min-width: 901px) {
+  .site-hero-art picture {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    width: 65%;
+    height: var(--site-scene-height);
+    z-index: -1;
+    mask-image:
+      linear-gradient(to right, #000 65%, transparent),
+      linear-gradient(to bottom, #000 73%, transparent);
+    mask-composite: intersect;
+  }
+  .site-hero-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 35%;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .site-hero {
+    min-height: clamp(28rem, 33vw, 37rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.96fr);
+  }
+  .site-hero-panel {
+    align-self: center;
+    margin-block: 0.5rem;
+  }
+}
+@media (max-width: 900px) {
+  .site-root[data-home="true"]::before {
+    display: none;
+  }
+  .site-root[data-home="true"]::after {
+    height: 28rem;
+    background: radial-gradient(ellipse at 30% 20%, #4e267a60, transparent 70%);
+  }
+  .site-hero-art img {
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    object-position: center 45%;
+  }
+  .site-benefits {
+    border-radius: 1.25rem;
+  }
+}
+@media (max-width: 480px) {
+  .site-brand img {
+    width: 4.25rem;
+  }
+  .site-header {
+    gap: 0.6rem;
+  }
+}
+[data-ui-contrast="high"] .site-hero-panel,
+[data-ui-contrast="high"] .site-feature-card,
+[data-ui-contrast="high"] .site-benefits {
+  background: var(--card);
+  border-color: var(--foreground);
+  box-shadow: none;
+}
+[data-ui-contrast="high"] .site-hero-panel::before,
+[data-ui-contrast="high"] .site-hero-panel::after,
+[data-ui-contrast="high"] .site-feature-card::before {
+  display: none;
+}
+@media (forced-colors: active) {
+  .site-root[data-home="true"]::before,
+  .site-root[data-home="true"]::after,
+  .site-hero-panel::before,
+  .site-hero-panel::after,
+  .site-feature-card::before {
+    display: none;
+  }
+  .site-hero-panel,
+  .site-feature-card,
+  .site-benefits,
+  .site-primary,
+  .site-nav-cta {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+  .site-hero h1,
+  .site-wordmark,
+  .site-nav > a:not(.site-nav-cta) {
+    text-shadow: none;
+  }
+  .site-brand img,
+  .site-infinity,
+  .site-feature-card > svg,
+  .site-hero-panel .ui-celestial-divider {
+    filter: none;
+  }
+}
+
+/* Fade to the same base color below the artwork, with a solid fallback
+   independent of background image loading or mask support. */
+.site-root[data-home="true"] {
+  background: var(--background);
+}
+.site-feature-card h2 a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+}
+[data-ui-contrast="high"].site-root[data-home="true"]::before,
+[data-ui-contrast="high"].site-root[data-home="true"]::after,
+[data-ui-contrast="high"] .site-hero-art {
+  display: none;
+}
+[data-ui-contrast="high"] .site-hero {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: auto;
+}
+[data-ui-contrast="high"] .site-primary,
+[data-ui-contrast="high"] .site-nav-cta,
+[data-ui-contrast="high"] .site-actions > a:not(.site-primary) {
+  background: var(--background);
+  color: var(--foreground);
+  border-color: var(--foreground);
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  .site-root[data-home="true"] {
+    background: Canvas;
+  }
+  .site-hero-art {
+    display: none;
+  }
+  .site-hero {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: auto;
+  }
+  .site-actions > a:not(.site-primary) {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+}

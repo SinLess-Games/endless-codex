@@ -1,4 +1,4 @@
-/* global document, innerWidth */
+/* global document, innerWidth, getComputedStyle, window */
 // Built browser and desktop-origin simulation against the actual local Worker.
 // All browser requests are intercepted; no production network or secrets.
 import assert from "node:assert/strict";
@@ -156,9 +156,38 @@ try {
     await page.goto(pageOrigin);
     await page.getByRole("heading", { name: "Forge Infinite Adventures" }).waitFor();
     await page.evaluate(() => document.fonts.ready);
-    const heroImage = page.getByRole("img", { name: /enchanted open codex/ });
+    const heroImage = page.getByRole("img", { name: /dragon above an enchanted castle/ });
     assert.ok(await heroImage.evaluate((el) => el.complete && el.naturalWidth > 0));
     assert.equal(calls.length, 0);
+    const hero = page.locator(".site-hero");
+    const rootSurface = page.locator(".site-root");
+    const primary = page.getByRole("link", { name: "Start Your Adventure" });
+    assert.ok(await primary.evaluate((el) => el.getBoundingClientRect().height >= 44));
+    for (const title of ["Create Worlds", "Run & Play Together", "Explore Game Systems"]) {
+      const link = page.getByRole("link", { name: title, exact: true });
+      assert.ok(await link.evaluate((el) => el.getBoundingClientRect().height >= 44));
+    }
+    await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+    assert.equal(await page.locator(".site-hero-art").isVisible(), false);
+    assert.equal(
+      await rootSurface.evaluate((el) => getComputedStyle(el, "::before").display),
+      "none",
+    );
+    assert.equal(
+      await hero.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length),
+      1,
+    );
+    await primary.focus();
+    assert.ok(await primary.evaluate((el) => getComputedStyle(el).outlineStyle !== "none"));
+    await page.emulateMedia({ forcedColors: "none", reducedMotion: "no-preference" });
+    assert.ok(await heroImage.isVisible());
+    console.log(
+      "PASS: decorative artwork suppressed in forced colors, visible focus and 44px action targets",
+    );
+    await page.evaluate(() => {
+      document.activeElement?.blur();
+      window.scrollTo(0, 0);
+    });
     if (!packaged && process.env.PUBLIC_SITE_SCREENSHOT) {
       await page.setViewportSize({ width: 1648, height: 928 });
       await page.screenshot({ path: process.env.PUBLIC_SITE_SCREENSHOT, fullPage: true });

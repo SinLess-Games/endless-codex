@@ -1,6 +1,6 @@
 # ADR-018: Three UI surfaces and responsive navigation
 
-**Status:** Accepted direction, November 28, 2026; Phase 3.2 initial semantic surfaces and shared controls implemented; Phase 3.3 initial public website and navigation implemented; application shell and administration layouts pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
+**Status:** Accepted direction, November 28, 2026; Phase 3.2 initial semantic surfaces and shared controls implemented; Phase 3.3 public website, navigation and cinematic refinement locally verified; application shell and administration layouts pending. Specific proposals remain identified in the [UI specification](../ui/phase-03-ui-specification.md).
 
 ## Context
 

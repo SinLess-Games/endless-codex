@@ -18,9 +18,9 @@ import { DesignSurface } from "@/ui/design/DesignSurface";
 import { TelemetryConsent } from "@/ui/TelemetryConsent";
 import { ApiDiagnostic } from "./ApiDiagnostic";
 import { publicHref, publicRoutes, resolvePublicRoute, type PublicRoute } from "./routes";
-import emblem from "@/ui/assets/brand/emblem.webp";
-import realmSmall from "@/ui/assets/brand/realm-640.webp";
-import realmLarge from "@/ui/assets/brand/realm-1280.webp";
+import emblem from "@/ui/assets/brand/book-emblem.webp";
+import landscapeSmall from "@/ui/assets/brand/landscape-west-480.webp";
+import landscapeLarge from "@/ui/assets/brand/landscape-west-960.webp";
 import "./public-site.css";
 
 const navigation: PublicRoute[] = ["/", "/features", "/systems", "/community"];
@@ -40,16 +40,19 @@ const features = [
     icon: BookOpen,
     title: "Create Worlds",
     description: "Shape settings, characters and lore with planned worldbuilding tools.",
+    path: "/features",
   },
   {
     icon: Users,
     title: "Run & Play Together",
     description: "Human, AI and AI-assisted Game Master experiences are part of the vision.",
+    path: "/features",
   },
   {
     icon: Layers,
     title: "Explore Game Systems",
     description: "A system-aware platform for supported, appropriately licensed rulesets.",
+    path: "/systems",
   },
 ] as const;
 
@@ -262,7 +265,7 @@ function SiteHeader({ route, native }: { route: PublicRoute | null; native: bool
       }}
     >
       <SiteLink path="/" native={native} className="site-brand" onClick={() => setOpen(false)}>
-        <img src={emblem} alt="" width="192" height="192" />
+        <img src={emblem} alt="" width="256" height="167" />
         <span className="site-wordmark">
           <span>Endless</span>
           <span>Codex</span>
@@ -308,14 +311,14 @@ function Home({ native }: { native: boolean }) {
       <section className="site-hero" aria-labelledby="home-heading">
         <div className="site-hero-art">
           <picture>
-            <source media="(max-width: 700px)" srcSet={realmSmall} />
+            <source media="(max-width: 700px)" srcSet={landscapeSmall} />
             <img
-              src={realmLarge}
-              srcSet={realmSmall + " 640w, " + realmLarge + " 1280w"}
-              sizes="(max-width: 900px) 100vw, 50vw"
-              width="1280"
-              height="640"
-              alt="An enchanted open codex surrounded by floating castles, waterfalls and celestial magic"
+              src={landscapeLarge}
+              srcSet={landscapeSmall + " 480w, " + landscapeLarge + " 960w"}
+              sizes="(max-width: 900px) 100vw, 65vw"
+              width="960"
+              height="873"
+              alt="A dragon above an enchanted castle, waterfalls and violet celestial magic"
               fetchPriority="high"
             />
           </picture>
@@ -363,10 +366,14 @@ function Home({ native }: { native: boolean }) {
         </div>
       </section>
       <section aria-label="Planned platform features" className="site-feature-grid">
-        {features.map(({ icon: Icon, title, description }) => (
+        {features.map(({ icon: Icon, title, description, path }) => (
           <CelestialFrame key={title} className="site-feature-card">
             <Icon aria-hidden="true" className="size-9 text-ornament" />
-            <h2>{title}</h2>
+            <h2>
+              <SiteLink path={path} native={native}>
+                {title}
+              </SiteLink>
+            </h2>
             <p>{description}</p>
           </CelestialFrame>
         ))}
@@ -468,7 +475,7 @@ export function PublicSite() {
         : (route ? publicRoutes[route] : "Page not found") + " | Endless Codex";
   }, [route]);
   return (
-    <DesignSurface surface="cinematic" className="site-root min-h-screen">
+    <DesignSurface surface="cinematic" className="site-root min-h-screen" data-home={route === "/"}>
       <a
         className="site-skip"
         href="#site-main"
