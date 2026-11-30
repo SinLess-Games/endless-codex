@@ -13,9 +13,9 @@ Owner direction, November 28, 2026: UI development after the Phase 2 merge. The 
 | 3.5       | App shell and navigation                                 | Collapsible sidebar, single active workspace, command palette, shortcut conflicts, route boundaries                          | Locally verified; integration pending         |
 | 3.6       | Docking and workspace manager                            | Split/resize/tab panels, save/reset layouts, keyboard alternatives, corrupted layout recovery                                | Locally verified; integration pending         |
 | 3.7       | Fixed dashboard and onboarding                           | Real empty states, fixed responsive layout, skippable tutorial and hints                                                     | Locally verified; integration pending         |
-| 3.8       | Campaign and character interfaces                        | Multi-campaign/character views, Quick Start/Advanced and 3 creation flows, system-aware sheets                               | Local preview verified; gaps remain           |
-| 3.9       | Gameplay, inventory and combat interfaces                | Hybrid narrative, three party/DM/control/combat options, 3 inventory views, dice/history/rich text                           | Local preview verified; gaps remain           |
-| 3.10      | Settings, accessibility, localization and UI data layer  | Searchable settings, English/RTL readiness, typed loading/error/cancel/cache boundaries, audio/media/AI preferences, consent | Local preview verified; gaps remain           |
+| 3.8       | Campaign and character interfaces                        | Multi-campaign/character views, Quick Start/Advanced and 3 creation flows, system-aware sheets                               | Extended UI verified; integration gaps remain |
+| 3.9       | Gameplay, inventory and combat interfaces                | Hybrid narrative, three party/DM/control/combat options, 3 inventory views, dice/history/rich text                           | Extended UI verified; integration gaps remain |
+| 3.10      | Settings, accessibility, localization and UI data layer  | Searchable settings, English/RTL readiness, typed loading/error/cancel/cache boundaries, audio/media/AI preferences, consent | Extended UI verified; integration gaps remain |
 | 3.11      | Account, subscription and profile interfaces             | Selected providers, public visibility, usage/credits/cosmetics/achievement concepts; no fake auth/payment                    | Local preview verified; gaps remain           |
 | 3.12      | Professional administration interface                    | Fixed-role layouts and permitted actions, no exposed private/admin data                                                      | Local preview verified; gaps remain           |
 | 3.13      | Support center and limited scripted demo                 | Isolated demo, no AI calls or saves; support and external community paths                                                    | Local preview verified; gaps remain           |
@@ -35,6 +35,10 @@ See [player application shell](../ui/player-shell.md) for 3.5 navigation, shortc
 See [workspace manager](../ui/workspace-manager.md) for 3.6 docking, bounded layouts and keyboard alternatives. See [dashboard and onboarding](../ui/dashboard-onboarding.md) for 3.7 fixed layout, optional orientation and unavailable-service boundaries.
 
 See [Phase 3 implementation and review](../ui/phase-03-final-review.md) for the remaining interface previews, implementation gaps, and release boundaries.
+
+See [campaign and character interfaces](../ui/campaign-character-interfaces.md) and [gameplay interfaces](../ui/gameplay-interfaces.md) for the extended 3.8 and 3.9 implementation and remaining service boundaries.
+
+See [settings and UI data layer](../ui/settings-data-layer.md) for 3.10 preference migration, accessibility, localization and cache isolation.
 
 ## Boundaries and dependencies
 

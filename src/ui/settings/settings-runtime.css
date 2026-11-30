@@ -1,0 +1,37 @@
+[data-reading-width="narrow"] .font-narrative {
+  max-inline-size: 48ch;
+}
+[data-reading-width="standard"] .font-narrative {
+  max-inline-size: 72ch;
+}
+[data-reading-width="wide"] .font-narrative {
+  max-inline-size: 100%;
+}
+[data-reading-spacing="relaxed"] .font-narrative {
+  line-height: 1.8;
+  letter-spacing: 0.025em;
+}
+[data-reading-font="system"] .font-narrative {
+  font-family: system-ui, sans-serif;
+}
+[data-reading-font="serif"] .font-narrative {
+  font-family: Georgia, serif;
+}
+[data-reading-font="mono"] .font-narrative {
+  font-family: ui-monospace, monospace;
+}
+[data-graphics-glow="off"] [data-ui-surface],
+[data-graphics-glow="off"] {
+  --ui-ornament-shadow: none;
+  --personal-glow: none;
+}
+[data-graphics-blur="off"] {
+  --personal-image-blur: 0px;
+}
+[data-graphics-particles="off"] .ui-ornament::before,
+[data-graphics-particles="off"] .ui-ornament::after {
+  animation: none;
+}
+[data-dice-motion="off"] .preview-die {
+  animation: none;
+}

@@ -22,14 +22,43 @@ export function previewRoll(input: unknown, random: () => number): number[] {
     return Math.floor(value * sides) + 1;
   });
 }
+export const richSpanSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("text"),
+    text: z.string().min(1).max(800),
+    style: z.enum(["plain", "bold", "italic"]),
+  }),
+  z.strictObject({
+    kind: z.literal("reference"),
+    target: z.enum(["character", "item"]),
+    id: z.string().min(1).max(80),
+    label: z.string().min(1).max(80),
+  }),
+]);
+export const actionDraftSchema = z
+  .strictObject({
+    type: z.enum(["freeform", "suggested", "mechanical"]),
+    actorId: z.string().uuid().nullable(),
+    actorLabel: z.string().min(1).max(80),
+    mechanic: z.enum(["inspect", "move", "interact", "other"]).nullable(),
+    spans: z.array(richSpanSchema).min(1).max(20),
+  })
+  .refine(
+    (v) => (v.type === "mechanical") === (v.mechanic !== null),
+    "Mechanical action requires a typed intent",
+  );
+export type ActionDraft = z.infer<typeof actionDraftSchema>;
+const meta = { id: z.string().uuid().optional(), at: z.number().int().nonnegative().optional() };
 export const entrySchema = z
   .discriminatedUnion("kind", [
-    z.strictObject({ kind: z.literal("text"), text: z.string().trim().min(1).max(1000) }),
+    z.strictObject({ ...meta, kind: z.literal("text"), text: z.string().trim().min(1).max(1000) }),
     z.strictObject({
+      ...meta,
       kind: z.literal("dice"),
-      sides: z.number().int().min(4).max(100),
+      sides: diceSchema.shape.sides,
       values: z.array(z.number().int().min(1).max(100)).min(1).max(10),
     }),
+    z.strictObject({ ...meta, kind: z.literal("action"), action: actionDraftSchema }),
   ])
   .refine((entry) => entry.kind !== "dice" || entry.values.every((v) => v <= entry.sides));
 export type PreviewEntry = z.infer<typeof entrySchema>;

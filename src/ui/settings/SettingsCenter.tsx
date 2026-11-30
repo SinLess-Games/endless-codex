@@ -1,9 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ResourcePreview } from "@/ui/data/ResourcePreview";
+import { t, resultCount } from "@/ui/i18n/locale";
 import { Field } from "@/ui/adventure/AdventureLibrary";
 import {
   audioChannels,
+  outputChannels,
+  effectiveVolume,
   contentTopics,
   defaultSettings,
   mediaPreset,
@@ -13,10 +17,17 @@ import {
 const descriptions = {
   general: "language English direction RTL",
   appearance: "theme colors fonts image accessibility contrast text motion",
-  workspace: "onboarding shortcuts navigation workspace hints",
+  workspace: "onboarding navigation workspace hints",
+  shortcuts: "keyboard shortcut bindings commands",
+  accessibility:
+    "high contrast reduced motion low stimulation text scale reading width spacing font captions",
   audio: "music ambience UI combat narration microphone volume mute",
   media: "text cinematic balanced graphics animation portraits image adaptive",
-  ai: "AI transparency model routing content boundaries gameplay",
+  ai: "AI transparency model routing provider context usage cost allowance",
+  gameplay:
+    "content boundaries violence horror romance warnings narrative style pacing guidance response instructions",
+  advanced:
+    "graphics performance particles glow blur dice motion preload battery resource request loading retry cancellation cache",
   account: "account subscription profile credits cosmetics",
   privacy: "security consent training analytics data deletion devices",
   notifications: "notifications events preferences",
@@ -29,15 +40,20 @@ export function SettingsCenter({
   appearance,
   workspace,
   account,
+  accessibility,
+  shortcuts,
 }: {
   value: PlayerSettings;
   onSave: (v: PlayerSettings) => void;
   appearance: ReactNode;
   workspace: ReactNode;
   account: ReactNode;
+  accessibility: ReactNode;
+  shortcuts: ReactNode;
 }) {
   const [query, setQuery] = useState("");
   const [reset, setReset] = useState(false);
+  const matches = (Object.keys(descriptions) as Category[]).filter(visible);
   function visible(key: Category) {
     return (translate(key) + " " + descriptions[key])
       .toLowerCase()
@@ -60,14 +76,28 @@ export function SettingsCenter({
           placeholder="Themes, volume, privacy…"
         />
       </Field>
-      {!(Object.keys(descriptions) as Category[]).some(visible) && <p>No matching settings.</p>}
+      {query.trim() && <p role="status">{resultCount(matches.length)}</p>}
+      {!matches.length && <p>{t("settings.noResults")}</p>}
       {section(
         "general",
         <>
           <p>
             English is the initial interface language. Other translations are not available yet.
           </p>
-          <Field label="Reading direction">
+          {(
+            [
+              ["locale", "settings.language"],
+              ["narrativeLocale", "settings.narrativeLanguage"],
+              ["voiceLocale", "settings.voiceLanguage"],
+            ] as const
+          ).map(([key, label]) => (
+            <Field key={key} label={t(label)}>
+              <select className="shell-select" value={value[key]} disabled>
+                <option value="en">English</option>
+              </select>
+            </Field>
+          ))}
+          <Field label={t("settings.direction")}>
             <select
               className="shell-select"
               value={value.direction}
@@ -83,6 +113,8 @@ export function SettingsCenter({
       )}
       {visible("appearance") && appearance}
       {visible("workspace") && workspace}
+      {visible("shortcuts") && shortcuts}
+      {section("accessibility", accessibility)}
       {section(
         "audio",
         <>
@@ -104,6 +136,52 @@ export function SettingsCenter({
               />
             </Field>
           ))}
+          {outputChannels.map((channel) => (
+            <label key={channel} className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={value.mutes[channel]}
+                onChange={(e) =>
+                  onSave({ ...value, mutes: { ...value.mutes, [channel]: e.target.checked } })
+                }
+              />{" "}
+              Mute {channel} (effective output {effectiveVolume(value, channel)}%)
+            </label>
+          ))}
+          <Field label="Narration rate">
+            <span>{value.narrationRate}%</span>
+            <input
+              type="range"
+              min={50}
+              max={200}
+              value={value.narrationRate}
+              onChange={(e) => onSave({ ...value, narrationRate: Number(e.target.value) })}
+            />
+          </Field>
+          <label className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              checked={value.ducking}
+              onChange={(e) => onSave({ ...value, ducking: e.target.checked })}
+            />{" "}
+            Duck music during narration
+          </label>
+          <Field label="Voice input preference">
+            <select
+              className="shell-select"
+              value={value.voiceMode}
+              onChange={(e) =>
+                onSave({ ...value, voiceMode: e.target.value as PlayerSettings["voiceMode"] })
+              }
+            >
+              <option value="off">Off</option>
+              <option value="pushToTalk">Push to talk (unavailable)</option>
+              <option value="activity">Voice activity (unavailable)</option>
+            </select>
+          </Field>
+          <p>
+            {t("settings.audioNotice")} Device selection requires permission and a media service.
+          </p>
         </>,
       )}
       {section(
@@ -133,6 +211,23 @@ export function SettingsCenter({
               {key}
             </label>
           ))}
+          {(["scenes", "portraits", "items", "soundscapes"] as const).map((key) => (
+            <label key={key} className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={value.mediaOptions[key]}
+                disabled={value.media !== "custom"}
+                onChange={(e) =>
+                  onSave({
+                    ...value,
+                    mediaOptions: { ...value.mediaOptions, [key]: e.target.checked },
+                  })
+                }
+              />{" "}
+              {key}
+            </label>
+          ))}
+          <p>{t("settings.mediaNotice")}</p>
           <Field label="Graphics quality preference">
             <select
               className="shell-select"
@@ -147,8 +242,8 @@ export function SettingsCenter({
             </select>
           </Field>
           <p>
-            Quality preferences are stored; adaptive rendering and media services are not
-            implemented. Accessibility overrides effects.
+            Visual controls affect supported local presentation only. Accessibility overrides
+            effects. No media generation or render-rate guarantee.
           </p>
         </>,
       )}
@@ -159,6 +254,67 @@ export function SettingsCenter({
             Automatic routing only. Provider assignments, token usage, cost and context are
             unavailable.
           </p>
+          <dl className="grid gap-2">
+            {[
+              "Provider assignment",
+              "Model assignment",
+              "Input usage",
+              "Output usage",
+              "Media usage",
+              "Remaining allowance",
+              "Estimated and actual cost",
+              "Context categories",
+              "Recent operations",
+              "Campaign breakdown",
+            ].map((label) => (
+              <div key={label} className="flex flex-wrap justify-between gap-2 border-b p-2">
+                <dt>{label}</dt>
+                <dd>{t("common.unavailable")}</dd>
+              </div>
+            ))}
+          </dl>
+          <p>No provider secrets, internal instructions or hidden context are exposed.</p>
+        </>,
+      )}
+      {section(
+        "gameplay",
+        <>
+          <h3 className="font-semibold">Global narrative preference defaults</h3>
+          {(
+            [
+              ["style", ["balanced", "descriptive", "concise"]],
+              ["pacing", ["slow", "balanced", "fast"]],
+              ["guidance", ["minimal", "balanced", "frequent"]],
+              ["responseLength", ["short", "medium", "long"]],
+            ] as const
+          ).map(([key, options]) => (
+            <Field key={key} label={key}>
+              <select
+                className="shell-select"
+                value={value.aiBehavior[key]}
+                onChange={(e) =>
+                  onSave({ ...value, aiBehavior: { ...value.aiBehavior, [key]: e.target.value } })
+                }
+              >
+                {options.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </Field>
+          ))}
+          <Field label="Default narrative instructions">
+            <textarea
+              className="min-h-24 w-full rounded border bg-background p-2"
+              maxLength={1000}
+              value={value.aiBehavior.instructions}
+              onChange={(e) =>
+                onSave({
+                  ...value,
+                  aiBehavior: { ...value.aiBehavior, instructions: e.target.value },
+                })
+              }
+            />
+          </Field>
           <h3 className="font-semibold">Content boundary defaults</h3>
           {contentTopics.map((topic) => (
             <Field key={topic} label={topic}>
@@ -175,8 +331,35 @@ export function SettingsCenter({
               </select>
             </Field>
           ))}
+          <Field label="Custom content boundaries">
+            <textarea
+              className="min-h-24 w-full rounded border bg-background p-2"
+              maxLength={500}
+              value={value.customBoundary}
+              onChange={(e) => onSave({ ...value, customBoundary: e.target.value })}
+            />
+          </Field>
+          <label className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              checked={value.contentWarnings}
+              onChange={(e) => onSave({ ...value, contentWarnings: e.target.checked })}
+            />{" "}
+            Prefer content warnings
+          </label>
+          <label className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              checked={value.reading.celebrations}
+              onChange={(e) =>
+                onSave({ ...value, reading: { ...value.reading, celebrations: e.target.checked } })
+              }
+            />{" "}
+            Prefer milestone celebrations
+          </label>
           <p>
-            Local preferences are not model safety enforcement; mandatory safeguards still apply.
+            Local preferences are not model safety enforcement; mandatory safeguards still apply. No
+            AI or celebration service is connected.
           </p>
         </>,
       )}
@@ -203,6 +386,32 @@ export function SettingsCenter({
             Allow future in-app notifications
           </label>
           <p>No notifications are sent or device permission requested.</p>
+        </>,
+      )}
+      {section(
+        "advanced",
+        <>
+          <h3 className="font-semibold">Visual effect preferences</h3>
+          {(["particles", "glow", "blur", "diceMotion", "preload", "batterySaver"] as const).map(
+            (key) => (
+              <label key={key} className="flex min-h-11 gap-2 items-center">
+                <input
+                  type="checkbox"
+                  checked={value.visual[key]}
+                  disabled={value.graphics !== "custom" && key !== "batterySaver"}
+                  onChange={(e) =>
+                    onSave({ ...value, visual: { ...value.visual, [key]: e.target.checked } })
+                  }
+                />{" "}
+                {key}
+              </label>
+            ),
+          )}
+          <p>
+            Choose Custom graphics to adjust individual effects. Battery saving and accessibility
+            override decoration. Preloading is a preference only.
+          </p>
+          <ResourcePreview />
         </>,
       )}
       {section(

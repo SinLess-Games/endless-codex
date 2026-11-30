@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const server = await createServer({
   configFile: fileURLToPath(new URL("./preview.config.mts", import.meta.url)),
-  server: { port: 0, strictPort: true },
+  server: { port: 5189, strictPort: false },
   envFile: false,
 });
 let browser;
@@ -795,44 +795,202 @@ try {
   await campaignWizard.getByLabel("Campaign name").fill("Lantern campaign");
   await campaignWizard.getByLabel("Creation mode").selectOption("advanced");
   await campaignWizard.getByLabel("Game Master").selectOption("assisted");
+  const coverPng = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 2;
+    canvas.height = 2;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#654a90";
+    ctx.fillRect(0, 0, 2, 2);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await campaignWizard.getByLabel("Campaign cover (optional PNG)").setInputFiles({
+    name: "cover.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(coverPng, "base64"),
+  });
+  await campaignWizard.getByText("Local artwork preview ready.").waitFor();
+  await page.setViewportSize({ width: 320, height: 844 });
+  assert.ok(
+    await campaignWizard.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    "Campaign dialog horizontal overflow",
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await campaignWizard.getByRole("button", { name: "Next", exact: true }).click();
   await campaignWizard.getByLabel("Party control").selectOption("hybrid");
   await campaignWizard.getByLabel("World concept").fill("A valley of lanterns");
   await campaignWizard.getByRole("button", { name: "Next", exact: true }).click();
   await campaignWizard.getByRole("button", { name: "Create preview campaign" }).click();
   await page.getByRole("heading", { name: "Lantern campaign", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Edit campaign settings", exact: true }).click();
+  const campaignEditor = page.getByRole("dialog", { name: "Edit campaign settings", exact: true });
+  await campaignEditor.getByRole("button", { name: "Remove artwork" }).click();
+  await campaignEditor.getByRole("button", { name: "Next", exact: true }).click();
+  await campaignEditor.getByLabel("Story premise").fill("A journey beneath the stars");
+  await campaignEditor.getByLabel("Difficulty preference").selectOption("challenging");
+  await campaignEditor.getByLabel("horror boundary").selectOption("avoid");
+  await campaignEditor.getByRole("button", { name: "Next", exact: true }).click();
+  await campaignEditor.getByRole("button", { name: "Save campaign settings" }).click();
+  await campaignEditor.waitFor({ state: "hidden" });
+  await page.getByRole("heading", { name: "Lantern campaign", exact: true }).focus();
+  await page.getByText("Campaign details", { exact: true }).click();
+  await page.getByText("A journey beneath the stars", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("article").locator("img").count(), 0);
+  await page.getByLabel("Filter Game Master").selectOption("human");
+  await page.getByText("No matching records", { exact: true }).waitFor();
+  await page.getByLabel("Filter Game Master").selectOption("");
   await adventureNav.getByRole("link", { name: "Characters", exact: true }).click();
   await page.getByRole("button", { name: "New character", exact: true }).click();
   const characterWizard = page.getByRole("dialog", { name: "Character setup" });
   await characterWizard.getByLabel("Character name").fill("Lantern traveler");
+  await characterWizard.getByLabel("Guided example").selectOption("scholar");
+  assert.equal(await characterWizard.getByLabel("Mind", { exact: true }).inputValue(), "14");
   await characterWizard.getByLabel("Character creation").selectOption("ai");
   assert.equal(
     await characterWizard.getByRole("button", { name: "Review character" }).isDisabled(),
     true,
   );
   await characterWizard.getByLabel("Character creation").selectOption("manual");
+  await characterWizard.getByLabel("Mind", { exact: true }).fill("21");
+  assert.equal(
+    await characterWizard.getByRole("button", { name: "Review character" }).isDisabled(),
+    true,
+  );
   await characterWizard.getByLabel("Mind", { exact: true }).fill("15");
+  await page.setViewportSize({ width: 320, height: 844 });
+  assert.ok(
+    await characterWizard.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    "Character dialog horizontal overflow",
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await characterWizard.getByRole("button", { name: "Review character" }).click();
   await characterWizard.getByRole("button", { name: "Create preview character" }).click();
   await page.getByRole("heading", { name: "Lantern traveler", exact: true }).waitFor();
   await page.getByRole("button", { name: "View sheet" }).click();
   const sheet = page.getByRole("dialog", { name: "Lantern traveler" });
   await sheet.getByText("15", { exact: true }).waitFor();
+  await sheet.getByRole("tab", { name: "skills", exact: true }).click();
+  await sheet.getByText("Lore", { exact: true }).waitFor();
+  const sheetDownloadPromise = page.waitForEvent("download");
+  await sheet.getByRole("button", { name: "Export preview sheet" }).click();
+  const sheetDownload = await sheetDownloadPromise;
+  assert.equal(sheetDownload.suggestedFilename(), "endless-codex-character-preview.json");
   await sheet.getByRole("button", { name: "Close dialog", exact: true }).click();
+  await page.getByRole("button", { name: "Edit character", exact: true }).click();
+  const characterEditor = page.getByRole("dialog", { name: "Edit character", exact: true });
+  assert.equal(await characterEditor.getByLabel("Campaign", { exact: true }).isDisabled(), true);
+  await characterEditor.getByLabel("Lore", { exact: true }).fill("7");
+  await characterEditor.getByText("Additional sheet sections", { exact: true }).click();
+  await characterEditor
+    .getByLabel("Relationships", { exact: true })
+    .fill("A trusted traveling companion");
+  await characterEditor.getByRole("button", { name: "Review character" }).click();
+  await characterEditor.getByRole("button", { name: "Save character changes" }).click();
+  await characterEditor.waitFor({ state: "hidden" });
+  await page.getByRole("heading", { name: "Lantern traveler", exact: true }).focus();
+  await page.getByRole("button", { name: "View sheet" }).click();
+  await sheet.getByRole("tab", { name: "relationships", exact: true }).click();
+  await sheet.getByText("A trusted traveling companion", { exact: true }).waitFor();
+  await sheet.getByRole("tab", { name: "skills", exact: true }).click();
+  await sheet.getByText("7", { exact: true }).waitFor();
+  await sheet.getByRole("button", { name: "Close dialog", exact: true }).click();
+
   await adventureNav.getByRole("link", { name: "Story", exact: true }).click();
   await page.getByLabel("Active preview campaign").selectOption({ label: "Lantern campaign" });
   await page.getByRole("button", { name: "Open command palette" }).click();
   await palette.getByLabel("Search commands").fill("Open dice roller panel");
   await palette.getByLabel("Search commands").press("Enter");
   await palette.waitFor({ state: "hidden" });
+  await page.getByLabel("Dice appearance").selectOption("visual");
+  await page.getByLabel("Dice material").selectOption("glass");
+  await page.getByLabel("Dice sides").selectOption("20");
   await page.getByRole("button", { name: "Roll preview dice" }).click();
   await page.getByText(/Total: [0-9]+/).waitFor();
+  assert.equal(await page.locator('svg[data-die-sides="20"] polygon').count(), 20);
+  // Inventory is shared by the scoped workspace and route.
+  await adventureNav.getByRole("link", { name: "Inventory", exact: true }).click();
+  const exampleItem = page.getByLabel("Example item");
+  await exampleItem.selectOption("ration");
+  await exampleItem.focus();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowUp");
+  assert.equal(await exampleItem.inputValue(), "ration");
+  await page.getByLabel("Stack quantity").fill("4");
+  await page.getByRole("button", { name: "Add example item" }).click();
+  await page.getByText("Preview inventory updated.", { exact: true }).waitFor();
+
+  await page.getByRole("button", { name: /Trail ration\s*×\s*4/ }).click();
+  await page.getByRole("button", { name: "Split stack" }).click();
+  await page.getByRole("button", { name: /Trail ration\s*×\s*3/ }).waitFor();
+  await page.getByLabel("Move destination").selectOption("party");
+  await page.getByRole("button", { name: "Move stack" }).click();
+  await page.getByRole("button", { name: /Trail ration\s*×\s*3\s*·\s*party/ }).waitFor();
+  await adventureNav.getByRole("link", { name: "Story", exact: true }).click();
+  async function openGameplayPanel(label) {
+    await page.getByRole("button", { name: "Open command palette" }).click();
+    await palette.getByLabel("Search commands").fill("Open " + label + " panel");
+    await palette.getByLabel("Search commands").press("Enter");
+    await palette.waitFor({ state: "hidden" });
+  }
+  await openGameplayPanel("Narrative");
+  await page.getByLabel("Current actor").selectOption({ label: "Lantern traveler" });
+  await page.getByLabel("Text style").selectOption("bold");
+  await page
+    .getByRole("textbox", { name: "Action draft", exact: true })
+    .fill("Inspect the lantern");
+  await page.getByLabel("Insert reference").selectOption("lantern");
+  await page.getByRole("button", { name: "Add reference", exact: true }).click();
+  await page.getByRole("button", { name: "Record preview action" }).click();
+  await page.getByText("Action recorded in local preview only.", { exact: true }).waitFor();
+  await openGameplayPanel("Tactical combat");
+  await page.getByLabel("Combat presentation").selectOption("hybrid");
+  await page.getByRole("button", { name: "Initialize preview encounter" }).click();
+  await page.getByText(/Round 1 · Current turn: Lantern traveler/).waitFor();
+  await page.getByRole("button", { name: "Example square 4", exact: true }).click();
+  await page.getByRole("button", { name: "Place current preview token" }).click();
+  await page.getByRole("button", { name: "Record combat intent" }).click();
+  await page.getByRole("button", { name: "Advance preview turn" }).click();
+  await page.getByText(/Current turn: Training marker/).waitFor();
+
   await adventureNav.getByRole("link", { name: "Journal", exact: true }).click();
   await page.getByText("Preview dice", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Bookmark entry", exact: true }).first().click();
+  await page.getByRole("checkbox", { name: "Bookmarked only" }).check();
+  assert.equal(await page.getByRole("button", { name: "Remove bookmark" }).count(), 1);
+  await page.getByRole("checkbox", { name: "Bookmarked only" }).uncheck();
+  await page.getByRole("tab", { name: "summary", exact: true }).click();
+  await page.getByLabel("Manual campaign summary").fill("A preview summary");
+  await page.getByRole("tab", { name: "quests", exact: true }).click();
+  await page.getByLabel("Quest title").fill("Find the gate");
+  await page.getByRole("button", { name: "Add preview quest" }).click();
+  await page.getByLabel("Find the gate status").selectOption("completed");
+  await page.getByRole("tab", { name: "notes", exact: true }).click();
+  await page.getByLabel("Temporary note").fill("Keep the lantern lit");
+  await page.getByRole("button", { name: "Add preview note" }).click();
+  await page.getByText("Keep the lantern lit", { exact: true }).waitFor();
+  await page.getByRole("tab", { name: "timeline", exact: true }).click();
+  await page.getByText("Preview dice", { exact: true }).waitFor();
+  await page.getByRole("tab", { name: "transcript", exact: true }).click();
+  const historyDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export preview history" }).click();
+  assert.equal(
+    (await historyDownloadPromise).suggestedFilename(),
+    "endless-codex-history-preview.json",
+  );
+
   await adventureNav.getByRole("link", { name: "Story", exact: true }).click();
   await page.getByLabel("Active preview campaign").selectOption("");
   await adventureNav.getByRole("link", { name: "Journal", exact: true }).click();
   assert.equal(await page.getByText("Preview dice", { exact: true }).count(), 0);
+  await page.getByRole("tab", { name: "summary", exact: true }).click();
+  assert.equal(await page.getByLabel("Manual campaign summary").inputValue(), "");
+  await adventureNav.getByRole("link", { name: "Inventory", exact: true }).click();
+  await page.getByText("No matching example stacks.", { exact: true }).waitFor();
+  console.log(
+    "PASS: 3D dice geometry, inventory split/move, rich action, encounter turns, five history tools and campaign isolation",
+  );
+
   await adventureNav.getByRole("link", { name: "Campaigns", exact: true }).click();
   await page.getByRole("button", { name: "Archive", exact: true }).click();
   await page.getByRole("button", { name: "Confirm change" }).click();
@@ -865,6 +1023,47 @@ try {
   await page.getByLabel("Media preset").selectOption("cinematic");
   assert.equal(await page.getByRole("checkbox", { name: "images", exact: true }).isChecked(), true);
   await page.getByLabel("Media preset").selectOption("text");
+  await page.getByLabel("Search settings").fill("reading width");
+  const accessibilitySection = page.getByRole("region", { name: "Accessibility", exact: true });
+  await accessibilitySection.getByRole("button", { name: "Low stimulation", exact: true }).click();
+  const playerSurface = page.getByTestId("player-shell");
+  assert.equal(await playerSurface.getAttribute("data-ui-motion"), "reduced");
+  await accessibilitySection.getByLabel("Narrative reading width").selectOption("narrow");
+  await accessibilitySection.getByLabel("Narrative spacing").selectOption("relaxed");
+  assert.equal(await playerSurface.getAttribute("data-reading-width"), "narrow");
+  await page.reload();
+  assert.equal(await playerSurface.getAttribute("data-reading-width"), "narrow");
+  assert.equal(await playerSurface.getAttribute("data-ui-motion"), "reduced");
+  await page.getByLabel("Search settings").fill("reading width");
+  await accessibilitySection.getByRole("button", { name: "Default accessibility" }).click();
+  await page.getByLabel("Search settings").fill("volume");
+  const audio = page.getByRole("region", { name: "Audio", exact: true });
+  await audio.getByRole("checkbox", { name: /Mute master/ }).uncheck();
+  await audio.getByRole("checkbox", { name: /Mute music/ }).check();
+  assert.equal(await audio.getByRole("checkbox", { name: /Mute music/ }).isChecked(), true);
+  await page.getByLabel("Search settings").fill("resource request");
+  await page.getByRole("button", { name: "Start fixture request" }).click();
+  await page.getByRole("button", { name: "Simulate success" }).click();
+  await page.getByText("Last fixture data: Example response", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Start fixture request" }).click();
+  await page.getByRole("button", { name: "Simulate failure" }).click();
+  await page.getByText("Fixture request failed. Retry available.").waitFor();
+  await page.getByRole("button", { name: "Retry fixture" }).click();
+  await page.getByRole("button", { name: "Cancel fixture request" }).click();
+  await page.getByText("Fixture request cancelled.").waitFor();
+  await page.getByText("Last fixture data: Example response", { exact: true }).waitFor();
+  await page.getByLabel("Search settings").fill("content boundaries");
+  await page.getByLabel("Custom content boundaries").fill("Prefer non-graphic descriptions.");
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+    "Settings mobile overflow",
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  console.log(
+    "PASS: accessibility presets and reading preferences, mute, content defaults, typed resource lifecycle and settings reflow",
+  );
+
   await page.goto(origin + "/?preview=account");
   await page.getByRole("tab", { name: "plans", exact: true }).click();
   await page.getByText("$9.99/mo USD", { exact: true }).waitFor();

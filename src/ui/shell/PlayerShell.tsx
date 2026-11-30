@@ -1,3 +1,11 @@
+import { useAdaptiveQuality } from "@/ui/settings/use-adaptive-quality";
+import { AccessibilitySettings } from "@/ui/settings/AccessibilitySettings";
+import "@/ui/settings/settings-runtime.css";
+import {
+  defaultGameplayTools,
+  gameplayToolsSchema,
+  type GameplayTools,
+} from "@/ui/adventure/gameplay-tools";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BookOpen,
@@ -21,7 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { PersonalThemeSurface } from "@/ui/themes/PersonalThemeSurface";
-import { resolveTheme, loadLibrary, defaultLibrary } from "@/ui/themes/theme-library";
+import { resolveTheme, loadLibrary, defaultLibrary, saveLibrary } from "@/ui/themes/theme-library";
 import { ThemeEditor } from "@/ui/themes/ThemeEditor";
 import type { ThemeLibrary } from "@/shared/schemas/personal-theme";
 
@@ -56,7 +64,12 @@ import { Dashboard, GuideSettings } from "@/ui/dashboard/Dashboard";
 import { useOnboarding } from "@/ui/dashboard/use-onboarding";
 import "./player-shell.css";
 import { SettingsCenter } from "@/ui/settings/SettingsCenter";
-import { loadSettings, saveSettings, defaultSettings } from "@/ui/settings/settings-model";
+import {
+  loadSettings,
+  saveSettings,
+  defaultSettings,
+  effectiveVisual,
+} from "@/ui/settings/settings-model";
 import { AccountSections } from "@/ui/account/AccountPreview";
 
 import { AdventureContext } from "@/ui/adventure/AdventureContext";
@@ -355,6 +368,8 @@ function Shell({
   const activeCampaign = adventure.campaigns.find((c) => c.id === campaignSelection && !c.archived);
   const [histories, setHistories] = useState<Record<string, PreviewEntry[]>>({});
   const historyKey = activeCampaign?.id ?? "unassigned-preview";
+  const [gameplayTools, setGameplayTools] = useState<Record<string, GameplayTools>>({});
+  const tools = gameplayTools[historyKey] ?? defaultGameplayTools();
   const entries = histories[historyKey] ?? [];
   const scopedAdventure = {
     campaigns: activeCampaign ? [activeCampaign] : [],
@@ -363,8 +378,13 @@ function Shell({
       : [],
   };
 
-  const setArtwork = (id: string, image: string) =>
-    setArt((current) => ({ ...current, [id]: image }));
+  const setArtwork = (id: string, image: string | null) =>
+    setArt((current) => {
+      const next = { ...current };
+      if (image === null) delete next[id];
+      else next[id] = image;
+      return next;
+    });
   const fixtureEnabled = (key: FeatureFlagKey) =>
     isFeatureEnabled(domainFlags.find((flag) => flag.key === key) ?? null, true);
   const [initial] = useState(readPreferences);
@@ -375,6 +395,7 @@ function Shell({
   const [notice, setNotice] = useState(initial.warning || settingsInitial.warning);
   const [route, setRoute] = useState(() => resolvePlayerRoute(window.location.hash));
   const [library, setLibrary] = useState<ThemeLibrary>(readThemes);
+  const [appearanceRevision, setAppearanceRevision] = useState(0);
   const [systemLight, setSystemLight] = useState(
     () => window.matchMedia("(prefers-color-scheme: light)").matches,
   );
@@ -445,6 +466,33 @@ function Shell({
     return () => window.removeEventListener("keydown", key);
   });
   const theme = resolveTheme(library, systemLight);
+  const adaptiveSlow = useAdaptiveQuality(
+    settings.graphics === "adaptive" &&
+      !settings.visual.batterySaver &&
+      !library.accessibility.reducedMotion &&
+      !library.accessibility.lowStimulation,
+  );
+  const visual = effectiveVisual(
+    settings,
+    library.accessibility.reducedMotion,
+    library.accessibility.lowStimulation,
+    adaptiveSlow,
+  );
+  const runtimeTheme = {
+    ...theme,
+    effects: { ...theme.effects, glow: visual.glow ? theme.effects.glow : 0 },
+    background: { ...theme.background, blur: visual.blur ? theme.background.blur : 0 },
+  };
+  function savePlayerSettings(next: typeof settings) {
+    try {
+      saveSettings(window.localStorage, next);
+      setSettings(next);
+      setNotice("Settings saved locally.");
+    } catch {
+      setNotice("Settings could not be saved; previous settings retained.");
+    }
+  }
+
   const title = route ? playerRoutes[route].title : "Page not found";
   return (
     <AdventureContext.Provider
@@ -454,15 +502,35 @@ function Shell({
         art,
         setArtwork,
         entries,
-        addEntry: (entry) =>
+        tools,
+        diceMotion: visual.diceMotion,
+        updateTools: (fn) => {
+          setGameplayTools((current) => ({
+            ...current,
+            [historyKey]: gameplayToolsSchema.parse(
+              fn(current[historyKey] ?? defaultGameplayTools()),
+            ),
+          }));
+        },
+        addEntry: (entry) => {
+          const recorded = { ...entry, id: crypto.randomUUID(), at: Date.now() };
           setHistories((current) => ({
             ...current,
-            [historyKey]: appendEntry(current[historyKey] ?? [], entry),
-          })),
+            [historyKey]: appendEntry(current[historyKey] ?? [], recorded),
+          }));
+        },
       }}
     >
       <PersonalThemeSurface
-        theme={theme}
+        theme={runtimeTheme}
+        lang="en"
+        data-reading-width={settings.reading.width}
+        data-reading-spacing={settings.reading.spacing}
+        data-reading-font={settings.reading.font}
+        data-graphics-glow={visual.glow ? "on" : "off"}
+        data-graphics-blur={visual.blur ? "on" : "off"}
+        data-graphics-particles={visual.particles ? "on" : "off"}
+        data-dice-motion={visual.diceMotion ? "on" : "off"}
         direction={settings.direction}
         access={library.accessibility}
         className="player-shell"
@@ -590,29 +658,38 @@ function Shell({
             {route === "settings" ? (
               <SettingsCenter
                 value={settings}
-                onSave={(next) => {
-                  try {
-                    saveSettings(window.localStorage, next);
-                    setSettings(next);
-                    setNotice("Settings saved locally.");
-                  } catch {
-                    setNotice("Settings could not be saved; previous settings retained.");
-                  }
-                }}
-                workspace={
-                  <>
-                    <GuideSettings guide={guide} onNavigate={navigate} />
-                    <ShortcutSettings
-                      shortcuts={prefs.shortcuts}
-                      onSave={(shortcuts) =>
-                        commit({ ...prefs, shortcuts }, "Keyboard shortcuts saved.")
+                onSave={savePlayerSettings}
+                workspace={<GuideSettings guide={guide} onNavigate={navigate} />}
+                shortcuts={
+                  <ShortcutSettings
+                    shortcuts={prefs.shortcuts}
+                    onSave={(shortcuts) =>
+                      commit({ ...prefs, shortcuts }, "Keyboard shortcuts saved.")
+                    }
+                  />
+                }
+                accessibility={
+                  <AccessibilitySettings
+                    access={library.accessibility}
+                    value={settings}
+                    onSave={savePlayerSettings}
+                    onAccess={(access) => {
+                      try {
+                        const next = { ...library, accessibility: access };
+                        saveLibrary(window.localStorage, next);
+                        setLibrary(next);
+                        setAppearanceRevision((n) => n + 1);
+                        setNotice("Accessibility preferences saved.");
+                      } catch {
+                        setNotice("Accessibility preferences could not be saved.");
                       }
-                    />
-                  </>
+                    }}
+                  />
                 }
                 appearance={
                   <section aria-label="Appearance preferences" className="shell-panel min-w-0">
                     <ThemeEditor
+                      key={appearanceRevision}
                       flag={themeFlag}
                       capabilityAvailable={true}
                       embedded

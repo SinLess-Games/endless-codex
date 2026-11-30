@@ -1,39 +1,40 @@
+import { t } from "@/ui/i18n/locale";
 import { z } from "zod";
 import type { PanelId } from "@/ui/workspace/dock-model";
 
 export const playerRoutes = {
   dashboard: {
-    title: "Dashboard",
+    title: t("nav.dashboard"),
     detail: "Your adventure overview, quick actions and optional orientation.",
   },
   campaigns: {
-    title: "Campaigns",
+    title: t("nav.campaigns"),
     detail:
       "Campaign library and creation will be available after the campaign interface and authorized services are implemented.",
   },
   characters: {
-    title: "Characters",
+    title: t("nav.characters"),
     detail:
       "Character roster and system-aware creation are planned. No character records are loaded.",
   },
   story: {
-    title: "Story",
+    title: t("nav.story"),
     detail: "The narrative and gameplay workspace is not connected to a game session.",
   },
   inventory: {
-    title: "Inventory",
+    title: t("nav.inventory"),
     detail: "Inventory management requires an active character and implemented game rules.",
   },
   journal: {
-    title: "Journal",
+    title: t("nav.journal"),
     detail: "Session history, quests, notes and timelines are planned.",
   },
   codex: {
-    title: "Codex",
+    title: t("nav.codex"),
     detail: "The rules library awaits verified licensed content and supported game systems.",
   },
   settings: {
-    title: "Settings",
+    title: t("nav.settings"),
     detail: "Local appearance and keyboard preferences are available in this preview.",
   },
 } as const;

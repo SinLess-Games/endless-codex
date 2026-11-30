@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
@@ -16,6 +16,18 @@ import {
   combatModes,
   creationModes,
   attributeKeys,
+  skillKeys,
+  resolveSheetDefinition,
+  campaignTopics,
+  guidedConcepts,
+  applyGuidedConcept,
+  campaignDraft,
+  characterDraft,
+  updateCampaign,
+  updateCharacter,
+  exportCharacterSheet,
+  type CampaignDraft,
+  type CharacterDraft,
   addCampaign,
   addCharacter,
   archiveCampaign,
@@ -26,15 +38,15 @@ import {
   type Campaign,
   type Character,
 } from "./preview-model";
+import { areaClass, modeLabels } from "./preview-labels";
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="grid min-w-0 gap-1 font-medium">
+    <label className="grid min-w-0 max-w-full gap-1 break-words font-medium">
       {label}
       {children}
     </label>
   );
 }
-import { areaClass, modeLabels } from "./preview-labels";
 function Options({
   values,
   value,
@@ -58,15 +70,17 @@ function Artwork({
   label,
   value,
   onChange,
+  onBusy,
 }: {
   label: string;
   value: string | null;
   onChange: (value: string | null) => void;
+  onBusy: (busy: boolean) => void;
 }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 gap-2">
       {value && (
         <img
           src={value}
@@ -77,6 +91,7 @@ function Artwork({
       <Field label={label + " (optional PNG)"}>
         <input
           type="file"
+          className="block w-full min-w-0 max-w-full text-sm"
           accept="image/png"
           disabled={busy}
           onChange={async (e) => {
@@ -84,6 +99,7 @@ function Artwork({
             e.target.value = "";
             if (!file) return;
             setBusy(true);
+            onBusy(true);
             try {
               onChange(await readThemeImage(file));
               setMessage("Local artwork preview ready.");
@@ -91,12 +107,13 @@ function Artwork({
               setMessage("Image rejected. Use a static PNG within 384 KiB and 1600 × 1600.");
             } finally {
               setBusy(false);
+              onBusy(false);
             }
           }}
         />
       </Field>
       {value && (
-        <Button variant="outline" onClick={() => onChange(null)}>
+        <Button variant="outline" disabled={busy} onClick={() => onChange(null)}>
           Remove artwork
         </Button>
       )}
@@ -108,26 +125,45 @@ type Props = {
   state: AdventurePreview;
   onChange: (s: AdventurePreview) => void;
   art: Record<string, string>;
-  onArtwork: (id: string, image: string) => void;
+  onArtwork: (id: string, image: string | null) => void;
   enabled: boolean;
 };
-function CampaignWizard({ state, onChange, onArtwork, onClose }: Props & { onClose: () => void }) {
-  const [draft, setDraft] = useState(defaultCampaign);
+function CampaignWizard({
+  state,
+  onChange,
+  onArtwork,
+  onClose,
+  existing,
+  art: artwork,
+}: Props & { onClose: () => void; existing?: Campaign }) {
+  const [draft, setDraft] = useState(() =>
+    existing ? campaignDraft(existing) : defaultCampaign(),
+  );
   const [step, setStep] = useState(0);
-  const [art, setArt] = useState<string | null>(null);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const moveStep = (next: number) => {
+    setStep(next);
+    requestAnimationFrame(() => stepHeading.current?.focus());
+  };
+  const [art, setArt] = useState<string | null>(existing ? (artwork[existing.id] ?? null) : null);
   const [error, setError] = useState("");
+  const [artBusy, setArtBusy] = useState(false);
   const steps =
-    draft.mode === "quick" ? ["Identity", "Review"] : ["Identity", "World and gameplay", "Review"];
+    draft.mode === "quick" && !existing
+      ? ["Identity", "Review"]
+      : ["Identity", "World and gameplay", "Review"];
   const current = steps[step];
-  const valid = campaignDraftSchema.safeParse(draft).success;
+  const valid = campaignDraftSchema.safeParse(draft).success && !artBusy;
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 gap-3">
       <Progress
         label={"Campaign setup " + (step + 1) + " of " + steps.length}
         value={step + 1}
         max={steps.length}
       />
-      <h3 className="font-semibold">{current}</h3>
+      <h3 ref={stepHeading} tabIndex={-1} className="font-semibold">
+        {current}
+      </h3>
       {current === "Identity" ? (
         <>
           <Field label="Creation mode">
@@ -143,12 +179,13 @@ function CampaignWizard({ state, onChange, onArtwork, onClose }: Props & { onClo
           <Field label="Campaign name">
             <Input
               value={draft.name}
+              required
               maxLength={80}
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             />
           </Field>
           <Field label="Game system">
-            <select className="shell-select" value={draft.system} onChange={() => {}}>
+            <select className="shell-select" value={draft.system} disabled>
               <option value="original-preview">Original interface fixture (not playable)</option>
             </select>
           </Field>
@@ -159,7 +196,7 @@ function CampaignWizard({ state, onChange, onArtwork, onClose }: Props & { onClo
               onChange={(v) => setDraft({ ...draft, gm: v as typeof draft.gm })}
             />
           </Field>
-          <Artwork label="Campaign cover" value={art} onChange={setArt} />
+          <Artwork label="Campaign cover" value={art} onChange={setArt} onBusy={setArtBusy} />
         </>
       ) : current === "World and gameplay" ? (
         <>
@@ -185,6 +222,41 @@ function CampaignWizard({ state, onChange, onArtwork, onClose }: Props & { onClo
               onChange={(e) => setDraft({ ...draft, world: e.target.value })}
             />
           </Field>
+          <Field label="Story premise">
+            <textarea
+              className={areaClass}
+              maxLength={1000}
+              value={draft.story}
+              onChange={(e) => setDraft({ ...draft, story: e.target.value })}
+            />
+          </Field>
+          <Field label="Difficulty preference">
+            <Options
+              values={["relaxed", "standard", "challenging"]}
+              value={draft.difficulty}
+              onChange={(v) => setDraft({ ...draft, difficulty: v as CampaignDraft["difficulty"] })}
+            />
+          </Field>
+          <Field label="House rules draft">
+            <textarea
+              className={areaClass}
+              maxLength={1500}
+              value={draft.houseRules}
+              onChange={(e) => setDraft({ ...draft, houseRules: e.target.value })}
+            />
+          </Field>
+          <Field label="Game Master instructions">
+            <textarea
+              className={areaClass}
+              maxLength={1000}
+              value={draft.gmInstructions}
+              onChange={(e) => setDraft({ ...draft, gmInstructions: e.target.value })}
+            />
+          </Field>
+          <p>
+            Human authority is retained in assisted mode. Instructions and preferences do not
+            execute rules or change safety enforcement.
+          </p>
           <Field label="Narrative boundaries">
             <textarea
               className={areaClass}
@@ -193,6 +265,23 @@ function CampaignWizard({ state, onChange, onArtwork, onClose }: Props & { onClo
               onChange={(e) => setDraft({ ...draft, boundaries: e.target.value })}
             />
           </Field>
+          <fieldset className="grid gap-2">
+            <legend className="font-semibold">Campaign content overrides</legend>
+            {campaignTopics.map((topic) => (
+              <Field key={topic} label={topic + " boundary"}>
+                <Options
+                  values={["inherit", "avoid", "fade", "standard"]}
+                  value={draft.contentOverrides[topic]}
+                  onChange={(v) =>
+                    setDraft({
+                      ...draft,
+                      contentOverrides: { ...draft.contentOverrides, [topic]: v },
+                    })
+                  }
+                />
+              </Field>
+            ))}
+          </fieldset>
         </>
       ) : (
         <div className="grid gap-1">
@@ -202,17 +291,53 @@ function CampaignWizard({ state, onChange, onArtwork, onClose }: Props & { onClo
             {modeLabels[draft.combat]}
           </p>
           <p>
+            Difficulty: {draft.difficulty}. Story: {draft.story || "Not entered"}
+          </p>
+          <details className="min-w-0">
+            <summary>Review full campaign configuration</summary>
+            <dl className="grid gap-2 break-words">
+              <dt>World concept</dt>
+              <dd className="whitespace-pre-wrap break-words">{draft.world || "Not entered"}</dd>
+              <dt>House rules draft</dt>
+              <dd className="whitespace-pre-wrap break-words">
+                {draft.houseRules || "Not entered"}
+              </dd>
+              <dt>Game Master instructions</dt>
+              <dd className="whitespace-pre-wrap break-words">
+                {draft.gmInstructions || "Not entered"}
+              </dd>
+              <dt>Narrative boundaries</dt>
+              <dd className="whitespace-pre-wrap break-words">
+                {draft.boundaries || "Not entered"}
+              </dd>
+              {campaignTopics.map((topic) => (
+                <div key={topic}>
+                  <dt>{topic}</dt>
+                  <dd>{draft.contentOverrides[topic]}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+          {art && (
+            <img
+              src={art}
+              alt="Selected campaign cover"
+              className="max-h-40 max-w-full object-contain"
+            />
+          )}
+          <p>House rules and instructions are unexecuted drafts.</p>
+          <p>
             No rules engine or GM service is connected. This creates a temporary interface record
             only.
           </p>
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={step === 0} onClick={() => setStep(step - 1)}>
+        <Button variant="outline" disabled={step === 0} onClick={() => moveStep(step - 1)}>
           Back
         </Button>
         {step < steps.length - 1 ? (
-          <Button disabled={!valid} onClick={() => setStep(step + 1)}>
+          <Button disabled={!valid} onClick={() => moveStep(step + 1)}>
             Next
           </Button>
         ) : (
@@ -220,51 +345,114 @@ function CampaignWizard({ state, onChange, onArtwork, onClose }: Props & { onClo
             disabled={!valid}
             onClick={() => {
               try {
-                const id = crypto.randomUUID();
-                onChange(addCampaign(state, id, draft));
-                if (art) onArtwork(id, art);
+                const id = existing?.id ?? crypto.randomUUID();
+                onChange(
+                  existing ? updateCampaign(state, id, draft) : addCampaign(state, id, draft),
+                );
+                onArtwork(id, art);
                 onClose();
               } catch {
                 setError("Campaign draft rejected or preview limit reached.");
               }
             }}
           >
-            Create preview campaign
+            {existing ? "Save campaign settings" : "Create preview campaign"}
           </Button>
         )}
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
       </div>
+      {!valid && !artBusy && (
+        <p className="text-sm">Enter a campaign name and valid configuration to continue.</p>
+      )}
       {error && <p role="alert">{error}</p>}
     </div>
   );
 }
-function CharacterWizard({ state, onChange, onArtwork, onClose }: Props & { onClose: () => void }) {
+function CharacterWizard({
+  state,
+  onChange,
+  onArtwork,
+  onClose,
+  existing,
+  art: artwork,
+}: Props & { onClose: () => void; existing?: Character }) {
   const available = state.campaigns.filter((c) => !c.archived);
-  const [draft, setDraft] = useState(() => defaultCharacter(available[0]?.id ?? ""));
+  const [draft, setDraft] = useState(() =>
+    existing ? characterDraft(existing) : defaultCharacter(available[0]?.id ?? ""),
+  );
   const [review, setReview] = useState(false);
-  const [art, setArt] = useState<string | null>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const moveReview = (next: boolean) => {
+    setReview(next);
+    requestAnimationFrame(() => reviewHeading.current?.focus());
+  };
+  const [art, setArt] = useState<string | null>(existing ? (artwork[existing.id] ?? null) : null);
   const [error, setError] = useState("");
-  const valid = characterDraftSchema.safeParse(draft).success && draft.mode !== "ai";
+  const [artBusy, setArtBusy] = useState(false);
+  const valid = characterDraftSchema.safeParse(draft).success && draft.mode !== "ai" && !artBusy;
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 gap-3">
       {review ? (
         <>
-          <h3 className="font-semibold">Review character</h3>
+          <h3 className="font-semibold" ref={reviewHeading} tabIndex={-1}>
+            Review character
+          </h3>
           <p>
             {draft.name} · {available.find((c) => c.id === draft.campaignId)?.name} ·{" "}
             {modeLabels[draft.mode]}
           </p>
+          <p>Concept: {draft.concept || "Not entered"}</p>
+          <dl className="grid grid-cols-2 gap-2">
+            {attributeKeys.map((k) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{draft.attributes[k]}</dd>
+              </div>
+            ))}
+          </dl>
+          <details>
+            <summary>Review full character draft</summary>
+            <dl className="grid gap-2 break-words">
+              <dt>Biography</dt>
+              <dd className="whitespace-pre-wrap break-words">
+                {draft.biography || "Not entered"}
+              </dd>
+              {skillKeys.map((k) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{draft.skills[k]}</dd>
+                </div>
+              ))}
+              {sheetNoteFields.map(([key, label]) => (
+                <div key={key}>
+                  <dt>{label}</dt>
+                  <dd className="whitespace-pre-wrap break-words">{draft[key] || "Not entered"}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+          {art && (
+            <img
+              src={art}
+              alt="Selected character portrait"
+              className="max-h-40 max-w-full object-contain"
+            />
+          )}
           <p>
             Attributes are illustrative original fixture fields, not validated ruleset statistics.
           </p>
         </>
       ) : (
         <>
+          <h3 className="font-semibold" ref={reviewHeading} tabIndex={-1}>
+            Character details
+          </h3>
           <Field label="Character name">
             <Input
               value={draft.name}
+              required
               maxLength={80}
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             />
@@ -272,7 +460,9 @@ function CharacterWizard({ state, onChange, onArtwork, onClose }: Props & { onCl
           <Field label="Campaign">
             <select
               className="shell-select"
+              aria-label="Campaign"
               value={draft.campaignId}
+              disabled={!!existing}
               onChange={(e) => setDraft({ ...draft, campaignId: e.target.value })}
             >
               {available.map((c) => (
@@ -300,6 +490,33 @@ function CharacterWizard({ state, onChange, onArtwork, onClose }: Props & { onCl
                   ? "Guided preview: review the four original example attributes."
                   : "Manual preview: enter bounded sample attribute values."}
               </p>
+              {draft.mode === "guided" && (
+                <Field label="Guided example">
+                  <select
+                    className="shell-select"
+                    value={guidedConcepts.some((c) => c === draft.concept) ? draft.concept : ""}
+                    onChange={(e) => {
+                      const chosen = guidedConcepts.find((c) => c === e.target.value);
+                      if (chosen) setDraft(applyGuidedConcept(draft, chosen));
+                    }}
+                  >
+                    <option value="">Choose an optional starting example</option>
+                    {guidedConcepts.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+              <Field label="Character concept">
+                <Input
+                  value={draft.concept}
+                  maxLength={120}
+                  onChange={(e) => setDraft({ ...draft, concept: e.target.value })}
+                />
+              </Field>
+              <p>System-defined example attributes (1–20)</p>
               <div className="grid grid-cols-2 gap-2">
                 {attributeKeys.map((k) => (
                   <Field key={k} label={k}>
@@ -307,17 +524,54 @@ function CharacterWizard({ state, onChange, onArtwork, onClose }: Props & { onCl
                       type="number"
                       min={1}
                       max={20}
-                      value={draft.attributes[k]}
+                      aria-invalid={
+                        !Number.isInteger(draft.attributes[k]) ||
+                        draft.attributes[k] < 1 ||
+                        draft.attributes[k] > 20
+                      }
+                      value={Number.isNaN(draft.attributes[k]) ? "" : draft.attributes[k]}
                       onChange={(e) =>
                         setDraft({
                           ...draft,
-                          attributes: { ...draft.attributes, [k]: Number(e.target.value) },
+                          attributes: {
+                            ...draft.attributes,
+                            [k]: e.target.value === "" ? NaN : Number(e.target.value),
+                          },
                         })
                       }
                     />
                   </Field>
                 ))}
               </div>
+              <fieldset className="grid gap-2">
+                <legend className="font-semibold">Example skills (0–10)</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {skillKeys.map((k) => (
+                    <Field key={k} label={k}>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={10}
+                        aria-invalid={
+                          !Number.isInteger(draft.skills[k]) ||
+                          draft.skills[k] < 0 ||
+                          draft.skills[k] > 10
+                        }
+                        value={Number.isNaN(draft.skills[k]) ? "" : draft.skills[k]}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            skills: {
+                              ...draft.skills,
+                              [k]: e.target.value === "" ? NaN : Number(e.target.value),
+                            },
+                          })
+                        }
+                      />
+                    </Field>
+                  ))}
+                </div>
+              </fieldset>
               <Field label="Biography">
                 <textarea
                   className={areaClass}
@@ -326,7 +580,29 @@ function CharacterWizard({ state, onChange, onArtwork, onClose }: Props & { onCl
                   onChange={(e) => setDraft({ ...draft, biography: e.target.value })}
                 />
               </Field>
-              <Artwork label="Character portrait" value={art} onChange={setArt} />
+              <details>
+                <summary className="cursor-pointer font-semibold">
+                  Additional sheet sections
+                </summary>
+                <div className="grid gap-3 pt-2">
+                  {sheetNoteFields.map(([key, label]) => (
+                    <Field key={key} label={label}>
+                      <textarea
+                        className={areaClass}
+                        maxLength={1000}
+                        value={draft[key]}
+                        onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                      />
+                    </Field>
+                  ))}
+                </div>
+              </details>
+              <Artwork
+                label="Character portrait"
+                value={art}
+                onChange={setArt}
+                onBusy={setArtBusy}
+              />
             </>
           )}
         </>
@@ -334,27 +610,29 @@ function CharacterWizard({ state, onChange, onArtwork, onClose }: Props & { onCl
       <div className="flex flex-wrap gap-2">
         {review ? (
           <>
-            <Button variant="outline" onClick={() => setReview(false)}>
+            <Button variant="outline" onClick={() => moveReview(false)}>
               Back
             </Button>
             <Button
               disabled={!valid}
               onClick={() => {
                 try {
-                  const id = crypto.randomUUID();
-                  onChange(addCharacter(state, id, draft));
-                  if (art) onArtwork(id, art);
+                  const id = existing?.id ?? crypto.randomUUID();
+                  onChange(
+                    existing ? updateCharacter(state, id, draft) : addCharacter(state, id, draft),
+                  );
+                  onArtwork(id, art);
                   onClose();
                 } catch {
                   setError("Character draft rejected. Check campaign and preview limits.");
                 }
               }}
             >
-              Create preview character
+              {existing ? "Save character changes" : "Create preview character"}
             </Button>
           </>
         ) : (
-          <Button disabled={!valid} onClick={() => setReview(true)}>
+          <Button disabled={!valid} onClick={() => moveReview(true)}>
             Review character
           </Button>
         )}
@@ -362,19 +640,44 @@ function CharacterWizard({ state, onChange, onArtwork, onClose }: Props & { onCl
           Cancel
         </Button>
       </div>
+      {!valid && draft.mode !== "ai" && !artBusy && (
+        <p className="text-sm">
+          Enter a character name, choose an active campaign and keep attributes and skills within
+          their displayed ranges.
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
     </div>
   );
 }
+const sheetNoteFields = [
+  ["abilities", "Abilities and feats"],
+  ["combatNotes", "Combat and resource notes"],
+  ["equipment", "Equipment notes"],
+  ["spells", "Spellbook notes"],
+  ["relationships", "Relationships"],
+  ["progression", "Progression notes"],
+  ["conditions", "Conditions"],
+] as const satisfies readonly (readonly [keyof CharacterDraft, string])[];
 export function CharacterSheet({
   character,
   portrait,
+  campaign,
 }: {
   character: Character;
   portrait?: string;
+  campaign?: Campaign;
 }) {
+  const definition =
+    campaign && campaign.id === character.campaignId
+      ? resolveSheetDefinition(campaign.system)
+      : null;
+  if (!definition)
+    return (
+      <p role="status">Character sheet unavailable: no matching campaign system definition.</p>
+    );
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 gap-3">
       {portrait && (
         <img
           src={portrait}
@@ -383,10 +686,33 @@ export function CharacterSheet({
         />
       )}
       <h3 className="font-heading text-xl">{character.name}</h3>
-      <p>Original fixture sheet · No authoritative character statistics</p>
+      <p>
+        {definition.name} · Sheet v{definition.version} · No authoritative character statistics
+      </p>
+      <p>
+        {character.concept || "No concept entered"}
+        {campaign ? " · " + campaign.name : ""}
+      </p>
+      {campaign && (
+        <Button
+          variant="outline"
+          tooltip="Export a non-playable character preview as JSON"
+          onClick={() => {
+            const data = exportCharacterSheet(character, campaign);
+            const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "endless-codex-character-preview.json";
+            a.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}
+        >
+          Export preview sheet
+        </Button>
+      )}
       <PanelTabs defaultValue="attributes">
         <PanelTabList aria-label="Character sheet sections">
-          {["attributes", "biography", "skills", "equipment", "spells"].map((t) => (
+          {definition.sections.map((t) => (
             <PanelTab key={t} value={t}>
               {t}
             </PanelTab>
@@ -394,7 +720,7 @@ export function CharacterSheet({
         </PanelTabList>
         <PanelTabContent value="attributes">
           <dl className="grid grid-cols-2 gap-2">
-            {attributeKeys.map((k) => (
+            {definition.attributes.map((k) => (
               <div key={k} className="rounded-md border p-3">
                 <dt>{k}</dt>
                 <dd className="text-xl font-semibold">{character.attributes[k]}</dd>
@@ -403,11 +729,27 @@ export function CharacterSheet({
           </dl>
         </PanelTabContent>
         <PanelTabContent value="biography">
-          <p className="whitespace-pre-wrap">{character.biography || "No biography entered."}</p>
+          <p className="whitespace-pre-wrap break-words">
+            {character.biography || "No biography entered."}
+          </p>
         </PanelTabContent>
-        {["skills", "equipment", "spells"].map((t) => (
-          <PanelTabContent key={t} value={t}>
-            <p>System-specific {t} are not connected.</p>
+        <PanelTabContent value="skills">
+          <dl className="grid grid-cols-2 gap-2">
+            {skillKeys.map((k) => (
+              <div key={k} className="rounded border p-2">
+                <dt>{k}</dt>
+                <dd>{character.skills[k]}</dd>
+              </div>
+            ))}
+          </dl>
+        </PanelTabContent>
+        {sheetNoteFields.map(([key, label]) => (
+          <PanelTabContent key={key} value={key === "combatNotes" ? "combat" : key}>
+            <h4 className="font-semibold">{label}</h4>
+            <p className="whitespace-pre-wrap break-words">
+              {character[key] || "No preview notes entered."}
+            </p>
+            <p>Authoritative mechanics are not connected.</p>
           </PanelTabContent>
         ))}
       </PanelTabs>
@@ -421,14 +763,24 @@ export function AdventureLibrary(props: Props & { kind: "campaigns" | "character
   const [archived, setArchived] = useState(false);
   const [descending, setDescending] = useState(false);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const savedEdit = useRef<string | null>(null);
+  const libraryHeading = useRef<HTMLHeadingElement>(null);
+  function focusSavedRecord(id: string) {
+    requestAnimationFrame(() =>
+      (document.getElementById("adventure-record-" + id) ?? libraryHeading.current)?.focus(),
+    );
+  }
   const [filter, setFilter] = useState("");
+  const [gmFilter, setGmFilter] = useState("");
   const campaigns = kind === "campaigns";
   const items = campaigns ? state.campaigns : state.characters;
   const rows = searchNamed(
     items.filter(
       (item) =>
         (campaigns ? item.archived : !isCharacterActive(state, item as Character)) === archived &&
-        (!filter || campaigns || (item as Character).campaignId === filter),
+        (!filter || campaigns || (item as Character).campaignId === filter) &&
+        (!gmFilter || !campaigns || (item as Campaign).gm === gmFilter),
     ),
     query,
     descending,
@@ -438,6 +790,9 @@ export function AdventureLibrary(props: Props & { kind: "campaigns" | "character
       className="grid gap-4 min-w-0"
       aria-label={campaigns ? "Campaign library" : "Character library"}
     >
+      <h2 className="sr-only" ref={libraryHeading} tabIndex={-1}>
+        {campaigns ? "Campaign library" : "Character library"}
+      </h2>
       <p className="shell-panel">
         Local interface sandbox. Records and artwork are temporary, reset on reload, and cannot
         launch a game or affect an account.
@@ -466,6 +821,22 @@ export function AdventureLibrary(props: Props & { kind: "campaigns" | "character
             <option value="desc">Z–A</option>
           </select>
         </Field>
+        {campaigns && (
+          <Field label="Filter Game Master">
+            <select
+              className="shell-select"
+              value={gmFilter}
+              onChange={(e) => setGmFilter(e.target.value)}
+            >
+              <option value="">All Game Master modes</option>
+              {gmModes.map((mode) => (
+                <option key={mode} value={mode}>
+                  {modeLabels[mode]}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         {!campaigns && (
           <Field label="Filter campaign">
             <select
@@ -491,6 +862,7 @@ export function AdventureLibrary(props: Props & { kind: "campaigns" | "character
             </Button>
           </DialogTrigger>
           <DialogContent
+            className="grid-cols-[minmax(0,1fr)]"
             heading={campaigns ? "Campaign setup" : "Character setup"}
             description="Temporary preview only; no account or server write."
           >
@@ -510,7 +882,7 @@ export function AdventureLibrary(props: Props & { kind: "campaigns" | "character
       {!rows.length ? (
         <EmptyState
           heading={
-            query
+            query || filter || gmFilter
               ? "No matching records"
               : archived
                 ? "No inactive preview records"
@@ -531,7 +903,9 @@ export function AdventureLibrary(props: Props & { kind: "campaigns" | "character
                   className="max-h-40 w-full object-contain rounded-md"
                 />
               )}
-              <h2 className="shell-section-title">{item.name}</h2>
+              <h2 id={"adventure-record-" + item.id} tabIndex={-1} className="shell-section-title">
+                {item.name}
+              </h2>
               {campaigns ? (
                 <>
                   <p>{modeLabels[(item as Campaign).gm]} · Original interface fixture</p>
@@ -541,16 +915,34 @@ export function AdventureLibrary(props: Props & { kind: "campaigns" | "character
                   </p>
                   <details>
                     <summary>Campaign details</summary>
-                    <p className="whitespace-pre-wrap">
+                    <p className="whitespace-pre-wrap break-words">
                       {(item as Campaign).world || "No world concept entered."}
                     </p>
                     <p>
                       {modeLabels[(item as Campaign).control]} control ·{" "}
                       {modeLabels[(item as Campaign).combat]} combat
                     </p>
-                    <p className="whitespace-pre-wrap">
+                    <p>Difficulty: {(item as Campaign).difficulty}</p>
+                    <p className="whitespace-pre-wrap break-words">
+                      {(item as Campaign).story || "No story premise entered."}
+                    </p>
+                    <p className="whitespace-pre-wrap break-words">
                       {(item as Campaign).boundaries || "No draft boundaries entered."}
                     </p>
+                    <h3 className="font-semibold">Campaign roster</h3>
+                    {state.characters.filter((c) => c.campaignId === item.id).length === 0 ? (
+                      <p>No preview characters.</p>
+                    ) : (
+                      <ul className="list-disc ps-5">
+                        {state.characters
+                          .filter((c) => c.campaignId === item.id)
+                          .map((c) => (
+                            <li key={c.id}>
+                              {c.name} · {isCharacterActive(state, c) ? "Active" : "Inactive"}
+                            </li>
+                          ))}
+                      </ul>
+                    )}
                   </details>
                 </>
               ) : (
@@ -563,14 +955,80 @@ export function AdventureLibrary(props: Props & { kind: "campaigns" | "character
                     <DialogTrigger asChild>
                       <Button variant="outline">View sheet</Button>
                     </DialogTrigger>
-                    <DialogContent heading={item.name} description="System-defined fixture sheet">
-                      <CharacterSheet character={item as Character} portrait={art[item.id]} />
+                    <DialogContent
+                      className="grid-cols-[minmax(0,1fr)]"
+                      heading={item.name}
+                      description="System-defined fixture sheet"
+                    >
+                      <CharacterSheet
+                        character={item as Character}
+                        portrait={art[item.id]}
+                        campaign={state.campaigns.find(
+                          (c) => c.id === (item as Character).campaignId,
+                        )}
+                      />
                     </DialogContent>
                   </Dialog>
                 </>
               )}
+              <Dialog
+                open={editing === item.id}
+                onOpenChange={(value) => setEditing(value ? item.id : null)}
+              >
+                <DialogTrigger asChild>
+                  <Button
+                    variant="outline"
+                    disabled={
+                      !enabled ||
+                      (campaigns ? item.archived : !isCharacterActive(state, item as Character))
+                    }
+                  >
+                    {campaigns ? "Edit campaign settings" : "Edit character"}
+                  </Button>
+                </DialogTrigger>
+                <DialogContent
+                  className="grid-cols-[minmax(0,1fr)]"
+                  heading={campaigns ? "Edit campaign settings" : "Edit character"}
+                  description="Changes affect temporary preview data only. Campaign and system associations cannot be transferred."
+                  onCloseAutoFocus={(e) => {
+                    if (savedEdit.current === item.id) {
+                      e.preventDefault();
+                      savedEdit.current = null;
+                      focusSavedRecord(item.id);
+                    }
+                  }}
+                >
+                  {editing === item.id &&
+                    (campaigns ? (
+                      <CampaignWizard
+                        {...props}
+                        existing={item as Campaign}
+                        onChange={(next) => {
+                          savedEdit.current = item.id;
+                          onChange(next);
+                          focusSavedRecord(item.id);
+                        }}
+                        onClose={() => setEditing(null)}
+                      />
+                    ) : (
+                      <CharacterWizard
+                        {...props}
+                        existing={item as Character}
+                        onChange={(next) => {
+                          savedEdit.current = item.id;
+                          onChange(next);
+                          focusSavedRecord(item.id);
+                        }}
+                        onClose={() => setEditing(null)}
+                      />
+                    ))}
+                </DialogContent>
+              </Dialog>
+              {!campaigns && !item.archived && !isCharacterActive(state, item as Character) && (
+                <p>Inactive because the parent campaign is archived.</p>
+              )}
               {confirm === item.id ? (
-                <div className="grid gap-2">
+                <div className="grid min-w-0 gap-2">
                   <p>Confirm {item.archived ? "restore" : "archive"} of this preview record?</p>
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -596,6 +1054,7 @@ export function AdventureLibrary(props: Props & { kind: "campaigns" | "character
                   disabled={
                     !enabled ||
                     (!campaigns &&
+                      item.archived &&
                       !state.campaigns.some(
                         (c) => c.id === (item as Character).campaignId && !c.archived,
                       ))
