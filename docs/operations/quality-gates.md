@@ -40,3 +40,7 @@ Local verification used Node 24.21.0, pnpm 10.34.9, Rust 1.98.1, WebKitGTK 2.54.
 ## Release gates
 
 The PR workflow enforces coverage, local Worker integration, browser tests, locked Linux native tests and dry-run checks for non-doc changes. The release source workflow also enforces coverage; packaging remains release-only. The security workflow retains its separate dependency and secret-history gate. No branch protection rules, credentials, deployment routes or live resources were changed. Latest-head GitHub CI, actual hosted Worker behavior (including disconnects), packaged native execution, production observability activation and final release review remain separate gates.
+
+## Dependency security follow-up, November 30, 2026
+
+The Phase 3 review moved existing Sharp/Undici overrides to pnpm-workspace.yaml so newer pnpm versions do not silently drop them. The scoped legacy esbuild override and shadcn patch update resolved the remaining moderate findings. A frozen install and unfiltered audit using pinned pnpm 10.34.9 found no known vulnerabilities. Database and shadcn tooling checks, TypeScript, lint, build, foundation and Worker/browser regression checks passed with the updated dependency set. Continue using the pinned pnpm version in CI; the local Node version differs from the pinned Node version. Re-run audits as advisories change.

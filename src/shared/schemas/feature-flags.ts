@@ -55,6 +55,9 @@ export const featureFlagKeys = [
   "demoEncounter",
   "demoAppearance",
   "demoLayouts",
+  "nativeStartupAnimation",
+  "mobileBottomSheets",
+  "mobileFocusedPanels",
 ] as const;
 
 export const featureFlagKeySchema = z.enum(featureFlagKeys);
@@ -115,6 +118,9 @@ export const featureFlagLabels: Readonly<Record<FeatureFlagKey, string>> = {
   demoEncounter: "Demo encounter",
   demoAppearance: "Demo appearance",
   demoLayouts: "Demo layouts",
+  nativeStartupAnimation: "Native startup animation",
+  mobileBottomSheets: "Mobile bottom sheets",
+  mobileFocusedPanels: "Mobile focused panels",
 };
 
 export const featureFlagChangeSchema = z.strictObject({

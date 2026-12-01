@@ -19,8 +19,8 @@ Owner direction, November 28, 2026: UI development after the Phase 2 merge. The 
 | 3.11      | Account, subscription and profile interfaces             | Selected providers, plan management, profile visibility, usage/credits/cosmetics/rewards/security previews; no fake auth/payment | Extended UI verified; integration gaps remain |
 | 3.12      | Professional administration interface                    | Fixed-role reference, independent release gates, scoped cache, audit and unavailable-data states                                 | Extended UI verified; integration gaps remain |
 | 3.13      | Support center and limited scripted demo                 | Independent support/demo flags, isolated demo, public help cache, validated GitHub feedback adapter; no live submission          | Extended UI; integration gates remain         |
-| 3.14      | Touch-first mobile and native startup                    | Bottom navigation, safe areas, adaptive panels, skip animation and real startup state                                            | Local startup verified; device review pending |
-| 3.15      | UI verification and final review                         | Browser/Worker regression, accessibility, performance, localization, native limitations, documentation                           | Local checks passed; review pending           |
+| 3.14      | Touch-first mobile and native startup                    | Bottom navigation, safe areas, adaptive panels, skip animation and real startup state                                            | Local UI and Android emulator launch verified |
+| 3.15      | UI verification and final review                         | Browser/Worker regression, accessibility, performance, localization, native limitations, documentation                           | Local review complete; release gates pending  |
 
 The expanded roadmap supersedes the original 3.1–3.10 plan. 3.1 is a documentation milestone only; no approved UI behavior is implemented by marking it documented. Specific visual details and route hierarchy remain proposed.
 

@@ -550,6 +550,7 @@ try {
   const mobile = page.getByRole("navigation", { name: "Mobile navigation" });
   await mobile.getByRole("button", { name: "More" }).click();
   const more = page.getByRole("dialog", { name: "More destinations" });
+  assert.equal(await more.evaluate((el) => Math.round(el.getBoundingClientRect().bottom)), 844);
   await more.getByRole("link", { name: "Journal", exact: true }).click();
   await page.getByRole("heading", { name: "Journal", level: 1 }).waitFor();
   await more.waitFor({ state: "hidden" });
@@ -659,6 +660,24 @@ try {
   }
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await dock.getByRole("separator").count(), 0);
+  const savedDockBeforeFocus = await page.evaluate(() =>
+    localStorage.getItem("endless-codex.docking.v1"),
+  );
+  await dock.getByRole("button", { name: "Focus one panel" }).click();
+  const focused = dock.getByRole("region", { name: "Focused workspace panel" });
+  await focused.waitFor();
+  await focused.getByLabel("Focused panel", { exact: true }).selectOption("inventory");
+  assert.equal(await dock.locator(".dock-tree").count(), 0);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await dock.locator(".dock-tree").waitFor();
+  assert.equal(await focused.count(), 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await focused.waitFor();
+  await dock.getByRole("button", { name: "Show stacked panels" }).click();
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("endless-codex.docking.v1")),
+    savedDockBeforeFocus,
+  );
   await page.evaluate(() => localStorage.setItem("endless-codex.docking.v1", "{bad"));
   await page.reload();
   await dock.getByRole("status").filter({ hasText: "restored default" }).waitFor();
@@ -719,6 +738,22 @@ try {
     await touchPage.getByRole("button", { name: "Open command palette" }).tap();
     await touchPage.getByRole("dialog", { name: "Command palette" }).waitFor();
     assert.equal(await touchPage.locator('[data-slot="button-tooltip"]').count(), 0);
+    await touchPage.getByRole("button", { name: "Close dialog" }).tap();
+    await touchPage.setViewportSize({ width: 844, height: 390 });
+    await touchPage
+      .getByRole("navigation", { name: "Mobile navigation" })
+      .getByRole("button", { name: "More" })
+      .tap();
+    const landscapeSheet = touchPage.getByRole("dialog", { name: "More destinations" });
+    await landscapeSheet.waitFor();
+    assert.ok(
+      await landscapeSheet.evaluate(
+        (el) =>
+          el.getBoundingClientRect().top >= 0 &&
+          el.getBoundingClientRect().bottom <= el.ownerDocument.defaultView.innerHeight + 1,
+      ),
+    );
+    await landscapeSheet.getByRole("link", { name: "Story", exact: true }).tap();
   } finally {
     await touchContext.close();
   }
@@ -1359,6 +1394,19 @@ try {
   assert.equal(await page.getByRole("heading", { name: "Example encounter" }).count(), 0);
   await page.goto(origin + "/?preview=demo-disabled");
   await page.getByText("Demo is unavailable.").waitFor();
+  await page.goto(origin + "/?preview=startup-slow");
+  await page.getByRole("button", { name: "Skip animation" }).click();
+  assert.equal(await page.locator(".startup-orbit").getAttribute("data-animated"), "false");
+  await page.getByRole("alert").filter({ hasText: "could not initialize" }).waitFor();
+  await page.goto(origin + "/?preview=startup-static");
+  await page.getByRole("status").filter({ hasText: "Loading the application" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Skip animation" }).count(), 0);
+  await page.getByRole("alert").filter({ hasText: "could not initialize" }).waitFor();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(origin + "/?preview=startup-slow");
+  await page.getByRole("status").filter({ hasText: "Loading the application" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Skip animation" }).count(), 0);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(origin + "/?preview=startup");
   await page.getByRole("alert").filter({ hasText: "could not initialize" }).waitFor();
   await page.getByRole("button", { name: "Retry initialization" }).click();

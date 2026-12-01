@@ -746,6 +746,7 @@ function Shell({
                     key={dock.library.activeId + "-" + dockView + "-" + historyKey}
                     workspace={prefs.workspace}
                     controller={dock}
+                    focusedPanelsEnabled={fixtureEnabled("mobileFocusedPanels")}
                   />
                 ) : (
                   <section className="shell-panel grid gap-3">
@@ -816,6 +817,9 @@ function Shell({
                   mobileNavigated.current = false;
                 }
               }}
+              className={
+                fixtureEnabled("mobileBottomSheets") ? "mobile-navigation-sheet" : undefined
+              }
               heading="More destinations"
               description="All player destinations remain available in every workspace."
             >

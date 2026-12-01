@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { StrictMode } from "react";
+import { StrictMode, type ComponentType } from "react";
 import { DesignSystemPreview } from "@/ui/design/DesignSystemPreview";
 import "@/ui/index.css";
 import { PlayerShellPreview } from "@/ui/shell/PlayerShell";
@@ -18,9 +18,10 @@ import { supportFlags, demoFlags } from "@/ui/support/support-model";
 
 let startupAttempts = 0;
 const loadStartupFixture = () =>
-  ++startupAttempts <= 2
+  ++startupAttempts <= 1
     ? Promise.reject(new Error("Fixture initialization failed"))
     : import("./StartupReady");
+const loadSlowStartup = () => new Promise<{ default: ComponentType }>(() => {});
 const preview = new URLSearchParams(window.location.search).get("preview");
 const accountFlags = accountFeatureKeys.map((key) => ({ key, enabled: true, revision: 0 }));
 const fixtureFlags = featureFlagKeys.map((key) => ({ key, enabled: true, revision: 0 }));
@@ -30,7 +31,11 @@ if (!root) throw new Error("Missing preview root");
 createRoot(root).render(
   <StrictMode>
     {preview === "startup" ? (
-      <NativeStartup load={loadStartupFixture} />
+      <NativeStartup load={loadStartupFixture} flags={fixtureFlags} />
+    ) : preview === "startup-slow" ? (
+      <NativeStartup load={loadSlowStartup} flags={fixtureFlags} timeoutMs={1500} />
+    ) : preview === "startup-static" ? (
+      <NativeStartup load={loadSlowStartup} timeoutMs={1500} />
     ) : preview === "shell-flags-disabled" ? (
       <PlayerShellPreview themeFlag={null} domainFlags={shellOnly} />
     ) : preview === "shell-entry-disabled" ? (

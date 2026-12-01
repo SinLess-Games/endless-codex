@@ -854,3 +854,11 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+/* Respect native/browser edge-to-edge insets without changing zero-inset desktop geometry. */
+.site-root {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}

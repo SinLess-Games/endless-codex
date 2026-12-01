@@ -2,7 +2,8 @@
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: 1rem;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
 }
 .startup-orbit {
   display: grid;
@@ -14,7 +15,7 @@
   color: var(--ornament);
   position: relative;
 }
-.startup-orbit::before {
+.startup-orbit[data-animated="true"]::before {
   content: "";
   position: absolute;
   inset: -0.6rem;

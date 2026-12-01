@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent, type PointerEvent } from "react";
+import { useRef, useState, useSyncExternalStore, type DragEvent, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PanelTabs, PanelTabList, PanelTab, PanelTabContent } from "@/components/ui/panel-tabs";
@@ -337,16 +337,34 @@ function FloatingPanel({
   );
 }
 
+const focusedQuery = "(max-width: 767px), (pointer: coarse) and (max-width: 1024px)";
+function subscribeCompact(callback: () => void) {
+  const media = window.matchMedia(focusedQuery);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+function compactViewport() {
+  return window.matchMedia(focusedQuery).matches;
+}
+
 export function DockWorkspace({
   workspace,
   controller,
+  focusedPanelsEnabled = false,
 }: {
   workspace: Workspace;
   controller: Controller;
+  focusedPanelsEnabled?: boolean;
 }) {
   const { library, notice } = controller;
   const saved = activeLayout(library),
     layout = saved.layout;
+  const compact = useSyncExternalStore(subscribeCompact, compactViewport, () => false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [focusedPanel, setFocusedPanel] = useState<PanelId>("narrative");
+  const visiblePanels = usedPanels(layout);
+  const selectedPanel = visiblePanels.includes(focusedPanel) ? focusedPanel : visiblePanels[0];
+  const focused = compact && focusedPanelsEnabled && focusMode;
   const [maximized, setMaximized] = useState<string | null>(null);
   const [dragging, setDragging] = useState<PanelId | null>(null);
   const dragRef = useRef<PanelId | null>(null);
@@ -705,7 +723,18 @@ export function DockWorkspace({
           </Button>
         )}
       </div>
-      {layout.floating.length > 0 && !maxGroup && (
+      {compact && focusedPanelsEnabled && (
+        <div className="dock-toolbar">
+          <Button
+            variant="outline"
+            aria-pressed={focused}
+            onClick={() => setFocusMode((value) => !value)}
+          >
+            {focused ? "Show stacked panels" : "Focus one panel"}
+          </Button>
+        </div>
+      )}
+      {!focused && layout.floating.length > 0 && !maxGroup && (
         <div className="dock-toolbar" aria-label="Floating panel switcher">
           {layout.floating.map((f) => (
             <Button
@@ -718,30 +747,60 @@ export function DockWorkspace({
           ))}
         </div>
       )}
-      <div className="dock-viewport">
-        <div className="dock-tree">
-          {maxGroup ? (
-            renderNode(maxGroup.id)
-          ) : layout.root ? (
-            renderNode(layout.root)
+      {focused ? (
+        <section className="dock-group" aria-label="Focused workspace panel">
+          {selectedPanel ? (
+            <>
+              <label className="grid gap-1">
+                Focused panel
+                <select
+                  className="shell-select"
+                  aria-label="Focused panel"
+                  value={selectedPanel}
+                  onChange={(e) => {
+                    const next = visiblePanels.find((p) => p === e.target.value);
+                    if (next) setFocusedPanel(next);
+                  }}
+                >
+                  {visiblePanels.map((p) => (
+                    <option key={p} value={p}>
+                      {panelRegistry[p]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <PanelBody key={selectedPanel} panel={selectedPanel} />
+            </>
           ) : (
-            <p>No docked panels. Open a hidden panel or redock a floating panel.</p>
+            <p>No available panels. Open a hidden panel above.</p>
+          )}
+        </section>
+      ) : (
+        <div className="dock-viewport">
+          <div className="dock-tree">
+            {maxGroup ? (
+              renderNode(maxGroup.id)
+            ) : layout.root ? (
+              renderNode(layout.root)
+            ) : (
+              <p>No docked panels. Open a hidden panel or redock a floating panel.</p>
+            )}
+          </div>
+          {!maxGroup && layout.floating.length > 0 && (
+            <div className="dock-floating-layer">
+              {layout.floating.map((item) => (
+                <FloatingPanel
+                  key={item.panel}
+                  item={item}
+                  layout={layout}
+                  controller={controller}
+                  onFocus={focus}
+                />
+              ))}
+            </div>
           )}
         </div>
-        {!maxGroup && layout.floating.length > 0 && (
-          <div className="dock-floating-layer">
-            {layout.floating.map((item) => (
-              <FloatingPanel
-                key={item.panel}
-                item={item}
-                layout={layout}
-                controller={controller}
-                onFocus={focus}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      )}
       <p role="status">{notice}</p>
     </section>
   );

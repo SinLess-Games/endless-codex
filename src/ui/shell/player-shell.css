@@ -133,7 +133,7 @@
 .shell-mobile {
   display: none;
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-width: 1024px) {
   .player-shell {
     grid-template-rows: auto 1fr auto;
   }
@@ -159,7 +159,8 @@
     z-index: 10;
     background: var(--background);
     border-top: 1px solid var(--border);
-    padding: 0.25rem 0.2rem max(0.25rem, env(safe-area-inset-bottom));
+    padding: 0.25rem max(0.2rem, env(safe-area-inset-right))
+      max(0.25rem, env(safe-area-inset-bottom)) max(0.2rem, env(safe-area-inset-left));
   }
   .shell-mobile .shell-nav-link,
   .shell-mobile-more {
@@ -196,4 +197,33 @@
 }
 .shell-mobile .shell-nav-link span {
   overflow-wrap: anywhere;
+}
+
+.shell-header {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+.shell-content {
+  padding-left: max(clamp(0.75rem, 3vw, 2rem), env(safe-area-inset-left));
+  padding-right: max(clamp(0.75rem, 3vw, 2rem), env(safe-area-inset-right));
+}
+@media (max-width: 767px), (pointer: coarse) and (max-width: 1024px) {
+  .mobile-navigation-sheet {
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - max(1rem, env(safe-area-inset-top)));
+    transform: none;
+    translate: none;
+    border-radius: var(--radius) var(--radius) 0 0;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    padding-left: max(1.25rem, env(safe-area-inset-left));
+    padding-right: max(1.25rem, env(safe-area-inset-right));
+  }
+  .shell-mobile a,
+  .shell-mobile button {
+    scroll-margin-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
 }
