@@ -12,3 +12,9 @@ The isolated account preview is available at `/?preview=account` and inside play
 The UI follows ADR-003, ADR-023, ADR-024 and the Phase 3 specification. Actual identity, age/agreements, privacy, profile publication, moderation, billing/store policies, entitlements, wallet accounting and progression are later service and legal gates. No public access, credential entry, real profile edits, payments, API mutations or persistent account data are implemented.
 
 Tests cover approved prices, default-private allowlisted projection, auth requirements, disabled mutations, reward selection, profile reset and mobile reflow. The isolated browser suite blocks external requests.
+
+## Release gates
+
+Use the existing shared registry keys `registration`, `billing`, `aiCredits`, `cosmetics` and `publicProfiles`. Each controls its own corresponding preview surface independently; absent or disabled flags hide the corresponding controls and render an unavailable state. Basic account security, sign-in/recovery views and AI allowance readout remain separate. The flag-enabled preview still has no backend authorization, billing or publishing capability. The development fixtures inject simulated flags only; the production admin/API and authoritative flag reading remain deferred to the identity/authorization phase. No real flag values are changed. See [feature flags](../architecture/feature-flags.md).
+
+Use `/?preview=account-flags-disabled` to exercise missing flags and `/?preview=account-profile-only` to exercise an independent public-profile release.

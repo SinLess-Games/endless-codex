@@ -2,9 +2,12 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PanelTabs, PanelTabList, PanelTab, PanelTabContent } from "@/components/ui/panel-tabs";
 import { DesignSurface } from "@/ui/design/DesignSurface";
+import { featureFlagLabels, type FeatureFlagState } from "@/shared/schemas/feature-flags";
 import { Field } from "@/ui/adventure/AdventureLibrary";
 import {
   accountPlans,
+  accountPreviewEnabled,
+  type AccountFeatureKey,
   annualSavingsCents,
   cosmeticCategories,
   profileSections,
@@ -12,6 +15,10 @@ import {
   visibleProfileSections,
   type ProfileVisibility,
 } from "./account-preview-model";
+
+function FeatureUnavailable({ feature }: { feature: AccountFeatureKey }) {
+  return <p role="status">{featureFlagLabels[feature]} is disabled in this preview.</p>;
+}
 
 const providers = ["Email and password", "Discord", "Google", "GitHub"] as const;
 
@@ -155,7 +162,7 @@ function PlansPreview() {
   );
 }
 
-function UsagePreview() {
+function UsagePreview({ flags }: { flags: readonly FeatureFlagState[] }) {
   return (
     <div className="grid gap-4">
       <h3 className="font-semibold">AI allowances</h3>
@@ -168,38 +175,45 @@ function UsagePreview() {
           </section>
         ))}
       </div>
-      <h3 className="font-semibold">AI credits and usage</h3>
-      <UnavailableRows
-        labels={[
-          "Purchased AI credits",
-          "Usage and cost",
-          "Usage by service",
-          "Credit transaction history",
-        ]}
-      />
-      <p>
-        Purchased AI credits are planned not to expire and to remain available after subscription
-        changes. No automatic overages or purchases.
-      </p>
-      <Button disabled variant="outline">
-        Purchase AI credits (unavailable)
-      </Button>
-      <h3 className="font-semibold">Cosmetic currency</h3>
-      <UnavailableRows
-        labels={["Earned balance", "Purchased balance", "Cosmetic transaction history"]}
-      />
-      <p>
-        Cosmetic currency is separate from AI credits and game currency. No conversion or balance is
-        inferred.
-      </p>
-      <Button disabled variant="outline">
-        Purchase cosmetic currency (unavailable)
-      </Button>
+      <h3 className="font-semibold">AI usage</h3>
+      <UnavailableRows labels={["Usage and cost", "Usage by service"]} />
+      {accountPreviewEnabled(flags, "aiCredits") ? (
+        <>
+          <h3 className="font-semibold">AI credits</h3>
+          <UnavailableRows labels={["Purchased AI credits", "Credit transaction history"]} />
+          <p>
+            Purchased AI credits are planned not to expire and to remain available after
+            subscription changes. No automatic overages or purchases.
+          </p>
+          <Button disabled variant="outline">
+            Purchase AI credits (unavailable)
+          </Button>
+        </>
+      ) : (
+        <FeatureUnavailable feature="aiCredits" />
+      )}
+      {accountPreviewEnabled(flags, "cosmetics") ? (
+        <>
+          <h3 className="font-semibold">Cosmetic currency</h3>
+          <UnavailableRows
+            labels={["Earned balance", "Purchased balance", "Cosmetic transaction history"]}
+          />
+          <p>
+            Cosmetic currency is separate from AI credits and game currency. No conversion or
+            balance is inferred.
+          </p>
+          <Button disabled variant="outline">
+            Purchase cosmetic currency (unavailable)
+          </Button>
+        </>
+      ) : (
+        <FeatureUnavailable feature="cosmetics" />
+      )}
     </div>
   );
 }
 
-function RewardsPreview() {
+function RewardsPreview({ cosmeticsEnabled }: { cosmeticsEnabled: boolean }) {
   const [category, setCategory] = useState<(typeof rewardCategories)[number]>("Achievements");
   return (
     <div className="grid gap-3">
@@ -229,7 +243,10 @@ function RewardsPreview() {
         {category === "Titles and badges" && (
           <p>Achievement-exclusive titles and badges are not purchasable.</p>
         )}
-        {category === "Cosmetics" && (
+        {category === "Cosmetics" && !cosmeticsEnabled && (
+          <FeatureUnavailable feature="cosmetics" />
+        )}
+        {category === "Cosmetics" && cosmeticsEnabled && (
           <>
             <ul className="grid gap-2 sm:grid-cols-2">
               {cosmeticCategories.map((item) => (
@@ -298,7 +315,7 @@ function SecurityPreview() {
   );
 }
 
-export function AccountSections() {
+export function AccountSections({ flags = [] }: { flags?: readonly FeatureFlagState[] }) {
   return (
     <section className="shell-panel grid min-w-0 gap-3" aria-label="Account and subscription">
       <h2 className="shell-section-title">Account and subscription</h2>
@@ -326,16 +343,24 @@ export function AccountSections() {
           </div>
         </PanelTabContent>
         <PanelTabContent value="plans">
-          <PlansPreview />
+          {accountPreviewEnabled(flags, "billing") ? (
+            <PlansPreview />
+          ) : (
+            <FeatureUnavailable feature="billing" />
+          )}
         </PanelTabContent>
         <PanelTabContent value="usage">
-          <UsagePreview />
+          <UsagePreview flags={flags} />
         </PanelTabContent>
         <PanelTabContent value="profile">
-          <ProfilePreview />
+          {accountPreviewEnabled(flags, "publicProfiles") ? (
+            <ProfilePreview />
+          ) : (
+            <FeatureUnavailable feature="publicProfiles" />
+          )}
         </PanelTabContent>
         <PanelTabContent value="rewards">
-          <RewardsPreview />
+          <RewardsPreview cosmeticsEnabled={accountPreviewEnabled(flags, "cosmetics")} />
         </PanelTabContent>
         <PanelTabContent value="security">
           <SecurityPreview />
@@ -345,7 +370,7 @@ export function AccountSections() {
   );
 }
 
-export function AccountPreview() {
+export function AccountPreview({ flags = [] }: { flags?: readonly FeatureFlagState[] }) {
   const [mode, setMode] = useState("signin");
   return (
     <DesignSurface surface="refined" className="min-h-screen p-4 sm:p-8">
@@ -365,12 +390,14 @@ export function AccountPreview() {
           <h2 className="font-semibold">
             {mode === "register" ? "Register" : mode === "recover" ? "Recover account" : "Sign in"}
           </h2>
-          {mode === "register" ? (
+          {mode === "register" && !accountPreviewEnabled(flags, "registration") ? (
+            <FeatureUnavailable feature="registration" />
+          ) : mode === "register" ? (
             <>
               <p>Registration, age eligibility and agreement acceptance are not available.</p>
               <p>
-                Planned requirements: minimum age 16, verified email and acceptance of applicable
-                terms.
+                Planned requirements: minimum age 16 (or higher where legally required), verified
+                email and acceptance of applicable terms.
               </p>
             </>
           ) : mode === "recover" ? (
@@ -382,7 +409,7 @@ export function AccountPreview() {
           )}
           <Button disabled>Continue (unavailable)</Button>
         </section>
-        <AccountSections />
+        <AccountSections flags={flags} />
       </main>
     </DesignSurface>
   );

@@ -1,3 +1,23 @@
+import { isFeatureEnabled, type FeatureFlagState } from "@/shared/schemas/feature-flags";
+
+export const accountFeatureKeys = [
+  "registration",
+  "billing",
+  "aiCredits",
+  "cosmetics",
+  "publicProfiles",
+] as const;
+export type AccountFeatureKey = (typeof accountFeatureKeys)[number];
+
+// Development-only capability: controls whether the corresponding interface
+// simulation may render, not whether a real service operation is authorized.
+export function accountPreviewEnabled(
+  flags: readonly FeatureFlagState[],
+  key: AccountFeatureKey,
+): boolean {
+  return isFeatureEnabled(flags.find((flag) => flag.key === key) ?? null, true);
+}
+
 export const accountPlans = [
   { name: "Free", price: "$0", description: "Permanent free tier" },
   { name: "Monthly", price: "$9.99/mo", description: "Monthly subscription" },

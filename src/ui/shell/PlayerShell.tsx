@@ -697,7 +697,7 @@ function Shell({
                     />
                   </section>
                 }
-                account={<AccountSections />}
+                account={<AccountSections flags={domainFlags} />}
               />
             ) : route === "campaigns" || route === "characters" ? (
               <AdventureLibrary

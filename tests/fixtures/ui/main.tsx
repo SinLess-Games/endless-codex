@@ -8,6 +8,7 @@ import { FeatureFlagsPreview } from "@/ui/admin/FeatureFlagsPreview";
 
 import { AdminConsolePreview } from "@/ui/admin/AdminConsolePreview";
 import { AccountPreview } from "@/ui/account/AccountPreview";
+import { accountFeatureKeys } from "@/ui/account/account-preview-model";
 import { NativeStartup } from "@/ui/startup/NativeStartup";
 import { ScriptedDemo } from "@/ui/support/ScriptedDemo";
 
@@ -17,7 +18,9 @@ const loadStartupFixture = () =>
     ? Promise.reject(new Error("Fixture initialization failed"))
     : import("./StartupReady");
 const preview = new URLSearchParams(window.location.search).get("preview");
+const accountFlags = accountFeatureKeys.map((key) => ({ key, enabled: true, revision: 0 }));
 const fixtureFlags = [
+  ...accountFlags,
   { key: "campaigns", enabled: true, revision: 0 },
   { key: "characters", enabled: true, revision: 0 },
 ] as const;
@@ -32,7 +35,11 @@ createRoot(root).render(
     ) : preview === "admin" ? (
       <AdminConsolePreview />
     ) : preview === "account" ? (
+      <AccountPreview flags={accountFlags} />
+    ) : preview === "account-flags-disabled" ? (
       <AccountPreview />
+    ) : preview === "account-profile-only" ? (
+      <AccountPreview flags={accountFlags.filter((flag) => flag.key === "publicProfiles")} />
     ) : preview === "demo" ? (
       <ScriptedDemo
         flag={{ key: "scriptedDemo", enabled: true, revision: 0 }}

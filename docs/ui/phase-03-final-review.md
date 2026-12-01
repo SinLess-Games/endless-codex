@@ -57,6 +57,10 @@ Coverage measures the configured backend/shared/transport scope, not every React
 
 353 foundation tests in 43 files passed; configured line coverage remains 95.66%. Typecheck, ESLint, formatting, production build, isolated UI browser suite, public web and simulated Tauri Chromium, local Worker integration and native Rust contract tests (3/3) passed. The production JavaScript scan found no account preview markers. Local toolchain and actual packaged-device/hosted verification limitations still apply.
 
+## Account feature flag follow-up, November 30, 2026
+
+354 foundation tests in 43 files, typecheck, ESLint, formatting, production build and the isolated UI browser suite passed. The five account release flags were tested independently, with missing flags treated as disabled; a profile-only browser fixture verifies that commerce and registration remain off. These are preview gates, not live authorization or flag changes.
+
 ## Release boundaries
 
 No public deployment, merge, legal adoption, native package distribution, paid feature activation, production migration or telemetry changes are authorized by this document. Preserve the distinction between a marketing release and the future player application. Review artwork rights, privacy/legal pages, real authentication and permissions, service integration, pinned CI toolchains, assistive technology, actual WebViews and device testing before release.

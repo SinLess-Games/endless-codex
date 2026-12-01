@@ -1130,6 +1130,46 @@ try {
   console.log(
     "PASS: account plan and usage boundaries, profile privacy, rewards, security and narrow layout",
   );
+  for (const fixture of ["account-flags-disabled", "account-profile-only"]) {
+    await page.goto(origin + "/?preview=" + fixture);
+    await page.getByLabel("Authentication view").selectOption("register");
+    await page.getByText("Account registration is disabled in this preview.").waitFor();
+    await page.getByRole("tab", { name: "plans", exact: true }).click();
+    await page.getByText("Subscriptions and billing is disabled in this preview.").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Cancel subscription" }).count(), 0);
+    await page.getByRole("tab", { name: "usage", exact: true }).click();
+    await page.getByText("Purchased AI credits is disabled in this preview.").waitFor();
+    await page.getByText("Cosmetics is disabled in this preview.").waitFor();
+    assert.equal(
+      await page.getByRole("button", { name: "Purchase AI credits (unavailable)" }).count(),
+      0,
+    );
+    assert.equal(
+      await page.getByRole("button", { name: "Purchase cosmetic currency (unavailable)" }).count(),
+      0,
+    );
+    await page.getByRole("tab", { name: "rewards", exact: true }).click();
+    await page.getByLabel("Reward category").selectOption("Cosmetics");
+    await page.getByText("Cosmetics is disabled in this preview.").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Buy cosmetic directly" }).count(), 0);
+    await page.getByRole("tab", { name: "profile", exact: true }).click();
+    if (fixture === "account-profile-only") {
+      await page.getByRole("checkbox", { name: "Simulate a public profile" }).check();
+      assert.equal(
+        await page.getByRole("button", { name: "Publish profile (unavailable)" }).isDisabled(),
+        true,
+      );
+    } else {
+      await page.getByText("Public profiles is disabled in this preview.").waitFor();
+      assert.equal(
+        await page.getByRole("checkbox", { name: "Simulate a public profile" }).count(),
+        0,
+      );
+    }
+  }
+  console.log(
+    "PASS: independent account release flags, fail-closed defaults and unavailable service boundaries",
+  );
   await page.goto(origin + "/?preview=admin");
   await page.getByText("Effective permissions: none.", { exact: false }).waitFor();
   await page
