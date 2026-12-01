@@ -1072,6 +1072,64 @@ try {
     await page.getByRole("button", { name: "Discord · unavailable" }).isDisabled(),
     true,
   );
+  await page.getByLabel("Authentication view").selectOption("register");
+  await page.getByText(/minimum age 16/).waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "Continue (unavailable)" }).isDisabled(),
+    true,
+  );
+  await page.getByLabel("Authentication view").selectOption("recover");
+  await page.getByText(/No recovery messages are sent/).waitFor();
+  await page.getByRole("tab", { name: "plans", exact: true }).click();
+  await page.getByText("Save $19.89 per year versus monthly.").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Cancel subscription" }).isDisabled(), true);
+  await page.getByRole("tab", { name: "usage", exact: true }).click();
+  await page.getByRole("heading", { name: "Daily AI allowance" }).waitFor();
+  await page.getByRole("heading", { name: "Monthly AI allowance" }).waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "Purchase AI credits (unavailable)" }).isDisabled(),
+    true,
+  );
+  await page.getByRole("tab", { name: "profile", exact: true }).click();
+  const publicView = page.getByRole("region", { name: "Public profile simulation" });
+  await page.getByRole("checkbox", { name: "Show achievements", exact: true }).check();
+  await publicView.getByText("Profile is private in this simulation.").waitFor();
+  assert.equal(await publicView.getByText("Achievements · no connected data").count(), 0);
+  await page.getByRole("checkbox", { name: "Simulate a public profile" }).check();
+  await publicView.getByText("Achievements · no connected data").waitFor();
+  assert.equal(await publicView.getByText("Campaign showcase · no connected data").count(), 0);
+  await page.getByRole("button", { name: "Reset profile preview" }).click();
+  assert.equal(
+    await page.getByRole("checkbox", { name: "Show achievements", exact: true }).isChecked(),
+    false,
+  );
+  assert.equal(
+    await page.getByRole("button", { name: "Publish profile (unavailable)" }).isDisabled(),
+    true,
+  );
+  await page.getByRole("tab", { name: "rewards", exact: true }).click();
+  await page.getByLabel("Reward category").selectOption("Cosmetics");
+  await page.getByText("Dice skins and animations · catalog unavailable").waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "Buy cosmetic directly" }).isDisabled(),
+    true,
+  );
+  await page.getByLabel("Reward category").selectOption("Seasonal rewards");
+  await page.getByText(/Free seasonal events for every tier/).waitFor();
+  await page.getByRole("tab", { name: "security", exact: true }).click();
+  assert.equal(await page.getByRole("button", { name: "Delete account" }).isDisabled(), true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const name of ["identity", "plans", "usage", "profile", "rewards", "security"]) {
+    await page.getByRole("tab", { name, exact: true }).click();
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+      "Account mobile overflow: " + name,
+    );
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  console.log(
+    "PASS: account plan and usage boundaries, profile privacy, rewards, security and narrow layout",
+  );
   await page.goto(origin + "/?preview=admin");
   await page.getByText("Effective permissions: none.", { exact: false }).waitFor();
   await page
