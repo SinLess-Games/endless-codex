@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { z } from "zod";
 import { QueryClient } from "@tanstack/react-query";
 import {
   defaultSettings,
@@ -17,7 +18,11 @@ import {
   previousData,
   type ResourceState,
 } from "@/ui/data/resource-model";
-import { clearPrivateCache } from "@/ui/data/private-cache";
+import {
+  clearPrivateCache,
+  invalidatePrivateResource,
+  privateReadOptions,
+} from "@/ui/data/private-cache";
 import { resultCount, formatNumber, formatDate, resolveLocale, t } from "@/ui/i18n/locale";
 describe("settings and localization", () => {
   it("migrates an actual v1 payload without dropping existing values", () => {
@@ -141,6 +146,73 @@ describe("private UI data contracts", () => {
       previous: "confirmed",
     });
     expect(previousData(ready)).toBe("confirmed");
+  });
+  it("deduplicates in-flight reads and validates data before caching", async () => {
+    const client = new QueryClient();
+    const load = vi.fn(async () => ({ name: "fixture" }));
+    const options = privateReadOptions(
+      scope,
+      "campaigns",
+      z.strictObject({ name: z.string() }),
+      load,
+    );
+    try {
+      expect(await Promise.all([client.fetchQuery(options), client.fetchQuery(options)])).toEqual([
+        { name: "fixture" },
+        { name: "fixture" },
+      ]);
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(options.staleTime).toBe(0);
+      expect(options.networkMode).toBe("online");
+      const invalid = privateReadOptions(scope, "characters", z.string(), async () => 42);
+      await expect(client.fetchQuery(invalid)).rejects.toThrow();
+      expect(client.getQueryData(invalid.queryKey)).toBeUndefined();
+    } finally {
+      client.clear();
+    }
+  });
+  it("invalidates only the exact session, campaign and resource after confirmation", async () => {
+    const client = new QueryClient();
+    const selected = privateResourceKey(scope, "campaigns");
+    const others = [
+      privateResourceKey({ ...scope, campaignId: scope.accountId }, "campaigns"),
+      privateResourceKey({ ...scope, sessionEpoch: scope.accountId }, "campaigns"),
+      privateResourceKey({ ...scope, accountId: scope.sessionEpoch }, "campaigns"),
+      privateResourceKey(scope, "characters"),
+      ["public", "system"],
+    ];
+    try {
+      for (const key of [selected, ...others]) client.setQueryData(key, "confirmed");
+      await invalidatePrivateResource(client, scope, "campaigns");
+      expect(client.getQueryState(selected)?.isInvalidated).toBe(true);
+      for (const key of others) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+      expect(client.getQueryData(selected)).toBe("confirmed");
+    } finally {
+      client.clear();
+    }
+  });
+  it("cannot repopulate the cache with an old response after session cleanup", async () => {
+    const client = new QueryClient();
+    let resolve!: (value: unknown) => void;
+    const options = privateReadOptions(
+      scope,
+      "campaigns",
+      z.string(),
+      () =>
+        new Promise((r) => {
+          resolve = r;
+        }),
+    );
+    try {
+      const pending = client.fetchQuery(options).catch(() => undefined);
+      await clearPrivateCache(client);
+      resolve("late private data");
+      await pending;
+      await Promise.resolve();
+      expect(client.getQueryData(options.queryKey)).toBeUndefined();
+    } finally {
+      client.clear();
+    }
   });
   it("cancels and removes private queries while retaining public keys", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
