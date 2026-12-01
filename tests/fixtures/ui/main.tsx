@@ -7,6 +7,7 @@ import { ThemeEditor } from "@/ui/themes/ThemeEditor";
 import { FeatureFlagsPreview } from "@/ui/admin/FeatureFlagsPreview";
 
 import { AdminConsolePreview } from "@/ui/admin/AdminConsolePreview";
+import { adminReleaseKeys } from "@/ui/admin/admin-preview-model";
 import { AccountPreview } from "@/ui/account/AccountPreview";
 import { accountFeatureKeys } from "@/ui/account/account-preview-model";
 import { featureFlagKeys } from "@/shared/schemas/feature-flags";
@@ -38,7 +39,13 @@ createRoot(root).render(
         domainFlags={fixtureFlags.filter((flag) => ["playerShell", "dice"].includes(flag.key))}
       />
     ) : preview === "admin" ? (
+      <AdminConsolePreview
+        flags={fixtureFlags.filter((flag) => adminReleaseKeys.some((key) => key === flag.key))}
+      />
+    ) : preview === "admin-disabled" ? (
       <AdminConsolePreview />
+    ) : preview === "admin-minimal" ? (
+      <AdminConsolePreview flags={fixtureFlags.filter((flag) => flag.key === "adminConsole")} />
     ) : preview === "account" ? (
       <AccountPreview flags={accountFlags} />
     ) : preview === "account-flags-disabled" ? (

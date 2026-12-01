@@ -4,19 +4,32 @@ import { Switch } from "@/components/ui/switch";
 import { Input, Label } from "@/components/ui/input";
 import { DesignSurface } from "@/ui/design/DesignSurface";
 import {
-  defaultFeatureFlag,
-  featureFlagKeys,
   featureFlagLabels,
-  featureFlagChangeSchema,
   type FeatureFlagKey,
   type FeatureFlagState,
 } from "@/shared/schemas/feature-flags";
 
+import {
+  applyPreviewFlagChange,
+  initialAdminFlags,
+  type AdminFlagPreviewState,
+} from "./admin-preview-model";
+
 // Isolated fixture only. Never import this from the production app or admin route.
-export function FeatureFlagsPreview({ embedded = false }: { embedded?: boolean } = {}) {
+export function FeatureFlagsPreview({
+  embedded = false,
+  state,
+  onChange,
+}: {
+  embedded?: boolean;
+  state?: AdminFlagPreviewState;
+  onChange?: (next: AdminFlagPreviewState) => void;
+} = {}) {
   const Container = embedded ? "div" : "main";
   const Heading = embedded ? "h2" : "h1";
-  const [flags, setFlags] = useState(() => featureFlagKeys.map(defaultFeatureFlag));
+  const [local, setLocal] = useState(() => initialAdminFlags());
+  const current = state ?? local;
+  const { flags } = current;
   const [pending, setPending] = useState<FeatureFlagState | null>(null);
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
@@ -35,22 +48,27 @@ export function FeatureFlagsPreview({ embedded = false }: { embedded?: boolean }
       setMessage("");
     }
   }
-  function apply() {
+  function apply(at: number) {
     if (!pending) return;
-    const parsed = featureFlagChangeSchema.safeParse({
-      key: pending.key,
-      enabled: !pending.enabled,
-      expectedRevision: pending.revision,
-      reason,
-    });
-    if (!parsed.success) return;
-    setFlags((current) =>
-      current.map((flag) =>
-        flag.key === pending.key
-          ? { ...flag, enabled: !pending.enabled, revision: flag.revision + 1 }
-          : flag,
-      ),
+    const next = applyPreviewFlagChange(
+      current,
+      {
+        key: pending.key,
+        enabled: !pending.enabled,
+        expectedRevision: pending.revision,
+        reason,
+      },
+      at,
     );
+    if (!next) {
+      setMessage(
+        "Preview change rejected: stale revision, invalid reason or audit capacity reached.",
+      );
+      closeConfirmation(pending.key);
+      return;
+    }
+    if (onChange) onChange(next);
+    else setLocal(next);
     setMessage(featureFlagLabels[pending.key] + " updated in preview only.");
     closeConfirmation(pending.key);
   }
@@ -64,9 +82,16 @@ export function FeatureFlagsPreview({ embedded = false }: { embedded?: boolean }
           <p className="text-sm text-muted-foreground">Administration / Release controls</p>
           <Heading className="font-heading text-3xl font-semibold">Feature flags</Heading>
           <p className="text-muted-foreground">
-            Local simulation only. These controls do not affect the application, accounts, or any
-            database. All unreleased features default to off.
+            Local simulation only. These controls affect only this local simulation, not the
+            production application, accounts or any database. All unreleased features default to
+            off.
           </p>
+          {embedded && (
+            <p className="text-sm">
+              The console-entry switch is simulated here; the outer preview entry gate remains fixed
+              for this visit so release controls cannot lock themselves out.
+            </p>
+          )}
         </header>
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-lg border bg-card p-4">
@@ -132,7 +157,7 @@ export function FeatureFlagsPreview({ embedded = false }: { embedded?: boolean }
                       onChange={(event) => setReason(event.target.value)}
                     />
                     <div className="flex flex-wrap gap-2">
-                      <Button disabled={!reason.trim()} onClick={apply}>
+                      <Button disabled={!reason.trim()} onClick={() => apply(Date.now())}>
                         Confirm preview change
                       </Button>
                       <Button variant="outline" onClick={() => closeConfirmation(pending.key)}>

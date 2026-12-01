@@ -31,6 +31,18 @@ export const featureFlagKeys = [
   "advancedSettings",
   "notifications",
   "celebrations",
+  "adminConsole",
+  "adminUsers",
+  "adminBilling",
+  "adminAi",
+  "adminCredits",
+  "adminSystems",
+  "adminModeration",
+  "adminSupport",
+  "adminFeedback",
+  "adminAnnouncements",
+  "adminMonitoring",
+  "adminConfiguration",
 ] as const;
 
 export const featureFlagKeySchema = z.enum(featureFlagKeys);
@@ -67,6 +79,18 @@ export const featureFlagLabels: Readonly<Record<FeatureFlagKey, string>> = {
   advancedSettings: "Advanced player preferences",
   notifications: "Player notifications",
   celebrations: "Milestone celebrations",
+  adminConsole: "Administration console",
+  adminUsers: "Admin user management",
+  adminBilling: "Admin billing",
+  adminAi: "Admin AI operations",
+  adminCredits: "Admin credits and cosmetics",
+  adminSystems: "Admin licensed content",
+  adminModeration: "Admin moderation",
+  adminSupport: "Admin support",
+  adminFeedback: "Admin feedback",
+  adminAnnouncements: "Admin announcements",
+  adminMonitoring: "Admin monitoring",
+  adminConfiguration: "Admin configuration",
 };
 
 export const featureFlagChangeSchema = z.strictObject({

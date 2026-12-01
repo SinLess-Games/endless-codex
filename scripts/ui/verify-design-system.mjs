@@ -348,7 +348,13 @@ try {
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   assert.equal(await billingFlag.getAttribute("aria-checked"), "true");
   await page.getByLabel("Filter feature flags").fill("billing");
-  assert.equal(await page.getByRole("switch").count(), 1);
+  assert.equal(await page.getByRole("switch").count(), 2);
+  assert.equal(
+    await page
+      .getByRole("switch", { name: "Admin billing", exact: true })
+      .getAttribute("aria-checked"),
+    "false",
+  );
   await page.reload();
   assert.equal(await billingFlag.getAttribute("aria-checked"), "false");
   await page.setViewportSize({ width: 320, height: 900 });
@@ -1223,6 +1229,68 @@ try {
     .click();
   await page.getByRole("switch", { name: "Subscriptions and billing", exact: true }).waitFor();
   await page.getByRole("button", { name: "Switch to light mode" }).click();
+  const adminNav = page.getByRole("navigation", { name: "Administration sections" });
+  await adminNav.getByRole("button", { name: "Users", exact: true }).click();
+  await page.getByText("Local requirements only · 5 matching entries").waitFor();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Execute privileged operation (unavailable)" })
+      .isDisabled(),
+    true,
+  );
+  await page
+    .getByRole("navigation", { name: "Capability requirement pages" })
+    .getByRole("button", { name: "Next" })
+    .click();
+  await page.getByText("Page 2 of 2", { exact: true }).waitFor();
+  await page.getByLabel("Filter capability requirements").fill("Account search");
+  await page.getByRole("cell", { name: "Account search", exact: true }).waitFor();
+  assert.equal(
+    await page.getByRole("table", { name: "Capability requirements" }).getByRole("row").count(),
+    2,
+  );
+  await page.getByLabel("Requirement status").selectOption("Review required");
+  await page.getByText("No matching requirements.", { exact: true }).waitFor();
+  await adminNav.getByRole("button", { name: "Overview", exact: true }).click();
+  await page.getByLabel("Fixed role reference").selectOption("Super Administrator");
+  await page.getByText("Effective permissions: none.", { exact: false }).waitFor();
+  await page.getByRole("button", { name: "Clear preview read cache" }).click();
+  await page.getByText("Preview read cache cleared. New simulated session scope.").waitFor();
+  await adminNav.getByRole("button", { name: "Feature flags", exact: true }).click();
+  await page.getByLabel("Filter feature flags").fill("adminUsers");
+  const adminUsers = page.getByRole("switch", { name: "Admin user management", exact: true });
+  assert.equal(await adminUsers.getAttribute("aria-checked"), "true");
+  await adminUsers.click();
+  await page.getByLabel("Reason for change").fill("Test independent admin release");
+  await page.getByRole("button", { name: "Confirm preview change" }).click();
+  await adminNav.getByRole("button", { name: "Users · Off", exact: true }).click();
+  await page.getByText("This administration module is disabled by its release flag.").waitFor();
+  assert.equal(await page.getByRole("table", { name: "Capability requirements" }).count(), 0);
+  await adminNav.getByRole("button", { name: "Billing", exact: true }).click();
+  await page.getByText("Local requirements only · 5 matching entries").waitFor();
+  await adminNav.getByRole("button", { name: "Audit history", exact: true }).click();
+  await page.getByRole("cell", { name: "Test independent admin release", exact: true }).waitFor();
+  await adminNav.getByRole("button", { name: "Feature flags", exact: true }).click();
+  assert.equal(
+    await page
+      .getByRole("switch", { name: "Admin user management", exact: true })
+      .getAttribute("aria-checked"),
+    "false",
+  );
+  await page.setViewportSize({ width: 320, height: 900 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.goto(origin + "/?preview=admin-minimal");
+  await page.getByRole("button", { name: "Users · Off", exact: true }).click();
+  await page.getByText("This administration module is disabled by its release flag.").waitFor();
+  await page.getByRole("button", { name: "Feature flags", exact: true }).click();
+  await page.getByRole("switch", { name: "Admin user management", exact: true }).waitFor();
+  await page.goto(origin + "/?preview=admin-disabled");
+  await page
+    .getByRole("heading", { name: "Administration console is disabled in this preview." })
+    .waitFor();
+  console.log(
+    "PASS: admin independent release gates, persistent simulation, audit, scoped read cache controls, filters, pagination and deny-by-default role reference",
+  );
   await page.goto(origin + "/?preview=demo");
   await page.getByRole("button", { name: "Inspect the arch" }).click();
   await page.getByRole("button", { name: "Enter the courtyard" }).click();
