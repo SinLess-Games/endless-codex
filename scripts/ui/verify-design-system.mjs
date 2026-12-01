@@ -1291,12 +1291,72 @@ try {
   console.log(
     "PASS: admin independent release gates, persistent simulation, audit, scoped read cache controls, filters, pagination and deny-by-default role reference",
   );
+  await page.goto(origin + "/?preview=support-bug-only");
+  await page.getByRole("heading", { name: "Search help topics" }).waitFor();
+  const requestType = page.getByLabel("Request type");
+  assert.equal(await requestType.locator("option").count(), 1);
+  assert.equal(await requestType.inputValue(), "bug");
+  await page.getByLabel("Example subject").fill("Fixture bug");
+  await page.getByLabel("Example description").fill("Example inventory issue");
+  await page.getByLabel("Steps to reproduce").fill("Open inventory");
+  await page.getByLabel("Expected behavior").fill("Item appears");
+  await page.getByLabel("Actual behavior").fill("Item absent");
+  assert.equal(await page.getByRole("button", { name: "Review local draft" }).isDisabled(), true);
+  await page.getByRole("checkbox", { name: /I understand this feedback/ }).check();
+  await page.getByRole("button", { name: "Review local draft" }).click();
+  await page.getByText("Local draft ready for review. Nothing sent.").waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "Create GitHub issue (unavailable)" }).isDisabled(),
+    true,
+  );
+  await page.reload();
+  assert.equal(await page.getByLabel("Example subject").inputValue(), "");
+  await page.goto(origin + "/?preview=support");
+  await page.getByLabel("Request type").selectOption("feature");
+  assert.equal(await page.getByLabel("Steps to reproduce").count(), 0);
+  await page.getByLabel("Request type").selectOption("ticket");
+  assert.equal(await page.getByRole("checkbox", { name: /I understand this feedback/ }).count(), 0);
+  await page.getByLabel("Include example diagnostics (optional)").check();
+  await page.getByText("development fixture", { exact: true }).waitFor();
+  await page.getByLabel("Example subject").fill("Private fixture");
+  await page.getByLabel("Example description").fill("Private fixture text");
+  await page.getByLabel("Request type").selectOption("feature");
+  assert.equal(await page.getByLabel("Example subject").inputValue(), "");
+  assert.equal(await page.getByLabel("Example description").inputValue(), "");
+  assert.equal(await page.getByLabel("Include example diagnostics (optional)").count(), 0);
+  await page.goto(origin + "/?preview=support-disabled");
+  await page.getByText("Support request drafts are disabled in this preview.").waitFor();
+  await page.getByRole("textbox", { name: "Search help", exact: true }).fill("discord");
+  await page.getByText("Community and feedback", { exact: true }).waitFor();
+  console.log(
+    "PASS: independent support flags, consent, bug report reproduction, no submission, private diagnostics and public help",
+  );
   await page.goto(origin + "/?preview=demo");
+  await page.getByLabel("Choose preset character").selectOption("Archive scout");
+  await page.getByRole("button", { name: "Blank map", exact: true }).click();
+  await page.getByText("Examining Blank map. Example item only.").waitFor();
+  await page.getByRole("button", { name: "Advance example encounter" }).click();
+  await page.getByRole("button", { name: "Advance example encounter" }).click();
+  await page.getByText("The sentinel steps aside. Example encounter complete.").waitFor();
+  await page.getByRole("button", { name: "Demo light appearance" }).click();
+  await page.getByLabel("Demo panel layout").selectOption("stacked");
+  await page.getByRole("button", { name: "Roll example d20" }).click();
+  await page.getByText(/Example roll: [0-9]+/).waitFor();
   await page.getByRole("button", { name: "Inspect the arch" }).click();
   await page.getByRole("button", { name: "Enter the courtyard" }).click();
   await page.getByText("Scripted adventure complete.").waitFor();
   await page.getByRole("button", { name: "Restart demo" }).click();
   await page.getByRole("button", { name: "Ring the bell" }).waitFor();
+  assert.equal(await page.getByLabel("Choose preset character").inputValue(), "Lantern traveler");
+  assert.equal(await page.getByText(/Example roll:/).count(), 0);
+  await page.goto(origin + "/?preview=demo-minimal");
+  await page.getByRole("button", { name: "Ring the bell" }).click();
+  await page.getByRole("button", { name: "Enter the courtyard" }).click();
+  await page.getByText("Scripted adventure complete.").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Roll example d20" }).count(), 0);
+  assert.equal(await page.getByLabel("Choose preset character").count(), 0);
+  assert.equal(await page.getByLabel("Demo panel layout").count(), 0);
+  assert.equal(await page.getByRole("heading", { name: "Example encounter" }).count(), 0);
   await page.goto(origin + "/?preview=demo-disabled");
   await page.getByText("Demo is unavailable.").waitFor();
   await page.goto(origin + "/?preview=startup");

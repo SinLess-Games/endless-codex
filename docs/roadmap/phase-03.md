@@ -18,7 +18,7 @@ Owner direction, November 28, 2026: UI development after the Phase 2 merge. The 
 | 3.10      | Settings, accessibility, localization and UI data layer  | Searchable settings, English/RTL readiness, typed loading/error/cancel/cache boundaries, audio/media/AI preferences, consent     | Extended UI verified; integration gaps remain |
 | 3.11      | Account, subscription and profile interfaces             | Selected providers, plan management, profile visibility, usage/credits/cosmetics/rewards/security previews; no fake auth/payment | Extended UI verified; integration gaps remain |
 | 3.12      | Professional administration interface                    | Fixed-role reference, independent release gates, scoped cache, audit and unavailable-data states                                 | Extended UI verified; integration gaps remain |
-| 3.13      | Support center and limited scripted demo                 | Isolated demo, no AI calls or saves; support and external community paths                                                        | Local preview verified; gaps remain           |
+| 3.13      | Support center and limited scripted demo                 | Independent support/demo flags, isolated demo, public help cache, validated GitHub feedback adapter; no live submission          | Extended UI; integration gates remain         |
 | 3.14      | Touch-first mobile and native startup                    | Bottom navigation, safe areas, adaptive panels, skip animation and real startup state                                            | Local startup verified; device review pending |
 | 3.15      | UI verification and final review                         | Browser/Worker regression, accessibility, performance, localization, native limitations, documentation                           | Local checks passed; review pending           |
 
@@ -41,6 +41,8 @@ See [campaign and character interfaces](../ui/campaign-character-interfaces.md) 
 See [settings and UI data layer](../ui/settings-data-layer.md) for 3.10 preference migration, accessibility, localization and cache isolation. See [account interfaces](../ui/account-interfaces.md) for the expanded 3.11 preview and integration gates.
 
 See the [administration console](../ui/administration-console.md) for 3.12 independent module release gates, simulated audit revisions and scoped cache boundaries.
+
+See [support and GitHub feedback](../ui/support-feedback.md) for Phase 3.13 release controls, cache policy, and submission admission requirements.
 
 ## Boundaries and dependencies
 

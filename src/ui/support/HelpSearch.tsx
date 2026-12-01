@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
-import { findHelp } from "./help-topics";
+import { useQuery } from "@tanstack/react-query";
+import { findHelp, publicHelpOptions } from "./help-topics";
 
 export function HelpSearch() {
   const [query, setQuery] = useState("");
-  const matches = findHelp(query);
+  const catalog = useQuery(publicHelpOptions);
+  const matches = findHelp(query, catalog.data);
   return (
     <section
       className="grid gap-3 rounded-xl border bg-card p-4 text-card-foreground"

@@ -178,7 +178,8 @@ const pageContent: Partial<
     ],
   },
   "/help": {
-    intro: "The support center is planned. The available diagnostic can help check the system API.",
+    intro:
+      "Search the available help topics and check the system API. Private support services are not connected.",
     sections: [
       {
         title: "Connection troubleshooting",
@@ -186,7 +187,7 @@ const pageContent: Partial<
       },
       {
         title: "Future support",
-        text: "Searchable guides, support tickets and documentation-grounded AI assistance are planned.",
+        text: "The public help index is available. Support tickets and documentation-grounded AI assistance are planned.",
       },
     ],
   },
@@ -217,8 +218,8 @@ const pageContent: Partial<
     intro: "A limited scripted public adventure is planned for a later UI milestone.",
     sections: [
       {
-        title: "Coming in Phase 3.13",
-        text: "The demo will not require live AI or permanent saves. It is not available in this build.",
+        title: "Demo release pending",
+        text: "A local scripted interface preview exists. Public release requires an implemented, approved ruleset and release authorization. It is not available in this build.",
       },
     ],
   },

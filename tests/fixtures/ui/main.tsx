@@ -13,6 +13,8 @@ import { accountFeatureKeys } from "@/ui/account/account-preview-model";
 import { featureFlagKeys } from "@/shared/schemas/feature-flags";
 import { NativeStartup } from "@/ui/startup/NativeStartup";
 import { ScriptedDemo } from "@/ui/support/ScriptedDemo";
+import { SupportCenterPreview } from "@/ui/support/SupportCenterPreview";
+import { supportFlags, demoFlags } from "@/ui/support/support-model";
 
 let startupAttempts = 0;
 const loadStartupFixture = () =>
@@ -52,7 +54,21 @@ createRoot(root).render(
       <AccountPreview />
     ) : preview === "account-profile-only" ? (
       <AccountPreview flags={accountFlags.filter((flag) => flag.key === "publicProfiles")} />
+    ) : preview === "support" ? (
+      <SupportCenterPreview
+        flags={fixtureFlags.filter((flag) => supportFlags.some((key) => key === flag.key))}
+      />
+    ) : preview === "support-bug-only" ? (
+      <SupportCenterPreview flags={fixtureFlags.filter((flag) => flag.key === "bugReports")} />
+    ) : preview === "support-disabled" ? (
+      <SupportCenterPreview />
     ) : preview === "demo" ? (
+      <ScriptedDemo
+        flag={{ key: "scriptedDemo", enabled: true, revision: 0 }}
+        capabilityAvailable={true}
+        flags={fixtureFlags.filter((flag) => demoFlags.some((key) => key === flag.key))}
+      />
+    ) : preview === "demo-minimal" ? (
       <ScriptedDemo
         flag={{ key: "scriptedDemo", enabled: true, revision: 0 }}
         capabilityAvailable={true}
