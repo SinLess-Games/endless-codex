@@ -9,6 +9,7 @@ import { FeatureFlagsPreview } from "@/ui/admin/FeatureFlagsPreview";
 import { AdminConsolePreview } from "@/ui/admin/AdminConsolePreview";
 import { AccountPreview } from "@/ui/account/AccountPreview";
 import { accountFeatureKeys } from "@/ui/account/account-preview-model";
+import { featureFlagKeys } from "@/shared/schemas/feature-flags";
 import { NativeStartup } from "@/ui/startup/NativeStartup";
 import { ScriptedDemo } from "@/ui/support/ScriptedDemo";
 
@@ -19,11 +20,8 @@ const loadStartupFixture = () =>
     : import("./StartupReady");
 const preview = new URLSearchParams(window.location.search).get("preview");
 const accountFlags = accountFeatureKeys.map((key) => ({ key, enabled: true, revision: 0 }));
-const fixtureFlags = [
-  ...accountFlags,
-  { key: "campaigns", enabled: true, revision: 0 },
-  { key: "characters", enabled: true, revision: 0 },
-] as const;
+const fixtureFlags = featureFlagKeys.map((key) => ({ key, enabled: true, revision: 0 }));
+const shellOnly = fixtureFlags.filter((flag) => flag.key === "playerShell");
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing preview root");
 createRoot(root).render(
@@ -31,7 +29,14 @@ createRoot(root).render(
     {preview === "startup" ? (
       <NativeStartup load={loadStartupFixture} />
     ) : preview === "shell-flags-disabled" ? (
+      <PlayerShellPreview themeFlag={null} domainFlags={shellOnly} />
+    ) : preview === "shell-entry-disabled" ? (
       <PlayerShellPreview themeFlag={null} />
+    ) : preview === "shell-dice-only" ? (
+      <PlayerShellPreview
+        themeFlag={null}
+        domainFlags={fixtureFlags.filter((flag) => ["playerShell", "dice"].includes(flag.key))}
+      />
     ) : preview === "admin" ? (
       <AdminConsolePreview />
     ) : preview === "account" ? (

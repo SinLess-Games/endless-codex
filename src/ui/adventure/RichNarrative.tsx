@@ -1,3 +1,4 @@
+import { isFeatureEnabled } from "@/shared/schemas/feature-flags";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
@@ -72,7 +73,11 @@ export function Entry({ entry }: { entry: PreviewEntry }) {
   );
 }
 export function Narrative() {
-  const { state, entries, addEntry, tools, updateTools } = useAdventure();
+  const { state, entries, addEntry, tools, updateTools, flags } = useAdventure();
+  const voiceEnabled = isFeatureEnabled(
+    flags.find((flag) => flag.key === "voiceInput") ?? null,
+    true,
+  );
   const [text, setText] = useState("");
 
   const [type, setType] = useState("freeform");
@@ -133,7 +138,7 @@ export function Narrative() {
           <option value="freeform">Freeform text</option>
           <option value="suggested">Suggested action draft</option>
           <option value="mechanical">Mechanical action draft</option>
-          <option value="voice">Voice (unavailable)</option>
+          {voiceEnabled && <option value="voice">Voice (unavailable)</option>}
         </select>
       </Field>
       {type === "mechanical" && (
@@ -245,9 +250,9 @@ export function Narrative() {
         Suggested action
       </Button>
       <Button
-        disabled={!draft.success}
+        disabled={!draft.success || type === "voice"}
         onClick={() => {
-          if (draft.success) {
+          if (draft.success && type !== "voice") {
             addEntry({ kind: "action", action: draft.data });
             setSpans([]);
             setText("");

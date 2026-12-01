@@ -61,6 +61,10 @@ Coverage measures the configured backend/shared/transport scope, not every React
 
 354 foundation tests in 43 files, typecheck, ESLint, formatting, production build and the isolated UI browser suite passed. The five account release flags were tested independently, with missing flags treated as disabled; a profile-only browser fixture verifies that commerce and registration remain off. These are preview gates, not live authorization or flag changes.
 
+## Phase 3.1–3.10 release flag follow-up, November 30, 2026
+
+The shared registry now contains 30 default-disabled flags, including 19 additional player and gameplay switches. The isolated UI tests cover the disabled shell, independent instant dice with 3D presentation off, fixed panel fallback without docking, optional settings disabled with accessibility retained, and the earlier account gates. The inventory regression test now explicitly finishes native select interaction before setting its fixture and retains the full add/split/move assertions. The complete isolated browser suite passed after correcting the duplicate disabled-panel assertion. All 354 foundation tests, typecheck, lint, formatting, production build, local Worker integration, public/simulated native browser and Rust contract tests passed locally. The public marketing site and core safety/accessibility controls remain outside optional switches. Production authorization, live flag management, hosted CI and packaged device verification remain pending.
+
 ## Release boundaries
 
 No public deployment, merge, legal adoption, native package distribution, paid feature activation, production migration or telemetry changes are authorized by this document. Preserve the distinction between a marketing release and the future player application. Review artwork rights, privacy/legal pages, real authentication and permissions, service integration, pinned CI toolchains, assistive technology, actual WebViews and device testing before release.

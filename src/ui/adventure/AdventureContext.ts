@@ -1,9 +1,11 @@
+import type { FeatureFlagState } from "@/shared/schemas/feature-flags";
 import { createContext, useContext } from "react";
 import { emptyAdventure, type AdventurePreview } from "./preview-model";
 import type { PreviewEntry } from "./gameplay-model";
 import { defaultGameplayTools, type GameplayTools } from "./gameplay-tools";
 
 export interface AdventureContextValue {
+  flags: readonly FeatureFlagState[];
   state: AdventurePreview;
   setState: (state: AdventurePreview) => void;
   art: Record<string, string>;
@@ -15,6 +17,7 @@ export interface AdventureContextValue {
   updateTools: (fn: (state: GameplayTools) => GameplayTools) => void;
 }
 export const AdventureContext = createContext<AdventureContextValue>({
+  flags: [],
   state: emptyAdventure(),
   setState: () => {},
   art: {},

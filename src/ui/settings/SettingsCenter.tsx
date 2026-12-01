@@ -1,3 +1,9 @@
+import {
+  isFeatureEnabled,
+  featureFlagLabels,
+  type FeatureFlagKey,
+  type FeatureFlagState,
+} from "@/shared/schemas/feature-flags";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +48,7 @@ export function SettingsCenter({
   account,
   accessibility,
   shortcuts,
+  flags = [],
 }: {
   value: PlayerSettings;
   onSave: (v: PlayerSettings) => void;
@@ -50,7 +57,16 @@ export function SettingsCenter({
   account: ReactNode;
   accessibility: ReactNode;
   shortcuts: ReactNode;
+  flags?: readonly FeatureFlagState[];
 }) {
+  const enabled = (key: FeatureFlagKey) =>
+    isFeatureEnabled(flags.find((flag) => flag.key === key) ?? null, true);
+  const unavailable = (key: FeatureFlagKey) => (
+    <p role="status">{featureFlagLabels[key]} is disabled in this preview.</p>
+  );
+  const audioEnabled = enabled("audio");
+  const narrationEnabled = enabled("narration");
+  const voiceEnabled = enabled("voiceInput");
   const [query, setQuery] = useState("");
   const [reset, setReset] = useState(false);
   const matches = (Object.keys(descriptions) as Category[]).filter(visible);
@@ -119,66 +135,88 @@ export function SettingsCenter({
         "audio",
         <>
           <p>Saved audio preferences only. No audio plays and the microphone is not requested.</p>
-          {audioChannels.map((channel) => (
-            <Field
-              key={channel}
-              label={channel === "micGain" ? "Microphone gain" : channel + " volume"}
-            >
-              <span>{value.audio[channel]}%</span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={value.audio[channel]}
+          {!audioEnabled && unavailable("audio")}
+          {!narrationEnabled && unavailable("narration")}
+          {!voiceEnabled && unavailable("voiceInput")}
+          {audioChannels
+            .filter((channel) =>
+              channel === "narration"
+                ? narrationEnabled
+                : channel === "micGain"
+                  ? voiceEnabled
+                  : audioEnabled,
+            )
+            .map((channel) => (
+              <Field
+                key={channel}
+                label={channel === "micGain" ? "Microphone gain" : channel + " volume"}
+              >
+                <span>{value.audio[channel]}%</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={value.audio[channel]}
+                  onChange={(e) =>
+                    onSave({
+                      ...value,
+                      audio: { ...value.audio, [channel]: Number(e.target.value) },
+                    })
+                  }
+                />
+              </Field>
+            ))}
+          {outputChannels
+            .filter((channel) => (channel === "narration" ? narrationEnabled : audioEnabled))
+            .map((channel) => (
+              <label key={channel} className="flex min-h-11 items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={value.mutes[channel]}
+                  onChange={(e) =>
+                    onSave({ ...value, mutes: { ...value.mutes, [channel]: e.target.checked } })
+                  }
+                />{" "}
+                Mute {channel} (effective output {effectiveVolume(value, channel)}%)
+              </label>
+            ))}
+          {narrationEnabled && (
+            <>
+              <Field label="Narration rate">
+                <span>{value.narrationRate}%</span>
+                <input
+                  type="range"
+                  min={50}
+                  max={200}
+                  value={value.narrationRate}
+                  onChange={(e) => onSave({ ...value, narrationRate: Number(e.target.value) })}
+                />
+              </Field>
+              <label className="flex min-h-11 items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={value.ducking}
+                  onChange={(e) => onSave({ ...value, ducking: e.target.checked })}
+                />{" "}
+                Duck music during narration
+              </label>
+            </>
+          )}
+          {voiceEnabled && (
+            <Field label="Voice input preference">
+              <select
+                className="shell-select"
+                value={value.voiceMode}
                 onChange={(e) =>
-                  onSave({ ...value, audio: { ...value.audio, [channel]: Number(e.target.value) } })
+                  onSave({ ...value, voiceMode: e.target.value as PlayerSettings["voiceMode"] })
                 }
-              />
+              >
+                <option value="off">Off</option>
+                <option value="pushToTalk">Push to talk (unavailable)</option>
+                <option value="activity">Voice activity (unavailable)</option>
+              </select>
             </Field>
-          ))}
-          {outputChannels.map((channel) => (
-            <label key={channel} className="flex min-h-11 items-center gap-2">
-              <input
-                type="checkbox"
-                checked={value.mutes[channel]}
-                onChange={(e) =>
-                  onSave({ ...value, mutes: { ...value.mutes, [channel]: e.target.checked } })
-                }
-              />{" "}
-              Mute {channel} (effective output {effectiveVolume(value, channel)}%)
-            </label>
-          ))}
-          <Field label="Narration rate">
-            <span>{value.narrationRate}%</span>
-            <input
-              type="range"
-              min={50}
-              max={200}
-              value={value.narrationRate}
-              onChange={(e) => onSave({ ...value, narrationRate: Number(e.target.value) })}
-            />
-          </Field>
-          <label className="flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
-              checked={value.ducking}
-              onChange={(e) => onSave({ ...value, ducking: e.target.checked })}
-            />{" "}
-            Duck music during narration
-          </label>
-          <Field label="Voice input preference">
-            <select
-              className="shell-select"
-              value={value.voiceMode}
-              onChange={(e) =>
-                onSave({ ...value, voiceMode: e.target.value as PlayerSettings["voiceMode"] })
-              }
-            >
-              <option value="off">Off</option>
-              <option value="pushToTalk">Push to talk (unavailable)</option>
-              <option value="activity">Voice activity (unavailable)</option>
-            </select>
-          </Field>
+          )}
           <p>
             {t("settings.audioNotice")} Device selection requires permission and a media service.
           </p>
@@ -187,134 +225,161 @@ export function SettingsCenter({
       {section(
         "media",
         <>
-          <Field label="Media preset">
-            <select
-              className="shell-select"
-              value={value.media}
-              onChange={(e) =>
-                onSave(mediaPreset(value, e.target.value as PlayerSettings["media"]))
-              }
-            >
-              {["text", "balanced", "cinematic", "custom"].map((v) => (
-                <option key={v}>{v}</option>
+          {enabled("media") ? (
+            <>
+              <Field label="Media preset">
+                <select
+                  className="shell-select"
+                  value={value.media}
+                  onChange={(e) =>
+                    onSave(mediaPreset(value, e.target.value as PlayerSettings["media"]))
+                  }
+                >
+                  {["text", "balanced", "cinematic", "custom"].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </Field>
+              {(["images", "animations", "narration"] as const)
+                .filter((key) => key !== "narration" || narrationEnabled)
+                .map((key) => (
+                  <label className="flex min-h-11 items-center gap-2" key={key}>
+                    <input
+                      type="checkbox"
+                      checked={value[key]}
+                      disabled={value.media !== "custom"}
+                      onChange={(e) => onSave({ ...value, [key]: e.target.checked })}
+                    />
+                    {key}
+                  </label>
+                ))}
+              {(["scenes", "portraits", "items", "soundscapes"] as const).map((key) => (
+                <label key={key} className="flex min-h-11 items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={value.mediaOptions[key]}
+                    disabled={value.media !== "custom"}
+                    onChange={(e) =>
+                      onSave({
+                        ...value,
+                        mediaOptions: { ...value.mediaOptions, [key]: e.target.checked },
+                      })
+                    }
+                  />{" "}
+                  {key}
+                </label>
               ))}
-            </select>
-          </Field>
-          {(["images", "animations", "narration"] as const).map((key) => (
-            <label className="flex min-h-11 items-center gap-2" key={key}>
-              <input
-                type="checkbox"
-                checked={value[key]}
-                disabled={value.media !== "custom"}
-                onChange={(e) => onSave({ ...value, [key]: e.target.checked })}
-              />
-              {key}
-            </label>
-          ))}
-          {(["scenes", "portraits", "items", "soundscapes"] as const).map((key) => (
-            <label key={key} className="flex min-h-11 items-center gap-2">
-              <input
-                type="checkbox"
-                checked={value.mediaOptions[key]}
-                disabled={value.media !== "custom"}
-                onChange={(e) =>
-                  onSave({
-                    ...value,
-                    mediaOptions: { ...value.mediaOptions, [key]: e.target.checked },
-                  })
-                }
-              />{" "}
-              {key}
-            </label>
-          ))}
-          <p>{t("settings.mediaNotice")}</p>
-          <Field label="Graphics quality preference">
-            <select
-              className="shell-select"
-              value={value.graphics}
-              onChange={(e) =>
-                onSave({ ...value, graphics: e.target.value as PlayerSettings["graphics"] })
-              }
-            >
-              {["adaptive", "performance", "balanced", "ultra", "custom"].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </Field>
-          <p>
-            Visual controls affect supported local presentation only. Accessibility overrides
-            effects. No media generation or render-rate guarantee.
-          </p>
+              <p>{t("settings.mediaNotice")}</p>
+            </>
+          ) : (
+            unavailable("media")
+          )}
+          {enabled("advancedSettings") ? (
+            <>
+              <Field label="Graphics quality preference">
+                <select
+                  className="shell-select"
+                  value={value.graphics}
+                  onChange={(e) =>
+                    onSave({ ...value, graphics: e.target.value as PlayerSettings["graphics"] })
+                  }
+                >
+                  {["adaptive", "performance", "balanced", "ultra", "custom"].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </Field>
+              <p>
+                Visual controls affect supported local presentation only. Accessibility overrides
+                effects. No media generation or render-rate guarantee.
+              </p>
+            </>
+          ) : (
+            unavailable("advancedSettings")
+          )}
         </>,
       )}
       {section(
         "ai",
-        <>
-          <p>
-            Automatic routing only. Provider assignments, token usage, cost and context are
-            unavailable.
-          </p>
-          <dl className="grid gap-2">
-            {[
-              "Provider assignment",
-              "Model assignment",
-              "Input usage",
-              "Output usage",
-              "Media usage",
-              "Remaining allowance",
-              "Estimated and actual cost",
-              "Context categories",
-              "Recent operations",
-              "Campaign breakdown",
-            ].map((label) => (
-              <div key={label} className="flex flex-wrap justify-between gap-2 border-b p-2">
-                <dt>{label}</dt>
-                <dd>{t("common.unavailable")}</dd>
-              </div>
-            ))}
-          </dl>
-          <p>No provider secrets, internal instructions or hidden context are exposed.</p>
-        </>,
+        enabled("aiTransparency") ? (
+          <>
+            <p>
+              Automatic routing only. Provider assignments, token usage, cost and context are
+              unavailable.
+            </p>
+            <dl className="grid gap-2">
+              {[
+                "Provider assignment",
+                "Model assignment",
+                "Input usage",
+                "Output usage",
+                "Media usage",
+                "Remaining allowance",
+                "Estimated and actual cost",
+                "Context categories",
+                "Recent operations",
+                "Campaign breakdown",
+              ].map((label) => (
+                <div key={label} className="flex flex-wrap justify-between gap-2 border-b p-2">
+                  <dt>{label}</dt>
+                  <dd>{t("common.unavailable")}</dd>
+                </div>
+              ))}
+            </dl>
+            <p>No provider secrets, internal instructions or hidden context are exposed.</p>
+          </>
+        ) : (
+          unavailable("aiTransparency")
+        ),
       )}
       {section(
         "gameplay",
         <>
-          <h3 className="font-semibold">Global narrative preference defaults</h3>
-          {(
-            [
-              ["style", ["balanced", "descriptive", "concise"]],
-              ["pacing", ["slow", "balanced", "fast"]],
-              ["guidance", ["minimal", "balanced", "frequent"]],
-              ["responseLength", ["short", "medium", "long"]],
-            ] as const
-          ).map(([key, options]) => (
-            <Field key={key} label={key}>
-              <select
-                className="shell-select"
-                value={value.aiBehavior[key]}
-                onChange={(e) =>
-                  onSave({ ...value, aiBehavior: { ...value.aiBehavior, [key]: e.target.value } })
-                }
-              >
-                {options.map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-            </Field>
-          ))}
-          <Field label="Default narrative instructions">
-            <textarea
-              className="min-h-24 w-full rounded border bg-background p-2"
-              maxLength={1000}
-              value={value.aiBehavior.instructions}
-              onChange={(e) =>
-                onSave({
-                  ...value,
-                  aiBehavior: { ...value.aiBehavior, instructions: e.target.value },
-                })
-              }
-            />
-          </Field>
+          {enabled("gameplay") ? (
+            <>
+              <h3 className="font-semibold">Global narrative preference defaults</h3>
+              {(
+                [
+                  ["style", ["balanced", "descriptive", "concise"]],
+                  ["pacing", ["slow", "balanced", "fast"]],
+                  ["guidance", ["minimal", "balanced", "frequent"]],
+                  ["responseLength", ["short", "medium", "long"]],
+                ] as const
+              ).map(([key, options]) => (
+                <Field key={key} label={key}>
+                  <select
+                    className="shell-select"
+                    value={value.aiBehavior[key]}
+                    onChange={(e) =>
+                      onSave({
+                        ...value,
+                        aiBehavior: { ...value.aiBehavior, [key]: e.target.value },
+                      })
+                    }
+                  >
+                    {options.map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                </Field>
+              ))}
+              <Field label="Default narrative instructions">
+                <textarea
+                  className="min-h-24 w-full rounded border bg-background p-2"
+                  maxLength={1000}
+                  value={value.aiBehavior.instructions}
+                  onChange={(e) =>
+                    onSave({
+                      ...value,
+                      aiBehavior: { ...value.aiBehavior, instructions: e.target.value },
+                    })
+                  }
+                />
+              </Field>
+            </>
+          ) : (
+            unavailable("gameplay")
+          )}
           <h3 className="font-semibold">Content boundary defaults</h3>
           {contentTopics.map((topic) => (
             <Field key={topic} label={topic}>
@@ -347,16 +412,23 @@ export function SettingsCenter({
             />{" "}
             Prefer content warnings
           </label>
-          <label className="flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
-              checked={value.reading.celebrations}
-              onChange={(e) =>
-                onSave({ ...value, reading: { ...value.reading, celebrations: e.target.checked } })
-              }
-            />{" "}
-            Prefer milestone celebrations
-          </label>
+          {enabled("celebrations") ? (
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={value.reading.celebrations}
+                onChange={(e) =>
+                  onSave({
+                    ...value,
+                    reading: { ...value.reading, celebrations: e.target.checked },
+                  })
+                }
+              />{" "}
+              Prefer milestone celebrations
+            </label>
+          ) : (
+            unavailable("celebrations")
+          )}
           <p>
             Local preferences are not model safety enforcement; mandatory safeguards still apply. No
             AI or celebration service is connected.
@@ -376,41 +448,51 @@ export function SettingsCenter({
       )}
       {section(
         "notifications",
-        <>
-          <label className="flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
-              checked={value.notifications}
-              onChange={(e) => onSave({ ...value, notifications: e.target.checked })}
-            />{" "}
-            Allow future in-app notifications
-          </label>
-          <p>No notifications are sent or device permission requested.</p>
-        </>,
+        enabled("notifications") ? (
+          <>
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={value.notifications}
+                onChange={(e) => onSave({ ...value, notifications: e.target.checked })}
+              />{" "}
+              Allow future in-app notifications
+            </label>
+            <p>No notifications are sent or device permission requested.</p>
+          </>
+        ) : (
+          unavailable("notifications")
+        ),
       )}
       {section(
         "advanced",
         <>
-          <h3 className="font-semibold">Visual effect preferences</h3>
-          {(["particles", "glow", "blur", "diceMotion", "preload", "batterySaver"] as const).map(
-            (key) => (
-              <label key={key} className="flex min-h-11 gap-2 items-center">
-                <input
-                  type="checkbox"
-                  checked={value.visual[key]}
-                  disabled={value.graphics !== "custom" && key !== "batterySaver"}
-                  onChange={(e) =>
-                    onSave({ ...value, visual: { ...value.visual, [key]: e.target.checked } })
-                  }
-                />{" "}
-                {key}
-              </label>
-            ),
+          {enabled("advancedSettings") ? (
+            <>
+              <h3 className="font-semibold">Visual effect preferences</h3>
+              {(
+                ["particles", "glow", "blur", "diceMotion", "preload", "batterySaver"] as const
+              ).map((key) => (
+                <label key={key} className="flex min-h-11 gap-2 items-center">
+                  <input
+                    type="checkbox"
+                    checked={value.visual[key]}
+                    disabled={value.graphics !== "custom" && key !== "batterySaver"}
+                    onChange={(e) =>
+                      onSave({ ...value, visual: { ...value.visual, [key]: e.target.checked } })
+                    }
+                  />{" "}
+                  {key}
+                </label>
+              ))}
+              <p>
+                Choose Custom graphics to adjust individual effects. Battery saving and
+                accessibility override decoration. Preloading is a preference only.
+              </p>
+            </>
+          ) : (
+            unavailable("advancedSettings")
           )}
-          <p>
-            Choose Custom graphics to adjust individual effects. Battery saving and accessibility
-            override decoration. Preloading is a preference only.
-          </p>
           <ResourcePreview />
         </>,
       )}

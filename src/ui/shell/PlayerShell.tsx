@@ -497,6 +497,7 @@ function Shell({
   return (
     <AdventureContext.Provider
       value={{
+        flags: domainFlags,
         state: scopedAdventure,
         setState: setAdventure,
         art,
@@ -582,7 +583,7 @@ function Shell({
                 [command.id, ...current.filter((id) => id !== command.id)].slice(0, 8),
               );
               if (command.panel) {
-                if (dock.openPanel(command.panel)) {
+                if (fixtureEnabled("docking") && dock.openPanel(command.panel)) {
                   setDockView((v) => v + 1);
                   navigate("story");
                 }
@@ -659,7 +660,15 @@ function Shell({
               <SettingsCenter
                 value={settings}
                 onSave={savePlayerSettings}
-                workspace={<GuideSettings guide={guide} onNavigate={navigate} />}
+                workspace={
+                  <GuideSettings
+                    guide={guide}
+                    onNavigate={navigate}
+                    onboardingEnabled={fixtureEnabled("onboarding")}
+                    hintsEnabled={fixtureEnabled("contextualHints")}
+                  />
+                }
+                flags={domainFlags}
                 shortcuts={
                   <ShortcutSettings
                     shortcuts={prefs.shortcuts}
@@ -732,20 +741,42 @@ function Shell({
                       ))}
                   </select>
                 </label>
-                <DockWorkspace
-                  key={dock.library.activeId + "-" + dockView + "-" + historyKey}
-                  workspace={prefs.workspace}
-                  controller={dock}
-                />
+                {fixtureEnabled("docking") ? (
+                  <DockWorkspace
+                    key={dock.library.activeId + "-" + dockView + "-" + historyKey}
+                    workspace={prefs.workspace}
+                    controller={dock}
+                  />
+                ) : (
+                  <section className="shell-panel grid gap-3">
+                    <p>Dockable workspaces are disabled in this preview.</p>
+                    {(["narrative", "dice", "combat", "party", "character"] as const).map(
+                      (panel) => (
+                        <GameplayPanel key={panel} panel={panel} />
+                      ),
+                    )}
+                  </section>
+                )}
               </>
             ) : route === "dashboard" ? (
-              <Dashboard
-                guide={guide}
-                onNavigate={navigate}
-                onPalette={() => setPalette(true)}
-                workspace={prefs.workspace}
-                layoutName={activeLayout(dock.library).name}
-              />
+              fixtureEnabled("dashboard") ? (
+                <Dashboard
+                  guide={guide}
+                  onNavigate={navigate}
+                  onPalette={() => setPalette(true)}
+                  workspace={prefs.workspace}
+                  layoutName={activeLayout(dock.library).name}
+                  onboardingEnabled={fixtureEnabled("onboarding")}
+                  hintsEnabled={fixtureEnabled("contextualHints")}
+                />
+              ) : (
+                <section className="shell-panel">
+                  <p>
+                    Player dashboard is disabled in this preview. Use navigation to access available
+                    features.
+                  </p>
+                </section>
+              )
             ) : route ? (
               <section className="shell-panel grid gap-3">
                 <h2 className="shell-section-title">Not available yet</h2>
@@ -819,5 +850,11 @@ export function PlayerShellPreview({
   themeFlag: FeatureFlagState | null;
   domainFlags?: readonly FeatureFlagState[];
 }) {
+  if (!isFeatureEnabled(domainFlags.find((flag) => flag.key === "playerShell") ?? null, true))
+    return (
+      <main>
+        <h1>Player application shell is disabled in this preview.</h1>
+      </main>
+    );
   return <Shell themeFlag={themeFlag} domainFlags={domainFlags} />;
 }

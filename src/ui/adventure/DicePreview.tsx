@@ -1,3 +1,4 @@
+import { isFeatureEnabled } from "@/shared/schemas/feature-flags";
 import { useEffect, useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,7 +76,9 @@ export function DicePreview() {
     values: number[];
     id: number;
   } | null>(null);
-  const { addEntry, diceMotion } = useAdventure();
+  const { addEntry, diceMotion, flags } = useAdventure();
+  const visualEnabled = isFeatureEnabled(flags.find((flag) => flag.key === "dice3d") ?? null, true);
+  const showVisual = visualEnabled && visual === "visual";
   const surface = useSurface();
   const [osReduced, setOsReduced] = useState(
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -114,13 +117,21 @@ export function DicePreview() {
           ))}
         </select>
       </Field>
-      <Field label="Dice appearance">
-        <select className="shell-select" value={visual} onChange={(e) => setVisual(e.target.value)}>
-          <option value="instant">Instant results</option>
-          <option value="visual">3D polyhedral dice</option>
-        </select>
-      </Field>
-      {visual === "visual" && (
+      {visualEnabled ? (
+        <Field label="Dice appearance">
+          <select
+            className="shell-select"
+            value={visual}
+            onChange={(e) => setVisual(e.target.value)}
+          >
+            <option value="instant">Instant results</option>
+            <option value="visual">3D polyhedral dice</option>
+          </select>
+        </Field>
+      ) : (
+        <p>3D dice presentation is disabled in this preview. Instant rolls remain available.</p>
+      )}
+      {showVisual && (
         <>
           <Field label="Dice material">
             <select
@@ -150,7 +161,7 @@ export function DicePreview() {
       </Button>
       {result && (
         <div role="status" className="grid gap-2">
-          {visual === "visual" && (
+          {showVisual && (
             <div className="flex flex-wrap gap-1" aria-hidden="true">
               {result.values.flatMap((v, i) =>
                 result.sides === 100

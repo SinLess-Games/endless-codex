@@ -1,3 +1,8 @@
+import {
+  isFeatureEnabled,
+  featureFlagLabels,
+  type FeatureFlagKey,
+} from "@/shared/schemas/feature-flags";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
@@ -108,11 +113,31 @@ function CharacterPanel() {
     </p>
   );
 }
+const panelFlags: Partial<Record<PanelId, FeatureFlagKey>> = {
+  narrative: "gameplay",
+  party: "gameplay",
+  character: "characters",
+  inventory: "inventory",
+  combat: "combat",
+  dice: "dice",
+  notes: "history",
+  history: "history",
+  activity: "history",
+  quests: "history",
+  ai: "aiTransparency",
+};
+
 export function GameplayPanel({ panel }: { panel: PanelId }) {
+  const { flags } = useAdventure();
+  const key = panelFlags[panel];
+  const enabled = !key || isFeatureEnabled(flags.find((flag) => flag.key === key) ?? null, true);
+
   return (
     <div className="dock-placeholder min-w-0">
       <h3 className="font-heading font-semibold">{panelRegistry[panel]}</h3>
-      {panel === "narrative" ? (
+      {!enabled && key ? (
+        <p role="status">{featureFlagLabels[key]} is disabled in this preview.</p>
+      ) : panel === "narrative" ? (
         <Narrative />
       ) : panel === "dice" ? (
         <DicePreview />

@@ -61,7 +61,15 @@ type GuideProps = {
   onNavigate: (route: PlayerRoute) => void;
   onPalette: () => void;
 };
-export function GuideSettings({ guide, onNavigate }: Pick<GuideProps, "guide" | "onNavigate">) {
+export function GuideSettings({
+  guide,
+  onNavigate,
+  onboardingEnabled = false,
+  hintsEnabled = false,
+}: Pick<GuideProps, "guide" | "onNavigate"> & {
+  onboardingEnabled?: boolean;
+  hintsEnabled?: boolean;
+}) {
   return (
     <section className="shell-panel grid gap-3" aria-labelledby="guide-settings-heading">
       <h2 id="guide-settings-heading" className="shell-section-title">
@@ -71,40 +79,46 @@ export function GuideSettings({ guide, onNavigate }: Pick<GuideProps, "guide" | 
         Replay the optional orientation or change whether dashboard tips are visible. Your progress
         is local to this device.
       </p>
-      <label className="flex items-center gap-3 min-h-11">
-        <input
-          type="checkbox"
-          className="size-5 accent-primary"
-          checked={guide.preferences.hints}
-          onChange={() => guide.dispatch("toggleHints")}
-        />{" "}
-        Show contextual hints
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          onClick={() => {
-            guide.dispatch("start");
-            onNavigate("dashboard");
-          }}
-        >
-          {guide.preferences.status === "completed"
-            ? "Replay onboarding"
-            : guide.preferences.status === "new"
-              ? "Start onboarding"
-              : "Resume onboarding"}
-        </Button>
-        {guide.preferences.status !== "new" && (
+      {hintsEnabled && (
+        <label className="flex items-center gap-3 min-h-11">
+          <input
+            type="checkbox"
+            className="size-5 accent-primary"
+            checked={guide.preferences.hints}
+            onChange={() => guide.dispatch("toggleHints")}
+          />{" "}
+          Show contextual hints
+        </label>
+      )}
+      {onboardingEnabled && (
+        <div className="flex flex-wrap gap-2">
           <Button
-            variant="outline"
             onClick={() => {
-              guide.dispatch("restart");
+              guide.dispatch("start");
               onNavigate("dashboard");
             }}
           >
-            Restart onboarding
+            {guide.preferences.status === "completed"
+              ? "Replay onboarding"
+              : guide.preferences.status === "new"
+                ? "Start onboarding"
+                : "Resume onboarding"}
           </Button>
-        )}
-      </div>
+          {guide.preferences.status !== "new" && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                guide.dispatch("restart");
+                onNavigate("dashboard");
+              }}
+            >
+              Restart onboarding
+            </Button>
+          )}
+        </div>
+      )}
+      {!onboardingEnabled && <p>Player onboarding is disabled in this preview.</p>}
+      {!hintsEnabled && <p>Dashboard contextual hints are disabled in this preview.</p>}
       {guide.warning && <p role="status">{guide.warning}</p>}
     </section>
   );
@@ -232,7 +246,11 @@ export function Dashboard({
   layoutName,
   state = "unavailable",
   onRetry,
+  onboardingEnabled = false,
+  hintsEnabled = false,
 }: GuideProps & {
+  onboardingEnabled?: boolean;
+  hintsEnabled?: boolean;
   workspace: Workspace;
   layoutName: string;
   state?: DashboardResourceState;
@@ -258,9 +276,11 @@ export function Dashboard({
           <strong>{layoutName}</strong>
         </div>
       </section>
-      <Orientation guide={guide} onNavigate={onNavigate} onPalette={onPalette} />
+      {onboardingEnabled && (
+        <Orientation guide={guide} onNavigate={onNavigate} onPalette={onPalette} />
+      )}
       {guide.warning && <p role="status">{guide.warning}</p>}
-      {guide.preferences.status === "completed" && (
+      {onboardingEnabled && guide.preferences.status === "completed" && (
         <p role="status">Orientation complete. You can replay it in Settings.</p>
       )}
       <section className="shell-panel dashboard-continue" aria-labelledby="continue-heading">
@@ -353,7 +373,7 @@ export function Dashboard({
           </p>
         </section>
       </div>
-      {guide.preferences.hints && (
+      {hintsEnabled && guide.preferences.hints && (
         <aside className="shell-panel dashboard-hint" aria-label="Dashboard tip">
           <p>
             <strong>Tip:</strong> Use Commands to search registered destinations and panel actions.

@@ -916,11 +916,24 @@ try {
   await page.keyboard.press("End");
   await page.keyboard.press("ArrowUp");
   assert.equal(await exampleItem.inputValue(), "ration");
-  await page.getByLabel("Stack quantity").fill("4");
+  // Finish native select keyboard interaction before setting the test fixture.
+  await exampleItem.blur();
+  await exampleItem.selectOption("lantern");
+  await exampleItem.selectOption("ration");
+  const quantity = page.getByLabel("Stack quantity");
+  await quantity.fill("4");
+  await quantity.blur();
+  assert.equal(await exampleItem.inputValue(), "ration");
+  assert.equal(await quantity.inputValue(), "4");
   await page.getByRole("button", { name: "Add example item" }).click();
   await page.getByText("Preview inventory updated.", { exact: true }).waitFor();
 
-  await page.getByRole("button", { name: /Trail ration\s*×\s*4/ }).click();
+  try {
+    await page.getByRole("button", { name: /Trail ration\s*×\s*4/ }).click();
+  } catch (error) {
+    console.error("Inventory failure state:", await page.locator("main").innerText());
+    throw error;
+  }
   await page.getByRole("button", { name: "Split stack" }).click();
   await page.getByRole("button", { name: /Trail ration\s*×\s*3/ }).waitFor();
   await page.getByLabel("Move destination").selectOption("party");
@@ -1008,6 +1021,38 @@ try {
   );
   console.log(
     "PASS: campaign and character wizards, AI gate, sheet, campaign-scoped dice history, archive/restore and ephemeral state",
+  );
+  await page.goto(origin + "/?preview=shell-entry-disabled");
+  await page
+    .getByRole("heading", { name: "Player application shell is disabled in this preview." })
+    .waitFor();
+  await page.goto(origin + "/?preview=shell-dice-only#/player/story");
+  await page
+    .getByText("Dockable workspaces are disabled in this preview.", { exact: true })
+    .waitFor();
+  const disabledGameplay = page.getByText("Narrative gameplay is disabled in this preview.", {
+    exact: true,
+  });
+  await disabledGameplay.first().waitFor();
+  assert.equal(await disabledGameplay.count(), 2);
+  assert.equal(await page.getByLabel("Action draft").count(), 0);
+  assert.equal(await page.getByLabel("Party control mode").count(), 0);
+  await page.getByText("Combat is disabled in this preview.", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Roll preview dice" }).click();
+  await page.getByText(/Total: [0-9]+/).waitFor();
+  assert.equal(await page.getByLabel("Dice appearance").count(), 0);
+  await page
+    .getByText("3D dice presentation is disabled in this preview. Instant rolls remain available.")
+    .waitFor();
+  await page.goto(origin + "/?preview=shell-flags-disabled#/player/settings");
+  await page.getByLabel("Search settings").fill("volume");
+  await page.getByText("Game audio is disabled in this preview.", { exact: true }).waitFor();
+  assert.equal(await page.getByLabel("Narration rate").count(), 0);
+  assert.equal(await page.getByLabel("Voice input preference").count(), 0);
+  await page.getByLabel("Search settings").fill("reading width");
+  await page.getByRole("region", { name: "Accessibility", exact: true }).waitFor();
+  console.log(
+    "PASS: shell entry, independent instant dice, disabled optional settings and retained accessibility",
   );
   await page.goto(origin + "/?preview=shell#/player/settings");
   await page.getByLabel("Search settings").fill("volume");
