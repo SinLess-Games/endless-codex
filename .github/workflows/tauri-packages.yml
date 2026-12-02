@@ -19,7 +19,7 @@ concurrency:
 jobs:
   verify-release:
     name: Verify release source
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, endless-codex, ci]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -45,18 +45,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: windows-2022
+          - runner: [self-hosted, Windows, X64, endless-codex, windows]
             label: windows-x64
             bundles: nsis,msi
             rust-target: x86_64-pc-windows-msvc
-          - runner: ubuntu-22.04
+          - runner: [self-hosted, Linux, X64, endless-codex, linux-package]
             label: linux-x64
             bundles: deb,appimage
             rust-target: x86_64-unknown-linux-gnu
-          - runner: macos-15
-            label: macos-universal
-            bundles: dmg
-            rust-target: universal-apple-darwin
 
     steps:
       - name: Check out proposed changes
@@ -83,13 +79,9 @@ jobs:
           rustup default 1.90
           rustc --version
 
-      - name: Install macOS universal Rust targets
-        if: runner.os == 'macOS'
-        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
-
       # shared-key replaces the job id, so key is set to the same partition.
       # Cargo.lock is part of the cache key by default. OS is included again
-      # because Linux desktop and Android, and macOS desktop and iOS, share a runner OS.
+      # because Linux desktop and Android share a runner OS.
       - name: Cache Cargo dependencies and build output
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -101,12 +93,9 @@ jobs:
         run: pnpm install --frozen-lockfile --prefer-offline
 
       - name: Build unsigned desktop packages
-        if: runner.os != 'macOS'
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
         run: pnpm exec tauri build --ci --no-sign --bundles ${{ matrix.bundles }}
-
-      - name: Build unsigned universal macOS DMG
-        if: runner.os == 'macOS'
-        run: pnpm exec tauri build --ci --no-sign --target universal-apple-darwin --bundles dmg
 
       - name: Preserve installer artifacts (not a public release)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -120,11 +109,10 @@ jobs:
             src-tauri/target/**/bundle/msi/*.msi
             src-tauri/target/**/bundle/deb/*.deb
             src-tauri/target/**/bundle/appimage/*.AppImage
-            src-tauri/target/**/bundle/dmg/*.dmg
 
   android:
     name: Android arm64 debug APK
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, Linux, X64, endless-codex, android]
     timeout-minutes: 60
 
     steps:
@@ -213,74 +201,3 @@ jobs:
           retention-days: 7
           compression-level: 0
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
-
-  ios-simulator:
-    name: iOS arm64 simulator compile (not a device IPA)
-    runs-on: macos-15
-    timeout-minutes: 60
-
-    steps:
-      - name: Check out proposed changes
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - name: Install pinned Rust and iOS simulator target
-        run: |
-          rustup toolchain install 1.90 --profile minimal
-          rustup default 1.90
-          rustup target add aarch64-apple-ios-sim
-          xcodebuild -version
-
-      - name: Ensure CocoaPods is available
-        run: command -v pod || brew install cocoapods
-
-      # shared-key replaces the job id, so key is set to the same partition.
-      # Cargo.lock is part of the cache key by default.
-      - name: Cache Cargo dependencies and build output
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri -> target
-          key: ${{ runner.os }}-aarch64-apple-ios-sim
-          shared-key: ${{ runner.os }}-aarch64-apple-ios-sim
-
-      - name: Install locked application dependencies
-        run: pnpm install --frozen-lockfile --prefer-offline
-
-      - name: Generate iOS native project
-        run: pnpm exec tauri ios init --ci --skip-targets-install
-
-      # Invoke the Tauri CLI so its Xcode build phase can read the
-      # generated CLI options server. Direct xcodebuild is unsupported unless
-      # the CLI is running. Simulator builds do not produce device IPAs.
-      - name: Compile iOS arm64 simulator application
-        run: pnpm exec tauri ios build --target aarch64-sim --ci
-
-      - name: Archive iOS simulator application (not a device IPA)
-        shell: bash
-        run: |
-          set -euo pipefail
-          roots=()
-          for root in "$HOME/Library/Developer/Xcode/DerivedData" "src-tauri/gen/apple/build"; do
-            if [[ -d "$root" ]]; then roots+=("$root"); fi
-          done
-          test "${#roots[@]}" -gt 0
-          app="$(find "${roots[@]}" -name 'Endless Codex.app' -type d -path '*iphonesimulator*' -print -quit)"
-          test -n "$app"
-          ditto -c -k --sequesterRsrc --keepParent "$app" endless-codex-ios-arm64-simulator.zip
-
-      - name: Preserve iOS simulator archive
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: endless-codex-ios-arm64-simulator
-          path: endless-codex-ios-arm64-simulator.zip
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
