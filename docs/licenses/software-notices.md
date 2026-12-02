@@ -8,7 +8,7 @@ This is a reproducible inventory and collection plan, not a completed third-part
 - pnpm-lock.yaml Git blob: `86485c9a41d48aae4b9f14edd73175702c14f9bb`.
 - src-tauri/Cargo.lock Git blob: `ead7b71930ce4e6703c01e6a41c1bd177bcecc50`.
 - [Inventory](./software-dependency-inventory.tsv): 754 npm lockfile package records and 439 third-party Rust lockfile package records (excluding the local application crate). Counts are distinct package records from the pnpm packages section and sourced Cargo lockfile entries, not peer-context snapshot counts. These include development, build, optional and platform-specific dependencies and do not prove that all packages are shipped.
-- Package versions are resolved from the checked-in lockfiles. License identifiers, exact copyright notices, license texts and actual artifact inclusion are unverified. An inventory row is not a permission grant.
+- Package versions are resolved from the checked-in lockfiles. License identifiers, exact copyright notices, license texts and actual artifact inclusion are unverified. An inventory row is not a permission grant. Phase 3.2 verified the installed Inter Variable 5.3.0 package license (OFL-1.1); its full notice is included at [public/licenses/inter-OFL.txt](../../public/licenses/inter-OFL.txt). This narrow verification does not clear the rest of the inventory.
 
 ### Direct JavaScript dependencies
 

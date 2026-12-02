@@ -17,7 +17,7 @@ One Hono/tRPC Worker, API v1, React and Tauri clients. Existing dependencies and
 | 2.9       | OTLP/HTTP ingestion endpoints and Grafana Cloud forwarding                | Local Queue and live development Grafana delivery verified       |
 | 2.10      | Backend integration/security tests, coverage and quality gates            | Local quality gates verified; latest CI and hosted gates remain  |
 | 2.11      | Multi-layer caching foundation, invalidation and cache safety             | Local cache foundation verified; hosted gates remain             |
-| 2.12      | Documentation, build, security and release review                         | Local review complete; merge blocked by CI                       |
+| 2.12      | Documentation, build, security and release review                         | Local review complete; owner-authorized merge; CI pending        |
 
 ## Initial API contract
 
@@ -193,10 +193,10 @@ Local review completed November 28, 2026. The feature branch was synchronized wi
 - [x] Automated coverage, browser transport/consent and Linux native contract tests implemented and locally verified.
 - [x] Repository docs, ADRs, release controls and known gaps reconciled.
 - [ ] Latest combined-revision GitHub Actions and pinned-toolchain checks pass. Billing remains a blocker; do not bypass required checks.
-- [ ] Owner review and merge authorization. PR remains draft.
+- [x] Owner-authorized squash merge completed; latest GitHub Actions still blocked by billing.
 - [ ] Separately authorized hosted and packaged runtime verification, production credentials/activation, and legal/public distribution gates.
 
-Phase 2 establishes infrastructure and a public system-only API. It does not implement authentication, gameplay, payments, agreement acceptance, privacy-rights workflows or production distribution. No deployment or PR merge is authorized by this review.
+Phase 2 establishes infrastructure and a public system-only API. It does not implement authentication, gameplay, payments, agreement acceptance, privacy-rights workflows or production distribution. The owner subsequently authorized the PR #2 squash merge; no deployment is authorized by this review. See [Phase 3 UI roadmap](phase-03.md).
 
 ## References
 

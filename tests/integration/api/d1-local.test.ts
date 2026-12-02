@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabase } from "@/worker/database/connection";
+import { createFeatureFlagRepository } from "@/worker/database/feature-flags";
 import { createRepositories } from "@/worker/database/repositories";
 import { createApp } from "@/worker/app";
 
@@ -49,10 +50,55 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     binding = await mf.getD1Database("DB");
     isolated = await mf.getD1Database("ISOLATED");
     await binding.batch(statements.map((sql) => binding.prepare(sql)));
+    await binding.exec(
+      readFileSync(
+        new URL("../../../migrations/0002_feature_flags.sql", import.meta.url),
+        "utf8",
+      ).replace(/\s+/g, " "),
+    );
   }, 30_000);
 
   afterAll(async () => {
     await mf?.dispose();
+  });
+
+  it("persists flag changes and audit history, rejects stale edits and concurrent writes", async () => {
+    await binding
+      .prepare("INSERT INTO users (id, display_name) VALUES (?, ?)")
+      .bind("flag-actor", "Test administrator")
+      .run();
+    const repo = createFeatureFlagRepository(createDatabase(binding));
+    expect(await repo.read("billing")).toEqual({ key: "billing", enabled: false, revision: 0 });
+    const change = {
+      key: "billing" as const,
+      enabled: true,
+      expectedRevision: 0,
+      reason: "Release review",
+    };
+    const writes = await Promise.all([
+      repo.append(change, "flag-actor"),
+      repo.append(change, "flag-actor"),
+    ]);
+    expect(writes.filter(Boolean)).toHaveLength(1);
+    expect(await repo.read("billing")).toEqual({ key: "billing", enabled: true, revision: 1 });
+    expect(await repo.append(change, "flag-actor")).toBeNull();
+    expect(await repo.append({ ...change, expectedRevision: 1 }, "flag-actor")).toBeNull();
+    await expect(
+      repo.append({ ...change, enabled: false, expectedRevision: 1 }, "missing-actor"),
+    ).rejects.toThrow();
+    expect(
+      await repo.append({ ...change, enabled: false, expectedRevision: 1 }, "flag-actor"),
+    ).toEqual({ key: "billing", enabled: false, revision: 2 });
+    const history = await binding
+      .prepare(
+        "SELECT revision, enabled, actor_id, reason FROM feature_flag_changes WHERE key = ? ORDER BY revision",
+      )
+      .bind("billing")
+      .all();
+    expect(history.results).toEqual([
+      { revision: 1, enabled: 1, actor_id: "flag-actor", reason: "Release review" },
+      { revision: 2, enabled: 0, actor_id: "flag-actor", reason: "Release review" },
+    ]);
   });
 
   it("enforces relational integrity and rolls back a failed D1 batch", async () => {

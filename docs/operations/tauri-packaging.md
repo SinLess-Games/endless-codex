@@ -104,3 +104,7 @@ Do not broaden native capabilities, add global web permissions, or open unauthen
 ## Verification status
 
 Until GitHub Actions completes, the matrix is **configured, not verified**. Record the run URL and individual job outcomes after the workflow runs. A signed iPhone IPA and Play Store AAB remain pending external developer account and signing setup; the repository contains no such credentials.
+
+## Local Android verification, November 30, 2026
+
+The NixOS workstation built and signature-verified ARM64 and x86-64 debug APKs using the pinned Rust 1.90 toolchain, JDK 17, NDK r28c, SDK 37 and Tauri CLI 2.12.6. An API 37 KVM-accelerated x86-64 emulator booted, installed the x86-64 APK via ADB and launched the debug application with a running process and resumed activity. Generated Android sources and binaries remain local. Physical-device tests, interactive WebView and API checks, upgrade/uninstall, production signing, and other platform packaging remain unverified. No release or deployment was created.

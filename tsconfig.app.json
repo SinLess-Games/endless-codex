@@ -27,5 +27,12 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src/ui", "src/components", "src/lib", "src/hooks", "src/shared"]
+  "include": [
+    "src/ui",
+    "src/components",
+    "src/lib",
+    "src/hooks",
+    "src/shared",
+    "tests/fixtures/ui/**/*.tsx"
+  ]
 }

@@ -11,7 +11,7 @@ const collector = "https://faro-collector-example.grafana.net/collect/local-smok
 const server = createServer(async (req, res) => {
   const path = resolve(
     root,
-    "." + new URL(req.url, "http://localhost").pathname.replace(/^\/$/, "/index.html"),
+    "." + new URL(req.url, "http://localhost").pathname.replace(/^\/(?:features)?$/, "/index.html"),
   );
   if (!path.startsWith(root + sep)) {
     res.writeHead(403).end();
@@ -65,6 +65,18 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(origin);
+  const privacyDialog = page.getByRole("dialog", { name: "Endless Codex" });
+  const openPrivacy = async () => {
+    await page.getByRole("button", { name: "More & privacy" }).click();
+    await privacyDialog.waitFor({ state: "visible" });
+  };
+  // A focused tooltip can consume Escape before the modal receives it.
+  // Use the actual close control and wait for the modal to release the page.
+  const closePrivacy = async () => {
+    await privacyDialog.getByRole("button", { name: "Close dialog", exact: true }).click();
+    await privacyDialog.waitFor({ state: "hidden" });
+  };
+  await openPrivacy();
   const allow = page.getByRole("button", { name: "Allow performance analytics" });
   await allow.waitFor();
   await page.waitForTimeout(600);
@@ -103,9 +115,18 @@ try {
   assert.equal(await allow.isDisabled(), true);
   assert.match(await page.getByRole("status").textContent(), /Sharing stopped/);
   const count = requests.length;
-  await page.getByRole("button", { name: "increment" }).click();
+  await closePrivacy();
+  await openPrivacy();
+  assert.equal(await allow.isDisabled(), true, "Withdrawal survives dialog remount");
+  await closePrivacy();
+  await page.getByRole("link", { name: "Explore Features" }).click();
+  await page.getByRole("heading", { name: "Features", exact: true }).waitFor();
   await page.waitForTimeout(600);
+  await page.goto(origin);
+  await openPrivacy();
+  await allow.waitFor();
   await page.reload();
+  await openPrivacy();
   await allow.waitFor();
   await page.waitForTimeout(500);
   assert.equal(

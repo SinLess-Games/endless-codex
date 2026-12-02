@@ -1,0 +1,44 @@
+.preview-die {
+  position: relative;
+  width: 4.75rem;
+  max-width: 100%;
+  color: var(--foreground);
+}
+.preview-die-value {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-family: monospace;
+  color: var(--foreground);
+  text-shadow: 0 0 4px var(--background);
+}
+@media (forced-colors: active) {
+  .preview-die svg {
+    display: none;
+  }
+  .preview-die {
+    border: 1px solid CanvasText;
+    min-height: 3rem;
+  }
+  .preview-die-value {
+    color: CanvasText;
+  }
+}
+.gameplay-item {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gameplay-tactical-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+.gameplay-tactical-grid button {
+  min-width: 0;
+  min-height: 2.75rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 0.25rem;
+}

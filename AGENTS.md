@@ -84,7 +84,7 @@ The implemented guard is `csrfOriginGuard` in `src/worker/middleware/csrf-origin
 
 ## Architecture decisions
 
-ADRs live in [docs/decisions/](docs/decisions/). The index is [docs/decisions/README.md](docs/decisions/README.md). Accepted decisions specify target behavior, not proof of implementation. Current ADRs are ADR-001 through ADR-017. Later ADRs use Status, Context, Decision, Consequences and Implementation scope. There is no ADR template and no written process for proposing or accepting a new ADR. Do not treat an accepted ADR as evidence that the behavior is fully implemented. Check the Status and Implementation scope sections, and the [Phase 2 roadmap](docs/roadmap/phase-02.md).
+ADRs live in [docs/decisions/](docs/decisions/). The index is [docs/decisions/README.md](docs/decisions/README.md). Accepted decisions specify target behavior, not proof of implementation. Current ADRs are ADR-001 through ADR-024. Later ADRs use Status, Context, Decision, Consequences and Implementation scope. There is no ADR template and no written process for proposing or accepting a new ADR. Do not treat an accepted ADR as evidence that the behavior is fully implemented. Check the Status and Implementation scope sections, and the [Phase 2 roadmap](docs/roadmap/phase-02.md). For UI work, read the [Phase 3 roadmap](docs/roadmap/phase-03.md), [UI specification](docs/ui/phase-03-ui-specification.md) and ADR-018 through ADR-024. Distinguish approved requirements, provisional details and deferred features; do not expose mock admin/auth or domain functionality as live.
 
 ## Content licensing
 

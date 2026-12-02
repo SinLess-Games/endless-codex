@@ -8,7 +8,7 @@ Endless Codex shares a Cloudflare Worker backend between its React web applicati
 
 ## Decision
 
-Combine global and resource-scoped roles, granular permissions and resource relationships. Support custom roles; enforce least privilege and deny by default. Audit privileged actions. Global and campaign roles are independent; client role claims are never authoritative.
+Combine global and resource-scoped roles, granular permissions and resource relationships. Administrative roles are predefined, with centrally maintained granular permissions and no custom admin role creator or permission editor (owner decision in Phase 3.1; see ADR-023). Custom campaign/resource role policy remains a separate decision; enforce least privilege and deny by default. Audit privileged actions. Global and campaign roles are independent; client role claims are never authoritative.
 
 ## Consequences
 
@@ -16,4 +16,4 @@ Resource membership and ownership require trusted server-side state. Example rol
 
 ## Implementation scope
 
-Phase 2.7 has been reassigned to database foundation. Phase 6: authorization interfaces, deny-by-default tests, policy data, role definitions and enforcement; later domain-specific access checks. The accepted authorization model is unchanged.
+Phase 2.7 has been reassigned to database foundation. Phase 6: authorization interfaces, deny-by-default tests, policy data, role definitions and enforcement; later domain-specific access checks. The global/resource role distinction and server enforcement remain unchanged. Phase 3.1 narrows administrative customization; the exact fixed role matrix still requires review.

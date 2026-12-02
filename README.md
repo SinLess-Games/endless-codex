@@ -38,6 +38,8 @@ pnpm tauri:build  # package the desktop app
 pnpm preview      # preview the production frontend build
 ```
 
+For the isolated Phase 3 interface gallery, run `pnpm exec vite --config scripts/ui/preview.config.mts`. See the [Phase 3 implementation and review](docs/ui/phase-03-final-review.md) for preview links and limitations.
+
 ## Native packages
 
 Tauri 2 package checks are configured for **Windows, Linux, macOS, Android and iOS**. Windows uses NSIS/MSI, Linux uses Debian/AppImage, macOS uses a universal DMG, and Android uses a debug APK for device testing. The iOS CI target validates an **unsigned simulator** build only; an installable iPhone IPA requires Apple Developer signing/provisioning.
@@ -63,6 +65,7 @@ Install browser/native prerequisites and follow the [quality-gate runbook](docs/
 ## Documentation
 
 - [docs/](docs/)
+- [Phase 3 UI specification](docs/ui/phase-03-ui-specification.md), [roadmap](docs/roadmap/phase-03.md) and [design system preview](docs/ui/design-system.md), [public website](docs/ui/public-website.md)
 - [Contributing](.github/CONTRIBUTING.md)
 - [Security policy](.github/SECURITY.md)
 - [AGENTS.md](AGENTS.md)

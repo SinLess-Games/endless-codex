@@ -1,0 +1,207 @@
+/* Semantic surface tokens: all scopes reset the full palette and typography.
+   Keep status/focus colors independent of decorative brand accents. */
+:root,
+[data-ui-surface] {
+  color-scheme: dark;
+  --background: #0b1026;
+  --foreground: #fff1db;
+  --card: #1e2048;
+  --card-foreground: #fff1db;
+  --popover: #171a35;
+  --popover-foreground: #fff1db;
+  --primary: #b77cff;
+  --primary-foreground: #140b28;
+  --secondary: #35345e;
+  --secondary-foreground: #fff1db;
+  --muted: #292b50;
+  --muted-foreground: #d5cde9;
+  --accent: #403268;
+  --accent-foreground: #fff1db;
+  --destructive: #ffb4b8;
+  --destructive-foreground: #470b18;
+  --border: #6f7194;
+  --input: #8a8eaf;
+  --ring: #40dfff;
+  --success: #83d8ac;
+  --warning: #ffc36a;
+  --info: #40dfff;
+  --ornament: #ffc36a;
+  --ornament-secondary: #b77cff;
+  --chart-1: #b77cff;
+  --chart-2: #40dfff;
+  --chart-3: #ffc36a;
+  --chart-4: #83d8ac;
+  --chart-5: #e879f9;
+  --radius: 0.75rem;
+  --ui-font-body: "Inter Variable", system-ui, sans-serif;
+  --ui-font-heading: var(--ui-font-body);
+  --ui-font-display: Georgia, "Times New Roman", serif;
+  --ui-font-narrative: Georgia, "Times New Roman", serif;
+  --ui-font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --ui-space-section: clamp(1rem, 3vw, 2rem);
+  --ui-reading-width: 68ch;
+  --ui-duration: 160ms;
+  --ui-panel-shadow: 0 4px 18px rgb(0 0 0 / 15%);
+  --ui-ornament-shadow: none;
+  --ui-panel-background: var(--card);
+  --ui-frame-border: var(--border);
+  --ui-ornament-display: none;
+  --ui-reveal-name: none;
+  --ui-reveal-duration: 0ms;
+  --sidebar: var(--popover);
+  --sidebar-foreground: var(--popover-foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+[data-ui-surface="refined"][data-ui-scheme="light"] {
+  color-scheme: light;
+  --background: #f5f1fa;
+  --foreground: #251c38;
+  --card: #ffffff;
+  --card-foreground: #251c38;
+  --popover: #ffffff;
+  --popover-foreground: #251c38;
+  --primary: #6932a7;
+  --primary-foreground: #ffffff;
+  --secondary: #e8dff5;
+  --secondary-foreground: #251c38;
+  --muted: #ede7f5;
+  --muted-foreground: #554864;
+  --accent: #e4d9f3;
+  --accent-foreground: #251c38;
+  --destructive: #a8203f;
+  --destructive-foreground: #ffffff;
+  --border: #82718f;
+  --input: #766482;
+  --ring: #6932a7;
+  --success: #16643d;
+  --warning: #824b08;
+  --info: #175e85;
+  --ornament: #824b08;
+  --ornament-secondary: #6932a7;
+  --chart-1: #6932a7;
+  --chart-2: #175e85;
+  --chart-3: #824b08;
+  --chart-4: #16643d;
+  --chart-5: #9c286e;
+}
+
+[data-ui-surface="cinematic"] {
+  --primary: #ffc36a;
+  --primary-foreground: #24132f;
+  --ui-font-heading: var(--ui-font-display);
+  --radius: 1rem;
+  --ui-panel-shadow: 0 8px 30px rgb(0 0 0 / 24%);
+  --ui-ornament-shadow: 0 0 18px rgb(183 124 255 / 24%);
+  --ui-panel-background: linear-gradient(145deg, #28234b, #171d37);
+  --ui-frame-border: var(--ornament);
+  --ui-ornament-display: block;
+  --ui-reveal-name: celestial-reveal;
+  --ui-reveal-duration: 220ms;
+}
+
+[data-ui-surface="professional"] {
+  --background: #10151d;
+  --foreground: #f1f5f9;
+  --card: #1b2330;
+  --card-foreground: #f1f5f9;
+  --popover: #1b2330;
+  --popover-foreground: #f1f5f9;
+  --primary: #93c5fd;
+  --primary-foreground: #10243e;
+  --secondary: #344257;
+  --secondary-foreground: #f1f5f9;
+  --muted: #293545;
+  --muted-foreground: #cbd5e1;
+  --accent: #354763;
+  --accent-foreground: #f1f5f9;
+  --destructive: #ffb4b8;
+  --destructive-foreground: #470b18;
+  --border: #6a7b91;
+  --input: #8494ac;
+  --ring: #93c5fd;
+  --success: #86efac;
+  --warning: #fcd34d;
+  --info: #93c5fd;
+  --ornament: #93c5fd;
+  --ornament-secondary: #94a3b8;
+  --chart-1: #93c5fd;
+  --chart-2: #5eead4;
+  --chart-3: #fcd34d;
+  --chart-4: #86efac;
+  --chart-5: #c4b5fd;
+  --radius: 0.5rem;
+  --ui-font-display: var(--ui-font-body);
+  --ui-font-narrative: var(--ui-font-body);
+  --ui-panel-shadow: none;
+  --ui-ornament-shadow: none;
+  --ui-panel-background: var(--card);
+}
+
+[data-ui-surface="professional"][data-ui-scheme="light"] {
+  color-scheme: light;
+  --background: #f1f5f9;
+  --foreground: #172232;
+  --card: #ffffff;
+  --card-foreground: #172232;
+  --popover: #ffffff;
+  --popover-foreground: #172232;
+  --primary: #1d4e91;
+  --primary-foreground: #ffffff;
+  --secondary: #dfe8f2;
+  --secondary-foreground: #172232;
+  --muted: #e5eaf1;
+  --muted-foreground: #41516a;
+  --accent: #dbe7f7;
+  --accent-foreground: #172232;
+  --destructive: #a8203f;
+  --destructive-foreground: #ffffff;
+  --border: #73849a;
+  --input: #60748d;
+  --ring: #1d4e91;
+  --success: #16643d;
+  --warning: #824b08;
+  --info: #175e85;
+  --ornament: #1d4e91;
+  --ornament-secondary: #41516a;
+  --chart-1: #1d4e91;
+  --chart-2: #175e85;
+  --chart-3: #824b08;
+  --chart-4: #16643d;
+  --chart-5: #6932a7;
+}
+
+/* Explicit accessibility override, inherited via selector within each scope. */
+[data-ui-surface][data-ui-contrast="high"] {
+  --border: var(--foreground);
+  --input: var(--foreground);
+  --ring: var(--foreground);
+  --ornament: var(--foreground);
+  --ui-panel-shadow: none;
+  --ui-ornament-shadow: none;
+  --ui-panel-background: var(--card);
+  --ui-ornament-display: none;
+  --ui-frame-border: var(--foreground);
+  --ui-reveal-name: none;
+  --ui-reveal-duration: 0ms;
+}
+[data-ui-surface][data-ui-motion="reduced"] {
+  --ui-duration: 0ms;
+  --ui-reveal-name: none;
+  --ui-reveal-duration: 0ms;
+  --ui-ornament-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  [data-ui-surface] {
+    --ui-duration: 0ms;
+    --ui-reveal-name: none;
+    --ui-reveal-duration: 0ms;
+    --ui-ornament-shadow: none;
+  }
+}

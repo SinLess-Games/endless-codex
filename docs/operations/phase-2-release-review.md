@@ -1,6 +1,6 @@
 # Phase 2 final release review
 
-Review date: November 28, 2026. Target: PR #2, feature/phase-2-backend-foundation into master. **Local foundation acceptance complete; merge and production release blocked.** The owner alone merges or authorizes deployments.
+Review date: November 28, 2026. Target: PR #2, feature/phase-2-backend-foundation into master. **Local foundation acceptance complete; production release blocked.** The owner alone merges or authorizes deployments. Subsequent status: the owner explicitly authorized a normal squash merge despite the billing-related CI failure; PR #2 merged at 73aeff32b9547e8d5bd84943563451dcf412c6ae. No administrator bypass or deployment occurred. The local production configuration preflight passed after the separate Grafana token was supplied; token scope and live ingestion remain unverified.
 
 ## Combined-source evidence
 
@@ -14,14 +14,14 @@ Coverage: statements 92.30%, functions 88.30%, lines 95.64%, branches 90.03%; in
 - [x] Combined source builds, coverage and local Worker/browser integration pass; formatting failure corrected.
 - [x] Documented local test evidence, dependency inventory and deferred requirements.
 - [ ] Latest-head GitHub Actions checks succeed (including security and linked issue checks). Billing annotations state jobs cannot start due to failed payments or a spending limit.
-- [ ] Owner review, branch protection decision, and explicit merge authorization. Keep PR draft. The repository ruleset is a draft, not applied by this review.
+- [x] Owner merge authorization received and normal squash merge completed. The repository ruleset remains a draft; no protection change was made.
 
 The high/critical npm audit gate previously passed with two moderate tooling advisories (Drizzle Kit/esbuild and shadcn/ts-morph/minimatch). Do not suppress or force incompatible overrides. The verified-secret scan is not proof that unverified or revoked credentials never existed. Review private security findings through the security policy rather than posting secrets or exploit details.
 
 ## Release and rollback checklist (not authorization)
 
 1. Establish the intended target and exact source/lockfile hashes, artifact checksums, operator, maintenance plan, budget/quotas and privacy review. Confirm Cloudflare account, zone and route ownership, resource IDs, native rate-limit namespace uniqueness, platform limits and actual deployment history. Existing DB/KV/queues were provisioned earlier; no production Worker deployment has been verified. Do not create a public release as a test.
-2. Keep public API authentication/domain procedures absent, shared version cache disabled, optional production OTLP and Faro disabled. Confirm production secret names and permissions without displaying values. The read-only production preflight currently fails because a separate Grafana write token is absent. The first disabled-telemetry deployment must be separately authorized; do not reuse development tokens. Follow the production observability runbook for later activation and review the data map and consent requirements.
+2. Keep public API authentication/domain procedures absent, shared version cache disabled, optional production OTLP and Faro disabled. Confirm production secret names and permissions without displaying values. The read-only production configuration preflight now passes with a separate Grafana token; scope and actual ingestion remain unverified. The first disabled-telemetry deployment must be separately authorized; do not reuse development tokens. Follow the production observability runbook for later activation and review the data map and consent requirements.
 3. Before any authorized production migration, verify the database and recovery capability, record the Time Travel bookmark and expected schema/migration state. Do not execute remote SQL during local checks. Confirm planned migration compatibility with rollback source. Follow the D1 runbook for restoration safeguards. No automatic seeds.
 4. Only after explicit deployment approval, deploy the reviewed artifact/configuration. Verify hosted liveness/readiness, SPA/static asset behavior, rate limits, origin/CORS, request cancellation, error sanitization, data migration state and privacy of native metadata. Queue readiness remains unknown until processing evidence exists. Verify separately authorized destinations and delivery before enabling alert rules.
 5. Record stable Worker version and monitoring baseline. In an authorized rollback, route traffic to the reviewed known-good version; platform rollback does not roll back D1, KV or Queues and cached/loaded pages may reference different assets. For the first deployment, no previous known-good version exists: agree on a stop/route recovery plan before launch. Never purge/replay queues or restore production data automatically. Disable optional telemetry or cache via approved config and redeploy only with authorization.

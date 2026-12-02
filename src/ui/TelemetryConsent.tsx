@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { isTauri } from "@tauri-apps/api/core";
 import { createFaroConsentController } from "@/lib/observability/faro-consent";
 import { resolveFaroBuildPolicy } from "@/lib/observability/faro-config";
@@ -12,10 +13,17 @@ const controller = createFaroConsentController(config, platform, createFaroSdkSt
 
 if (import.meta.hot) import.meta.hot.dispose(() => controller.dispose());
 
+type ConsentState = "off" | "on" | "withdrawn" | "unavailable";
+// The dialog may unmount and remount; withdrawal must remain in effect for
+// the same document. This is in-memory only, never local or session storage.
+let pageConsentState: ConsentState = "off";
+
 export function TelemetryConsent() {
-  const [state, setState] = useState<"off" | "on" | "withdrawn" | "unavailable">(
-    controller.isActive() ? "on" : "off",
-  );
+  const [state, updateState] = useState<ConsentState>(pageConsentState);
+  function setState(next: ConsentState) {
+    pageConsentState = next;
+    updateState(next);
+  }
 
   if (!available) return null;
 
@@ -30,7 +38,8 @@ export function TelemetryConsent() {
         receives network metadata such as your IP address. Your choice applies only to this page
         load.
       </p>
-      <button
+      <Button
+        variant="outline"
         type="button"
         aria-pressed={state === "on"}
         disabled={state === "withdrawn" || state === "unavailable"}
@@ -44,7 +53,7 @@ export function TelemetryConsent() {
         }}
       >
         {state === "on" ? "Stop sharing performance analytics" : "Allow performance analytics"}
-      </button>
+      </Button>
       <p role="status">
         {state === "on"
           ? "Sharing is allowed for this page. You can stop at any time."

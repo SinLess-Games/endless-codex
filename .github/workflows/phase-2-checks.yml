@@ -22,7 +22,8 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-          fetch-depth: 1
+          # Fetch the base commit while checkout still has credentials.
+          fetch-depth: 0
 
       # Docs-only means every changed path matches one of:
       #   *.md, *.mdx, *.markdown
@@ -39,9 +40,12 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          # Fail closed if the base commit or diff cannot be read.
+          changed_paths="$(mktemp)"
+          trap 'rm -f "$changed_paths"' EXIT
+          git diff --no-renames --name-only -z "$BASE_SHA" HEAD > "$changed_paths"
           docs_only=true
-          while IFS= read -r path; do
+          while IFS= read -r -d '' path; do
             [ -n "$path" ] || continue
             case "$path" in
               *.md|*.mdx|*.markdown|docs/*|.github/ISSUE_TEMPLATE/*|LICENSE|LICENSE.*|LICENCE|LICENCE.*|COPYING|COPYING.*|NOTICE|NOTICE.*|AUTHORS|AUTHORS.*|CODE_OF_CONDUCT|CODE_OF_CONDUCT.*|UNLICENSE)
@@ -51,7 +55,7 @@ jobs:
                 printf 'Non-docs path: %s\n' "$path"
                 ;;
             esac
-          done < <(git diff --name-only "$BASE_SHA" HEAD)
+          done < "$changed_paths"
           echo "docs_only=${docs_only}" >> "$GITHUB_OUTPUT"
           if [ "$docs_only" = true ]; then
             echo "Docs-only pull request. Heavy steps will be skipped."
@@ -137,6 +141,10 @@ jobs:
       - name: Verify tRPC browser and Worker integration
         if: steps.changes.outputs.docs_only != 'true'
         run: node scripts/trpc/verify-local.mjs
+
+      - name: Verify scoped UI design system and keyboard interactions
+        if: steps.changes.outputs.docs_only != 'true'
+        run: node scripts/ui/verify-design-system.mjs
 
       - name: Verify cache isolation and static asset policy
         if: steps.changes.outputs.docs_only != 'true'
