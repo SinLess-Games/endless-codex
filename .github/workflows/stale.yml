@@ -15,7 +15,7 @@ permissions: {}
 jobs:
   stale:
     name: Mark and close stale issues and pull requests
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, endless-codex, ci]
     timeout-minutes: 10
     concurrency:
       group: stale-${{ github.repository }}

@@ -39,7 +39,7 @@ jobs:
     if: >-
       (github.event_name == 'issues' || github.event_name == 'pull_request') &&
       contains(fromJSON('["opened", "reopened", "ready_for_review"]'), github.event.action)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, endless-codex, ci]
     timeout-minutes: 5
     concurrency:
       group: auto-assign-${{ github.repository }}-${{ github.event.issue.number || github.event.pull_request.number }}
@@ -148,7 +148,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' &&
       contains(fromJSON('["opened", "reopened", "synchronize", "ready_for_review"]'), github.event.action)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, endless-codex, ci]
     timeout-minutes: 5
     concurrency:
       group: label-pr-${{ github.repository }}-${{ github.event.pull_request.number }}
@@ -175,7 +175,7 @@ jobs:
       always() &&
       (github.event_name == 'issues' || github.event_name == 'pull_request') &&
       contains(fromJSON('["opened", "reopened", "labeled", "synchronize", "ready_for_review"]'), github.event.action)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, endless-codex, ci]
     timeout-minutes: 5
     concurrency:
       group: assign-milestone-${{ github.repository }}-${{ github.event.issue.number || github.event.pull_request.number }}
@@ -263,7 +263,7 @@ jobs:
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
       github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, endless-codex, ci]
     timeout-minutes: 5
     concurrency:
       group: sync-labels-${{ github.repository }}
@@ -291,7 +291,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
       github.event_name == 'workflow_dispatch' ||
       github.event_name == 'schedule'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, endless-codex, ci]
     timeout-minutes: 5
     concurrency:
       group: sync-milestones-${{ github.repository }}
@@ -439,7 +439,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, endless-codex, ci]
     timeout-minutes: 20
     concurrency:
       # A newer commit on a pull request or branch cancels a stale scan.
@@ -459,6 +459,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Set up pinned Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
 
       - name: Audit dependencies (high and critical)
         # Lockfile audit only. Corepack downloads the packageManager pnpm
@@ -535,7 +540,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' &&
       contains(fromJSON('["opened", "edited", "reopened"]'), github.event.action)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, endless-codex, ci]
     timeout-minutes: 5
     concurrency:
       group: link-issues-${{ github.repository }}-${{ github.event.pull_request.number }}
@@ -619,7 +624,7 @@ jobs:
     # type, so the latest result always reflects the current PR.
     needs: [link-issues]
     if: always() && github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, endless-codex, ci]
     timeout-minutes: 5
     concurrency:
       group: require-linked-issue-${{ github.repository }}-${{ github.event.pull_request.number }}
