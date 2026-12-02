@@ -78,4 +78,22 @@ describe("Phase 2.5 API CORS", () => {
       expect(response.headers.get("vary")).toContain("Origin");
     }
   });
+  it("isolates hosted development and production browser origins", async () => {
+    for (const [environment, own, other] of [
+      ["development", "https://dev.endless-codex.com", "https://endless-codex.com"],
+      ["production", "https://endless-codex.com", "https://dev.endless-codex.com"],
+    ]) {
+      for (const origin of [own, other]) {
+        const response = await createApp().request(
+          own + "/api/v1/health",
+          {
+            method: "OPTIONS",
+            headers: { Origin: origin, "Access-Control-Request-Method": "POST" },
+          },
+          { APP_ENV: environment } as unknown as Env,
+        );
+        expect(response.status).toBe(origin === own ? 204 : 403);
+      }
+    }
+  });
 });

@@ -164,4 +164,22 @@ describe("Phase 2.5 cross-site request guard", () => {
     const response = await request("POST", undefined, "https://endless-codex.com/missing");
     expect(response.status).toBe(404);
   });
+  it("isolates hosted development and production unsafe requests", async () => {
+    for (const [environment, own, other] of [
+      ["development", "https://dev.endless-codex.com", "https://endless-codex.com"],
+      ["production", "https://endless-codex.com", "https://dev.endless-codex.com"],
+    ]) {
+      for (const origin of [own, other]) {
+        const response = await createApp().request(
+          own + "/api/v1/health",
+          { method: "POST", headers: { Origin: origin, "CF-Connecting-IP": "192.0.2.1" } },
+          {
+            APP_ENV: environment,
+            HEALTH_RATE_LIMITER: { limit: async () => ({ success: true }) },
+          } as unknown as Env,
+        );
+        expect(response.status).toBe(origin === own ? 405 : 403);
+      }
+    }
+  });
 });

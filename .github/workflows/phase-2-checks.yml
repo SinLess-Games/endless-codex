@@ -98,7 +98,7 @@ jobs:
 
       - name: Test release routing and infrastructure credential isolation
         if: steps.changes.outputs.docs_only != 'true'
-        run: node --test scripts/infrastructure/release-target.test.mjs scripts/infrastructure/terraform.test.mjs scripts/infrastructure/rollout.test.mjs
+        run: node --test scripts/infrastructure/release-target.test.mjs scripts/infrastructure/terraform.test.mjs scripts/infrastructure/rollout.test.mjs scripts/infrastructure/worker-build.test.mjs
 
       - name: Check TypeScript
         if: steps.changes.outputs.docs_only != 'true'
@@ -118,9 +118,13 @@ jobs:
 
       # TypeScript is already validated by the dedicated pnpm typecheck gate.
       # Keep package.json's full build script unchanged for local/release use.
-      - name: Compile production assets
+      - name: Compile and verify production assets
         if: steps.changes.outputs.docs_only != 'true'
-        run: pnpm exec vite build
+        env:
+          CLOUDFLARE_ENV: ''
+        run: |
+          pnpm exec vite build
+          node scripts/infrastructure/worker-build.mjs production dist/endless_codex/wrangler.json
 
       - name: Verify detailed health in local Worker runtime
         if: steps.changes.outputs.docs_only != 'true'
@@ -193,6 +197,15 @@ jobs:
       - name: Run locked Rust configuration contract tests
         if: steps.changes.outputs.docs_only != 'true'
         run: pnpm test:native
+
+      - name: Verify isolated development build without deployment
+        if: steps.changes.outputs.docs_only != 'true'
+        run: |
+          CLOUDFLARE_ENV=dev pnpm exec vite build
+          node scripts/infrastructure/worker-build.mjs development dist/endless_codex/wrangler.json
+          CLOUDFLARE_ENV= pnpm exec wrangler deploy --dry-run
+          CLOUDFLARE_ENV= pnpm exec vite build
+          node scripts/infrastructure/worker-build.mjs production dist/endless_codex/wrangler.json
 
       - name: Ensure verification leaves a clean checkout
         if: steps.changes.outputs.docs_only != 'true'
