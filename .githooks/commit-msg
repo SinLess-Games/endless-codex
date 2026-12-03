@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+
+if [ ! -f node_modules/.bin/commitlint ]; then
+  printf '%s\n' 'Commitlint is not installed. Run pnpm install and retry.' >&2
+  exit 1
+fi
+
+exec ./node_modules/.bin/commitlint --edit "$1"

@@ -50,6 +50,28 @@ Use [Conventional Commits](https://www.conventionalcommits.org/):
 - Write the summary in the imperative, in lowercase, with no trailing period.
 - Mark breaking changes with `!` after the type or scope, or with a `BREAKING CHANGE:` footer.
 
+### Local commit hooks
+
+Run `pnpm install`, then `git config --local core.hooksPath .githooks` once per clone.
+If you already use custom hooks, integrate these scripts with them instead of replacing
+the existing hooks path.
+
+Pre-commit checks staged lines for whitespace errors and conflict markers. It never
+reformats files or changes the index; run `pnpm format:check` and `pnpm lint` separately.
+Commit-msg validates the commit subject and optional body/footer with Commitlint.
+Keep the optional scope lowercase and hyphenated (up to 32 characters), the header
+within 100 characters, and body/footer lines within 100 characters. Leave a blank
+line before a body or footer. Git-generated merge/revert messages and autosquash
+fixups keep Commitlint's default exceptions. CI checks the commits introduced by
+each PR and its proposed squash title; the title does not get those exceptions.
+Neither check lints or rewrites the base branch's existing history.
+
+Preview a message without committing:
+
+```sh
+printf '%s\n' 'feat(auth): add passkey enrollment' | pnpm lint:commit
+```
+
 ## Opening pull requests
 
 1. Push your branch and open a PR into `master`. Draft PRs are welcome for early feedback.

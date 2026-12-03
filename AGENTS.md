@@ -52,7 +52,7 @@ Before **any** Workers, KV, R2, D1, Durable Objects, Queues, Vectorize, Workers 
 ## Branches and commits
 
 - Branch from `master`. Name the branch `<type>/<issue number>-<short-name>`.
-- Use Conventional Commits (`feat`, `fix`, `docs`, `chore`, `ci`, `refactor`, `test`, `perf`, `build`, `style`, `revert`). Imperative, lowercase summary, no trailing period. The PR title must be a conventional commit subject because it becomes the squash commit message. There is no commitlint config in this repository.
+- Use Conventional Commits (`feat`, `fix`, `docs`, `chore`, `ci`, `refactor`, `test`, `perf`, `build`, `style`, `revert`). Imperative, lowercase summary, no trailing period. The PR title must be a conventional commit subject because it becomes the squash commit message. See [commit hooks](.github/CONTRIBUTING.md#local-commit-hooks) to validate changes locally.
 - Do not force-push a branch someone else may have pulled, and never force-push after review has started. Push new commits instead.
 - Keep history fast-forward only. Do not rewrite published history.
 - Humans merge. Bots, contributors and reviewers never merge. PRs are squash-merged by Tim only.
