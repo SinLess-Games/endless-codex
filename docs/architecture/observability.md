@@ -25,3 +25,7 @@ Service name endless-codex, release version from package.json, deployment.enviro
 See [ADR-006](../decisions/ADR-006-observability.md) and [OpenTelemetry HTTP conventions](https://opentelemetry.io/docs/specs/semconv/http/).
 
 Operator credential ownership and an optional external Alloy/Cloudflare exporter template are documented in the [activation runbook](../operations/grafana-cloud.md). The Worker never handles Grafana credentials for native export. The Faro build adapter validates public Vite configuration independently of the SDK; the consent UI and restricted runtime transport additionally enforce affirmative permission. No desktop collection or persisted consent is implemented.
+
+## Phase 4.10 operational expansion
+
+The owner approved expansion of the existing Grafana architecture, privacy-preserving correlation and alerts for payment failures, queue backlogs, credit anomalies and authentication spikes. See ADR-006 for the approved signal families, redaction, separation of audit/accounting records and release gates, and ADR-004 for access boundaries. Existing signal contracts and consent restrictions remain in force. Exact dashboards, thresholds, sampling, retention, delivery and production verification are pending; this section is not evidence of live monitoring.
