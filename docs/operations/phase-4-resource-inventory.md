@@ -1,0 +1,89 @@
+# Phase 4.2 Cloudflare resource inventory
+
+Read-only review: December 1, 2026. Scope: the Cloudflare account containing the Endless Codex zone and the D1/KV IDs declared in the current Wrangler configuration. No resources were created, changed, imported or deployed.
+
+## Verified resources
+
+| Resource               | Development                | Production candidate           | Observed status                                                  |
+| ---------------------- | -------------------------- | ------------------------------ | ---------------------------------------------------------------- |
+| D1                     | endless-codex-dev          | endless-codex                  | Both exist; production candidate ID matches Wrangler             |
+| KV                     | endless-codex-kv-dev       | endless-codex-kv               | Both exist; production candidate ID matches Wrangler             |
+| OTLP queue             | endless-codex-otlp-dev     | endless-codex-otlp             | Both exist; zero registered producers and consumers              |
+| OTLP dead-letter queue | endless-codex-otlp-dev-dlq | endless-codex-otlp-dlq         | Both exist; zero registered producers and consumers              |
+| Media R2               | endless-codex-assets-dev   | endless-codex-assets-prod      | Both exist; managed public endpoints disabled; no custom domains |
+| Terraform state R2     | endless-codex-tfstate-dev  | endless-codex-tfstate-prod     | Both exist; managed public endpoints disabled; no custom domains |
+| Worker                 | Not found                  | Not found                      | No Endless Codex script returned by account list                 |
+| Worker custom domain   | Not found                  | Not found                      | No Worker domain returned for the project zone                   |
+| Cloudflare Access      | Not found                  | Not required by current design | No matching Endless Codex application identified                 |
+
+The development/production assignments are inferred from resource names and existing ADRs, not proof of isolation or actual usage. The Wrangler configuration still declares one deployment target, with no explicit development environment or R2 bindings. Rate-limit namespace IDs 1001 and 1002 are declared; account-wide uniqueness and deployed enforcement are not verified. The credential loader exists, but Terraform environment roots, imports, state lock and restoration tests are not established.
+
+## Domain blocker
+
+Cloudflare reports endless-codex.com as moved, on a Free Website zone. Assigned nameservers are lola.ns.cloudflare.com and yevgen.ns.cloudflare.com; a public DNS lookup from the authorized development PC returned ns21.domaincontrol.com and ns22.domaincontrol.com instead. The Cloudflare zone contains nine DNS records, including mail-related records; these are not proof of current authoritative DNS. No development hostname was identified in the zone records. Review authoritative DNS and current hosting intent with the owner before any nameserver, DNS, routing or Access changes. Cloudflare documents automatic removal of Free zones remaining moved for seven days; time of transition was not verified.
+
+## Remaining gates
+
+- Confirm authoritative DNS, hosting target and preservation of existing website and mail records.
+- Confirm account-level Workers plan, actual usage and budget; the zone plan does not establish the Workers plan.
+- Confirm environment assignments, credential scopes, queue delivery, database migration state and rate-limit namespace uniqueness without accessing player data.
+- Verify R2 IAM, state bucket contents only as separately authorized, backend locking, backups and recovery; disabled public endpoints do not establish all access controls.
+- Write Terraform roots and a reviewed import plan for existing resources. Never recreate existing data-bearing resources. Separate ownership of Terraform configuration and Wrangler deployment.
+- Plan the missing Worker deployment and protected development Access configuration; obtain explicit approval before any live changes. Review future job queues, backup storage and optional integrations separately.
+
+Official references reviewed December 1, 2026: [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [D1 limits](https://developers.cloudflare.com/d1/platform/limits/), [KV limits](https://developers.cloudflare.com/kv/platform/limits/), [R2 limits](https://developers.cloudflare.com/r2/platform/limits/), [Queues limits](https://developers.cloudflare.com/queues/platform/limits/), [DNS zone status](https://developers.cloudflare.com/dns/zone-setups/reference/domain-status/). No account-specific capacity or cost approval is implied.
+
+## December 1 follow-up: DNS and Terraform state authentication
+
+- The .com registry delegation was verified as `lola.ns.cloudflare.com` and `yevgen.ns.cloudflare.com`. Google Public DNS returned the new delegation while Cloudflare's recursive resolver still returned the previous GoDaddy nameservers. The Cloudflare zone API still reported moved at the time of the check. Recheck zone activation, authoritative DNS, web and email records before configuring custom domains.
+- A fresh read-only Cloudflare inventory confirmed the same twelve resources listed above. No duplicates should be created. Both Terraform state buckets exist in the default jurisdiction.
+- Terraform v1.16.4 is installed on the authorized development PC. The infrastructure credential loader reports that Cloudflare API token and Grafana credential fields are populated for both environments. Both saved Cloudflare API tokens returned active from the user-token verification endpoint; this does not establish every service permission or Grafana connectivity. The existing tokens could not list token permissions or inspect token policies (HTTP 403).
+- The connected Cloudflare account could read account token permission groups and list existing account tokens; no matching state token names were returned in that check. A subsequent credential-creation attempt was blocked before confirmed execution. No newly created credentials or environment-file updates were confirmed. Do not retry via an alternate mechanism to bypass that restriction.
+- The four R2 S3 credential fields remain unconfirmed/missing. Terraform imports have not started; no remote state initialization, state writes, resource changes, applies, or deployments were confirmed.
+
+### Required state credentials
+
+Use distinct account-owned R2 credentials with Object Read & Write access restricted to the corresponding state bucket only. Use the approved 90-day rotation policy. No broader bucket administration or application/media storage access is required for backend state. Preserve the existing Cloudflare management API and Grafana credentials separately.
+
+| Environment | State bucket               | Local credential fields                            |
+| ----------- | -------------------------- | -------------------------------------------------- |
+| Development | endless-codex-tfstate-dev  | DEV_AWS_ACCESS_KEY_ID, DEV_AWS_SECRET_ACCESS_KEY   |
+| Production  | endless-codex-tfstate-prod | PROD_AWS_ACCESS_KEY_ID, PROD_AWS_SECRET_ACCESS_KEY |
+
+Cloudflare dashboard: Storage & databases > R2 > Overview > Manage API Tokens > Create Account API token. Select Object Read & Write and restrict it to exactly one state bucket. Repeat for the other environment. Store the returned S3 Access Key ID and Secret Access Key in the matching fields of the owner-only, Git-ignored `infrastructure/.env` on the authorized PC. The secret is shown once; never paste it into chat, commit it, include it in backend HCL or plan arguments, or print it in terminal output. Do not use an arbitrary management bearer token as an S3 credential.
+
+Run the existing loader's `dev check` and `prod check` commands from the repository root. These check presence, not authentication. Next verify each backend can read/write and lock its own state without accessing the other environment; use a dedicated disposable test key, not an existing state object. Confirm no pre-existing state ownership conflict before import. Configure separate S3-compatible R2 backends, explicit state keys, credentials supplied through the environment, and test Terraform's S3 lockfile semantics on R2 with the pinned version before importing. HashiCorp does not guarantee compatibility with alternative S3 providers. Never bypass a lock or overwrite existing state. Confirm private access and independent backup/restore before enabling CI.
+
+### Import sequence (pending)
+
+1. Create separate Terraform roots and pin the reviewed provider and Terraform versions; reconcile with the current toolchain and ADR-025. Establish Terraform versus Wrangler ownership.
+2. Verify the twelve existing resource identities and provider-specific import formats. Review current product limits and account quotas before any proposed additions.
+3. Initialize each verified R2 backend, then import only existing resources into its corresponding environment state. Avoid duplicate ownership, including state buckets; protect data-bearing resources from destruction.
+4. Review a normal Terraform plan for each environment. Investigate all drift and any create, replacement, update or destroy proposals. No infrastructure apply is authorized by the import alone.
+5. Record import counts and sanitized plan summaries, validate state locking and recovery, and request separate approval for missing resources.
+
+References reviewed December 1, 2026: [R2 authentication](https://developers.cloudflare.com/r2/api/tokens/), [R2 S3 setup](https://developers.cloudflare.com/r2/get-started/s3/), [Cloudflare remote R2 backend](https://developers.cloudflare.com/terraform/advanced-topics/remote-backend/), [Terraform S3 backend](https://developer.hashicorp.com/terraform/language/backend/s3), and [Terraform state locking](https://developer.hashicorp.com/terraform/language/state/backends).
+
+### Terraform roots prepared
+
+Both environment roots now exist under `infrastructure/environments/`, with six resource declarations and six import blocks each, based on the verified account inventory. Terraform 1.16.4 and Cloudflare provider 5.29.0 are pinned. All resources have `prevent_destroy`; both R2 backends specify S3 lockfiles and distinct buckets. Resource import ID formats were checked against the provider's version-specific documentation. Local provider initialization with `-backend=false`, formatting and validation passed for both roots. This is configuration validation only, not evidence of remote authentication, import success or a no-change plan. Backend credentials, isolation, locking, existing state checks and recovery remain gates. No remote state writes or infrastructure applies were performed.
+
+## December 3 verification: active zone and scratch imports
+
+- Cloudflare reports the zone active. Google and Cloudflare public DNS both return the assigned nameservers. The zone lists five CNAME, one MX and three TXT records. Website origin and mail delivery were not tested; no DNS changes were made.
+- A fresh account inventory confirmed the twelve existing D1, KV, queue and R2 resources. No matching Worker script or Access application was listed. Both Terraform roots passed formatting and validation, and both credential-loader tests passed.
+- Signed R2 HEAD requests returned 200 for each credential's own state bucket and 403 for the other bucket. The configured state object and lockfile each returned 404 in both environments. This verifies the tested read paths and cross-bucket denial, not write scope, conditional locking, backup or recovery.
+- Read-only plans in isolated scratch workspaces identified all six imports per environment. A second rehearsal imported all twelve resources into disposable local state only. No remote state or resource was written. After the rehearsal, plans proposed no creation, replacement or deletion, but did propose one D1 update in each environment solely for computed fields becoming unknown: `file_size`, `num_tables` and `version`.
+- Do not apply either plan. The pinned provider's [D1 update implementation](https://github.com/cloudflare/terraform-provider-cloudflare/blob/v5.29.0/internal/services/d1_database/resource.go) sends an update request even though the observed differences are computed fields. Next, separately approve and test R2 locking and recovery on disposable keys, then review a state-only adoption procedure. Keep resource applies, Worker deployment, Access and DNS changes out of that procedure.
+
+## December 3 follow-up: R2 locking and remote state adoption
+
+- Both buckets passed Terraform lock contention and release tests on separate disposable keys. A competing Terraform operation was rejected while the lock was held. A disposable backup restored the expected resource identity and output to a new key with its own lineage. All probe state and lock objects were removed and verified absent.
+- After confirming both intended state paths were empty, six existing resources per environment were adopted with state-only Terraform imports, development first. Both `cloudflare/terraform.tfstate` objects were read back and verified to hold exactly six managed instances with serial 6. Both locks cleared. No Cloudflare resource update, create, delete, Worker deployment or DNS change was applied.
+- Post-import plans show no pending imports. Each still proposes the same computed-field D1 update, so do not apply those plans. Resolve or document that provider behavior and establish independent ongoing backup and recovery before enabling applies in CI.
+
+## December 3 follow-up: clean plans and state-output apply
+
+- The Terraform configuration now records D1 read replication as disabled in development and automatic in production, matching the live settings. The same pinned provider produced plans with no resource changes in either environment.
+- The reviewed plans were applied in development and then production. Each reported zero resources added, changed or destroyed; only the Worker deployment contract output was recorded in state. Both R2 state files retained six managed resources, and subsequent plans returned no changes.
+- The apply did not deploy a Worker, change DNS, or enable optional Terraform resources. Independent ongoing state backup and recovery, quotas and costs for new provisioning, and review of future changes remain separate gates.

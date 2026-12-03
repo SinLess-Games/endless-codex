@@ -1,0 +1,16 @@
+# Copy to an ignored .tfvars file only after inventory, quota, cost and explicit approval.
+phase4 = {
+  jobs = false
+  backup = false
+  backup_retention = false
+  access = false
+  access_group_ids = []
+  access_service_token_ids = []
+  ai_gateway = false
+  zone_id = ""
+  dns = {}
+  edge_rate_limit = false
+  edge_rate_rules = []
+  waf = false
+  waf_rules = []
+}

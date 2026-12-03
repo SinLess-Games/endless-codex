@@ -207,3 +207,13 @@ playwright/.cache/
 /config/observability/grafana.env
 /config/observability/grafana.env.*
 !/config/observability/grafana.env.example
+
+# Terraform local state, plans and credentials
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
