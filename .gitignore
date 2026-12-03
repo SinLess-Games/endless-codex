@@ -217,3 +217,17 @@ playwright/.cache/
 *.tfvars.json
 crash.log
 crash.*.log
+
+# Local package and Vite caches
+.pnpm-store/
+.vite/
+.vite-temp/
+
+# Playwright reports and saved browser sessions
+/blob-report/
+/playwright/.auth/
+
+# Local editor backups
+*~
+*.swp
+*.swo
