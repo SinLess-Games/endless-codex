@@ -1,0 +1,125 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  accountEmailArtwork,
+  createAuthEmailCodeDelivery,
+  createAuthEmailDelivery,
+  renderAuthWelcomeEmail,
+} from "@/worker/lib/auth/action-email";
+
+const config = {
+  apiKey: "synthetic-key",
+  senderAddress: "accounts@endless-codex.com",
+  appOrigin: "https://endless-codex.com",
+};
+
+describe("Auth email delivery", () => {
+  it("sends branded HTML and text with a stable idempotency key and a fragment token", async () => {
+    const post = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => Response.json({ id: "synthetic-message-id" }));
+    const send = createAuthEmailDelivery(config, post);
+    const token = "a".repeat(64);
+    await expect(send("verify_email", "player@example.test", token)).resolves.toEqual({
+      providerId: "synthetic-message-id",
+    });
+    await send("verify_email", "player@example.test", token);
+    const [url, init] = post.mock.calls[0];
+    expect(url).toBe("https://api.resend.com/emails");
+    expect(init?.redirect).toBe("manual");
+    const headers = new Headers(init?.headers);
+    expect(headers.get("authorization")).toBe("Bearer synthetic-key");
+    expect(headers.get("idempotency-key")).toEqual(
+      new Headers(post.mock.calls[1][1]?.headers).get("idempotency-key"),
+    );
+    expect(headers.get("idempotency-key")).not.toContain(token);
+    const body = JSON.parse(String(init?.body));
+    expect(body.to).toEqual(["player@example.test"]);
+    expect(body.from).toBe("Endless Codex <accounts@endless-codex.com>");
+    expect(body.text).toContain("https://endless-codex.com/account/verify-email#token=" + token);
+    expect(body.html).toContain('lang="en"');
+    expect(body.html).toContain(
+      'href="https://endless-codex.com/account/verify-email#token=' + token,
+    );
+    expect(body.html).not.toContain("{{{");
+    expect(body.html).toContain('alt="Endless Codex"');
+    expect(body.attachments).toEqual(accountEmailArtwork());
+    for (const image of body.attachments) {
+      expect(body.html).toContain('src="cid:' + image.content_id + '"');
+      expect(image.content_type).toBe("image/jpeg");
+      expect(image.content).toMatch(/^\/9j\//);
+      expect(image.content.length).toBeLessThan(150_000);
+      expect(image).not.toHaveProperty("path");
+    }
+  });
+
+  it("renders the welcome layout without sending, tokens, or external image URLs", () => {
+    const welcome = renderAuthWelcomeEmail(config.appOrigin);
+    expect(welcome.subject).toBe("Your Codex Awaits");
+    expect(welcome.html).toContain("Open Endless Codex");
+    expect(welcome.html).toContain('href="https://endless-codex.com/help"');
+    expect(welcome.html).not.toMatch(/src="https?:|#token=|\{\{\{/);
+    expect(welcome.text).toContain("Your account is ready");
+    expect(() => renderAuthWelcomeEmail("https://outside.example.test")).toThrow();
+  });
+
+  it("rejects an upstream redirect without forwarding the API key", async () => {
+    const post = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(null, {
+        status: 307,
+        headers: { Location: "https://untrusted.example.test/emails" },
+      }),
+    );
+    const send = createAuthEmailDelivery(config, post);
+    await expect(send("verify_email", "player@example.test", "b".repeat(64))).rejects.toThrow(
+      "Auth email delivery was not accepted (HTTP 307)",
+    );
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][1]?.redirect).toBe("manual");
+  });
+
+  it("puts a leading-zero sign-in code in the email body, not the subject or a link", async () => {
+    const post = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json({ id: "synthetic-code-mail" }));
+    const send = createAuthEmailCodeDelivery(config, post);
+    const challenge = "b".repeat(64);
+    await expect(send("player@example.test", "042100", challenge)).resolves.toEqual({
+      providerId: "synthetic-code-mail",
+    });
+    expect(post).toHaveBeenCalledTimes(1);
+    const [, init] = post.mock.calls[0];
+    const body = JSON.parse(String(init?.body));
+    expect(body.subject).not.toContain("042100");
+    expect(body.text).toContain("042100");
+    expect(body.html).toContain("042100");
+    expect(body.html).not.toContain("href=");
+    expect(body.text).toContain("10 minutes");
+    expect(new Headers(init?.headers).get("Idempotency-Key")).toBe(
+      "endless-codex/auth/email-sign-in-code/" + challenge,
+    );
+    await expect(send("player@example.test", " 42100", challenge)).rejects.toThrow();
+  });
+
+  it("rejects untrusted links and invalid addresses, and does not disclose provider error bodies", async () => {
+    const post = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () =>
+        Response.json({ message: "private provider error" }, { status: 403 }),
+      );
+    expect(() =>
+      createAuthEmailDelivery({ ...config, appOrigin: "https://outside.example.test" }, post),
+    ).toThrow("Invalid auth email delivery configuration");
+    const send = createAuthEmailDelivery(config, post);
+    await expect(
+      send("reset_password", "one@example.test,two@example.test", "a".repeat(64)),
+    ).rejects.toThrow("Invalid auth email request");
+    expect(post).not.toHaveBeenCalled();
+    await expect(send("reset_password", "player@example.test", "a".repeat(64))).rejects.toThrow(
+      "Auth email delivery was not accepted (HTTP 403)",
+    );
+    post.mockImplementationOnce(async () => Response.json({}));
+    await expect(send("magic_sign_in", "player@example.test", "b".repeat(64))).rejects.toThrow(
+      "Auth email acceptance could not be confirmed",
+    );
+  });
+});

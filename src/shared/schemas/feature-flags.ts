@@ -2,6 +2,13 @@ import { z } from "zod";
 
 export const featureFlagKeys = [
   "registration",
+  "authDiscord",
+  "authGitHub",
+  "authEmailPassword",
+  "authEmailCode",
+  "authAccountLinking",
+  "authPasskey",
+  "authGoogle",
   "campaigns",
   "characters",
   "aiGameMaster",
@@ -65,6 +72,13 @@ export type FeatureFlagKey = z.infer<typeof featureFlagKeySchema>;
 
 export const featureFlagLabels: Readonly<Record<FeatureFlagKey, string>> = {
   registration: "Account registration",
+  authDiscord: "Discord sign-in",
+  authGitHub: "GitHub sign-in",
+  authEmailPassword: "Email and password authentication",
+  authEmailCode: "Email passcode sign-in",
+  authAccountLinking: "Account linking",
+  authPasskey: "Passkey sign-in",
+  authGoogle: "Google sign-in",
   campaigns: "Campaign creation",
   characters: "Character creation",
   aiGameMaster: "AI Game Master",

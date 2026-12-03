@@ -12,6 +12,50 @@ import { apiBodyLimit } from "@/worker/middleware/body-limit";
 import { apiRateLimit } from "@/worker/middleware/rate-limit";
 import { isApiPath, requestContextMiddleware } from "@/worker/middleware/request-context";
 import { apiSecurityHeaders } from "@/worker/middleware/security-headers";
+import {
+  AUTH_PASSWORD_RESET_PREVIEW_PATH,
+  AUTH_REGISTRATION_PREVIEW_PATH,
+  handleCredentialPreview,
+} from "@/worker/routes/auth-credentials-preview";
+import {
+  AUTH_PASSWORD_RECOVERY_PREVIEW_PATH,
+  requestPasswordRecoveryPreview,
+} from "@/worker/routes/auth-password-recovery-preview";
+import {
+  AUTH_EMAIL_CODE_START_PATH,
+  AUTH_EMAIL_CODE_VERIFY_PATH,
+  handleEmailCodePreview,
+} from "@/worker/routes/auth-email-code-preview";
+import {
+  AUTH_MFA_PASSWORD_PATH,
+  AUTH_MFA_VERIFY_PATH,
+  handleMfaPreview,
+} from "@/worker/routes/auth-mfa-preview";
+import { AUTH_VERIFY_EMAIL_PATH, verifyEmailPreview } from "@/worker/routes/auth-verify-email";
+import {
+  AUTH_CONNECTIONS_CSRF,
+  AUTH_CONNECTIONS_BEGIN,
+  AUTH_CONNECTIONS_UNLINK,
+  AUTH_CONNECTIONS_LIST,
+  handleAuthConnectionsPreview,
+} from "@/worker/routes/auth-connections-preview";
+import {
+  AUTH_ENROLLMENT_CSRF_PATH,
+  AUTH_ENROLLMENT_START_PATH,
+  AUTH_ENROLLMENT_CONFIRM_PATH,
+  handleAuthenticatorEnrollment,
+} from "@/worker/routes/auth-enrollment-preview";
+import {
+  AUTH_PASSKEY_PREVIEW_BASE,
+  handlePasskeyPreview,
+  passkeyPreviewActions,
+} from "@/worker/routes/auth-passkey-preview";
+import {
+  AUTH_SESSION_MANAGEMENT_PREVIEW_BASE,
+  sessionManagementPreviewActions,
+  handleSessionManagementPreview,
+} from "@/worker/routes/auth-session-management-preview";
+import { AUTH_PREVIEW_PATH, handleAuthPreview } from "@/worker/routes/auth-preview";
 import { createHealthResponse } from "@/worker/routes/health";
 import { createDetailedHealthResponse } from "@/worker/routes/detailed-health";
 import { getPublicVersion, PUBLIC_CACHE_NAME } from "@/worker/lib/cache/public-version";
@@ -52,6 +96,85 @@ export function createApp(
   app.use("*", csrfOriginGuard);
   app.use("*", apiRateLimit);
   app.use("*", apiBodyLimit);
+
+  app.all(AUTH_REGISTRATION_PREVIEW_PATH, (c) =>
+    handleCredentialPreview("register", c.req.raw, c.env, c.get("config").environment),
+  );
+  app.all(AUTH_PASSWORD_RESET_PREVIEW_PATH, (c) =>
+    handleCredentialPreview("reset", c.req.raw, c.env, c.get("config").environment),
+  );
+  app.all(AUTH_PASSWORD_RECOVERY_PREVIEW_PATH, (c) =>
+    requestPasswordRecoveryPreview(
+      c.req.raw,
+      c.env,
+      c.get("config").environment,
+      c.get("requestContext").executionCtx,
+    ),
+  );
+  app.all(AUTH_EMAIL_CODE_START_PATH, (c) =>
+    handleEmailCodePreview(
+      "request",
+      c.req.raw,
+      c.env,
+      c.get("config").environment,
+      c.get("requestContext").executionCtx,
+    ),
+  );
+  app.all(AUTH_EMAIL_CODE_VERIFY_PATH, (c) =>
+    handleEmailCodePreview(
+      "verify",
+      c.req.raw,
+      c.env,
+      c.get("config").environment,
+      c.get("requestContext").executionCtx,
+    ),
+  );
+  app.all(AUTH_ENROLLMENT_CSRF_PATH, (c) =>
+    handleAuthenticatorEnrollment("csrf", c.req.raw, c.env, c.get("config").environment),
+  );
+  app.all(AUTH_ENROLLMENT_START_PATH, (c) =>
+    handleAuthenticatorEnrollment("start", c.req.raw, c.env, c.get("config").environment),
+  );
+  app.all(AUTH_ENROLLMENT_CONFIRM_PATH, (c) =>
+    handleAuthenticatorEnrollment("confirm", c.req.raw, c.env, c.get("config").environment),
+  );
+  app.all(AUTH_MFA_PASSWORD_PATH, (c) =>
+    handleMfaPreview("password", c.req.raw, c.env, c.get("config").environment),
+  );
+  app.all(AUTH_MFA_VERIFY_PATH, (c) =>
+    handleMfaPreview("verify", c.req.raw, c.env, c.get("config").environment),
+  );
+  app.all(AUTH_VERIFY_EMAIL_PATH, (c) =>
+    verifyEmailPreview(c.req.raw, c.env, c.get("config").environment),
+  );
+  app.all(AUTH_CONNECTIONS_CSRF, (c) =>
+    handleAuthConnectionsPreview("csrf", c.req.raw, c.env, c.get("config").environment),
+  );
+  app.all(AUTH_CONNECTIONS_BEGIN, (c) =>
+    handleAuthConnectionsPreview("begin", c.req.raw, c.env, c.get("config").environment),
+  );
+  app.all(AUTH_CONNECTIONS_LIST, (c) =>
+    handleAuthConnectionsPreview("list", c.req.raw, c.env, c.get("config").environment),
+  );
+  app.all(AUTH_CONNECTIONS_UNLINK, (c) =>
+    handleAuthConnectionsPreview("unlink", c.req.raw, c.env, c.get("config").environment),
+  );
+  for (const action of passkeyPreviewActions) {
+    app.all(AUTH_PASSKEY_PREVIEW_BASE + "/" + action, (c) =>
+      handlePasskeyPreview(action, c.req.raw, c.env, c.get("config").environment),
+    );
+  }
+  for (const action of sessionManagementPreviewActions) {
+    app.all(AUTH_SESSION_MANAGEMENT_PREVIEW_BASE + "/" + action, (c) =>
+      handleSessionManagementPreview(action, c.req.raw, c.env, c.get("config").environment),
+    );
+  }
+  app.all(AUTH_PREVIEW_PATH, (c) =>
+    handleAuthPreview(c.req.raw, c.env, c.get("config").environment),
+  );
+  app.all(`${AUTH_PREVIEW_PATH}/*`, (c) =>
+    handleAuthPreview(c.req.raw, c.env, c.get("config").environment),
+  );
 
   // Reject unsupported HTTP methods before the tRPC content-type parser.
   app.use(`${API_PATHS.trpc}/*`, async (c, next) => {

@@ -31,3 +31,31 @@ OTLP_REQUEST_MEASUREMENTS_ENABLED=false
 
 # Optional named data-only Cache API for public build version metadata.
 CACHE_PUBLIC_VERSION_ENABLED=false
+
+# Auth.js providers (Worker-only). Use separate OAuth apps and secrets per environment.
+# Only populate provider credentials in an ignored local file or Worker secrets.
+# Preview origin is an exact local origin, such as http://localhost:5173.
+# Leave preview gates disabled until credentials and the matching D1 flags are ready.
+AUTH_DISCORD_ID=
+AUTH_DISCORD_SECRET=
+AUTH_GOOGLE_ID=
+AUTH_GOOGLE_SECRET=
+AUTH_GITHUB_ID=
+AUTH_GITHUB_SECRET=
+AUTH_SECRET=
+AUTH_OAUTH_PREVIEW_ORIGIN=
+AUTH_OAUTH_PREVIEW_ENABLED=false
+AUTH_ACCOUNT_LINKING_PREVIEW_ENABLED=false
+
+# Loopback auth previews. Keep disabled until the matching D1 flags and secrets are configured.
+AUTH_CREDENTIALS_PREVIEW_ENABLED=false
+AUTH_EMAIL_VERIFICATION_PREVIEW_ENABLED=false
+AUTH_RECOVERY_PREVIEW_ENABLED=false
+AUTH_EMAIL_CODE_PREVIEW_ENABLED=false
+AUTH_MFA_PREVIEW_ENABLED=false
+AUTH_MFA_ENROLLMENT_PREVIEW_ENABLED=false
+AUTH_PASSKEY_PREVIEW_ENABLED=false
+AUTH_SESSION_MANAGEMENT_PREVIEW_ENABLED=false
+AUTH_ADMISSION_KEY=
+AUTH_EMAIL_CODE_KEY=
+AUTH_TOTP_PREVIEW_KEY=
