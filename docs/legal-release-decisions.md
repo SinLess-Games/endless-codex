@@ -73,6 +73,10 @@ These are review leads, not a jurisdictional applicability determination or a ce
 - [Google Play account deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en): applicable account-creation apps need accessible in-app and outside-app deletion request paths.
 - [U.S. Copyright Office Section 512 resources](https://www.copyright.gov/512/): assess eligibility and applicable agent, notice/counter-notice and other obligations with counsel rather than assuming safe-harbor protection.
 
+## Phase 4.17 retention reconciliation (December 1, 2026)
+
+The owner approved a 30-day deletion grace period and automated permanent purge of eligible data, together with secure personal data exports and account deletion. See [Phase 4 roadmap](roadmap/phase-04.md), ADR-023 and ADR-016. Retain LEG-07's existing eligible account-data deletion deadline of within 30 days of an eligible request; the grace period cannot extend that deadline or an earlier applicable obligation. Phase 4.12's 30-day daily backup and seven-day high-frequency snapshot retention are more specific operational requirements within LEG-07's 90-day outer backup expiry policy. Reconcile the scope and timing of all backup classes, deletion/cancellation, shared data, legally required exceptions, external processors and actual evidence before publishing the agreements. This note does not amend or publish the draft agreements or establish legal compliance.
+
 ## Decision recording
 
 For each ID, record owner-approved wording and date, applicable release scope, counsel status, responsible implementer, evidence/test references, and affected document versions. Maintain all three agreements together when decisions change. This register is internal and must not be linked from a published user-facing policy.

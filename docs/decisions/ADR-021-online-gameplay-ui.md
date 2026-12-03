@@ -8,7 +8,7 @@ Multiple campaigns/characters, three character and DM control styles, Quick Star
 
 ## Decision
 
-Use system-defined sheets and rules-aware interfaces, no systemless mode or user-designed sheet formulas/layouts. A character belongs to exactly one campaign (ADR-016). Freeform, optional suggested, mechanical and voice actions use typed validated commands; interactive rich text must be safe structured data, not executable AI output. Server determines authoritative results, saves, dice and permissions; cosmetic animations never determine mechanics. Online-only gameplay, no offline save/sync; advanced save/branching deferred.
+Use system-defined sheets and rules-aware interfaces, no systemless mode or user-designed sheet formulas/layouts. A character belongs to exactly one campaign (ADR-016). Freeform, optional suggested, mechanical and voice actions use typed validated commands; interactive rich text must be safe structured data, not executable AI output. Server determines authoritative results, saves, dice and permissions; cosmetic animations never determine mechanics. Online-only gameplay, no offline save/sync. Phase 4.6 approves server-authoritative automatic saves, named manual and automatic checkpoints, and reversible campaign-scoped restoration under ADR-016; general campaign branching remains deferred.
 
 ## Consequences
 
