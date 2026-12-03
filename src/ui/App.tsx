@@ -1,3 +1,11 @@
+import { ConnectionsPreview } from "@/ui/account/ConnectionsPreview";
+import { SessionsPreview } from "@/ui/account/SessionsPreview";
+import { PasskeyPreview } from "@/ui/account/PasskeyPreview";
+import { AuthenticatorEnrollmentPreview } from "@/ui/account/AuthenticatorEnrollmentPreview";
+import {
+  lifetimePremiumPreview,
+  lifetimePremiumPrice,
+} from "@/shared/constants/lifetime-premium-preview";
 import { HelpSearch } from "@/ui/support/HelpSearch";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import {
@@ -119,6 +127,10 @@ const pageContent: Partial<
       },
       { title: "Monthly · $9.99 USD", text: "Planned base monthly subscription price." },
       { title: "Annual · $99.99 USD", text: "Planned base annual subscription price." },
+      {
+        title: lifetimePremiumPreview.name + " · " + lifetimePremiumPrice + " USD one time",
+        text: lifetimePremiumPreview.description,
+      },
       {
         title: "Additional AI credits",
         text: "Optional purchased AI credits will not expire. Pack pricing and usage allowances remain undecided.",
@@ -654,6 +666,16 @@ function PublicPage({ route, native }: { route: PublicRoute | null; native: bool
 
 export default function App() {
   const native = isTauri();
+  const localAccountPreview =
+    !native && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+  const localAuthenticatorPreview =
+    localAccountPreview && window.location.pathname === "/account/authenticator-preview";
+  const localPasskeyPreview =
+    localAccountPreview && window.location.pathname === "/account/passkey-preview";
+  const localSessionsPreview =
+    localAccountPreview && window.location.pathname === "/account/sessions-preview";
+  const localConnectionsPreview =
+    localAccountPreview && window.location.pathname === "/account/connections-preview";
   const [route, setRoute] = useState(() =>
     resolvePublicRoute(window.location.pathname, window.location.hash, native),
   );
@@ -675,11 +697,24 @@ export default function App() {
       window.scrollTo(0, 0);
       previous.current = route;
     }
-    document.title =
-      route === "/"
-        ? "Endless Codex | Forge Infinite Adventures"
-        : (route ? publicRoutes[route] : "Page not found") + " | Endless Codex";
-  }, [route]);
+    document.title = localAuthenticatorPreview
+      ? "Authenticator setup | Endless Codex"
+      : localPasskeyPreview
+        ? "Passkey setup | Endless Codex"
+        : localSessionsPreview
+          ? "Active sessions | Endless Codex"
+          : localConnectionsPreview
+            ? "Connected accounts | Endless Codex"
+            : route === "/"
+              ? "Endless Codex | Forge Infinite Adventures"
+              : (route ? publicRoutes[route] : "Page not found") + " | Endless Codex";
+  }, [
+    route,
+    localAuthenticatorPreview,
+    localPasskeyPreview,
+    localSessionsPreview,
+    localConnectionsPreview,
+  ]);
   return (
     <DesignSurface surface="cinematic" className="site-root min-h-screen" data-home={route === "/"}>
       <a
@@ -696,7 +731,15 @@ export default function App() {
       <div className="site-container">
         <SiteHeader key={route ?? "missing"} route={route} native={native} />
         <main ref={main} id="site-main" tabIndex={-1} className="site-main">
-          {route === "/" ? (
+          {localAuthenticatorPreview ? (
+            <AuthenticatorEnrollmentPreview />
+          ) : localPasskeyPreview ? (
+            <PasskeyPreview />
+          ) : localSessionsPreview ? (
+            <SessionsPreview />
+          ) : localConnectionsPreview ? (
+            <ConnectionsPreview />
+          ) : route === "/" ? (
             <Home key="home" native={native} />
           ) : (
             <PublicPage route={route} native={native} />

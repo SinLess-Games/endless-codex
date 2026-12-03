@@ -120,7 +120,7 @@ function ProfilePreview() {
 function PlansPreview() {
   return (
     <div className="grid gap-4">
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {accountPlans.map(({ name, price, description }) => (
           <section className="grid gap-2 rounded-md border p-3" key={name}>
             <h3 className="font-semibold">{name}</h3>
