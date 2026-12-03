@@ -193,7 +193,7 @@ jobs:
         with:
           workspaces: src-tauri -> target
           # Persistent runners must keep their installed Rust executables.
-          cache-bin: "false"
+          cache-bin: 'false'
           key: phase-2-native-tests
 
       - name: Run locked Rust configuration contract tests

@@ -87,7 +87,7 @@ jobs:
         with:
           workspaces: src-tauri -> target
           # Persistent runners must keep their installed Rust executables.
-          cache-bin: "false"
+          cache-bin: 'false'
           key: ${{ runner.os }}-${{ matrix.rust-target }}
           shared-key: ${{ runner.os }}-${{ matrix.rust-target }}
 
@@ -170,7 +170,7 @@ jobs:
         with:
           workspaces: src-tauri -> target
           # Persistent runners must keep their installed Rust executables.
-          cache-bin: "false"
+          cache-bin: 'false'
           key: ${{ runner.os }}-aarch64-linux-android
           shared-key: ${{ runner.os }}-aarch64-linux-android
 
