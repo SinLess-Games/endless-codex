@@ -192,6 +192,8 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri -> target
+          # Persistent runners must keep their installed Rust executables.
+          cache-bin: "false"
           key: phase-2-native-tests
 
       - name: Run locked Rust configuration contract tests
