@@ -150,6 +150,10 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         run: node scripts/trpc/verify-local.mjs
 
+      - name: Verify authentication in Chromium and local Worker
+        if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm test:auth:e2e
+
       - name: Verify scoped UI design system and keyboard interactions
         if: steps.changes.outputs.docs_only != 'true'
         run: node scripts/ui/verify-design-system.mjs
