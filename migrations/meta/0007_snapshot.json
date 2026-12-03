@@ -1,0 +1,1263 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "0c5fcf67-8de6-441c-9670-bd3f2ea3f4c3",
+  "prevId": "41deebcf-b1da-480a-a2d2-c4923f7d47f7",
+  "tables": {
+    "auth_action_tokens": {
+      "name": "auth_action_tokens",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "issued_to": {
+          "name": "issued_to",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "consumed_at": {
+          "name": "consumed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "redemption_id": {
+          "name": "redemption_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "auth_action_tokens_user_purpose_idx": {
+          "name": "auth_action_tokens_user_purpose_idx",
+          "columns": [
+            "user_id",
+            "purpose"
+          ],
+          "isUnique": false
+        },
+        "auth_action_tokens_expiry_idx": {
+          "name": "auth_action_tokens_expiry_idx",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "auth_action_tokens_user_id_auth_identities_user_id_fk": {
+          "name": "auth_action_tokens_user_id_auth_identities_user_id_fk",
+          "tableFrom": "auth_action_tokens",
+          "tableTo": "auth_identities",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "auth_action_tokens_purpose": {
+          "name": "auth_action_tokens_purpose",
+          "value": "\"auth_action_tokens\".\"purpose\" IN ('verify_email', 'reset_password', 'magic_sign_in')"
+        },
+        "auth_action_tokens_digest": {
+          "name": "auth_action_tokens_digest",
+          "value": "length(\"auth_action_tokens\".\"token_hash\") = 64 AND \"auth_action_tokens\".\"token_hash\" NOT GLOB '*[^0-9a-f]*'"
+        },
+        "auth_action_tokens_lifetime": {
+          "name": "auth_action_tokens_lifetime",
+          "value": "\"auth_action_tokens\".\"expires_at\" > \"auth_action_tokens\".\"created_at\" AND \"auth_action_tokens\".\"expires_at\" <= \"auth_action_tokens\".\"created_at\" + 900000"
+        },
+        "auth_action_tokens_consumed_at": {
+          "name": "auth_action_tokens_consumed_at",
+          "value": "\"auth_action_tokens\".\"consumed_at\" IS NULL OR (\"auth_action_tokens\".\"consumed_at\" >= \"auth_action_tokens\".\"created_at\" AND \"auth_action_tokens\".\"consumed_at\" < \"auth_action_tokens\".\"expires_at\")"
+        }
+      }
+    },
+    "auth_identities": {
+      "name": "auth_identities",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email_verified_at": {
+          "name": "email_verified_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "auth_identities_email_unique": {
+          "name": "auth_identities_email_unique",
+          "columns": [
+            "email"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "auth_identities_user_id_users_id_fk": {
+          "name": "auth_identities_user_id_users_id_fk",
+          "tableFrom": "auth_identities",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "auth_identities_email_canonical": {
+          "name": "auth_identities_email_canonical",
+          "value": "length(\"auth_identities\".\"email\") BETWEEN 3 AND 254 AND \"auth_identities\".\"email\" = lower(trim(\"auth_identities\".\"email\")) AND instr(\"auth_identities\".\"email\", '@') > 1"
+        },
+        "auth_identities_verified_at_positive": {
+          "name": "auth_identities_verified_at_positive",
+          "value": "\"auth_identities\".\"email_verified_at\" IS NULL OR \"auth_identities\".\"email_verified_at\" > 0"
+        }
+      }
+    },
+    "auth_password_credentials": {
+      "name": "auth_password_credentials",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "auth_password_credentials_user_id_auth_identities_user_id_fk": {
+          "name": "auth_password_credentials_user_id_auth_identities_user_id_fk",
+          "tableFrom": "auth_password_credentials",
+          "tableTo": "auth_identities",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "auth_password_credentials_revision": {
+          "name": "auth_password_credentials_revision",
+          "value": "\"auth_password_credentials\".\"revision\" >= 1"
+        },
+        "auth_password_credentials_hash": {
+          "name": "auth_password_credentials_hash",
+          "value": "length(\"auth_password_credentials\".\"password_hash\") = 107 AND substr(\"auth_password_credentials\".\"password_hash\", 1, 10) = 'scrypt-v1$'"
+        }
+      }
+    },
+    "auth_provider_accounts": {
+      "name": "auth_provider_accounts",
+      "columns": {
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "provider_account_id": {
+          "name": "provider_account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "linked_at": {
+          "name": "linked_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        }
+      },
+      "indexes": {
+        "auth_provider_accounts_user_idx": {
+          "name": "auth_provider_accounts_user_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "auth_provider_accounts_user_id_auth_identities_user_id_fk": {
+          "name": "auth_provider_accounts_user_id_auth_identities_user_id_fk",
+          "tableFrom": "auth_provider_accounts",
+          "tableTo": "auth_identities",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "auth_provider_accounts_provider_provider_account_id_pk": {
+          "columns": [
+            "provider",
+            "provider_account_id"
+          ],
+          "name": "auth_provider_accounts_provider_provider_account_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "auth_provider_accounts_provider": {
+          "name": "auth_provider_accounts_provider",
+          "value": "\"auth_provider_accounts\".\"provider\" IN ('discord', 'github', 'google')"
+        },
+        "auth_provider_accounts_external_id": {
+          "name": "auth_provider_accounts_external_id",
+          "value": "length(trim(\"auth_provider_accounts\".\"provider_account_id\")) BETWEEN 1 AND 255"
+        }
+      }
+    },
+    "auth_registration_acceptances": {
+      "name": "auth_registration_acceptances",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "privacy_version": {
+          "name": "privacy_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "age_attested": {
+          "name": "age_attested",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "accepted_at": {
+          "name": "accepted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "auth_registration_acceptances_user_id_auth_identities_user_id_fk": {
+          "name": "auth_registration_acceptances_user_id_auth_identities_user_id_fk",
+          "tableFrom": "auth_registration_acceptances",
+          "tableTo": "auth_identities",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "auth_registration_acceptances_age": {
+          "name": "auth_registration_acceptances_age",
+          "value": "\"auth_registration_acceptances\".\"age_attested\" = 1"
+        },
+        "auth_registration_acceptances_versions": {
+          "name": "auth_registration_acceptances_versions",
+          "value": "length(\"auth_registration_acceptances\".\"terms_version\") BETWEEN 1 AND 64 AND length(\"auth_registration_acceptances\".\"privacy_version\") BETWEEN 1 AND 64"
+        }
+      }
+    },
+    "auth_totp_challenges": {
+      "name": "auth_totp_challenges",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "browser_hash": {
+          "name": "browser_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "factor_id": {
+          "name": "factor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "credential_revision": {
+          "name": "credential_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "consumed_at": {
+          "name": "consumed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "claim_id": {
+          "name": "claim_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "auth_totp_challenge_expiry_idx": {
+          "name": "auth_totp_challenge_expiry_idx",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "auth_totp_challenges_user_id_auth_identities_user_id_fk": {
+          "name": "auth_totp_challenges_user_id_auth_identities_user_id_fk",
+          "tableFrom": "auth_totp_challenges",
+          "tableTo": "auth_identities",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "auth_totp_challenge_digest": {
+          "name": "auth_totp_challenge_digest",
+          "value": "length(\"auth_totp_challenges\".\"token_hash\") = 64 AND \"auth_totp_challenges\".\"token_hash\" NOT GLOB '*[^0-9a-f]*' AND length(\"auth_totp_challenges\".\"browser_hash\") = 64 AND \"auth_totp_challenges\".\"browser_hash\" NOT GLOB '*[^0-9a-f]*'"
+        },
+        "auth_totp_challenge_revision": {
+          "name": "auth_totp_challenge_revision",
+          "value": "\"auth_totp_challenges\".\"credential_revision\" >= 1"
+        },
+        "auth_totp_challenge_window": {
+          "name": "auth_totp_challenge_window",
+          "value": "\"auth_totp_challenges\".\"expires_at\" > \"auth_totp_challenges\".\"created_at\" AND \"auth_totp_challenges\".\"expires_at\" <= \"auth_totp_challenges\".\"created_at\" + 300000"
+        },
+        "auth_totp_challenge_claim": {
+          "name": "auth_totp_challenge_claim",
+          "value": "(\"auth_totp_challenges\".\"consumed_at\" IS NULL AND \"auth_totp_challenges\".\"claim_id\" IS NULL) OR (\"auth_totp_challenges\".\"consumed_at\" IS NOT NULL AND \"auth_totp_challenges\".\"claim_id\" IS NOT NULL AND \"auth_totp_challenges\".\"consumed_at\" >= \"auth_totp_challenges\".\"created_at\" AND \"auth_totp_challenges\".\"consumed_at\" < \"auth_totp_challenges\".\"expires_at\")"
+        }
+      }
+    },
+    "auth_totp_factors": {
+      "name": "auth_totp_factors",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "factor_id": {
+          "name": "factor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sealed_seed": {
+          "name": "sealed_seed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key_version": {
+          "name": "key_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        },
+        "enrollment_expires_at": {
+          "name": "enrollment_expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_accepted_step": {
+          "name": "last_accepted_step",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "auth_totp_factors_factor_id_unique": {
+          "name": "auth_totp_factors_factor_id_unique",
+          "columns": [
+            "factor_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "auth_totp_factors_user_id_auth_identities_user_id_fk": {
+          "name": "auth_totp_factors_user_id_auth_identities_user_id_fk",
+          "tableFrom": "auth_totp_factors",
+          "tableTo": "auth_identities",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "auth_totp_key_version": {
+          "name": "auth_totp_key_version",
+          "value": "\"auth_totp_factors\".\"key_version\" >= 1"
+        },
+        "auth_totp_envelope": {
+          "name": "auth_totp_envelope",
+          "value": "length(\"auth_totp_factors\".\"sealed_seed\") = 96 AND \"auth_totp_factors\".\"sealed_seed\" NOT GLOB '*[^0-9a-f]*'"
+        },
+        "auth_totp_enrollment_window": {
+          "name": "auth_totp_enrollment_window",
+          "value": "\"auth_totp_factors\".\"enrollment_expires_at\" > \"auth_totp_factors\".\"created_at\" AND \"auth_totp_factors\".\"enrollment_expires_at\" <= \"auth_totp_factors\".\"created_at\" + 600000"
+        },
+        "auth_totp_confirmed_step": {
+          "name": "auth_totp_confirmed_step",
+          "value": "(\"auth_totp_factors\".\"confirmed_at\" IS NULL AND \"auth_totp_factors\".\"last_accepted_step\" IS NULL) OR (\"auth_totp_factors\".\"confirmed_at\" IS NOT NULL AND \"auth_totp_factors\".\"last_accepted_step\" IS NOT NULL AND \"auth_totp_factors\".\"confirmed_at\" >= \"auth_totp_factors\".\"created_at\" AND \"auth_totp_factors\".\"confirmed_at\" < \"auth_totp_factors\".\"enrollment_expires_at\" AND \"auth_totp_factors\".\"last_accepted_step\" >= 0)"
+        }
+      }
+    },
+    "auth_web_sessions": {
+      "name": "auth_web_sessions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "auth_web_sessions_token_hash_unique": {
+          "name": "auth_web_sessions_token_hash_unique",
+          "columns": [
+            "token_hash"
+          ],
+          "isUnique": true
+        },
+        "auth_web_sessions_user_idx": {
+          "name": "auth_web_sessions_user_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        },
+        "auth_web_sessions_expiry_idx": {
+          "name": "auth_web_sessions_expiry_idx",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "auth_web_sessions_user_id_auth_identities_user_id_fk": {
+          "name": "auth_web_sessions_user_id_auth_identities_user_id_fk",
+          "tableFrom": "auth_web_sessions",
+          "tableTo": "auth_identities",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "auth_web_sessions_digest_format": {
+          "name": "auth_web_sessions_digest_format",
+          "value": "length(\"auth_web_sessions\".\"token_hash\") = 64 AND \"auth_web_sessions\".\"token_hash\" NOT GLOB '*[^0-9a-f]*'"
+        },
+        "auth_web_sessions_expiry": {
+          "name": "auth_web_sessions_expiry",
+          "value": "\"auth_web_sessions\".\"expires_at\" > \"auth_web_sessions\".\"created_at\""
+        },
+        "auth_web_sessions_revoked_at": {
+          "name": "auth_web_sessions_revoked_at",
+          "value": "\"auth_web_sessions\".\"revoked_at\" IS NULL OR \"auth_web_sessions\".\"revoked_at\" >= \"auth_web_sessions\".\"created_at\""
+        }
+      }
+    },
+    "campaign_members": {
+      "name": "campaign_members",
+      "columns": {
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "joined_at": {
+          "name": "joined_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        }
+      },
+      "indexes": {
+        "campaign_members_user_id_idx": {
+          "name": "campaign_members_user_id_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "campaign_members_campaign_id_campaigns_id_fk": {
+          "name": "campaign_members_campaign_id_campaigns_id_fk",
+          "tableFrom": "campaign_members",
+          "tableTo": "campaigns",
+          "columnsFrom": [
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "campaign_members_user_id_users_id_fk": {
+          "name": "campaign_members_user_id_users_id_fk",
+          "tableFrom": "campaign_members",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "campaign_members_campaign_id_user_id_pk": {
+          "columns": [
+            "campaign_id",
+            "user_id"
+          ],
+          "name": "campaign_members_campaign_id_user_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "campaigns": {
+      "name": "campaigns",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "campaigns_owner_id_idx": {
+          "name": "campaigns_owner_id_idx",
+          "columns": [
+            "owner_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "campaigns_owner_id_users_id_fk": {
+          "name": "campaigns_owner_id_users_id_fk",
+          "tableFrom": "campaigns",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "character_inventory": {
+      "name": "character_inventory",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "character_id": {
+          "name": "character_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        }
+      },
+      "indexes": {
+        "character_inventory_character_idx": {
+          "name": "character_inventory_character_idx",
+          "columns": [
+            "character_id"
+          ],
+          "isUnique": false
+        },
+        "character_inventory_item_idx": {
+          "name": "character_inventory_item_idx",
+          "columns": [
+            "item_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "character_inventory_character_id_characters_id_fk": {
+          "name": "character_inventory_character_id_characters_id_fk",
+          "tableFrom": "character_inventory",
+          "tableTo": "characters",
+          "columnsFrom": [
+            "character_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "character_inventory_item_id_items_id_fk": {
+          "name": "character_inventory_item_id_items_id_fk",
+          "tableFrom": "character_inventory",
+          "tableTo": "items",
+          "columnsFrom": [
+            "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "character_inventory_quantity_positive": {
+          "name": "character_inventory_quantity_positive",
+          "value": "\"character_inventory\".\"quantity\" > 0"
+        }
+      }
+    },
+    "characters": {
+      "name": "characters",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "characters_campaign_id_idx": {
+          "name": "characters_campaign_id_idx",
+          "columns": [
+            "campaign_id"
+          ],
+          "isUnique": false
+        },
+        "characters_owner_id_idx": {
+          "name": "characters_owner_id_idx",
+          "columns": [
+            "owner_id"
+          ],
+          "isUnique": false
+        },
+        "characters_campaign_deleted_idx": {
+          "name": "characters_campaign_deleted_idx",
+          "columns": [
+            "campaign_id",
+            "deleted_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "characters_campaign_id_campaigns_id_fk": {
+          "name": "characters_campaign_id_campaigns_id_fk",
+          "tableFrom": "characters",
+          "tableTo": "campaigns",
+          "columnsFrom": [
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "characters_owner_id_users_id_fk": {
+          "name": "characters_owner_id_users_id_fk",
+          "tableFrom": "characters",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "feature_flag_changes": {
+      "name": "feature_flag_changes",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "feature_flag_changes_actor_id_users_id_fk": {
+          "name": "feature_flag_changes_actor_id_users_id_fk",
+          "tableFrom": "feature_flag_changes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "actor_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "feature_flag_changes_key_revision_pk": {
+          "columns": [
+            "key",
+            "revision"
+          ],
+          "name": "feature_flag_changes_key_revision_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "feature_flag_revision_positive": {
+          "name": "feature_flag_revision_positive",
+          "value": "\"feature_flag_changes\".\"revision\" > 0 AND \"feature_flag_changes\".\"revision\" <= 2147483647"
+        },
+        "feature_flag_enabled_boolean": {
+          "name": "feature_flag_enabled_boolean",
+          "value": "\"feature_flag_changes\".\"enabled\" IN (0, 1)"
+        },
+        "feature_flag_reason_length": {
+          "name": "feature_flag_reason_length",
+          "value": "length(trim(\"feature_flag_changes\".\"reason\")) BETWEEN 1 AND 500"
+        }
+      }
+    },
+    "items": {
+      "name": "items",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "users": {
+      "name": "users",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}
