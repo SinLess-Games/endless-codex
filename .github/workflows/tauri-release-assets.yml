@@ -62,6 +62,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          rm -rf -- downloaded assets
           mkdir -p downloaded assets
           for platform in windows-x64 linux-x64 android-arm64-debug; do
             gh run download "$RUN_ID" --name "endless-codex-$platform" --dir "downloaded/$platform"
