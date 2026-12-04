@@ -97,3 +97,38 @@ All screens and APIs are loopback previews, not production settings. Configure t
 ### Release blockers
 
 The intended Cloudflare application endpoint, real provider app credentials and exact callback URLs, application-triggered Resend delivery, native secure storage/system-browser callback tests on each target, user-facing security notices and audit retention, and role-authoritative staff MFA are not established by these previews. Do not enable public sign-in or claim an OAuth or email production connection based on a simulated browser run.
+
+## Linux desktop browser sign-in preview
+
+The debug Linux Tauri app can start system-browser sign-in when its WebView and
+Worker are both on `http://localhost:5173`. Enable the preview only in ignored
+local variables with `AUTH_NATIVE_SIGN_IN_PREVIEW_ENABLED=true`; the local
+email/password flag must already be enabled. Start the app using its Tauri dev
+command and choose **Sign in with your browser**. If the browser has no active
+Endless Codex session, sign in there first, then return to the confirmation tab.
+
+The Rust bridge opens only the exact local authorization endpoint and listens
+on an ephemeral IPv4 loopback port. The browser must confirm the handoff; the
+returned code is bound to the local receiver, the pending request and its PKCE
+verifier. The app holds only the short-lived access credential in memory. This
+debug preview does not activate native sync, refresh, or device rollout.
+
+Android is not enabled by this preview. The signed test app must declare the
+exact HTTPS callback as a verified App Link. The same host must serve Digital
+Asset Links for that specific app ID and signing certificate, including the
+separate debug app ID if used. Verify association and state-bound delivery on
+an installed APK before enabling an Android exchange or publishing anything.
+See the [Android App Links verification guide](https://developer.android.com/training/app-links/verify-applinks).
+
+The Android configuration requests auto-verification for one exact HTTPS path.
+Tauri routes matching callbacks to the main window, where the client checks its
+in-memory sign-in attempt before exchanging a code. The Android UI is gated at
+build time by `VITE_ANDROID_SIGN_IN_PREVIEW=true` and at runtime by a hosted
+capabilities response. Do not enable the build flag for a public release until a
+signed staging APK and the actual hosted exchange are verified together.
+
+The isolated Android x86_64 emulator smoke test passed with an in-memory D1
+fixture, a synthetic web session and an explicit Android callback intent. It
+opened the system browser, ignored mismatched state, redeemed the valid code
+once, and showed a signed-in session in the app. This does not verify the
+public HTTPS App Link or hosted authentication.

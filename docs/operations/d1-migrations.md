@@ -33,7 +33,7 @@ Cloudflare D1 bindings require `binding`, `database_name`, and a **real** `datab
 - Review migration SQL and confirm the exact production target and expected data impact. Require a separate explicit authorization for any `--remote` command or live database provisioning.
 - Apply versioned migrations in order with a planned maintenance window and monitoring, then verify schema version, table and index integrity, foreign keys, application reads, and error rates.
 - Do not manually reverse a migration without a separately reviewed recovery plan. For incompatible schema edits, prefer a reviewed forward migration.
-- Data removal uses soft deletion for characters and campaigns. Phase 4.17 approves a 30-day deletion grace period followed by permanent purge of eligible data, subject to applicable earlier obligations. Recovery permissions, purge implementation, legal exceptions and operational verification remain open.
+- Data removal uses soft deletion for characters and campaigns. Phase 4.17 approves a 30-day deletion grace period followed by permanent purge of eligible data, subject to applicable earlier obligations. Local recovery permissions and guarded purge code are implemented. Hosted activation, legal exceptions and operational verification remain open.
 
 ## Operational safeguards
 
@@ -44,3 +44,53 @@ Official references: [D1 migrations](https://developers.cloudflare.com/d1/refere
 ## Phase 4.12 recovery policy
 
 The owner approved daily independent backups retained for 30 days, higher-frequency snapshots retained for seven days, point-in-time recovery where supported, regular automated restore tests, backup failure alerts, a 24-hour RPO and a four-hour RTO. See ADR-016 and ADR-004. Verify independent backups by checksum, isolated restore and integrity/application tests; measure recovery age and full service recovery duration. A proposed recovery sequence is to contain the incident, stop affected writers, select a verified recovery point, preserve the current state where possible, restore to an authorized isolated target or follow a separately authorized live recovery plan, reconcile deletion/security/financial records and validate before reopening access. The provider plan, storage destination, snapshot cadence, drill frequency and reconciliation design remain open. Do not restore production or copy production data into development to test this policy.
+
+### Gameplay deletion reconciliation before promoting a restored copy
+
+This is a required offline check, not an enabled purge or deployment job.
+Keep the copy unbound to public Workers and stop any restore or production
+promotion if this check is absent or fails. Never trust a deletion manifest
+or its current head found inside the database snapshot being restored.
+
+1. Identify the intended installation and restore into an isolated copy.
+   Verify its backup provenance and apply the reviewed migrations there.
+2. From an independent, access-controlled append-only source, obtain the
+   current head with installation ID, generation and SHA-256 of the exact
+   manifest bytes. Obtain the full version-1 manifest for that head. The
+   manifest contains only deletion IDs, parent campaign IDs and recorded
+   timestamps; it is not a user data export. Never substitute an older head
+   or a head computed from a candidate backup. Stop if that independent
+   source is unavailable, incomplete or not configured.
+3. Invoke the internal `reconcileGameplayBackup` check on that copy. It
+   validates the exact manifest against the independent head, imports
+   missing deletion records, quarantines matching old rows and removes
+   any checkpoint that contains those records. A mismatched installation,
+   conflicting entry or invalid/incomplete ledger is rejected. The initial
+   bound is 1,000 records; exceeding it requires a reviewed paged check.
+4. If the check returns `blocked`, keep the copy offline. Resolve the remaining
+   deleted rows and dependent data with the authorized cleanup procedure,
+   then rerun against the current independent head. A `verified` result covers
+   gameplay IDs and checkpoints only. It does not clear the other security,
+   privacy, billing, validation or promotion gates, and does not reopen access.
+5. Before enabling permanent cleanup in a hosted environment, provision
+   and verify the independent ledger writer and head publication, rehearse
+   promotion with a synthetic old backup, and verify that no other release
+   path can bypass the reconciliation step. Do not use live data for the drill.
+
+### Guarded gameplay purge
+
+The internal `purgeRecordedGameplayDeletion` function processes one exact
+campaign or character and is not callable from a Worker route or schedule.
+Supply the reviewed target ID, campaign ID, unchanged soft-deletion timestamp
+and the independently published ledger head with its exact manifest. It refuses
+targets still within the 30-day window, incomplete campaign rosters, missing
+or conflicting receipts, and changed soft-deletion timestamps. Campaign purges
+require receipts for all remaining characters before removing dependent rows.
+Character purges preserve the surviving campaign and its journal. Dependent
+writes, tombstones and deletion are one transaction; a failure rolls them all
+back. This feature does not delete accounts, subscriptions or billing.
+
+Do not run permanent cleanup on hosted records until the independent writer
+and promotion gate are configured and a synthetic hosted backup drill passes.
+The caller must always obtain the current ledger head from the independent
+source, never calculate a head from the database or copy being restored.

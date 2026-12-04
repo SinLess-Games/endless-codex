@@ -32,11 +32,22 @@ Copy `.env.example` or `.dev.vars.example` only if you need local config, and ne
 ## Development
 
 ```bash
-pnpm dev          # web app and local Worker (http://localhost:5173)
-pnpm tauri:dev    # desktop development
+pnpm dev          # starts the Vite frontend and Hono Worker side by side
+pnpm tauri:dev    # desktop development (uses http://localhost:5173)
 pnpm tauri:build  # package the desktop app
 pnpm preview      # preview the production frontend build
 ```
+
+`scripts/dev.sh` runs two local processes and stops them together on Ctrl+C.
+The Hono Worker runs through the Cloudflare runtime at
+`http://127.0.0.1:8788`, and Vite proxies browser requests under `/api` to it.
+Open the **frontend** URL printed by Vite. The frontend defaults to
+`http://localhost:5173` or uses the HTTP loopback origin configured in
+`AUTH_OAUTH_PREVIEW_ORIGIN`, so OAuth callbacks and local email links stay on
+the same origin. In local web development, use **Sign in** and **Sign up**
+in the site navigation. The auth API still requires its exact configured origin.
+Override the frontend with `pnpm dev --host localhost --port 5173` (as Tauri does),
+or set `EC_DEV_HONO_PORT` if the Hono port is occupied.
 
 For the isolated Phase 3 interface gallery, run `pnpm exec vite --config scripts/ui/preview.config.mts`. See the [Phase 3 implementation and review](docs/ui/phase-03-final-review.md) for preview links and limitations.
 

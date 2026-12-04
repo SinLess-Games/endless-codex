@@ -7,10 +7,10 @@ Owner discussion, November 30, 2026. Phase 3 local UI foundation is accepted; it
 | 4.1       | Environment architecture and automated release management     | Runner and isolated build checks passed; release protections pending |
 | 4.2       | Cloudflare resource inventory, provisioning and configuration | R2 state adopted; D1 provider update remains an apply gate           |
 | 4.3       | Authentication, OAuth and sessions                            | Requirements approved; implementation pending                        |
-| 4.4       | Authorization, roles and permissions                          | Role permissions approved; implementation pending                    |
-| 4.5       | User profiles and persistent preferences                      | Requirements approved; implementation pending                        |
-| 4.6       | Campaign and character persistence                            | Requirements approved; implementation pending                        |
-| 4.7       | API integration, cache isolation and synchronization          | Requirements approved; implementation pending                        |
+| 4.4       | Authorization, roles and permissions                          | Local roles, transfers and audit verified; release gates remain      |
+| 4.5       | User profiles and persistent preferences                      | Implementation complete; owner release work deferred                 |
+| 4.6       | Campaign and character persistence                            | Local campaign and sheet foundation started                          |
+| 4.7       | API integration, cache isolation and synchronization          | Local sync contract started; live transport pending                  |
 | 4.8       | Subscription, entitlements and credit accounting              | Requirements approved; implementation pending                        |
 | 4.9       | Background jobs, queues and scheduled operations              | Requirements approved; implementation pending                        |
 | 4.10      | Observability and operational monitoring                      | Requirements approved; implementation pending                        |
@@ -51,19 +51,225 @@ The owner subsequently approved account linking, MFA, passwordless sign-in, veri
 
 ## 4.4 discussion
 
-The owner approved seven global roles (Owner, Administrator, Developer, Finance, Moderator, Support and Player) and three standard campaign roles (Dungeon Master, Assistant Dungeon Master and Player), customizable assistant permissions and custom campaign roles. Also approved: one campaign owner, secure voluntary ownership transfer, delegated membership management, campaign dispute resolution, restricted role visibility and audit history. See [ADR-004](../decisions/ADR-004-authorization.md) for the consolidated requirements, discussed global privileges and implementation guardrails. The owner also approved the seven global role capability boundaries and universal rules: no self-promotion, mandatory staff MFA, privileged-action audit, server-side enforcement and immediate privilege revocation. Implementation-level permission identifiers, precise delegation and approval limits, role composition, retention and the Phase 6 enforcement references remain to be resolved. No authorization implementation, migration or production activation is introduced by this decision.
+The owner approved seven global roles (Owner, Administrator, Developer, Finance, Moderator, Support and Player) and three standard campaign roles (Dungeon Master, Assistant Dungeon Master and Player), customizable assistant permissions and custom campaign roles. Also approved: one campaign owner, secure voluntary ownership transfer, delegated membership management, campaign dispute resolution, restricted role visibility and audit history. See [ADR-004](../decisions/ADR-004-authorization.md) for the consolidated requirements, discussed global privileges and implementation guardrails. The owner also approved the seven global role capability boundaries and universal rules: no self-promotion, mandatory staff MFA, privileged-action audit, server-side enforcement and immediate privilege revocation. Implementation-level permission identifiers, precise delegation and approval limits, role composition, retention and the Phase 6 enforcement references remain to be resolved. The local implementation now includes audited staff and campaign role changes, custom roles, invitations and removals, recipient notices, dispute resolution and voluntary ownership transfer. The gated application API and local screen enforce those rules, with character and inventory reads scoped on the server. See the [authorization runbook](../operations/phase-4-authorization-foundation.md) for verification and the remaining policy and release decisions. Nothing is publicly enabled.
 
 ## 4.5 discussion
 
-The owner approved profile customization, free basic options and earned/purchased cosmetics, private-by-default profiles, per-field visibility and blocking, account-isolated cloud preference synchronization across web/desktop/mobile, safe native preference fallbacks, localization and accessibility settings, full personal data export and account deletion with clear warnings. The authoritative requirements are in [ADR-023](../decisions/ADR-023-identity-and-administration.md), with access boundaries in [ADR-004](../decisions/ADR-004-authorization.md), validated theme requirements in ADR-019 and cache policy in ADR-009. Offline fallback is limited to safe preferences, not gameplay. Exact schemas, conflict resolution, media upload policy, release switches and export/deletion retention and shared-campaign handling remain implementation and release gates. No runtime, migration or production changes are authorized by this decision.
+The owner approved profile customization, free basic options and earned/purchased cosmetics, private-by-default profiles, per-field visibility and blocking, account-isolated cloud preference synchronization across web/desktop/mobile, safe native preference fallbacks, localization and accessibility settings, full personal data export and account deletion with clear warnings. The authoritative requirements are in [ADR-023](../decisions/ADR-023-identity-and-administration.md), with access boundaries in [ADR-004](../decisions/ADR-004-authorization.md), validated theme requirements in ADR-019 and cache policy in ADR-009. Offline fallback is limited to safe preferences, not gameplay. Confirmed December 4: merge different preference fields and use server acceptance order for conflicts on one field; start with built-in and unlocked profile art; use a 30-day deletion grace period subject to existing deadlines, transfer shared campaigns and anonymize retained contributions; require fresh authentication for exports and expire download access after 24 hours. Exact schemas, upload moderation, release switches, shared-campaign exceptions and category-specific retention remain implementation and release gates. No runtime, migration or production changes are authorized by this decision.
+
+### 4.5 completion and handoff
+
+The owner accepted 4.5 implementation as complete on December 4, 2026,
+excluding remaining owner work and release gates. Local browser coverage
+verified profile preferences, visibility and blocking, and export and
+deletion screens. The development Worker and migrations are deployed.
+Synthetic tests against development D1 and R2 passed for the six catalog
+assets, uploads and replacement, two-way blocking, and a 1,200-row
+background export. See the [profile preview runbook](../operations/phase-4-profile-preview.md).
+
+- **Deferred by the owner:** broader internationalization and the authenticated
+  website, Android and desktop sync test.
+- **Release handoff:** the owner can use an authorized Cloudflare Access
+  session when ready for the direct hosted browser check. Interactive hosted
+  profile and export routes remain disabled until rollout is approved.
+- **Permanent deletion stays disabled:** verify backup restoration cannot
+  resurrect accounts, reconcile external copies, and approve exception handling
+  before activation. Real cosmetic purchases remain in 4.8.
+
+This closes implementation, not production rollout. No production changes
+are authorized by this status.
 
 ## 4.6 discussion
 
-The owner approved automatic server-authoritative saving after confirmed gameplay actions, manual and automatic campaign checkpoints, confirmed and audited reversible restores limited to a single campaign, and soft deletion of campaigns and characters with a grace period followed by permanent removal. Financial records, purchases and subscriptions are outside rollback and gameplay deletion. See [ADR-016](../decisions/ADR-016-d1-drizzle-domain-layer.md), [ADR-021](../decisions/ADR-021-online-gameplay-ui.md) and [ADR-004](../decisions/ADR-004-authorization.md) for persistence, online-only gameplay and authorization boundaries. Preserve feature flag and account/campaign cache policies. Exact retention periods, checkpoint format and triggers, storage and capacity review, atomicity and concurrency verification, and recovery/purge authorization remain implementation gates. No migration, live data change or deployment is authorized by this decision.
+The owner approved automatic server-authoritative saving after confirmed gameplay actions, manual and automatic campaign checkpoints, confirmed and audited reversible restores limited to a single campaign, and soft deletion of campaigns and characters with a grace period followed by permanent removal. Financial records, purchases and subscriptions are outside rollback and gameplay deletion. See [ADR-016](../decisions/ADR-016-d1-drizzle-domain-layer.md), [ADR-021](../decisions/ADR-021-online-gameplay-ui.md) and [ADR-004](../decisions/ADR-004-authorization.md) for persistence, online-only gameplay and authorization boundaries. Preserve feature flag and account/campaign cache policies. Checkpoint format and cadence, storage and capacity review, atomicity and concurrency verification, and recovery/purge authorization remain implementation gates. No migration, live data change or deployment is authorized by this decision.
+
+### 4.6 owner decisions: shared persistence and restore boundaries
+
+- Use a common persistence layer for campaigns, characters, autosaves and
+  checkpoints. Separate ruleset-and-edition modules define character sheet
+  layout, validation and rule-specific data. A dice family is not an edition.
+- Launch with built-in sheets for D&D 3.5 and Pathfinder Second Edition
+  Remaster, not pre-Remaster Pathfinder. Do not ship a custom sheet builder
+  or custom sheet imports at launch.
+- A campaign is permanently pinned to the ruleset and character-sheet version
+  chosen at creation. There is no upgrade path for existing campaigns; new
+  versions are available only to new campaigns. Old checkpoints remain usable
+  with their original version. Do not copy or move characters between campaigns.
+- Save confirmed gameplay actions on the server; retries must not apply an
+  accepted action twice. A restore affects only that campaign's gameplay
+  data, including character sheets, inventory, quests and encounters. It
+  leaves chat, audit history, membership, permissions and financial data intact.
+- In a shared campaign, the Dungeon Master requests a restore and the
+  campaign owner approves it after reviewing a preview. Pause new gameplay
+  actions while restoring. If gameplay changed after the preview, require
+  a new preview and approval.
+- Keep five checkpoints total per campaign, including pinned checkpoints.
+  Reserve one of the five slots for the safety checkpoint taken immediately
+  before a restore.
+- Campaigns and characters can be recovered for 30 days after soft deletion.
+  After permanent removal, old checkpoints must not resurrect them.
+
+These decisions define the implementation scope; they do not authorize
+starting implementation, provisioning resources or activating deletion.
+
+### Campaign visibility and AI Dungeon Master memory
+
+- Campaigns are private at launch. Only members and invited players can
+  see shared campaigns. Public listings are deferred and, when implemented,
+  should expose only explicitly selected listing fields.
+- A campaign-scoped journal records accepted actions, rolls, outcomes,
+  discoveries and changes to the game world. The AI Dungeon Master uses
+  summaries and scoped retrieval to find relevant details, but the
+  authoritative gameplay records and journal take precedence over summaries.
+- After a restore, retain the historical record while separating undone
+  events from current gameplay context. DM-only information never enters
+  a player-facing recap or public campaign listing.
+
+### AI Dungeon Master sheet updates
+
+The AI Dungeon Master can apply ordinary gameplay rewards directly to the
+recipient's sheet and linked inventory; players do not manually re-enter
+granted items, currency or experience. Apply each grant as a validated
+server-side gameplay action scoped to the current campaign and ruleset.
+Persist the reward, resulting changes and journal event together so retries
+cannot grant the same reward twice. Show what changed on the sheet; keep
+actual player decisions, such as selecting a feat, distinct from bookkeeping.
+Players may also manage their sheets manually within the campaign's
+permissions and rules. Both paths use the same server-side validation.
+Phase 4.6 supplies the persistence and validated action interfaces; it
+does not implement the AI Dungeon Master itself.
+
+### Player-created campaign worlds
+
+A player can create a private world for a campaign they own or start a
+campaign without one and add it later. The first version saves a name,
+premise and starting location in a separate campaign-linked record.
+Campaign members can read that overview; owners edit it at launch.
+This overview is not a place for hidden DM notes.
+
+Expand the world later so players and Dungeon Masters can contribute
+more detail. Store future entries such as settlements, regions, factions
+and setting history separately. Set contribution permissions and
+player-visible versus DM-only access before enabling those capabilities.
+
+### Implementation foundation
+
+New campaigns select a closed system enum: D&D 3.5 or Pathfinder 2e
+Remaster. Creation saves the campaign, its owner membership, and its
+immutable ruleset/sheet version together. Existing campaigns keep their
+current data and receive no inferred ruleset. Owning players can create,
+read, and save their own edition-specific sheets through the local gated
+API; a stale edit cannot overwrite a newer revision.
+
+In the local campaign workspace, open an owned or joined campaign and
+use the World or Characters section. The creation form saves the pinned
+system and optional world. A player can make an owned character and edit
+the starter sheet for that edition: scores and half skill ranks in
+D&D 3.5, or modifiers, ancestry/heritage IDs and proficiencies in
+Pathfinder 2e Remaster. Reopening a sheet loads the last saved revision.
+
+The preview requires `AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED=true` in
+addition to the local product route and appropriate database feature flags.
+Experience, item and coin grants are now authorized server operations.
+Each updates gameplay state and saves a private journal entry in one
+transaction. A retry returns the original result; reusing the ID for a
+different reward is rejected. Item grants require an item mapping in the
+pinned system and version. The inventory displays granted items and a
+coin purse; coin denominations are stored separately. Journal reads and
+the account export reveal reward records only within their authorized
+scope. The journal migration copies existing XP entries without
+applying those rewards again.
+
+The local owner checkpoint screen now saves a bounded snapshot of the
+pinned ruleset, active sheets, inventories, coin balances and journal
+position. It keeps four regular saves plus one reserved safety slot,
+rotating the oldest unpinned ordinary save. Pinned saves and the safety
+slot are protected. Snapshot payloads omit account identities, campaign
+descriptions, chat, permissions, billing and display names; the UI sees
+only checkpoint summaries. An owner-only saved tracker records quest status
+and encounter status and round; it is separate from the combat rehearsal.
+
+The owner can also preview a selected checkpoint without changing the
+campaign. The comparison summarizes changed sheets, inventories, purses,
+characters present on only one side, and later journal events. An
+opaque fingerprint identifies the current gameplay state the owner
+reviewed. The campaign creator starts as owner and can appoint one current
+member to request restores. That appointment does not transfer ownership or
+grant any other campaign powers. The owner reviews and approves each
+request separately. The server records both actors and rejects stale
+previews or approvals after revocation. Approval alone changes no gameplay. The owner can then apply a still-current
+approval to restore sheets, inventory, and coins and replace the one safety
+checkpoint in a single D1 transaction. Concurrent gameplay writes serialize
+around it, and stale approvals or a changed active roster stop the restore.
+Journal entries remain available as history, with current-timeline status
+derived from the restore lineage. New checkpoints also rewind quest and
+encounter progress in the same transaction, and the safety checkpoint can
+restore those later changes. Older checkpoints leave the tracker unchanged.
+
+The private recovery list hides deleted campaigns and characters from normal
+play and permits their current owner to recover them before the 30-day cutoff.
+A deleted campaign is unavailable to members until recovered. Deleting or
+recovering either entity invalidates earlier restore previews and approvals.
+Expiry closes recovery, but permanent pruning is not enabled: it still needs
+dependent-record cleanup. Local deletion records refuse reuse and invalidate
+old checkpoints. The offline backup check compares against an independent
+current ledger head and refuses a copy with deleted rows still present.
+The hosted independent ledger and promotion workflow are not wired.
+
+The workspace now browses a local, provenance-tagged starter equipment
+catalog using the campaign's pinned system and ruleset version. It ships
+only project-authored generic labels: backpacks, bedrolls, chalk, and
+rope. No publisher rules text, prices, or mechanics were imported.
+Unreviewed conversions and pre-Remaster Pathfinder are excluded.
+
+The local reward panel lets owners and members with explicitly delegated
+rewards permission pick an eligible active character, then award XP,
+edition-matched equipment, or coins. An uncertain response can be retried
+with the same operation ID. The workspace journal shows only authorized
+history, newest first, and labels rewards that no longer belong to the
+current timeline.
+
+Campaign owners can start and end a play session in the local workspace.
+Ending atomically saves one automatic checkpoint. Retries return the
+original receipt after rotation. If all four regular slots are pinned,
+the session stays open until a slot is available.
+
+Seed the approved item catalogs and complete catalog-backed sheets,
+and support for restores across roster changes. The local guarded purge
+requires a verified independent deletion receipt. Hosted cleanup remains
+disabled until the independent writer and backup promotion drill are verified.
+The development deployment and private D1 restore smoke test passed;
+interactive campaign routes remain disabled on the hosted site.
 
 ## 4.7 discussion
 
 The owner approved Hono, tRPC, Zod, TanStack Query, WebSockets for realtime updates and SSE for AI streaming; shared API contracts with authoritative authentication, authorization and release gates; environment/account/campaign/character cache isolation, differentiated freshness, targeted invalidation and sign-out cleanup; and server-authoritative conflict resolution with non-conflicting preference merges and no gameplay forks. See [ADR-011](../decisions/ADR-011-trpc-on-hono.md), [ADR-009](../decisions/ADR-009-caching.md) and [ADR-004](../decisions/ADR-004-authorization.md). Exact realtime infrastructure, transport security, cache TTLs, revision and conflict contracts, capacity/cost review and runtime verification remain implementation gates. No production activation or provisioning is authorized.
+
+The local campaign sync query returns a versioned change marker rather than
+gameplay data. The campaign marker covers shared metadata and the world
+revision; a character marker covers that character's sheet revision and can
+only be read by its owner with current campaign access. Cache keys isolate
+the environment, API origin, account, campaign and character. The shared
+cache cleanup helper is ready for sign-out integration. The local world
+and sheet editors check while visible and when the browser reconnects.
+Clean views refresh; edited forms keep their drafts and offer a reload
+after confirmation. A local-only Durable Object room now sends read-only
+WebSocket refresh hints after world saves, character sheet saves, XP rewards,
+or an approved restore. The server checks authorization for each listener
+before sending any hint. Polling remains the fallback. A read-only native
+preview uses separate Android and desktop bearer sessions to list authorized
+campaigns and owned characters, then checks the same change markers as web.
+The native preview uses polling. Hosted dev uses a separate read-only
+pilot restricted to staged campaigns owned by synthetic dev identities.
+It reuses the existing authenticated native endpoint without changing
+Cloudflare Access. Its live smoke test confirmed Android and desktop API
+parity, denied invalid sessions and cleaned up the synthetic records.
+Staff and MFA accounts cannot use this native path until the native
+session can carry that proof. The installed Android emulator build and
+the running Linux desktop debug app both signed in, listed an authorized
+campaign and character, and detected a sheet change made through the web
+API against an isolated fixture. Hosted room provisioning and AI streaming
+remain pending.
 
 ## 4.8 discussion
 
