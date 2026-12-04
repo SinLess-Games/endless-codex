@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  foreignKey,
   index,
   integer,
   primaryKey,
@@ -654,5 +655,724 @@ export const authConnectionEvents = sqliteTable(
       sql`${table.provider} IN ('discord','google','github')`,
     ),
     check("auth_connection_event_action", sql`${table.action} IN ('linked','unlinked')`),
+  ],
+);
+
+// ADR-004: no staff role is seeded by the migration. Multiple concurrent
+// staff roles and assignment UI remain disabled pending a composition policy.
+export const staffRoleAssignments = sqliteTable(
+  "staff_role_assignments",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    role: text("role").notNull(),
+    grantedAt: timestamp("granted_at"),
+    revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+  },
+  (t) => [
+    uniqueIndex("staff_role_single_active_owner_idx")
+      .on(t.role)
+      .where(sql`${t.role} = 'owner' AND ${t.revokedAt} IS NULL`),
+    check(
+      "staff_role_known",
+      sql`${t.role} IN ('owner','administrator','developer','finance','moderator','support')`,
+    ),
+    check(
+      "staff_role_revocation_order",
+      sql`${t.revokedAt} IS NULL OR ${t.revokedAt} >= ${t.grantedAt}`,
+    ),
+  ],
+);
+
+export const campaignAssistantRoles = sqliteTable(
+  "campaign_assistant_roles",
+  {
+    campaignId: text("campaign_id").notNull(),
+    userId: text("user_id").notNull(),
+    appointedAt: timestamp("appointed_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.userId] }),
+    foreignKey({
+      columns: [t.campaignId, t.userId],
+      foreignColumns: [campaignMembers.campaignId, campaignMembers.userId],
+    }).onDelete("cascade"),
+  ],
+);
+
+export const campaignAssistantGrants = sqliteTable(
+  "campaign_assistant_grants",
+  {
+    campaignId: text("campaign_id").notNull(),
+    userId: text("user_id").notNull(),
+    permission: text("permission").notNull(),
+    grantedAt: timestamp("granted_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.userId, t.permission] }),
+    foreignKey({
+      columns: [t.campaignId, t.userId],
+      foreignColumns: [campaignAssistantRoles.campaignId, campaignAssistantRoles.userId],
+    }).onDelete("cascade"),
+    check(
+      "campaign_assistant_permission_known",
+      sql`${t.permission} IN ('combat','story','npcs','world','inventory','rewards','quests','invite-members','remove-members')`,
+    ),
+  ],
+);
+
+export const campaignCustomRoles = sqliteTable(
+  "campaign_custom_roles",
+  {
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "restrict" }),
+    id: text("id").notNull(),
+    name: text("name").notNull(),
+    permissions: integer("permissions").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.id] }),
+    check(
+      "campaign_custom_permissions_known",
+      sql`typeof(${t.permissions}) = 'integer' AND ${t.permissions} BETWEEN 0 AND 511`,
+    ),
+  ],
+);
+
+export const campaignCustomAssignments = sqliteTable(
+  "campaign_custom_assignments",
+  {
+    campaignId: text("campaign_id").notNull(),
+    userId: text("user_id").notNull(),
+    roleId: text("role_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.userId] }),
+    foreignKey({
+      columns: [t.campaignId, t.userId],
+      foreignColumns: [campaignMembers.campaignId, campaignMembers.userId],
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.campaignId, t.roleId],
+      foreignColumns: [campaignCustomRoles.campaignId, campaignCustomRoles.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+export const campaignAuthorizationAudit = sqliteTable(
+  "campaign_authorization_audit",
+  {
+    id: text("id").primaryKey().notNull(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "restrict" }),
+    actorId: text("actor_id").notNull(),
+    subjectId: text("subject_id"),
+    kind: text("kind").notNull(),
+    detail: text("detail"),
+    recordedAt: timestamp("recorded_at"),
+  },
+  (t) => [
+    index("campaign_authorization_audit_scope_idx").on(t.campaignId, t.recordedAt),
+    index("campaign_authorization_audit_subject_idx").on(t.campaignId, t.subjectId, t.recordedAt),
+    check(
+      "campaign_authorization_audit_kind",
+      sql`${t.kind} IN ('set-assistant','remove-assistant','save-role','delete-role','set-custom','remove-custom','offer-transfer','cancel-transfer','accept-transfer')`,
+    ),
+  ],
+);
+
+export const campaignOwnershipOffers = sqliteTable(
+  "campaign_ownership_offers",
+  {
+    campaignId: text("campaign_id")
+      .primaryKey()
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "restrict" }),
+    id: text("id").notNull().unique(),
+    fromUserId: text("from_user_id").notNull(),
+    targetUserId: text("target_user_id").notNull(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.campaignId, t.fromUserId],
+      foreignColumns: [campaignMembers.campaignId, campaignMembers.userId],
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.campaignId, t.targetUserId],
+      foreignColumns: [campaignMembers.campaignId, campaignMembers.userId],
+    }).onDelete("cascade"),
+    check("campaign_transfer_distinct_members", sql`${t.fromUserId} <> ${t.targetUserId}`),
+  ],
+);
+
+export const staffAuthorizationAudit = sqliteTable(
+  "staff_authorization_audit",
+  {
+    id: text("id").primaryKey().notNull(),
+    actorId: text("actor_id").notNull(),
+    subjectId: text("subject_id").notNull(),
+    previousRole: text("previous_role"),
+    nextRole: text("next_role"),
+    recordedAt: timestamp("recorded_at"),
+  },
+  (t) => [
+    index("staff_authorization_audit_recorded_idx").on(t.recordedAt),
+    check("staff_authz_no_self_change", sql`${t.actorId} <> ${t.subjectId}`),
+    check("staff_authz_actual_change", sql`${t.previousRole} IS NOT ${t.nextRole}`),
+    check(
+      "staff_authz_no_owner_change",
+      sql`coalesce(${t.previousRole}, '') <> 'owner' AND coalesce(${t.nextRole}, '') <> 'owner'`,
+    ),
+  ],
+);
+
+export const campaignInvitations = sqliteTable(
+  "campaign_invitations",
+  {
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "restrict" }),
+    targetId: text("target_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    inviterId: text("inviter_id").notNull(),
+    id: text("id").notNull().unique(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.targetId] }),
+    foreignKey({
+      columns: [t.campaignId, t.inviterId],
+      foreignColumns: [campaignMembers.campaignId, campaignMembers.userId],
+    }).onDelete("cascade"),
+    check("campaign_invitation_distinct_members", sql`${t.inviterId} <> ${t.targetId}`),
+  ],
+);
+
+export const campaignMembershipEvents = sqliteTable(
+  "campaign_membership_events",
+  {
+    id: text("id").primaryKey().notNull(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "restrict" }),
+    actorId: text("actor_id").notNull(),
+    subjectId: text("subject_id").notNull(),
+    kind: text("kind").notNull(),
+    recordedAt: timestamp("recorded_at"),
+  },
+  (t) => [
+    index("campaign_membership_events_inbox_idx").on(t.subjectId, t.recordedAt),
+    check(
+      "campaign_membership_event_kind",
+      sql`${t.kind} IN ('invite','accept-invite','remove-member','open-dispute','resolve-dispute')`,
+    ),
+  ],
+);
+
+export const campaignDisputes = sqliteTable(
+  "campaign_disputes",
+  {
+    id: text("id").primaryKey().notNull(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "restrict" }),
+    reporterId: text("reporter_id").notNull(),
+    summary: text("summary").notNull(),
+    resolution: text("resolution"),
+    resolvedBy: text("resolved_by"),
+    resolvedAt: integer("resolved_at", { mode: "timestamp_ms" }),
+    openedAt: timestamp("opened_at"),
+  },
+  (t) => [
+    index("campaign_disputes_scope_idx").on(t.campaignId, t.openedAt),
+    check(
+      "campaign_dispute_resolution_state",
+      sql`(${t.resolution} IS NULL AND ${t.resolvedBy} IS NULL AND ${t.resolvedAt} IS NULL) OR (${t.resolution} IS NOT NULL AND ${t.resolvedBy} IS NOT NULL AND ${t.resolvedAt} >= ${t.openedAt})`,
+    ),
+  ],
+);
+
+// Phase 4.5: only authenticated self-service preview reads or writes this row.
+export const accountProfileSettings = sqliteTable(
+  "account_profile_settings",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    profile: text("profile").notNull().default("{}"),
+    visibility: text("visibility").notNull().default("{}"),
+    preferences: text("preferences").notNull().default("{}"),
+    username: text("username"),
+    publicProfile: integer("public_profile", { mode: "boolean" }).default(false),
+  },
+  (table) => [uniqueIndex("account_profile_username_unique").on(sql`lower(${table.username})`)],
+);
+
+// Sandbox credits and receipts are never used for production billing.
+export const profileCosmeticPreviewCredits = sqliteTable(
+  "profile_cosmetic_preview_credits",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    balance: integer("balance").notNull(),
+  },
+  (table) => [check("profile_cosmetic_preview_nonnegative", sql`${table.balance} >= 0`)],
+);
+export const profileCosmeticPreviewPurchases = sqliteTable(
+  "profile_cosmetic_preview_purchases",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    cosmeticId: text("cosmetic_id").notNull(),
+    operationId: text("operation_id").notNull(),
+    cost: integer("cost").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.cosmeticId] }),
+    uniqueIndex("profile_cosmetic_preview_operation_unique").on(table.operationId),
+    check("profile_cosmetic_preview_cost_positive", sql`${table.cost} > 0`),
+  ],
+);
+
+// Directional blocking is private; viewing checks rows in both directions.
+export const profileBlocks = sqliteTable(
+  "profile_blocks",
+  {
+    blockerId: text("blocker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    blockedId: text("blocked_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    blockId: text("block_id").notNull(),
+    savedUsername: text("saved_username").notNull(),
+    createdAt: timestamp("created_at"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.blockerId, table.blockedId] }),
+    uniqueIndex("profile_blocks_id_idx").on(table.blockId),
+    index("profile_blocks_target_idx").on(table.blockedId),
+    check("profile_blocks_no_self", sql`${table.blockerId} <> ${table.blockedId}`),
+  ],
+);
+
+// Active requests lock an account, but never erase data on their own.
+export const accountDeletionRequests = sqliteTable(
+  "account_deletion_requests",
+  {
+    id: text("id").primaryKey().notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    recoveryHash: text("recovery_hash").notNull(),
+    requestedAt: integer("requested_at").notNull(),
+    recoverUntil: integer("recover_until").notNull(),
+    cancelledAt: integer("cancelled_at"),
+  },
+  (table) => [
+    uniqueIndex("account_deletion_pending_user_idx")
+      .on(table.userId)
+      .where(sql`${table.cancelledAt} IS NULL`),
+    uniqueIndex("account_deletion_recovery_hash_idx").on(table.recoveryHash),
+    check(
+      "account_deletion_window",
+      sql`${table.recoverUntil} = ${table.requestedAt} + 2592000000`,
+    ),
+    check(
+      "account_deletion_cancel_time",
+      sql`${table.cancelledAt} IS NULL OR (${table.cancelledAt} >= ${table.requestedAt} AND ${table.cancelledAt} < ${table.recoverUntil})`,
+    ),
+    check(
+      "account_deletion_recovery_digest",
+      sql`length(${table.recoveryHash})=64 AND ${table.recoveryHash} NOT GLOB '*[^0-9a-f]*'`,
+    ),
+  ],
+);
+
+// Durable outbox for account-owned objects. No email, user id or recovery code.
+export const accountDeletionMediaJobs = sqliteTable("account_deletion_media_jobs", {
+  id: text("id").primaryKey().notNull(),
+  profileDigest: text("profile_digest").notNull(),
+  exportDigest: text("export_digest").notNull(),
+  createdAt: integer("created_at").notNull(),
+});
+
+// One current export request per account. Job rows contain no exported data.
+export const accountExportJobs = sqliteTable(
+  "account_export_jobs",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    id: text("id").notNull(),
+    state: text("state", { enum: ["queued", "running", "ready", "failed"] }).notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    availableAt: integer("available_at").notNull(),
+    lease: text("lease"),
+    objectId: text("object_id"),
+    expiresAt: integer("expires_at"),
+    failure: text("failure", { enum: ["too-large", "retry"] }),
+  },
+  (table) => [index("account_export_jobs_schedule_idx").on(table.state, table.availableAt)],
+);
+
+// Legacy campaigns do not get a guessed system. New campaigns receive this
+// immutable pin atomically at creation.
+export const campaignRulesets = sqliteTable(
+  "campaign_rulesets",
+  {
+    campaignId: text("campaign_id")
+      .primaryKey()
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    system: text("system", { enum: ["dnd-3.5", "pathfinder-2e-remaster"] }).notNull(),
+    rulesetVersion: integer("ruleset_version").notNull(),
+    sheetVersion: integer("sheet_version").notNull(),
+  },
+  (table) => [
+    check("campaign_system_known", sql`${table.system} IN ('dnd-3.5', 'pathfinder-2e-remaster')`),
+    check(
+      "campaign_versions_positive",
+      sql`${table.rulesetVersion} > 0 AND ${table.sheetVersion} > 0`,
+    ),
+  ],
+);
+
+export const characterSheets = sqliteTable(
+  "character_sheets",
+  {
+    characterId: text("character_id")
+      .primaryKey()
+      .notNull()
+      .references(() => characters.id, { onDelete: "cascade" }),
+    sheet: text("sheet").notNull(),
+    revision: integer("revision").notNull().default(1),
+    savedAt: integer("saved_at").notNull(),
+  },
+  (table) => [
+    check(
+      "character_sheet_json",
+      sql`length(${table.sheet}) <= 24000 AND json_valid(${table.sheet}) AND json_type(${table.sheet}) = 'object'`,
+    ),
+    check("character_sheet_revision", sql`${table.revision} BETWEEN 1 AND 2147483647`),
+  ],
+);
+
+// World setup is private to the campaign. Its description is player-facing;
+// hidden DM state must use a separate authorized store.
+export const campaignWorlds = sqliteTable(
+  "campaign_worlds",
+  {
+    campaignId: text("campaign_id")
+      .primaryKey()
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    premise: text("premise").notNull(),
+    startingLocation: text("starting_location").notNull(),
+    revision: integer("revision").notNull().default(1),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    check("campaign_world_name_length", sql`length(trim(${table.name})) BETWEEN 1 AND 100`),
+    check(
+      "campaign_world_text_bounds",
+      sql`length(${table.premise}) <= 2000 AND length(${table.startingLocation}) <= 160`,
+    ),
+    check("campaign_world_revision", sql`${table.revision} BETWEEN 1 AND 2147483647`),
+  ],
+);
+
+// A journaled gameplay event is immutable to product routes. Actor and
+// character identifiers are not foreign keys: governance can anonymize old
+// events without keeping a deleted identity or resurrecting a character.
+export const campaignGameplayEvents = sqliteTable(
+  "campaign_gameplay_events",
+  {
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    operationId: text("operation_id").notNull(),
+    sequence: integer("sequence").notNull(),
+    kind: text("kind", { enum: ["grant-experience", "grant-item", "grant-currency"] }).notNull(),
+    actorId: text("actor_id").notNull(),
+    characterId: text("character_id").notNull(),
+    amount: integer("amount").notNull(),
+    resultingExperience: integer("resulting_experience"),
+    resultingSheetRevision: integer("resulting_sheet_revision"),
+    itemId: text("item_id"),
+    denomination: text("denomination", { enum: ["cp", "sp", "gp", "pp"] }),
+    resultingBalance: integer("resulting_balance"),
+    recordedAt: integer("recorded_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.campaignId, table.operationId] }),
+    uniqueIndex("campaign_gameplay_sequence_idx").on(table.campaignId, table.sequence),
+    check("campaign_gameplay_sequence_bound", sql`${table.sequence} >= 1`),
+    check(
+      "campaign_gameplay_reward_shape",
+      sql`(
+      ${table.kind}='grant-experience' AND ${table.amount} BETWEEN 1 AND 99999999
+      AND ${table.resultingExperience} IS NOT NULL AND ${table.resultingExperience} BETWEEN ${table.amount} AND 99999999
+      AND ${table.resultingSheetRevision} IS NOT NULL AND ${table.resultingSheetRevision} BETWEEN 2 AND 2147483647
+      AND ${table.itemId} IS NULL AND ${table.denomination} IS NULL AND ${table.resultingBalance} IS NULL
+    ) OR (
+      ${table.kind}='grant-item' AND ${table.amount} BETWEEN 1 AND 10000
+      AND ${table.resultingExperience} IS NULL AND ${table.resultingSheetRevision} IS NULL
+      AND ${table.itemId} IS NOT NULL AND ${table.denomination} IS NULL
+      AND ${table.resultingBalance} IS NOT NULL AND ${table.resultingBalance} BETWEEN ${table.amount} AND 999999
+    ) OR (
+      ${table.kind}='grant-currency' AND ${table.amount} BETWEEN 1 AND 1000000
+      AND ${table.resultingExperience} IS NULL AND ${table.resultingSheetRevision} IS NULL
+      AND ${table.itemId} IS NULL AND ${table.denomination} IS NOT NULL AND ${table.denomination} IN ('cp','sp','gp','pp')
+      AND ${table.resultingBalance} IS NOT NULL AND ${table.resultingBalance} BETWEEN ${table.amount} AND 999999999
+    )`,
+    ),
+  ],
+);
+
+// A published item mapping is resolved by the immutable campaign pin.
+export const rulesetCatalogItems = sqliteTable(
+  "ruleset_catalog_items",
+  {
+    system: text("system", { enum: ["dnd-3.5", "pathfinder-2e-remaster"] }).notNull(),
+    rulesetVersion: integer("ruleset_version").notNull(),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => items.id, { onDelete: "restrict" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.system, t.rulesetVersion, t.itemId] }),
+    check("catalog_item_system", sql`${t.system} IN ('dnd-3.5','pathfinder-2e-remaster')`),
+    check("catalog_item_version", sql`${t.rulesetVersion}>0`),
+  ],
+);
+
+// Track denominations separately rather than silently exchanging coins.
+export const characterCoinBalances = sqliteTable(
+  "character_coin_balances",
+  {
+    characterId: text("character_id")
+      .notNull()
+      .references(() => characters.id, { onDelete: "cascade" }),
+    denomination: text("denomination", { enum: ["cp", "sp", "gp", "pp"] }).notNull(),
+    balance: integer("balance").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.characterId, t.denomination] }),
+    check("character_coin_type", sql`${t.denomination} IN ('cp','sp','gp','pp')`),
+    check("character_coin_balance", sql`${t.balance} BETWEEN 0 AND 999999999`),
+  ],
+);
+
+// Four rotating campaign saves plus one dedicated safety checkpoint.
+export const campaignCheckpoints = sqliteTable(
+  "campaign_checkpoints",
+  {
+    id: text("id").primaryKey().notNull(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    kind: text("kind", { enum: ["manual", "automatic", "safety"] }).notNull(),
+    pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
+    snapshot: text("snapshot").notNull(),
+    eventSequence: integer("event_sequence").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    index("campaign_checkpoints_order_idx").on(t.campaignId, t.createdAt, t.id),
+    uniqueIndex("campaign_checkpoints_safety_idx")
+      .on(t.campaignId)
+      .where(sql`${t.kind}='safety'`),
+    check("checkpoint_kind", sql`${t.kind} IN ('manual','automatic','safety')`),
+    check("checkpoint_pin", sql`${t.pinned} IN (0,1) AND (${t.kind}<>'safety' OR ${t.pinned}=0)`),
+    check("checkpoint_name", sql`length(trim(${t.name})) BETWEEN 1 AND 100`),
+    check(
+      "checkpoint_snapshot_size",
+      sql`length(CAST(${t.snapshot} AS BLOB))<=900000 AND json_valid(${t.snapshot}) AND json_type(${t.snapshot})='object'`,
+    ),
+    check("checkpoint_sequence", sql`${t.eventSequence}>=0`),
+  ],
+);
+
+export const campaignProgress = sqliteTable(
+  "campaign_progress",
+  {
+    campaignId: text("campaign_id")
+      .primaryKey()
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    revision: integer("revision").notNull(),
+    document: text("document").notNull(),
+  },
+  (t) => [
+    check("campaign_progress_revision", sql`${t.revision}>0`),
+    check(
+      "campaign_progress_document",
+      sql`length(CAST(${t.document} AS BLOB))<=60000 AND json_valid(${t.document})
+      AND json_type(${t.document},'$.quests')='array' AND json_array_length(${t.document},'$.quests')<=50
+      AND json_type(${t.document},'$.encounters')='array' AND json_array_length(${t.document},'$.encounters')<=50`,
+    ),
+  ],
+);
+
+// Campaign play sessions are distinct from browser authentication sessions.
+export const campaignPlaySessions = sqliteTable(
+  "campaign_play_sessions",
+  {
+    id: text("id").notNull(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    startedAt: integer("started_at").notNull(),
+    endedAt: integer("ended_at"),
+    // Keep the receipt even after normal checkpoint rotation.
+    checkpointId: text("checkpoint_id"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.id] }),
+    uniqueIndex("campaign_play_session_open_idx")
+      .on(t.campaignId)
+      .where(sql`${t.endedAt} IS NULL`),
+    check(
+      "campaign_play_session_receipt",
+      sql`(${t.endedAt} IS NULL AND ${t.checkpointId} IS NULL)
+      OR (${t.endedAt} IS NOT NULL AND ${t.endedAt}>=${t.startedAt} AND ${t.checkpointId} IS NOT NULL)`,
+    ),
+  ],
+);
+
+export const campaignRestoreDelegates = sqliteTable(
+  "campaign_restore_delegates",
+  {
+    campaignId: text("campaign_id").primaryKey().notNull(),
+    userId: text("user_id").notNull(),
+    appointmentId: text("appointment_id").notNull().unique(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.campaignId, t.userId],
+      foreignColumns: [campaignMembers.campaignId, campaignMembers.userId],
+    }).onDelete("cascade"),
+  ],
+);
+
+export const campaignRestoreRequests = sqliteTable(
+  "campaign_restore_requests",
+  {
+    id: text("id").primaryKey().notNull(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    checkpointId: text("checkpoint_id").notNull(),
+    appointmentId: text("appointment_id").notNull(),
+    requestedBy: text("requested_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    requestedAt: integer("requested_at").notNull(),
+    approvedBy: text("approved_by").references(() => users.id, { onDelete: "set null" }),
+    approvedAt: integer("approved_at"),
+    fingerprint: text("fingerprint"),
+  },
+  (t) => [
+    index("campaign_restore_requests_order_idx").on(t.campaignId, t.requestedAt, t.id),
+    check("campaign_restore_distinct_actors", sql`${t.requestedBy}<>${t.approvedBy}`),
+    check(
+      "campaign_restore_approval_evidence",
+      sql`(${t.approvedAt} IS NULL AND ${t.approvedBy} IS NULL AND ${t.fingerprint} IS NULL) OR
+        (${t.approvedAt}>=${t.requestedAt} AND ${t.fingerprint} IS NOT NULL AND length(${t.fingerprint})=64)`,
+    ),
+  ],
+);
+
+export const campaignRestoreRuns = sqliteTable(
+  "campaign_restore_runs",
+  {
+    requestId: text("request_id").primaryKey().notNull(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    sequence: integer("sequence").notNull(),
+    checkpointId: text("checkpoint_id").notNull(),
+    safetyId: text("safety_id").notNull(),
+    parentSequence: integer("parent_sequence").notNull(),
+    targetEventSequence: integer("target_event_sequence").notNull(),
+    previousEventSequence: integer("previous_event_sequence").notNull(),
+    restoredAt: integer("restored_at").notNull(),
+    // Only populated inside the statement that applies the restore.
+    beforeSnapshot: text("before_snapshot"),
+  },
+  (t) => [
+    uniqueIndex("campaign_restore_run_sequence_idx").on(t.campaignId, t.sequence),
+    check(
+      "campaign_restore_run_lineage",
+      sql`${t.sequence}>${t.parentSequence} AND ${t.parentSequence}>=0
+      AND ${t.previousEventSequence}>=${t.targetEventSequence} AND ${t.targetEventSequence}>=0`,
+    ),
+  ],
+);
+
+export const campaignLifecycleRevisions = sqliteTable(
+  "campaign_lifecycle_revisions",
+  {
+    campaignId: text("campaign_id")
+      .primaryKey()
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    revision: integer("revision").notNull(),
+  },
+  (t) => [check("campaign_lifecycle_revision_positive", sql`${t.revision}>0`)],
+);
+
+export const gameplayDeletionTombstones = sqliteTable(
+  "gameplay_deletion_tombstones",
+  {
+    kind: text("kind", { enum: ["campaign", "character"] }).notNull(),
+    entityId: text("entity_id").notNull(),
+    campaignId: text("campaign_id").notNull(),
+    recordedAt: integer("recorded_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.kind, t.entityId] }),
+    index("gameplay_deletion_campaign_idx").on(t.campaignId, t.kind),
+    check(
+      "gameplay_deletion_tombstone_scope",
+      sql`${t.kind} IN ('campaign','character') AND
+      (${t.kind}<>'campaign' OR ${t.entityId}=${t.campaignId}) AND ${t.recordedAt}>0`,
+    ),
+  ],
+);
+
+export const rulesetCatalogItemSources = sqliteTable(
+  "ruleset_catalog_item_sources",
+  {
+    system: text("system").notNull(),
+    rulesetVersion: integer("ruleset_version").notNull(),
+    itemId: text("item_id").notNull(),
+    sourceKey: text("source_key").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.system, t.rulesetVersion, t.itemId] }),
+    foreignKey({
+      columns: [t.system, t.rulesetVersion, t.itemId],
+      foreignColumns: [
+        rulesetCatalogItems.system,
+        rulesetCatalogItems.rulesetVersion,
+        rulesetCatalogItems.itemId,
+      ],
+    }).onDelete("cascade"),
   ],
 );
