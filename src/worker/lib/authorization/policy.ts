@@ -1,33 +1,14 @@
 // ADR-004: inputs are resolved by the server from fresh session and resource
 // records. Never construct these inputs from roles or grants in a client request.
-export const globalRoles = [
-  "owner",
-  "administrator",
-  "developer",
-  "finance",
-  "moderator",
-  "support",
-  "player",
-] as const;
-
-export const campaignDelegations = [
-  "combat",
-  "story",
-  "npcs",
-  "world",
-  "inventory",
-  "rewards",
-  "quests",
-  "invite-members",
-  "remove-members",
-] as const;
-
+import { campaignDelegations, globalRoles } from "@/shared/auth/roles";
+export { campaignDelegations, globalRoles };
 type GlobalRole = (typeof globalRoles)[number];
 type Delegation = (typeof campaignDelegations)[number];
 type CampaignAction =
   Delegation | "view-campaign" | "appoint-assistant" | "delegate-permission" | "transfer-ownership";
 
 type StaffAction =
+  | "manage-staff-roles"
   | "view-operational-monitoring"
   | "review-billing-dispute"
   | "review-content-report"
@@ -44,6 +25,7 @@ type Membership = {
 };
 
 const staffRolesByAction: Readonly<Record<StaffAction, readonly GlobalRole[]>> = {
+  "manage-staff-roles": ["owner"],
   "view-operational-monitoring": ["owner", "developer"],
   "review-billing-dispute": ["owner", "finance"],
   "review-content-report": ["moderator"],
@@ -91,8 +73,8 @@ export function allowsCampaignAction(
   )
     return false;
   if (action === "view-campaign") return true;
-  // Ownership transfer is intentionally unavailable until the secure,
-  // concurrent transfer transaction and audit record are implemented.
+  // A generic permission check never authorizes a transfer. Use the
+  // two-party audited transfer transaction, which checks both participants.
   if (action === "transfer-ownership") return false;
   if (action === "appoint-assistant" || action === "delegate-permission")
     return owner && !!targetUserId && targetUserId !== principal.userId;

@@ -1,6 +1,10 @@
+import { readLoopbackAuthOrigin } from "./preview-origin";
 import { emailCodePattern } from "./email-code";
-import hero from "./templates/assets/codex-hero.jpg?inline";
-import landscape from "./templates/assets/codex-landscape.jpg?inline";
+import header from "./templates/assets/alpha-header.png?inline";
+import frame from "./templates/assets/alpha-frame.png?inline";
+import characterIcon from "./templates/assets/alpha-character.png?inline";
+import worldIcon from "./templates/assets/alpha-world.png?inline";
+import aiIcon from "./templates/assets/alpha-ai.png?inline";
 import accountActionTemplate from "./templates/account-action.html?raw";
 import { authTokenPattern, hashOpaqueAuthToken } from "./opaque-token";
 
@@ -22,7 +26,12 @@ const templates = {
   },
 } as const;
 type Purpose = keyof typeof templates;
-type Config = { apiKey: string; senderAddress: string; appOrigin: string };
+type Config = {
+  apiKey: string;
+  senderAddress: string;
+  appOrigin: string;
+  localPreviewOrigin?: string;
+};
 
 const allowedOrigins = new Set(["https://endless-codex.com", "https://dev.endless-codex.com"]);
 const senderPattern = /^[a-z0-9][a-z0-9._+-]{0,63}@(mail\.)?endless-codex\.com$/;
@@ -37,47 +46,69 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
-function renderAccountMessage(label: string, reason: string, content: string, expiry?: string) {
-  const copy = { ACTION_LABEL: label, ACTION_REASON: reason };
-  const note = expiry
-    ? '<p style="margin:18px 0 0;color:#dbc8e8;font:14px/21px Arial,sans-serif">' +
-      escapeHtml(expiry + " " + ignore) +
+function renderAccountMessage(
+  label: string,
+  reason: string,
+  content: string,
+  options: { expiry?: string; helpUrl?: string } = {},
+) {
+  const note = options.expiry
+    ? '<p style="margin:12px 0 0;color:#dbc8e8;font:14px/21px Arial,sans-serif">' +
+      escapeHtml(options.expiry + " " + ignore) +
       "</p>"
+    : options.helpUrl
+      ? '<p style="margin:12px 0 0;font:16px/22px Georgia,serif"><a style="color:#e0b1ff;text-decoration:underline" href="' +
+        escapeHtml(options.helpUrl) +
+        '">Visit the help center</a></p>'
+      : "";
+  const footerHelp = options.helpUrl
+    ? ' Need help? <a style="color:#e0b1ff;text-decoration:underline" href="' +
+      escapeHtml(options.helpUrl) +
+      '">Help center</a>.'
     : "";
+  const slots = {
+    ACTION_LABEL: escapeHtml(label),
+    ACTION_REASON: escapeHtml(reason),
+    ACTION_CONTENT: content,
+    ACTION_NOTE: note,
+    FOOTER_HELP: footerHelp,
+  };
   return accountActionTemplate.replace(
-    /\{\{\{(ACTION_LABEL|ACTION_REASON|ACTION_NOTE|ACTION_CONTENT)\}\}\}/g,
-    (_, slot: keyof typeof copy | "ACTION_CONTENT" | "ACTION_NOTE") =>
-      slot === "ACTION_CONTENT" ? content : slot === "ACTION_NOTE" ? note : escapeHtml(copy[slot]),
+    /[{]{3}(ACTION_LABEL|ACTION_REASON|ACTION_CONTENT|ACTION_NOTE|FOOTER_HELP)[}]{3}/g,
+    (_, slot: keyof typeof slots) => slots[slot],
   );
 }
 
 function actionButton(href: string, label: string) {
   return (
     '<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0"><tr>' +
-    '<td align="center" bgcolor="#06455e" style="background-color:#06455e;background-image:linear-gradient(#0c6b83,#063146);border:2px solid #ffcf89;border-radius:28px;mso-padding-alt:13px 22px">' +
+    '<td align="center" bgcolor="#065674" style="background-color:#065674;background-image:linear-gradient(#099fbc,#063047 54%,#075c77);border:3px double #ffd491;border-radius:29px;box-shadow:0 0 10px #20dafa;mso-padding-alt:10px 25px">' +
     '<a href="' +
     escapeHtml(href) +
-    '" style="display:inline-block;padding:13px 22px;color:#f5ffff;font:bold 18px/22px Georgia,serif;text-decoration:none">' +
+    '" style="display:inline-block;padding:10px 25px;color:#f5ffff;font:bold 19px/24px Georgia,serif;text-decoration:none">' +
     escapeHtml(label) +
     "</a></td></tr></table>"
   );
 }
 
-function inlineJpeg(contentId: string, filename: string, data: string) {
-  const prefix = "data:image/jpeg;base64,";
+function inlinePng(contentId: string, filename: string, data: string) {
+  const prefix = "data:image/png;base64,";
   if (!data.startsWith(prefix)) throw new Error("Invalid inline account email artwork");
   return {
     content_id: contentId,
     filename,
-    content_type: "image/jpeg",
+    content_type: "image/png",
     content: data.slice(prefix.length),
   };
 }
 
 export function accountEmailArtwork() {
   return [
-    inlineJpeg("endless-codex-hero", "endless-codex-hero.jpg", hero),
-    inlineJpeg("endless-codex-landscape", "endless-codex-landscape.jpg", landscape),
+    inlinePng("codex-header", "endless-codex-header.png", header),
+    inlinePng("codex-frame", "endless-codex-frame.png", frame),
+    inlinePng("codex-character-icon", "endless-codex-character-icon.png", characterIcon),
+    inlinePng("codex-world-icon", "endless-codex-world-icon.png", worldIcon),
+    inlinePng("codex-ai-icon", "endless-codex-ai-icon.png", aiIcon),
   ];
 }
 
@@ -90,15 +121,13 @@ export function renderAuthWelcomeEmail(appOrigin: string) {
     "Welcome to Endless Codex. Your account is ready, and your next adventure begins here.";
   const home = new URL("/", appOrigin).href;
   const help = new URL("/help", appOrigin).href;
-  const content =
-    actionButton(home, "Open Endless Codex") +
-    '<p style="margin:16px 0 4px;font:16px/22px Georgia,serif"><a style="color:#e0b1ff" href="' +
-    escapeHtml(help) +
-    '">Visit the help center</a></p>';
   return {
     subject,
-    html: renderAccountMessage(subject, reason, content),
+    html: renderAccountMessage(subject, reason, actionButton(home, "Open Endless Codex"), {
+      helpUrl: help,
+    }),
     text: [subject, reason, home, help].join("\n\n"),
+    attachments: accountEmailArtwork(),
   };
 }
 
@@ -107,7 +136,11 @@ function createResendTransport(
   post: typeof fetch = (input, init) => globalThis.fetch(input, init),
 ) {
   if (
-    !allowedOrigins.has(config.appOrigin) ||
+    !(
+      allowedOrigins.has(config.appOrigin) ||
+      (config.appOrigin === config.localPreviewOrigin &&
+        readLoopbackAuthOrigin(config.localPreviewOrigin) !== null)
+    ) ||
     !senderPattern.test(config.senderAddress) ||
     !config.apiKey.trim()
   )
@@ -167,7 +200,7 @@ export function createAuthEmailDelivery(config: Config, post?: typeof fetch) {
       template.action,
       template.reason,
       actionButton(href, template.action),
-      expiry,
+      { expiry },
     );
     return send(
       to,
@@ -192,7 +225,7 @@ export function createAuthEmailCodeDelivery(config: Config, post?: typeof fetch)
       escapeHtml(code) +
       "</p>";
     const text = ["Endless Codex", reason, code, expiry, ignore].join("\n\n");
-    const html = renderAccountMessage(subject, reason, display, expiry);
+    const html = renderAccountMessage(subject, reason, display, { expiry });
     return send(to, subject, html, text, "email-sign-in-code/" + challengeHash);
   };
 }

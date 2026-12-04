@@ -71,7 +71,12 @@ export async function requestPasswordRecoveryPreview(
           false,
           ["sign"],
         );
-        const deliver = createAuthEmailDelivery({ apiKey, senderAddress, appOrigin });
+        const deliver = createAuthEmailDelivery({
+          apiKey,
+          senderAddress,
+          appOrigin,
+          localPreviewOrigin: origin,
+        });
         const process = createPasswordRecoveryProcessor(
           env.DB,
           createAuthAdmissionStore(env.DB, key),

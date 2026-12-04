@@ -1,3 +1,36 @@
+import { createCampaignEquipmentCatalog } from "@/worker/database/campaign-equipment-catalog";
+import { starterEquipment } from "@/worker/database/seeds/campaign-starter-equipment";
+import {
+  purgeRecordedGameplayDeletion,
+  reconcileGameplayBackup,
+} from "@/worker/database/gameplay-backup-reconciliation";
+import { hashOpaqueAuthToken } from "@/worker/lib/auth/opaque-token";
+import {
+  createCampaignLifecycleStore,
+  gameplayRecoveryWindowMs,
+} from "@/worker/database/campaign-lifecycle";
+import { createCampaignCheckpointStore } from "@/worker/database/campaign-checkpoints";
+import { createCampaignGameplayStore } from "@/worker/database/campaign-gameplay";
+import { CampaignSystem, newBuiltInSheet } from "@/shared/schemas/campaign-persistence";
+import { createCampaignPersistenceStore } from "@/worker/database/campaign-persistence";
+import { createAccountExportStore } from "@/worker/database/account-export";
+import { createAccountDeletionCleanup } from "@/worker/database/account-deletion-cleanup";
+import {
+  privateExportDigest,
+  privateExportKey,
+  privateExportJobKey,
+  privateLoadoutKey,
+  privatePictureKey,
+  privateProfileDigest,
+} from "@/worker/database/account-private-media";
+import { createAccountDeletionStore, deletionRecoveryMs } from "@/worker/database/account-deletion";
+import { createHostedDevAccountStore } from "@/worker/database/hosted-dev-account";
+import { handleNativeAuthPreview } from "@/worker/routes/auth-native-preview";
+import { handleCredentialPreview } from "@/worker/routes/auth-credentials-preview";
+import { createCampaignMembershipActions } from "@/worker/database/campaign-membership-actions";
+import { createStaffAuthorizationActions } from "@/worker/database/staff-authorization-actions";
+import { createCampaignAuthorizationActions } from "@/worker/database/campaign-authorization-actions";
+import { createAuthorizationStore } from "@/worker/database/authorization";
 import { createAuthConnectionStore } from "@/worker/database/auth-connections";
 import { createAuthEmailCodeStore } from "@/worker/database/auth-email-codes";
 import { createAuthNativeSessionStore } from "@/worker/database/auth-native-sessions";
@@ -45,6 +78,15 @@ const syntheticTotp = (seed: Uint8Array, when: Date) => {
   return String((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 };
 
+async function createAuthorizationUser(binding: D1Database, id: string, verifiedAt: number) {
+  await binding.batch([
+    binding.prepare("INSERT INTO users (id,display_name) VALUES (?,?)").bind(id, id),
+    binding
+      .prepare("INSERT INTO auth_identities (user_id,email,email_verified_at) VALUES (?,?,?)")
+      .bind(id, id + "@example.test", verifiedAt),
+  ]);
+}
+
 describe("Phase 2.7 real local D1 repository integration", () => {
   let mf: InstanceType<typeof Miniflare>;
   let binding: D1Database;
@@ -63,6 +105,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
             script: "export default { fetch() { return new Response('local test'); } }",
             compatibilityDate: "2025-10-08",
             compatibilityFlags: ["nodejs_compat", "enable_request_signal"],
+            r2Buckets: { MEDIA: "foundation-cleanup-media" },
             d1Databases: { DB: "foundation-test", ISOLATED: "foundation-isolated" },
             outboundService: () => {
               throw new Error("Outbound network forbidden");
@@ -94,7 +137,55 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       "0013_auth_mfa_enrollment.sql",
       "0014_auth_passkeys.sql",
       "0015_auth_account_connections.sql",
+      "0016_authorization_roles.sql",
+      "0017_campaign_authorization_actions.sql",
+      "0018_staff_authorization_actions.sql",
+      "0019_campaign_membership_actions.sql",
+      "0020_account_profile_settings.sql",
+      "0021_account_profile_username.sql",
+      "0022_profile_cosmetic_preview.sql",
+      "0023_profile_blocking_visibility.sql",
+      "0024_account_deletion_recovery.sql",
+      "0025_account_deletion_cleanup.sql",
+      "0026_account_export_jobs.sql",
+      "0027_pinned_campaign_sheets.sql",
+      "0028_campaign_worlds.sql",
+      "0029_campaign_gameplay_events.sql",
+      "0030_campaign_material_rewards.sql",
+      "0031_campaign_checkpoints.sql",
+      "0032_campaign_restore_approvals.sql",
+      "0033_campaign_atomic_restore.sql",
+      "0034_campaign_recovery_window.sql",
+      "0035_gameplay_deletion_tombstones.sql",
+      "0036_starter_equipment_catalog.sql",
+      "0037_campaign_play_sessions.sql",
+      "0038_campaign_progress.sql",
     ]) {
+      if (name === "0030_campaign_material_rewards.sql") {
+        // Simulate an existing local campaign that already earned XP before the
+        // journal migration. Copying its fact must not fire the grant again.
+        await binding.batch([
+          binding.prepare(
+            "INSERT INTO users(id,display_name) VALUES('upgrade-xp-owner','Upgrade fixture')",
+          ),
+          binding.prepare(
+            "INSERT INTO campaigns(id,owner_id,name) VALUES('upgrade-xp-campaign','upgrade-xp-owner','Upgrade fixture')",
+          ),
+          binding.prepare(
+            "INSERT INTO campaign_rulesets(campaign_id,system,ruleset_version,sheet_version) VALUES('upgrade-xp-campaign','dnd-3.5',1,1)",
+          ),
+          binding.prepare(
+            "INSERT INTO characters(id,campaign_id,owner_id,name) VALUES('upgrade-xp-char','upgrade-xp-campaign','upgrade-xp-owner','Upgrade fixture')",
+          ),
+          binding
+            .prepare(
+              "INSERT INTO character_sheets(character_id,sheet,saved_at) VALUES('upgrade-xp-char',?,1)",
+            )
+            .bind(JSON.stringify(newBuiltInSheet(CampaignSystem.Dnd35))),
+          binding.prepare(`INSERT INTO campaign_gameplay_events(campaign_id,operation_id,sequence,kind,actor_id,character_id,amount,resulting_experience,resulting_sheet_revision,recorded_at)
+            VALUES('upgrade-xp-campaign','upgrade-event',1,'grant-experience','upgrade-xp-owner','upgrade-xp-char',27,27,2,2)`),
+        ]);
+      }
       const authMigration = readFileSync(
         new URL("../../../migrations/" + name, import.meta.url),
         "utf8",
@@ -104,6 +195,27 @@ describe("Phase 2.7 real local D1 repository integration", () => {
           .split("--> statement-breakpoint")
           .map((statement) => binding.prepare(statement.trim())),
       );
+      if (name === "0030_campaign_material_rewards.sql") {
+        expect(
+          await binding
+            .prepare(
+              "SELECT sequence,resulting_experience,item_id,denomination FROM campaign_gameplay_events WHERE operation_id='upgrade-event'",
+            )
+            .first(),
+        ).toEqual({ sequence: 1, resulting_experience: 27, item_id: null, denomination: null });
+        expect(
+          await binding
+            .prepare(
+              "SELECT revision,json_extract(sheet,'$.experience') AS xp FROM character_sheets WHERE character_id='upgrade-xp-char'",
+            )
+            .first(),
+        ).toEqual({ revision: 2, xp: 27 });
+        await binding.batch([
+          binding.prepare("DELETE FROM characters WHERE id='upgrade-xp-char'"),
+          binding.prepare("DELETE FROM campaigns WHERE id='upgrade-xp-campaign'"),
+          binding.prepare("DELETE FROM users WHERE id='upgrade-xp-owner'"),
+        ]);
+      }
     }
   }, 30_000);
 
@@ -393,6 +505,143 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     ).toBeNull();
   });
 
+  it("resends verification only to the original unverified account with the right password", async () => {
+    const origin = "http://localhost:5173";
+    const policy = { termsVersion: "terms-test-v1", privacyVersion: "privacy-test-v1" };
+    const credentials = createAuthCredentialStore(binding);
+    const email = "verify-resend-fixture@example.test";
+    const password = "synthetic original password";
+    const { userId } = await credentials.register(
+      {
+        ...policy,
+        email,
+        password,
+        displayName: "Resend Fixture",
+        acceptsTerms: true,
+        acceptsPrivacy: true,
+        ageAttested: true,
+      },
+      policy,
+      new Date(),
+    );
+    await binding
+      .prepare(
+        "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) " +
+          "SELECT 'registration', coalesce(max(revision),0)+1,1,?,'resend test' " +
+          "FROM feature_flag_changes WHERE key='registration'",
+      )
+      .bind(userId)
+      .run();
+    const liveFetch = globalThis.fetch;
+    const outbound = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json({ id: "synthetic-mail" }));
+    const spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation((input, init) =>
+        input === "https://api.resend.com/emails" ? outbound(input, init) : liveFetch(input, init),
+      );
+    const env = {
+      DB: binding,
+      AUTH_CREDENTIALS_PREVIEW_ENABLED: "true",
+      AUTH_EMAIL_VERIFICATION_PREVIEW_ENABLED: "true",
+      AUTH_OAUTH_PREVIEW_ORIGIN: origin,
+      AUTH_EMAIL_PUBLIC_ORIGIN: origin,
+      AUTH_EMAIL_SENDER: "accounts@endless-codex.com",
+      AUTH_RESEND_API_KEY: "synthetic-only",
+      AUTH_ADMISSION_KEY: Buffer.alloc(32, 42).toString("base64url"),
+      AUTH_PREVIEW_TERMS_VERSION: policy.termsVersion,
+      AUTH_PREVIEW_PRIVACY_VERSION: policy.privacyVersion,
+    } as unknown as Env;
+    async function request(pass: string, requestOrigin = origin) {
+      let work: Promise<unknown> | undefined;
+      const response = await handleCredentialPreview(
+        "resend",
+        new Request(origin + "/api/v1/auth/resend-verification", {
+          method: "POST",
+          headers: { Origin: requestOrigin, "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password: pass }),
+        }),
+        env,
+        "development",
+        {
+          waitUntil: (task) => {
+            work = task;
+          },
+        },
+      );
+      await work;
+      return response.status;
+    }
+    try {
+      expect(await request(password, "http://localhost:8787")).toBe(403);
+      expect(await request("wrong password for this account")).toBe(202);
+      expect(outbound).not.toHaveBeenCalled();
+      expect(await request(password)).toBe(202);
+      expect(outbound).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(outbound.mock.calls[0]?.[1]?.body)).to).toEqual([email]);
+      await binding
+        .prepare("UPDATE auth_identities SET email_verified_at = ? WHERE user_id = ?")
+        .bind(Date.now(), userId)
+        .run();
+      expect(await request(password)).toBe(202);
+      expect(outbound).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+      const scope = createHmac("sha256", Buffer.alloc(32, 42))
+        .update(JSON.stringify(["endless-codex/auth/admission/v1", "verificationEmail", email]))
+        .digest("hex");
+      await binding
+        .prepare("DELETE FROM auth_admission_buckets WHERE scope_hash = ?")
+        .bind(scope)
+        .run();
+    }
+  });
+
+  it("allows a password-only session for verified players, never for staff or stale passwords", async () => {
+    const now = new Date();
+    const credentials = createAuthCredentialStore(binding);
+    const sessions = createAuthWebSessionStore(binding);
+    const policy = { termsVersion: "terms-test-v1", privacyVersion: "privacy-test-v1" };
+    const { userId } = await credentials.register(
+      {
+        ...policy,
+        email: "local-password-preview-fixture@example.test",
+        displayName: "Password test",
+        password: "synthetic long password fixture",
+        acceptsTerms: true,
+        acceptsPrivacy: true,
+        ageAttested: true,
+      },
+      policy,
+      now,
+    );
+    const proof = { userId, credentialRevision: 1 };
+    expect(await sessions.createVerifiedPlayerPasswordSession(proof, now)).toBeNull();
+    await binding
+      .prepare("UPDATE auth_identities SET email_verified_at=? WHERE user_id=?")
+      .bind(now.getTime(), userId)
+      .run();
+    expect(
+      await sessions.createVerifiedPlayerPasswordSession({ ...proof, credentialRevision: 2 }, now),
+    ).toBeNull();
+    const first = await sessions.createVerifiedPlayerPasswordSession(proof, now);
+    expect(first).not.toBeNull();
+    expect((await sessions.findActive(first!.token, now))?.userId).toBe(userId);
+    await binding
+      .prepare(
+        "INSERT INTO staff_role_assignments (user_id,role,granted_at) VALUES (?,'moderator',?)",
+      )
+      .bind(userId, now.getTime())
+      .run();
+    expect(await sessions.createVerifiedPlayerPasswordSession(proof, now)).toBeNull();
+    expect(await sessions.findActive(first!.token, now)).toBeNull();
+    await binding
+      .prepare("DELETE FROM staff_role_assignments WHERE user_id = ?")
+      .bind(userId)
+      .run();
+  });
+
   it("uses a reset token only once and revokes the affected account's existing browser sessions", async () => {
     const store = createAuthCredentialStore(binding);
     const actions = createAuthActionTokenStore(binding);
@@ -526,7 +775,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     ]);
     expect(confirmed.filter(Boolean)).toHaveLength(1);
     const web = createAuthWebSessionStore(binding);
-    expect(await web.hasActiveAuthenticator(user)).toBe(true);
+    expect(await web.requiresMfa(user)).toBe(true);
     const oauthToken = "8".repeat(64);
     expect(await web.saveVerifiedOAuth(oauthToken, user, now, following)).toBe(false);
     expect(await web.findActive(oauthToken, now)).toBeNull();
@@ -744,6 +993,2414 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       email,
       expect.stringMatching(/^[0-9a-f]{64}$/),
     );
+  });
+
+  it("locks scheduled accounts, preserves shared ownership, and cancels within the recovery window", async () => {
+    const id = "account-deletion-fixture",
+      peer = "account-deletion-peer",
+      email = "deletion@example.test";
+    const now = new Date(),
+      expires = new Date(now.getTime() + 900_000);
+    await binding.batch([
+      binding
+        .prepare(
+          "INSERT INTO users(id,display_name) VALUES(?,'Deletion fixture'),(?,'Peer fixture')",
+        )
+        .bind(id, peer),
+      binding
+        .prepare("INSERT INTO auth_identities(user_id,email,email_verified_at) VALUES(?,?,?)")
+        .bind(id, email, now.getTime()),
+      binding
+        .prepare(
+          "INSERT INTO campaigns(id,owner_id,name) VALUES('shared-delete-fixture',?,'Shared campaign')",
+        )
+        .bind(id),
+      binding
+        .prepare(
+          "INSERT INTO campaign_members(campaign_id,user_id) VALUES('shared-delete-fixture',?),('shared-delete-fixture',?)",
+        )
+        .bind(id, peer),
+    ]);
+    const deletion = createAccountDeletionStore(binding);
+    const browser = createAuthWebSessionStore(binding);
+    const grants = createAuthNativeGrantStore(binding);
+    const device = createAuthNativeSessionStore(binding);
+    const active = await browser.create(id, now, expires);
+    const second = await browser.create(id, now, expires);
+    const pkce = await createPkcePair();
+    const client = {
+      clientId: "endless-codex-desktop",
+      redirectUri: "http://127.0.0.1:49180/auth/native/desktop/callback",
+    };
+    const grant = await grants.issue(active.token, client, pkce.challenge, now);
+    if (!grant) throw new Error("Expected grant");
+    const native = await grants.redeem(grant.code, client, pkce.verifier, now);
+    if (!native) throw new Error("Expected native session");
+    const request = { sessionToken: active.token, userId: id, revision: null, now };
+    expect(await deletion.blockers(id)).toEqual({ sharedCampaigns: 1, staff: false });
+    expect(await deletion.schedule(request)).toBeNull();
+    await binding
+      .prepare("UPDATE campaigns SET owner_id=? WHERE id='shared-delete-fixture'")
+      .bind(peer)
+      .run();
+    const pending = await deletion.schedule(request);
+    if (!pending) throw new Error("Expected deletion request");
+    expect(pending.recoverUntil.getTime() - now.getTime()).toBe(deletionRecoveryMs);
+    expect(await deletion.schedule(request)).toBeNull();
+    expect(await browser.findActive(active.token, now)).toBeNull();
+    expect(await browser.findActive(second.token, now)).toBeNull();
+    expect(await device.findActive(native.accessToken, client.clientId, now)).toBeNull();
+    await expect(browser.create(id, now, expires)).rejects.toThrow(
+      "account temporarily unavailable",
+    );
+    expect(await deletion.cancel("other@example.test", pending.recoveryCode, now)).toBe(false);
+    expect(await deletion.cancel(email, pending.recoveryCode, pending.recoverUntil)).toBe(false);
+    expect(await deletion.cancel(email, pending.recoveryCode, now)).toBe(true);
+    expect(await deletion.cancel(email, pending.recoveryCode, now)).toBe(false);
+    expect(await browser.findActive(active.token, now)).toBeNull();
+    expect(
+      await browser.findActive((await browser.create(id, now, expires)).token, now),
+    ).not.toBeNull();
+    expect(
+      await binding
+        .prepare("SELECT owner_id FROM campaigns WHERE id='shared-delete-fixture'")
+        .first("owner_id"),
+    ).toBe(peer);
+    const digest = await binding
+      .prepare("SELECT recovery_hash FROM account_deletion_requests WHERE user_id=?")
+      .bind(id)
+      .first("recovery_hash");
+    expect(digest).not.toBe(pending.recoveryCode);
+  });
+
+  it("purges one expired account, retains anonymous shared history, and retries R2 cleanup", async () => {
+    const user = "cleanup-expired";
+    const peer = "cleanup-peer";
+    const cancelled = "cleanup-cancelled";
+    const request = "cleanup-request";
+    const at = Date.now();
+    const until = at + deletionRecoveryMs;
+    await Promise.all(
+      [user, peer, cancelled].map((id) => createAuthorizationUser(binding, id, at)),
+    );
+    const run = (sql: string, ...args: (string | number)[]) =>
+      binding
+        .prepare(sql)
+        .bind(...args)
+        .run();
+    const count = (sql: string) => binding.prepare(sql).first<number>("total");
+    const media: R2Bucket = await mf.getR2Bucket("MEDIA");
+    const profileDigest = await privateProfileDigest(user);
+    const keys = [
+      privateLoadoutKey(profileDigest),
+      privatePictureKey(profileDigest),
+      privateExportKey(await privateExportDigest(user)),
+      privateExportJobKey(await privateExportDigest(user), "test-job"),
+    ];
+    const peerKey = privatePictureKey(await privateProfileDigest(peer));
+    const catalogKey = "profiles/catalog/v1/pictures/keep.png";
+    await Promise.all(
+      [...keys, peerKey, catalogKey].map((key) => media.put(key, "synthetic data")),
+    );
+    const lostConnection = vi.fn(async () => {
+      throw new Error("Simulated temporary R2 error");
+    });
+    const failedMedia = {
+      list: () => Promise.resolve({ objects: keys[3] ? [{ key: keys[3] }] : [], truncated: false }),
+      delete: lostConnection,
+    } as unknown as R2Bucket;
+    const cleanup = createAccountDeletionCleanup(binding, media);
+    const pendingCleanup = createAccountDeletionCleanup(binding, failedMedia);
+
+    await run(
+      "INSERT INTO campaigns(id,owner_id,name) VALUES('cleanup-solo',?,'Solo'),('cleanup-shared',?,'Shared')",
+      user,
+      peer,
+    );
+    await run(
+      "INSERT INTO campaign_members(campaign_id,user_id) VALUES('cleanup-solo',?),('cleanup-shared',?),('cleanup-shared',?)",
+      user,
+      user,
+      peer,
+    );
+    await run(
+      "INSERT INTO characters(id,campaign_id,owner_id,name) VALUES('cleanup-char-solo','cleanup-solo',?,'Private'),('cleanup-char-shared','cleanup-shared',?,'Personal name')",
+      user,
+      user,
+    );
+    await run("INSERT INTO items(id,name) VALUES('cleanup-item','Test item')");
+    await run(
+      "INSERT INTO character_inventory(id,character_id,item_id) VALUES('cleanup-inv-solo','cleanup-char-solo','cleanup-item'),('cleanup-inv-shared','cleanup-char-shared','cleanup-item')",
+    );
+    await run(
+      "INSERT INTO campaign_authorization_audit(id,campaign_id,actor_id,subject_id,kind,detail) VALUES('cleanup-event','cleanup-shared',?,?,'set-assistant','private fixture')",
+      user,
+      peer,
+    );
+    await run(
+      "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) VALUES('cleanup-flag',1,1,?,'private reason')",
+      user,
+    );
+    await run(
+      "INSERT INTO account_deletion_requests(id,user_id,recovery_hash,requested_at,recover_until) VALUES(?,?,?,?,?)",
+      request,
+      user,
+      "a".repeat(64),
+      at,
+      until,
+    );
+    await run(
+      "INSERT INTO account_deletion_requests(id,user_id,recovery_hash,requested_at,recover_until,cancelled_at) VALUES(?,?,?,?,?,?)",
+      "cleanup-cancel-request",
+      cancelled,
+      "b".repeat(64),
+      at,
+      until,
+      at,
+    );
+
+    expect(await cleanup.purgeExpiredRequest(request, new Date(until - 1))).toBe(false);
+    expect(await cleanup.purgeExpiredRequest("cleanup-cancel-request", new Date(until))).toBe(
+      false,
+    );
+    await run("INSERT INTO campaign_members(campaign_id,user_id) VALUES('cleanup-solo',?)", peer);
+    expect(await cleanup.purgeExpiredRequest(request, new Date(until))).toBe(false);
+    await run("DELETE FROM campaign_members WHERE campaign_id='cleanup-solo' AND user_id=?", peer);
+    await run("INSERT INTO staff_role_assignments(user_id,role) VALUES(?,'support')", user);
+    expect(await cleanup.purgeExpiredRequest(request, new Date(until))).toBe(false);
+    await run("UPDATE staff_role_assignments SET revoked_at=granted_at WHERE user_id=?", user);
+    expect(await count("SELECT count(*) total FROM account_deletion_media_jobs")).toBe(0);
+
+    const attempts = await Promise.all([
+      cleanup.purgeExpiredRequest(request, new Date(until)),
+      cleanup.purgeExpiredRequest(request, new Date(until)),
+    ]);
+    expect(attempts.filter(Boolean)).toHaveLength(1);
+    expect(await count("SELECT count(*) total FROM users WHERE id='cleanup-expired'")).toBe(0);
+    expect(
+      await count("SELECT count(*) total FROM auth_identities WHERE user_id='cleanup-expired'"),
+    ).toBe(0);
+    expect(
+      await count(
+        "SELECT count(*) total FROM account_deletion_requests WHERE id='cleanup-request'",
+      ),
+    ).toBe(0);
+    expect(
+      await count(
+        "SELECT count(*) total FROM users WHERE id IN ('cleanup-peer','cleanup-cancelled')",
+      ),
+    ).toBe(2);
+    expect(await count("SELECT count(*) total FROM campaigns WHERE id='cleanup-solo'")).toBe(0);
+    expect(
+      await count("SELECT count(*) total FROM character_inventory WHERE id='cleanup-inv-solo'"),
+    ).toBe(0);
+    expect(
+      await count("SELECT count(*) total FROM character_inventory WHERE id='cleanup-inv-shared'"),
+    ).toBe(1);
+    expect(
+      await count(
+        "SELECT count(*) total FROM campaigns WHERE id='cleanup-shared' AND owner_id='cleanup-peer'",
+      ),
+    ).toBe(1);
+    expect(
+      await count("SELECT count(*) total FROM campaign_members WHERE campaign_id='cleanup-shared'"),
+    ).toBe(1);
+    expect(
+      await count(
+        "SELECT count(*) total FROM campaign_authorization_audit WHERE id='cleanup-event' AND actor_id='deleted-actor' AND subject_id='cleanup-peer' AND detail IS NULL",
+      ),
+    ).toBe(1);
+    expect(
+      await count(
+        "SELECT count(*) total FROM characters c JOIN users u ON u.id=c.owner_id LEFT JOIN auth_identities i ON u.id=i.user_id WHERE c.id='cleanup-char-shared' AND i.user_id IS NULL AND c.name='Deleted player character' AND u.display_name='Deleted player'",
+      ),
+    ).toBe(1);
+    expect(
+      await count(
+        "SELECT count(*) total FROM feature_flag_changes WHERE key='cleanup-flag' AND reason='Removed with deleted account'",
+      ),
+    ).toBe(1);
+    expect(await pendingCleanup.drainMediaJobs()).toEqual({ completed: 0, pending: 1 });
+    expect(lostConnection).toHaveBeenCalledWith(keys);
+    expect(await count("SELECT count(*) total FROM account_deletion_media_jobs")).toBe(1);
+    expect(await cleanup.drainMediaJobs()).toEqual({ completed: 1, pending: 0 });
+    expect(await Promise.all(keys.map((key) => media.head(key)))).toEqual(keys.map(() => null));
+    expect(await media.head(peerKey)).not.toBeNull();
+    expect(await media.head(catalogKey)).not.toBeNull();
+    expect(await cleanup.drainMediaJobs()).toEqual({ completed: 0, pending: 0 });
+  });
+
+  it("builds a large export in the background, discards failed attempts, and protects other accounts", async () => {
+    const user = "large-export-account";
+    const other = "large-export-other";
+    const now = Date.now();
+    const media: R2Bucket = await mf.getR2Bucket("MEDIA");
+    await Promise.all([user, other].map((id) => createAuthorizationUser(binding, id, now)));
+    const run = (sql: string, ...values: (string | number)[]) =>
+      binding
+        .prepare(sql)
+        .bind(...values)
+        .run();
+    await run(
+      "INSERT INTO campaigns(id,owner_id,name) VALUES('large-export-campaign',?,'Own'),('large-export-other-campaign',?,'Other private campaign')",
+      user,
+      other,
+    );
+    await run(
+      `WITH RECURSIVE counter(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM counter WHERE n<1800)
+      INSERT INTO characters(id,campaign_id,owner_id,name)
+      SELECT 'large-fixture-'||n,'large-export-campaign',?,printf('%04200d',n) FROM counter`,
+      user,
+    );
+    await run(
+      "INSERT INTO characters(id,campaign_id,owner_id,name) VALUES('other-export-char','large-export-other-campaign',?,'Other private character')",
+      other,
+    );
+    const exporter = createAccountExportStore(binding, media);
+    expect(await exporter.enqueue(user, now)).toBe(true);
+    expect(await exporter.enqueue(user, now)).toBe(false);
+    expect((await exporter.status(user, now)).state).toBe("pending");
+    expect(await exporter.download(user, new Date(now))).toBeNull();
+    expect((await exporter.status(other, now)).state).toBe("idle");
+    const retry = createAccountExportStore(binding, {
+      ...media,
+      get: (key: string) => media.get(key),
+      delete: (key: string) => media.delete(key),
+      createMultipartUpload: async () => {
+        throw new Error("simulated interruption");
+      },
+    } as R2Bucket);
+    expect(await retry.process(user)).toBe(true);
+    expect((await exporter.status(user, Date.now())).state).toBe("pending");
+    expect(await exporter.download(user, new Date())).toBeNull();
+    await run("UPDATE account_export_jobs SET available_at=? WHERE user_id=?", Date.now(), user);
+
+    const results = await Promise.all([exporter.process(user), exporter.process(user)]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    const status = await exporter.status(user, Date.now());
+    expect(status.state).toBe("ready");
+    if (status.state !== "ready") throw new Error("Expected complete export");
+    const expiry = Date.parse(status.expiresAt);
+    const file = await exporter.download(user, new Date());
+    if (!file) throw new Error("Expected private file");
+    expect(file.size).toBeGreaterThan(5 * 1024 * 1024);
+    expect(expiry - file.uploaded.getTime()).toBe(86_400_000);
+    const value = await file.json<{
+      account: { email: string };
+      ownedCharacters: { id: string }[];
+    }>();
+    expect(value.account.email).toBe(user + "@example.test");
+    expect(value.ownedCharacters).toHaveLength(1800);
+    expect(new Set(value.ownedCharacters.map(({ id }) => id)).size).toBe(1800);
+    expect(value.ownedCharacters.at(-1)?.id).toBe("large-fixture-1800");
+    expect(JSON.stringify(value)).not.toMatch(/Other private|_export_cursor|password_hash/);
+    expect(await exporter.download(other, new Date())).toBeNull();
+    expect(await exporter.download(user, new Date(expiry))).toBeNull();
+  }, 30_000);
+
+  it("pins both campaign systems and saves only the matching owner sheet at the right revision", async () => {
+    const ownerId = "persist-fixture-owner";
+    const visitorId = "persist-fixture-visitor";
+    const now = new Date(Date.now() - 100);
+    const at = now.getTime();
+    await Promise.all([ownerId, visitorId].map((id) => createAuthorizationUser(binding, id, at)));
+    const auth = createAuthWebSessionStore(binding);
+    const [owner, visitor] = await Promise.all(
+      [ownerId, visitorId].map((id) => auth.create(id, now, new Date(at + 600_000))),
+    );
+    const run = (sql: string, ...params: (string | number)[]) =>
+      binding
+        .prepare(sql)
+        .bind(...params)
+        .run();
+    for (const key of ["campaigns", "characters"]) {
+      await run(
+        `INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason)
+        SELECT ?1,coalesce(max(revision),0)+1,1,?2,'Isolated 4.6 test' FROM feature_flag_changes WHERE key=?1`,
+        key,
+        ownerId,
+      );
+    }
+    try {
+      const store = createCampaignPersistenceStore(binding);
+      expect(
+        await store.createCampaign(owner.token, { name: "Not a system", system: "d20" }, now),
+      ).toBeNull();
+      await run(
+        "INSERT INTO campaigns(id,owner_id,name) VALUES('legacy-no-pin',?,'Legacy fixture')",
+        ownerId,
+      );
+      await expect(
+        run("INSERT INTO campaign_rulesets VALUES('legacy-no-pin','d20',1,1)"),
+      ).rejects.toThrow(/campaign_system_known/);
+      expect(await store.ruleset(owner.token, "legacy-no-pin", now)).toBeNull();
+      const classic = await store.createCampaign(
+        owner.token,
+        { name: "Classic", system: CampaignSystem.Dnd35 },
+        now,
+      );
+      const remaster = await store.createCampaign(
+        owner.token,
+        { name: "Remaster", system: CampaignSystem.Pathfinder2eRemaster },
+        now,
+      );
+      if (!classic || !remaster) throw new Error("Campaign insertion failed.");
+      expect(await store.ruleset(owner.token, classic.id, now)).toEqual({
+        system: CampaignSystem.Dnd35,
+        rulesetVersion: 1,
+        sheetVersion: 1,
+      });
+      expect(await store.ruleset(visitor.token, classic.id, now)).toBeNull();
+      expect(
+        await store.createCharacter(
+          visitor.token,
+          classic.id,
+          { name: "Outside the campaign" },
+          now,
+        ),
+      ).toBeNull();
+      const first = await store.createCharacter(
+        owner.token,
+        classic.id,
+        { name: "Classic hero" },
+        now,
+      );
+      const second = await store.createCharacter(
+        owner.token,
+        remaster.id,
+        { name: "Remaster hero" },
+        now,
+      );
+      if (!first || !second) throw new Error("Character insertion failed.");
+      expect(first.sheet).toHaveProperty("abilityScores.str", 10);
+      expect(second.sheet).toHaveProperty("abilityModifiers.str", 0);
+      expect(first.sheet).not.toHaveProperty("abilityModifiers");
+      await expect(
+        run("UPDATE campaign_rulesets SET ruleset_version=2 WHERE campaign_id=?", classic.id),
+      ).rejects.toThrow(/immutable/);
+      await expect(
+        run("DELETE FROM campaign_rulesets WHERE campaign_id=?", classic.id),
+      ).rejects.toThrow(/immutable/);
+      await expect(
+        run(
+          "INSERT OR REPLACE INTO campaign_rulesets VALUES(?,?,2,1)",
+          classic.id,
+          CampaignSystem.Pathfinder2eRemaster,
+        ),
+      ).rejects.toThrow(/immutable/);
+      await expect(
+        run("UPDATE characters SET campaign_id=? WHERE id=?", remaster.id, first.id),
+      ).rejects.toThrow(/cannot move/);
+      await expect(
+        run(
+          "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+          JSON.stringify(second.sheet),
+          first.id,
+        ),
+      ).rejects.toThrow(/does not match/);
+      expect(await store.readSheet(owner.token, remaster.id, first.id, now)).toBeNull();
+      expect(await store.readSheet(visitor.token, classic.id, first.id, now)).toBeNull();
+      expect(
+        await store.saveSheet(owner.token, classic.id, first.id, 1, second.sheet, now),
+      ).toEqual({ state: "invalid" });
+
+      const races = await Promise.all(
+        [10, 20].map((experience) =>
+          store.saveSheet(
+            owner.token,
+            classic.id,
+            first.id,
+            1,
+            { ...first.sheet, experience },
+            now,
+          ),
+        ),
+      );
+      expect(races.map((row) => row.state).sort()).toEqual(["conflict", "saved"]);
+      expect(await store.readSheet(owner.token, classic.id, first.id, now)).toMatchObject({
+        revision: 2,
+      });
+      expect(
+        await store.saveSheet(visitor.token, classic.id, first.id, 2, first.sheet, now),
+      ).toEqual({ state: "missing" });
+
+      const origin = "http://localhost:5173";
+      const app = createApp();
+      const env = {
+        DB: binding,
+        APP_ENV: "test",
+        AUTH_OAUTH_PREVIEW_ORIGIN: origin,
+        AUTH_PRODUCT_ROUTES_ENABLED: "true",
+        AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED: "true",
+        ANONYMOUS_RATE_LIMITER: { limit: async () => ({ success: true }) },
+      } as unknown as Env;
+      const post = (procedure: string, input: unknown, csrf?: string, target = env) =>
+        app.request(
+          origin + "/api/v1/trpc/" + procedure,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Origin: origin,
+              Cookie: "authjs.session-token=" + owner.token,
+              "CF-Connecting-IP": "192.0.2.6",
+              ...(csrf ? { "X-CSRF-Token": csrf } : {}),
+            },
+            body: JSON.stringify(input),
+          },
+          target,
+        );
+      const start = await post("authorization.csrf", null);
+      expect(start.status).toBe(200);
+      const csrf = (await start.json<{ result: { data: { csrfToken: string } } }>()).result.data
+        .csrfToken;
+      expect(
+        (await post("campaigns.create", { name: "CSRF rejection", system: CampaignSystem.Dnd35 }))
+          .status,
+      ).toBe(403);
+      expect(
+        (
+          await post(
+            "campaigns.create",
+            { name: "Closed gate", system: CampaignSystem.Dnd35 },
+            csrf,
+            { ...env, AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED: "false" } as unknown as Env,
+          )
+        ).status,
+      ).toBe(404);
+      expect(
+        (await post("campaigns.create", { name: "Bad edition", system: "pathfinder-1e" }, csrf))
+          .status,
+      ).toBe(400);
+      const created = await post(
+        "campaigns.create",
+        { name: "API campaign", system: CampaignSystem.Pathfinder2eRemaster },
+        csrf,
+      );
+      expect(created.status).toBe(200);
+      const id = (await created.json<{ result: { data: { id: string } } }>()).result.data.id;
+      expect(await store.readWorld(owner.token, id, new Date())).toEqual({
+        canEdit: true,
+        world: null,
+      });
+      const world = {
+        name: "Frost Basin",
+        premise: "River ports join distant holds.",
+        startingLocation: "North Gate",
+      };
+      const saveTime = new Date();
+      expect(await store.readWorld(visitor.token, id, saveTime)).toBeNull();
+      expect(await store.saveWorld(owner.token, id, 0, world, saveTime)).toEqual({
+        ...world,
+        revision: 1,
+      });
+      expect(await store.saveWorld(owner.token, id, 0, world, saveTime)).toBeNull();
+      await run(
+        "INSERT INTO campaign_members(campaign_id,user_id,joined_at) VALUES(?,?,?)",
+        id,
+        visitorId,
+        at,
+      );
+      expect(await store.readWorld(visitor.token, id, saveTime)).toEqual({
+        canEdit: false,
+        world: { ...world, revision: 1 },
+      });
+      expect(
+        await store.saveWorld(
+          visitor.token,
+          id,
+          1,
+          { ...world, name: "Overwritten by visitor" },
+          saveTime,
+        ),
+      ).toBeNull();
+      const worlds = await store.createCampaign(
+        owner.token,
+        { name: "Made together", system: CampaignSystem.Dnd35, world },
+        now,
+      );
+      if (!worlds) throw new Error("Expected atomic campaign and world creation.");
+      expect(await store.readWorld(owner.token, worlds.id, now)).toEqual({
+        canEdit: true,
+        world: { ...world, revision: 1 },
+      });
+      const apiCharacter = await post(
+        "characters.create",
+        { campaignId: id, name: "API hero" },
+        csrf,
+      );
+      expect(apiCharacter.status).toBe(200);
+      expect(await apiCharacter.json()).toMatchObject({
+        result: { data: { system: CampaignSystem.Pathfinder2eRemaster, revision: 1 } },
+      });
+      expect(newBuiltInSheet(CampaignSystem.Dnd35).system).toBe(CampaignSystem.Dnd35);
+      await run("UPDATE campaigns SET deleted_at=? WHERE id=?", at, classic.id);
+      expect(await store.readSheet(owner.token, classic.id, first.id, now)).toBeNull();
+      await run("DELETE FROM campaign_members WHERE campaign_id=?", id);
+      await run("DELETE FROM characters WHERE campaign_id=?", id);
+      await run("DELETE FROM campaigns WHERE id=?", id);
+      expect(
+        await binding
+          .prepare("SELECT campaign_id FROM campaign_worlds WHERE campaign_id=?")
+          .bind(id)
+          .first(),
+      ).toBeNull();
+      expect(
+        await binding
+          .prepare("SELECT campaign_id FROM campaign_rulesets WHERE campaign_id=?")
+          .bind(id)
+          .first(),
+      ).toBeNull();
+    } finally {
+      await run("DELETE FROM feature_flag_changes WHERE actor_id=?", ownerId);
+    }
+  }, 30_000);
+
+  it("purges expired gameplay only with complete external receipts and rolls back dependent cleanup", async () => {
+    const sql = (query: string, ...values: (string | number)[]) =>
+      binding.prepare(query).bind(...values);
+    const owner = "purge-synthetic-" + crypto.randomUUID();
+    const campaign = "purge-campaign-" + crypto.randomUUID();
+    const character = "purge-character-" + crypto.randomUUID();
+    const later = "purge-other-" + crypto.randomUUID();
+    const item = "purge-item-" + crypto.randomUUID();
+    const inventory = "purge-inventory-" + crypto.randomUUID();
+    const at = Date.now();
+    const deletedAt = at - gameplayRecoveryWindowMs;
+    const installation = "synthetic-purge-test";
+    const ticket = {
+      kind: "campaign",
+      entityId: campaign,
+      campaignId: campaign,
+      deletedAt,
+    } as const;
+    const records = [
+      { kind: "campaign", entityId: campaign, campaignId: campaign, recordedAt: at },
+      { kind: "character", entityId: character, campaignId: campaign, recordedAt: at },
+    ];
+    const attempt = async (
+      rows: typeof records,
+      t: Parameters<typeof purgeRecordedGameplayDeletion>[4] = ticket,
+      when = at,
+      digest?: string,
+    ) => {
+      const raw = JSON.stringify({
+        version: 1,
+        installationId: installation,
+        generation: 1,
+        tombstones: rows,
+      });
+      return purgeRecordedGameplayDeletion(
+        binding,
+        installation,
+        raw,
+        {
+          installationId: installation,
+          generation: 1,
+          manifestSha256: digest ?? (await hashOpaqueAuthToken(raw)),
+        },
+        t,
+        new Date(when),
+      );
+    };
+    await binding.batch([
+      sql("INSERT INTO users(id,display_name) VALUES(?,'Synthetic purge')", owner),
+      sql(
+        "INSERT INTO campaigns(id,owner_id,name,deleted_at) VALUES(?,?,'Purge fixture',?),(?,?,'Keep fixture',?)",
+        campaign,
+        owner,
+        deletedAt,
+        later,
+        owner,
+        deletedAt + 1,
+      ),
+      sql(
+        "INSERT INTO campaign_members(campaign_id,user_id) VALUES(?,?),(?,?)",
+        campaign,
+        owner,
+        later,
+        owner,
+      ),
+      sql(
+        "INSERT INTO characters(id,campaign_id,owner_id,name) VALUES(?,?,?,'Synthetic character')",
+        character,
+        campaign,
+        owner,
+      ),
+      sql("INSERT INTO items(id,name) VALUES(?,'Synthetic item')", item),
+      sql(
+        "INSERT INTO character_inventory(id,character_id,item_id) VALUES(?,?,?)",
+        inventory,
+        character,
+        item,
+      ),
+      sql(
+        "INSERT INTO campaign_rulesets(campaign_id,system,ruleset_version,sheet_version) VALUES(?,'dnd-3.5',1,1)",
+        campaign,
+      ),
+    ]);
+    try {
+      expect(await attempt(records, ticket, at, "0".repeat(64))).toMatchObject({
+        state: "rejected",
+      });
+      expect(await attempt(records, ticket, at - 1)).toMatchObject({ state: "rejected" });
+      expect(await attempt(records.slice(0, 1))).toEqual({ state: "not-eligible" });
+      expect(await attempt(records, { ...ticket, deletedAt: deletedAt - 1 })).toEqual({
+        state: "not-eligible",
+      });
+      await sql(`CREATE TRIGGER test_purge_failure BEFORE DELETE ON campaigns WHEN OLD.id LIKE 'purge-campaign-%'
+        BEGIN SELECT RAISE(ABORT,'synthetic purge failure'); END`).run();
+      try {
+        await expect(attempt(records)).rejects.toThrow(/synthetic purge failure/);
+      } finally {
+        await sql("DROP TRIGGER test_purge_failure").run();
+      }
+      expect(
+        await sql("SELECT id FROM character_inventory WHERE id=?", inventory).first("id"),
+      ).toBe(inventory);
+      expect(
+        await sql("SELECT id FROM characters WHERE id=? AND deleted_at IS NULL", character).first(
+          "id",
+        ),
+      ).toBe(character);
+      expect(
+        await sql(
+          "SELECT count(*) AS n FROM gameplay_deletion_tombstones WHERE campaign_id=?",
+          campaign,
+        ).first("n"),
+      ).toBe(0);
+      expect(await attempt(records)).toEqual({ state: "purged" });
+      expect(await attempt(records)).toEqual({ state: "not-eligible" });
+      expect(await sql("SELECT id FROM campaigns WHERE id=?", campaign).first("id")).toBeNull();
+      expect(await sql("SELECT id FROM characters WHERE id=?", character).first("id")).toBeNull();
+      expect(
+        await sql("SELECT id FROM character_inventory WHERE id=?", inventory).first("id"),
+      ).toBeNull();
+      expect(await sql("SELECT id FROM campaigns WHERE id=?", later).first("id")).toBe(later);
+      expect(
+        await sql(
+          "SELECT count(*) AS n FROM gameplay_deletion_tombstones WHERE campaign_id=?",
+          campaign,
+        ).first("n"),
+      ).toBe(2);
+
+      const solo = "purge-solo-" + crypto.randomUUID();
+      await sql(
+        "INSERT INTO characters(id,campaign_id,owner_id,name,deleted_at) VALUES(?,?,?,'Expired character',?)",
+        solo,
+        later,
+        owner,
+        deletedAt,
+      ).run();
+      const characterTicket = {
+        kind: "character",
+        entityId: solo,
+        campaignId: later,
+        deletedAt,
+      } as const;
+      expect(
+        await attempt(
+          [{ kind: "character", entityId: solo, campaignId: later, recordedAt: at }],
+          characterTicket,
+        ),
+      ).toEqual({ state: "purged" });
+      expect(await sql("SELECT id FROM campaigns WHERE id=?", later).first("id")).toBe(later);
+    } finally {
+      await binding.batch([
+        sql("DELETE FROM character_inventory WHERE id=?", inventory),
+        sql("DELETE FROM characters WHERE campaign_id IN (?,?)", campaign, later),
+        sql("DELETE FROM campaign_members WHERE campaign_id IN (?,?)", campaign, later),
+        sql("DELETE FROM campaigns WHERE id IN (?,?)", campaign, later),
+        sql("DELETE FROM items WHERE id=?", item),
+        sql("DELETE FROM users WHERE id=?", owner),
+      ]);
+    }
+  });
+
+  it("journals XP once per action and enforces recipient, campaign, and reward authority", async () => {
+    const ownerId = "reward-test-owner";
+    const memberId = "reward-test-member";
+    const extraId = "reward-test-other";
+    const now = new Date(Date.now() - 100);
+    const at = now.getTime();
+    await Promise.all(
+      [ownerId, memberId, extraId].map((id) => createAuthorizationUser(binding, id, at)),
+    );
+    const auth = createAuthWebSessionStore(binding);
+    const [owner, member, extra] = await Promise.all(
+      [ownerId, memberId, extraId].map((id) => auth.create(id, now, new Date(at + 600_000))),
+    );
+    const sql = (query: string, ...values: (string | number)[]) =>
+      binding.prepare(query).bind(...values);
+    for (const flag of ["campaigns", "characters", "inventory"])
+      await sql(
+        `INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason)
+      SELECT ?1,coalesce(max(revision),0)+1,1,?2,'Synthetic reward test' FROM feature_flag_changes WHERE key=?1`,
+        flag,
+        ownerId,
+      ).run();
+    try {
+      const persistence = createCampaignPersistenceStore(binding);
+      const gameplay = createCampaignGameplayStore(binding);
+      const c = await persistence.createCampaign(
+        owner.token,
+        { name: "Rewards preview", system: CampaignSystem.Dnd35 },
+        now,
+      );
+      const other = await persistence.createCampaign(
+        owner.token,
+        { name: "Separate campaign", system: CampaignSystem.Pathfinder2eRemaster },
+        now,
+      );
+      if (!c || !other) throw new Error("Expected campaign fixtures.");
+      for (const id of [memberId, extraId])
+        await sql(
+          "INSERT INTO campaign_members(campaign_id,user_id,joined_at) VALUES(?,?,?)",
+          c.id,
+          id,
+          at,
+        ).run();
+      const hero = await persistence.createCharacter(
+        member.token,
+        c.id,
+        { name: "Reward hero" },
+        now,
+      );
+      const separate = await persistence.createCharacter(
+        owner.token,
+        other.id,
+        { name: "Other hero" },
+        now,
+      );
+      if (!hero || !separate) throw new Error("Expected character fixtures.");
+
+      expect(await gameplay.rewardTargets(owner.token, c.id, "", now)).toEqual({
+        items: [{ id: hero.id, name: "Reward hero" }],
+        next: null,
+      });
+      expect(await gameplay.rewardTargets(member.token, c.id, "", now)).toBeNull();
+      expect(await gameplay.rewardTargets(member.token, other.id, "", now)).toBeNull();
+      expect(await gameplay.rewardTargets(owner.token, c.id, hero.id, now)).toEqual({
+        items: [],
+        next: null,
+      });
+      await sql(
+        "INSERT INTO campaign_assistant_roles(campaign_id,user_id,appointed_at) VALUES(?,?,?)",
+        c.id,
+        extraId,
+        at,
+      ).run();
+      await sql(
+        "INSERT INTO campaign_assistant_grants(campaign_id,user_id,permission,granted_at) VALUES(?,?,'rewards',?)",
+        c.id,
+        extraId,
+        at,
+      ).run();
+      expect(await gameplay.rewardTargets(extra.token, c.id, "", now)).toMatchObject({
+        items: [{ id: hero.id, name: "Reward hero" }],
+      });
+      await sql(
+        "DELETE FROM campaign_assistant_roles WHERE campaign_id=? AND user_id=?",
+        c.id,
+        extraId,
+      ).run();
+      expect(await gameplay.rewardTargets(extra.token, c.id, "", now)).toBeNull();
+
+      const catalog = createCampaignEquipmentCatalog(binding);
+      const standard = await catalog.list(member.token, c.id, "", "", now);
+      expect(standard).toMatchObject({
+        system: CampaignSystem.Dnd35,
+        rulesetVersion: 1,
+        next: null,
+      });
+      expect(standard?.items.map((item) => item.id)).toEqual(
+        starterEquipment
+          .filter((row) => row.system === CampaignSystem.Dnd35)
+          .map((item) => item.id),
+      );
+      expect(await catalog.list(member.token, other.id, "", "", now)).toBeNull();
+      expect(await catalog.list(owner.token, other.id, "", "ROPE", now)).toEqual({
+        system: CampaignSystem.Pathfinder2eRemaster,
+        rulesetVersion: 1,
+        items: [
+          {
+            id: "pf2remaster-starter-rope",
+            name: "Rope",
+            sourceKey: "endless-codex-generic-equipment-v1",
+          },
+        ],
+        next: null,
+      });
+      expect((await catalog.list(owner.token, other.id, "", "%", now))?.items).toEqual([]);
+      expect(
+        (
+          await catalog.list(owner.token, other.id, "pf2remaster-starter-chalk", "", now)
+        )?.items.map((row) => row.id),
+      ).toEqual(["pf2remaster-starter-rope"]);
+      expect(
+        await createCampaignGameplayStore(binding).grantItem(
+          owner.token,
+          c.id,
+          {
+            operationId: crypto.randomUUID(),
+            characterId: hero.id,
+            itemId: "pf2remaster-starter-rope",
+            amount: 1,
+          },
+          now,
+        ),
+      ).toEqual({ state: "missing" });
+      const op = { operationId: crypto.randomUUID(), characterId: hero.id, amount: 50 };
+      expect(await gameplay.grantExperience(member.token, c.id, op, now)).toEqual({
+        state: "missing",
+      });
+      expect(
+        await gameplay.grantExperience(owner.token, c.id, { ...op, characterId: separate.id }, now),
+      ).toEqual({ state: "missing" });
+      const attempts = await Promise.all([
+        gameplay.grantExperience(owner.token, c.id, op, now),
+        gameplay.grantExperience(owner.token, c.id, op, now),
+      ]);
+      expect(attempts.map((result) => result.state).sort()).toEqual(["already-granted", "granted"]);
+      for (const result of attempts)
+        expect(result).toMatchObject({
+          event: { operationId: op.operationId, sequence: 1, experience: 50, sheetRevision: 2 },
+        });
+      expect(await gameplay.grantExperience(owner.token, c.id, { ...op, amount: 51 }, now)).toEqual(
+        { state: "conflict" },
+      );
+      expect(await persistence.readSheet(member.token, c.id, hero.id, now)).toMatchObject({
+        revision: 2,
+        sheet: { experience: 50 },
+      });
+      expect(await persistence.saveSheet(member.token, c.id, hero.id, 1, hero.sheet, now)).toEqual({
+        state: "conflict",
+      });
+      expect(await gameplay.journal(extra.token, c.id, 0, now)).toEqual({ events: [], next: null });
+      expect(await gameplay.journal(member.token, c.id, 0, now)).toMatchObject({
+        events: [{ amount: 50 }],
+      });
+      expect(await gameplay.journal(member.token, other.id, 0, now)).toBeNull();
+      await binding.batch([
+        sql(
+          "INSERT INTO campaign_assistant_roles(campaign_id,user_id,appointed_at) VALUES(?,?,?)",
+          c.id,
+          extraId,
+          at,
+        ),
+        sql(
+          "INSERT INTO campaign_assistant_grants(campaign_id,user_id,permission,granted_at) VALUES(?,?,'rewards',?)",
+          c.id,
+          extraId,
+          at,
+        ),
+      ]);
+      expect(
+        await gameplay.grantExperience(
+          extra.token,
+          c.id,
+          { ...op, operationId: crypto.randomUUID(), amount: 5 },
+          now,
+        ),
+      ).toMatchObject({ state: "granted", event: { sequence: 2, experience: 55 } });
+      await sql(
+        "DELETE FROM campaign_assistant_roles WHERE campaign_id=? AND user_id=?",
+        c.id,
+        extraId,
+      ).run();
+      expect(
+        await gameplay.grantExperience(
+          extra.token,
+          c.id,
+          { ...op, operationId: crypto.randomUUID() },
+          now,
+        ),
+      ).toEqual({ state: "missing" });
+      expect(
+        await gameplay.grantExperience(
+          owner.token,
+          c.id,
+          { ...op, operationId: crypto.randomUUID(), amount: 99999999 },
+          now,
+        ),
+      ).toEqual({ state: "missing" });
+      await expect(
+        sql(
+          `INSERT INTO campaign_gameplay_events(campaign_id,operation_id,sequence,kind,actor_id,character_id,amount,resulting_experience,resulting_sheet_revision,recorded_at)
+        VALUES(?,?,3,'grant-experience',?,?,1,56,200,?)`,
+          c.id,
+          crypto.randomUUID(),
+          ownerId,
+          hero.id,
+          at,
+        ).run(),
+      ).rejects.toThrow(/did not update/);
+      expect(await gameplay.journal(owner.token, c.id, 2, now)).toEqual({ events: [], next: null });
+      expect(await persistence.readSheet(member.token, c.id, hero.id, now)).toMatchObject({
+        revision: 3,
+        sheet: { experience: 55 },
+      });
+      const app = createApp();
+      const origin = "http://localhost:5173";
+      const env = {
+        DB: binding,
+        APP_ENV: "test",
+        AUTH_OAUTH_PREVIEW_ORIGIN: origin,
+        AUTH_PRODUCT_ROUTES_ENABLED: "true",
+        AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED: "true",
+        ANONYMOUS_RATE_LIMITER: { limit: async () => ({ success: true }) },
+      } as unknown as Env;
+      const post = (procedure: string, body: unknown, proof?: string) =>
+        app.request(
+          origin + "/api/v1/trpc/" + procedure,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "CF-Connecting-IP": "192.0.2.7",
+              Origin: origin,
+              Cookie: "authjs.session-token=" + owner.token,
+              ...(proof ? { "X-CSRF-Token": proof } : {}),
+            },
+            body: JSON.stringify(body),
+          },
+          env,
+        );
+      const csrf = (
+        await (
+          await post("authorization.csrf", null)
+        ).json<{ result: { data: { csrfToken: string } } }>()
+      ).result.data.csrfToken;
+      expect((await post("campaigns.grantExperience", { campaignId: c.id, ...op })).status).toBe(
+        403,
+      );
+
+      const campaignCursor = { kind: "campaign", campaignId: c.id } as const;
+      const heroCursor = { kind: "character", campaignId: c.id, characterId: hero.id } as const;
+      const readCursor = (input: unknown, token?: string, bindings = env) =>
+        app.request(
+          origin +
+            "/api/v1/trpc/campaigns.syncState?input=" +
+            encodeURIComponent(JSON.stringify(input)),
+          {
+            headers: {
+              "CF-Connecting-IP": "192.0.2.7",
+              ...(token ? { Cookie: "authjs.session-token=" + token } : {}),
+            },
+          },
+          bindings,
+        );
+      const parseCursor = async (response: Response) => {
+        expect(response.status).toBe(200);
+        expect(response.headers.get("cache-control")).toBe("no-store");
+        return (await response.json<{ result: { data: { version: number; marker: string } } }>())
+          .result.data;
+      };
+      const privateCursor = await parseCursor(await readCursor(heroCursor, member.token));
+      expect(privateCursor).toEqual({
+        version: 1,
+        marker: expect.stringMatching(/^[a-f0-9]{64}$/),
+      });
+      expect(await parseCursor(await readCursor(heroCursor, member.token))).toEqual(privateCursor);
+      expect((await readCursor(heroCursor, owner.token)).status).toBe(404);
+      expect((await readCursor({ ...heroCursor, campaignId: other.id }, member.token)).status).toBe(
+        404,
+      );
+      expect(
+        (await readCursor({ ...campaignCursor, campaignId: other.id }, member.token)).status,
+      ).toBe(404);
+      expect((await readCursor(campaignCursor)).status).toBe(401);
+      expect(
+        (
+          await readCursor(campaignCursor, member.token, {
+            ...env,
+            AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED: "false",
+          })
+        ).status,
+      ).toBe(404);
+      const sharedCursor = await parseCursor(await readCursor(campaignCursor, member.token));
+      expect(await parseCursor(await readCursor(campaignCursor, owner.token))).not.toEqual(
+        sharedCursor,
+      );
+      const retried = await post("campaigns.grantExperience", { campaignId: c.id, ...op }, csrf);
+      expect(retried.status).toBe(200);
+      expect(await retried.json()).toMatchObject({
+        result: { data: { state: "already-granted", event: { experience: 50, sequence: 1 } } },
+      });
+      await binding.batch([
+        sql(
+          "INSERT INTO items(id,name) VALUES('material-dnd-rope','Synthetic rope'),('material-pf-kit','Synthetic kit')",
+        ),
+        sql(
+          "INSERT INTO ruleset_catalog_items(system,ruleset_version,item_id) VALUES('dnd-3.5',1,'material-dnd-rope'),('pathfinder-2e-remaster',1,'material-pf-kit')",
+        ),
+      ]);
+      const item = {
+        operationId: crypto.randomUUID(),
+        characterId: hero.id,
+        itemId: "material-dnd-rope",
+        amount: 2,
+      };
+      expect(await gameplay.grantItem(member.token, c.id, item, now)).toEqual({ state: "missing" });
+      expect(
+        await gameplay.grantItem(owner.token, c.id, { ...item, itemId: "material-pf-kit" }, now),
+      ).toEqual({ state: "missing" });
+      expect(
+        await gameplay.grantItem(owner.token, c.id, { ...item, characterId: separate.id }, now),
+      ).toEqual({ state: "missing" });
+      const repeated = await Promise.all([
+        gameplay.grantItem(owner.token, c.id, item, now),
+        gameplay.grantItem(owner.token, c.id, item, now),
+      ]);
+      expect(repeated.map((entry) => entry.state).sort()).toEqual(["already-granted", "granted"]);
+      const firstItem = await sql(
+        "SELECT quantity FROM character_inventory WHERE character_id=? AND item_id=?",
+        hero.id,
+        item.itemId,
+      ).first("quantity");
+      expect(firstItem).toBe(2);
+      expect(
+        await gameplay.grantItem(
+          owner.token,
+          c.id,
+          { ...item, operationId: crypto.randomUUID(), amount: 1 },
+          now,
+        ),
+      ).toMatchObject({ state: "granted", event: { balance: 3, sequence: 4 } });
+      expect(
+        await sql(
+          "SELECT COUNT(*) AS stacks FROM character_inventory WHERE character_id=? AND item_id=?",
+          hero.id,
+          item.itemId,
+        ).first("stacks"),
+      ).toBe(1);
+      const coins = {
+        operationId: crypto.randomUUID(),
+        characterId: hero.id,
+        denomination: "gp",
+        amount: 20,
+      };
+      expect(
+        await gameplay.grantCurrency(
+          owner.token,
+          c.id,
+          { ...coins, operationId: item.operationId },
+          now,
+        ),
+      ).toEqual({ state: "conflict" });
+      expect(await gameplay.grantCurrency(owner.token, c.id, coins, now)).toMatchObject({
+        state: "granted",
+        event: { balance: 20, sequence: 5 },
+      });
+      expect(await gameplay.grantCurrency(owner.token, c.id, coins, now)).toMatchObject({
+        state: "already-granted",
+        event: { balance: 20 },
+      });
+      expect(
+        await gameplay.grantCurrency(
+          owner.token,
+          c.id,
+          { ...coins, operationId: crypto.randomUUID(), denomination: "sp", amount: 3 },
+          now,
+        ),
+      ).toMatchObject({ state: "granted", event: { balance: 3, sequence: 6 } });
+      expect(await gameplay.coins(member.token, c.id, hero.id, now)).toEqual({
+        coins: [
+          { denomination: "gp", balance: 20 },
+          { denomination: "sp", balance: 3 },
+        ],
+      });
+      expect(await gameplay.coins(extra.token, c.id, hero.id, now)).toBeNull();
+      expect(await gameplay.journal(member.token, c.id, 4, now)).toMatchObject({
+        events: [
+          { kind: "grant-currency", denomination: "gp" },
+          { kind: "grant-currency", denomination: "sp" },
+        ],
+      });
+      expect((await post("campaigns.grantItem", { campaignId: c.id, ...item }, csrf)).status).toBe(
+        200,
+      );
+      expect(
+        (await post("campaigns.grantCurrency", { campaignId: c.id, ...coins }, csrf)).status,
+      ).toBe(200);
+
+      const recentRewards = await gameplay.journal(
+        owner.token,
+        c.id,
+        Number.MAX_SAFE_INTEGER,
+        now,
+        "before",
+      );
+      expect(recentRewards?.events.slice(0, 3)).toMatchObject([
+        { kind: "grant-currency", recipientName: "Reward hero", sequence: 6 },
+        { sequence: 5 },
+        { sequence: 4 },
+      ]);
+      const priorDelegateJournal = await gameplay.journal(
+        extra.token,
+        c.id,
+        Number.MAX_SAFE_INTEGER,
+        now,
+        "before",
+      );
+      expect(priorDelegateJournal?.events.map((event) => event.sequence)).toEqual([2]);
+
+      const checkpoints = createCampaignCheckpointStore(binding);
+      expect(await checkpoints.list(owner.token, c.id, now)).toEqual({ checkpoints: [] });
+      expect(await checkpoints.list(member.token, c.id, now)).toBeNull();
+
+      const playId = crypto.randomUUID();
+      const activePlay = { active: { id: playId, startedAt: at } };
+      expect(await checkpoints.playSession(member.token, c.id, now)).toBeNull();
+      expect(await checkpoints.startPlaySession(member.token, c.id, playId, now)).toBeNull();
+      expect(await checkpoints.startPlaySession(owner.token, other.id, playId, now)).toMatchObject({
+        id: playId,
+        endedAt: null,
+      });
+      expect(
+        await checkpoints.startPlaySession(owner.token, other.id, crypto.randomUUID(), now),
+      ).toBeNull();
+      expect(await checkpoints.playSession(owner.token, other.id, now)).toEqual(activePlay);
+      expect(await checkpoints.endPlaySession(member.token, other.id, playId, now)).toEqual({
+        state: "missing",
+      });
+      expect(await checkpoints.endPlaySession(owner.token, c.id, playId, now)).toEqual({
+        state: "missing",
+      });
+      expect(
+        (await post("campaigns.endPlaySession", { campaignId: other.id, sessionId: playId }))
+          .status,
+      ).toBe(403);
+      for (let tick = 0; tick < 4; tick++) {
+        const id = crypto.randomUUID();
+        expect(
+          await checkpoints.create(
+            owner.token,
+            other.id,
+            { checkpointId: id, name: "Pinned " + tick },
+            now,
+          ),
+        ).toMatchObject({
+          state: "created",
+        });
+        expect(await checkpoints.pin(owner.token, other.id, id, true, now)).toMatchObject({
+          pinned: true,
+        });
+      }
+      expect(await checkpoints.endPlaySession(owner.token, other.id, playId, now)).toEqual({
+        state: "slots-pinned",
+      });
+      expect(await checkpoints.playSession(owner.token, other.id, now)).toEqual(activePlay);
+      const replaceable = (await checkpoints.list(owner.token, other.id, now))?.checkpoints[0]?.id;
+      if (!replaceable) throw new Error("Expected regular slots");
+      await checkpoints.pin(owner.token, other.id, replaceable, false, now);
+      await sql(`CREATE TRIGGER test_end_failure BEFORE UPDATE OF ended_at ON campaign_play_sessions
+        BEGIN SELECT RAISE(ABORT,'synthetic play session write failure'); END`).run();
+      try {
+        await expect(
+          checkpoints.endPlaySession(owner.token, other.id, playId, now),
+        ).rejects.toThrow(/synthetic play session write failure/);
+      } finally {
+        await sql("DROP TRIGGER test_end_failure").run();
+      }
+      expect(await checkpoints.playSession(owner.token, other.id, now)).toEqual(activePlay);
+      expect(
+        (await checkpoints.list(owner.token, other.id, now))?.checkpoints.map((cp) => cp.id),
+      ).toContain(replaceable);
+      const [finishA, finishB] = await Promise.all([
+        checkpoints.endPlaySession(owner.token, other.id, playId, now),
+        checkpoints.endPlaySession(owner.token, other.id, playId, now),
+      ]);
+      expect([finishA.state, finishB.state].sort()).toEqual(["ended", "existing"]);
+      if (!("checkpointId" in finishA)) throw new Error("Expected stable receipt");
+      expect(finishB).toMatchObject({ checkpointId: finishA.checkpointId });
+      expect(await checkpoints.playSession(owner.token, other.id, now)).toEqual({ active: null });
+      expect(
+        (await checkpoints.list(owner.token, other.id, now))?.checkpoints.filter(
+          (cp) => cp.kind === "automatic",
+        ),
+      ).toEqual([expect.objectContaining({ id: finishA.checkpointId })]);
+      await checkpoints.create(
+        owner.token,
+        other.id,
+        { checkpointId: crypto.randomUUID(), name: "Rotate session save" },
+        new Date(at + 1),
+      );
+      expect(
+        (await checkpoints.list(owner.token, other.id, now))?.checkpoints.map((cp) => cp.id),
+      ).not.toContain(finishA.checkpointId);
+      const newerPlay = crypto.randomUUID();
+      await checkpoints.startPlaySession(owner.token, other.id, newerPlay, now);
+      expect(await checkpoints.endPlaySession(owner.token, other.id, playId, now)).toMatchObject({
+        state: "existing",
+        checkpointId: finishA.checkpointId,
+      });
+      expect(await checkpoints.playSession(owner.token, other.id, now)).toMatchObject({
+        active: { id: newerPlay },
+      });
+
+      const initialProgress = {
+        quests: [{ id: crypto.randomUUID(), title: "Find the crossing", status: "open" as const }],
+        encounters: [
+          { id: crypto.randomUUID(), title: "River crossing", status: "active" as const, round: 1 },
+        ],
+      };
+      expect(await checkpoints.readProgress(member.token, c.id, now)).toBeNull();
+      expect(
+        await checkpoints.saveProgress(
+          member.token,
+          c.id,
+          { revision: 0, document: initialProgress },
+          now,
+        ),
+      ).toBeNull();
+      expect(
+        await checkpoints.saveProgress(
+          owner.token,
+          c.id,
+          { revision: 0, document: initialProgress },
+          now,
+        ),
+      ).toEqual({
+        revision: 1,
+        document: initialProgress,
+      });
+      expect(
+        await checkpoints.saveProgress(
+          owner.token,
+          c.id,
+          { revision: 0, document: initialProgress },
+          now,
+        ),
+      ).toBeNull();
+      const opening = { checkpointId: crypto.randomUUID(), name: "Before the crossing" };
+      expect(await checkpoints.create(member.token, c.id, opening, now)).toEqual({
+        state: "missing",
+      });
+      const initial = await checkpoints.create(owner.token, c.id, opening, now);
+      expect(initial).toMatchObject({
+        state: "created",
+        checkpoint: { name: opening.name, kind: "manual", eventSequence: 6 },
+      });
+      expect(
+        (await post("campaigns.createCheckpoint", { campaignId: c.id, ...opening })).status,
+      ).toBe(403);
+      const replay = await post(
+        "campaigns.createCheckpoint",
+        { campaignId: c.id, ...opening },
+        csrf,
+      );
+      expect(replay.status).toBe(200);
+      expect(await replay.json()).toMatchObject({ result: { data: { state: "existing" } } });
+      const rawSnapshot = await sql(
+        "SELECT snapshot FROM campaign_checkpoints WHERE id=?",
+        opening.checkpointId,
+      ).first<string>("snapshot");
+      expect(rawSnapshot).toBeTruthy();
+      const snapshot = JSON.parse(rawSnapshot ?? "{}");
+      expect(snapshot).toMatchObject({
+        system: CampaignSystem.Dnd35,
+        sheetVersion: 1,
+        journalSequence: 6,
+        characters: [
+          {
+            id: hero.id,
+            sheet: { experience: 55 },
+            inventory: [{ itemId: item.itemId, quantity: 3 }],
+            coins: [
+              { denomination: "gp", balance: 20 },
+              { denomination: "sp", balance: 3 },
+            ],
+          },
+        ],
+      });
+      for (const key of ["ownerId", "roles", "billing", "name", "chat"])
+        expect(snapshot.characters[0]).not.toHaveProperty(key);
+      expect(await checkpoints.pin(member.token, c.id, opening.checkpointId, true, now)).toBeNull();
+      expect(
+        await checkpoints.pin(owner.token, c.id, opening.checkpointId, true, now),
+      ).toMatchObject({ pinned: true });
+      const ordinary = [];
+      for (let tick = 1; tick <= 4; tick++) {
+        const draft = { checkpointId: crypto.randomUUID(), name: "Automatic " + tick };
+        ordinary.push(draft.checkpointId);
+        expect(
+          await checkpoints.createAutomatic(owner.token, c.id, draft, new Date(at + tick)),
+        ).toMatchObject({ state: "created", checkpoint: { kind: "automatic" } });
+      }
+      const safety = crypto.randomUUID();
+      await sql(
+        `INSERT INTO campaign_checkpoints(id,campaign_id,name,kind,pinned,snapshot,event_sequence,created_at)
+        SELECT ?,campaign_id,'Before restore','safety',0,snapshot,event_sequence,? FROM campaign_checkpoints WHERE id=?`,
+        safety,
+        at + 6,
+        opening.checkpointId,
+      ).run();
+      const saved = await checkpoints.list(owner.token, c.id, new Date(at + 7));
+      expect(saved?.checkpoints).toHaveLength(5);
+      expect(saved?.checkpoints.map((row) => row.id)).toEqual([
+        safety,
+        ordinary[3],
+        ordinary[2],
+        ordinary[1],
+        opening.checkpointId,
+      ]);
+      expect(saved?.checkpoints.every((row) => !Object.hasOwn(row, "snapshot"))).toBe(true);
+      expect(await checkpoints.pin(owner.token, c.id, safety, true, now)).toBeNull();
+      for (const id of ordinary.slice(1))
+        expect(await checkpoints.pin(owner.token, c.id, id, true, now)).toMatchObject({
+          pinned: true,
+        });
+      expect(
+        await checkpoints.create(
+          owner.token,
+          c.id,
+          { checkpointId: crypto.randomUUID(), name: "Nothing to evict" },
+          now,
+        ),
+      ).toEqual({ state: "slots-pinned" });
+      expect(await checkpoints.list(owner.token, c.id, new Date(at + 7))).toEqual({
+        checkpoints: saved?.checkpoints.map((row) => ({ ...row, pinned: row.kind !== "safety" })),
+      });
+      await expect(
+        sql("UPDATE campaign_checkpoints SET snapshot='{}' WHERE id=?", opening.checkpointId).run(),
+      ).rejects.toThrow(/immutable/);
+      const baseline = await checkpoints.preview(owner.token, c.id, opening.checkpointId, now);
+      expect(baseline).toMatchObject({
+        changes: { characterSheets: 0, inventories: 0, coinPurses: 0, laterJournalEntries: 0 },
+      });
+      expect(await checkpoints.preview(member.token, c.id, opening.checkpointId, now)).toBeNull();
+      expect(
+        await checkpoints.preview(owner.token, other.id, opening.checkpointId, now),
+      ).toBeNull();
+      expect(await checkpoints.preview(owner.token, c.id, opening.checkpointId, now)).toEqual(
+        baseline,
+      );
+
+      if (!baseline) throw new Error("Expected owner preview");
+      const requestId = crypto.randomUUID();
+      expect(
+        await checkpoints.ask(member.token, c.id, opening.checkpointId, requestId, now),
+      ).toBeNull();
+      expect(await checkpoints.appoint(member.token, c.id, ownerId, now)).toBeNull();
+      expect(await checkpoints.appoint(owner.token, c.id, ownerId, now)).toBeNull();
+      expect(await checkpoints.appoint(owner.token, c.id, memberId, now)).toEqual({
+        userId: memberId,
+      });
+      expect((await checkpoints.queue(member.token, c.id, now))?.canRequest).toBe(true);
+      expect(await checkpoints.queue(extra.token, c.id, now)).toBeNull();
+      expect(
+        await checkpoints.ask(owner.token, c.id, opening.checkpointId, requestId, now),
+      ).toBeNull();
+      expect(
+        await checkpoints.ask(member.token, c.id, opening.checkpointId, requestId, now),
+      ).toMatchObject({ id: requestId, requestedBy: memberId, approvedAt: null });
+      expect(
+        await checkpoints.ask(member.token, c.id, opening.checkpointId, crypto.randomUUID(), now),
+      ).toBeNull();
+      expect((await checkpoints.queue(owner.token, c.id, now))?.requests).toMatchObject([
+        { id: requestId, requestedBy: memberId },
+      ]);
+      expect(
+        await checkpoints.approve(
+          member.token,
+          c.id,
+          opening.checkpointId,
+          requestId,
+          baseline.stateFingerprint,
+          now,
+        ),
+      ).toBeNull();
+
+      const advancedProgress = {
+        quests: [{ ...initialProgress.quests[0]!, status: "completed" as const }],
+        encounters: [{ ...initialProgress.encounters[0]!, round: 4 }],
+      };
+      expect(
+        await checkpoints.saveProgress(
+          owner.token,
+          c.id,
+          { revision: 1, document: advancedProgress },
+          now,
+        ),
+      ).toMatchObject({ revision: 2 });
+      const progressOnly = await checkpoints.preview(owner.token, c.id, opening.checkpointId, now);
+      expect(progressOnly).toMatchObject({
+        changes: { quests: 1, encounters: 1, characterSheets: 0, coinPurses: 0 },
+      });
+      expect(progressOnly?.stateFingerprint).not.toBe(baseline.stateFingerprint);
+      const latest = await persistence.readSheet(member.token, c.id, hero.id, now);
+      if (!latest) throw new Error("Expected current sheet");
+      expect(
+        await persistence.saveSheet(
+          member.token,
+          c.id,
+          hero.id,
+          latest.revision,
+          { ...latest.sheet, experience: 57 },
+          now,
+        ),
+      ).toMatchObject({ state: "saved" });
+      expect(
+        await gameplay.grantCurrency(
+          owner.token,
+          c.id,
+          { ...coins, operationId: crypto.randomUUID(), amount: 5 },
+          now,
+        ),
+      ).toMatchObject({ state: "granted" });
+      expect(await parseCursor(await readCursor(heroCursor, member.token))).not.toEqual(
+        privateCursor,
+      );
+      expect(await parseCursor(await readCursor(campaignCursor, member.token))).toEqual(
+        sharedCursor,
+      );
+      expect(
+        await persistence.saveWorld(
+          owner.token,
+          c.id,
+          0,
+          { name: "Sync fixture world", premise: "", startingLocation: "" },
+          now,
+        ),
+      ).toMatchObject({ revision: 1 });
+      expect(await parseCursor(await readCursor(campaignCursor, member.token))).not.toEqual(
+        sharedCursor,
+      );
+
+      const diff = await checkpoints.preview(owner.token, c.id, opening.checkpointId, now);
+      expect(diff).toMatchObject({
+        changes: { characterSheets: 1, inventories: 0, coinPurses: 1, laterJournalEntries: 1 },
+      });
+      expect(diff?.stateFingerprint).not.toBe(baseline?.stateFingerprint);
+
+      if (!diff) throw new Error("Expected updated owner preview");
+      expect(
+        await checkpoints.approve(
+          owner.token,
+          c.id,
+          opening.checkpointId,
+          requestId,
+          baseline.stateFingerprint,
+          now,
+        ),
+      ).toBeNull();
+      const owners = await Promise.all([
+        checkpoints.approve(
+          owner.token,
+          c.id,
+          opening.checkpointId,
+          requestId,
+          diff.stateFingerprint,
+          now,
+        ),
+        checkpoints.approve(
+          owner.token,
+          c.id,
+          opening.checkpointId,
+          requestId,
+          diff.stateFingerprint,
+          now,
+        ),
+      ]);
+      expect(owners.filter(Boolean)).toEqual([
+        expect.objectContaining({ approvedBy: ownerId, approvedAt: at }),
+      ]);
+      expect((await checkpoints.queue(owner.token, c.id, now))?.requests).toMatchObject([
+        { id: requestId, approvedBy: ownerId },
+      ]);
+      expect(await checkpoints.preview(owner.token, c.id, opening.checkpointId, now)).toEqual(diff);
+      const revokedRequest = crypto.randomUUID();
+      expect(
+        await checkpoints.ask(member.token, c.id, opening.checkpointId, revokedRequest, now),
+      ).toBeTruthy();
+      expect(await checkpoints.revoke(owner.token, c.id, now)).toEqual({ userId: memberId });
+      expect(await checkpoints.appoint(owner.token, c.id, memberId, now)).toBeTruthy();
+      expect(
+        await checkpoints.approve(
+          owner.token,
+          c.id,
+          opening.checkpointId,
+          revokedRequest,
+          diff.stateFingerprint,
+          now,
+        ),
+      ).toBeNull();
+      expect(diff).not.toHaveProperty("snapshot");
+      expect(await persistence.readSheet(member.token, c.id, hero.id, now)).toMatchObject({
+        sheet: { experience: 57 },
+      });
+
+      const undoableId = crypto.randomUUID();
+      expect(
+        await checkpoints.ask(member.token, c.id, opening.checkpointId, undoableId, now),
+      ).toBeTruthy();
+      expect(
+        await checkpoints.approve(
+          owner.token,
+          c.id,
+          opening.checkpointId,
+          undoableId,
+          diff.stateFingerprint,
+          now,
+        ),
+      ).toBeTruthy();
+      expect(
+        await checkpoints.executeRestore(
+          member.token,
+          c.id,
+          opening.checkpointId,
+          undoableId,
+          diff.stateFingerprint,
+          now,
+        ),
+      ).toBeNull();
+
+      const lateReward = { ...coins, operationId: crypto.randomUUID(), amount: 1 };
+      expect(await gameplay.grantCurrency(owner.token, c.id, lateReward, now)).toMatchObject({
+        state: "granted",
+      });
+      const quantity = () =>
+        sql(
+          "SELECT quantity FROM character_inventory WHERE character_id=? AND item_id=?",
+          hero.id,
+          item.itemId,
+        ).first("quantity");
+      await sql(
+        "UPDATE character_inventory SET quantity=7 WHERE character_id=? AND item_id=?",
+        hero.id,
+        item.itemId,
+      ).run();
+      const reviewed = await checkpoints.preview(owner.token, c.id, opening.checkpointId, now);
+      if (!reviewed) throw new Error("Expected fresh pre-restore preview");
+      expect(
+        await checkpoints.executeRestore(
+          owner.token,
+          c.id,
+          opening.checkpointId,
+          undoableId,
+          diff.stateFingerprint,
+          now,
+        ),
+      ).toBeNull();
+      expect(
+        await checkpoints.executeRestore(
+          owner.token,
+          c.id,
+          opening.checkpointId,
+          undoableId,
+          reviewed.stateFingerprint,
+          now,
+        ),
+      ).toBeNull();
+
+      const fresh = crypto.randomUUID();
+      expect(
+        await checkpoints.ask(member.token, c.id, opening.checkpointId, fresh, now),
+      ).toBeTruthy();
+      expect(
+        await checkpoints.approve(
+          owner.token,
+          c.id,
+          opening.checkpointId,
+          fresh,
+          reviewed.stateFingerprint,
+          now,
+        ),
+      ).toBeTruthy();
+
+      // A failure at the last step must undo intervening sheet and purse writes.
+      await sql(`CREATE TRIGGER test_safety_failure BEFORE INSERT ON campaign_checkpoints
+        WHEN NEW.kind='safety' BEGIN SELECT RAISE(ABORT,'synthetic safety write failure'); END`).run();
+      try {
+        await expect(
+          checkpoints.executeRestore(
+            owner.token,
+            c.id,
+            opening.checkpointId,
+            fresh,
+            reviewed.stateFingerprint,
+            now,
+          ),
+        ).rejects.toThrow(/synthetic safety write failure/);
+      } finally {
+        await sql("DROP TRIGGER test_safety_failure").run();
+      }
+      expect(await persistence.readSheet(member.token, c.id, hero.id, now)).toMatchObject({
+        sheet: { experience: 57 },
+      });
+      expect(await gameplay.coins(member.token, c.id, hero.id, now)).toMatchObject({
+        coins: [
+          { denomination: "gp", balance: 26 },
+          { denomination: "sp", balance: 3 },
+        ],
+      });
+      expect(
+        (await checkpoints.list(owner.token, c.id, now))?.checkpoints.some(
+          (checkpoint) => checkpoint.id === safety,
+        ),
+      ).toBe(true);
+      expect(
+        await sql(
+          "SELECT count(*) AS runs FROM campaign_restore_runs WHERE campaign_id=?",
+          c.id,
+        ).first("runs"),
+      ).toBe(0);
+
+      expect(await quantity()).toBe(7);
+
+      const applied = (
+        await Promise.all([
+          checkpoints.executeRestore(
+            owner.token,
+            c.id,
+            opening.checkpointId,
+            fresh,
+            reviewed.stateFingerprint,
+            now,
+          ),
+          checkpoints.executeRestore(
+            owner.token,
+            c.id,
+            opening.checkpointId,
+            fresh,
+            reviewed.stateFingerprint,
+            now,
+          ),
+        ])
+      ).filter((row) => row !== null);
+      expect(await checkpoints.readProgress(owner.token, c.id, now)).toEqual({
+        revision: 3,
+        document: initialProgress,
+      });
+      expect(
+        await checkpoints.saveProgress(
+          owner.token,
+          c.id,
+          { revision: 2, document: advancedProgress },
+          now,
+        ),
+      ).toBeNull();
+      expect(applied).toHaveLength(1);
+      expect(await quantity()).toBe(3);
+      const after = await persistence.readSheet(member.token, c.id, hero.id, now);
+      expect(after).toMatchObject({ sheet: { experience: 55 } });
+      expect(after?.revision).toBeGreaterThan(latest.revision);
+      expect(await gameplay.coins(member.token, c.id, hero.id, now)).toMatchObject({
+        coins: [
+          { denomination: "gp", balance: 20 },
+          { denomination: "sp", balance: 3 },
+        ],
+      });
+      expect(await gameplay.journal(owner.token, c.id, 6, now)).toMatchObject({
+        events: [
+          { sequence: 7, onCurrentTimeline: false },
+          { sequence: 8, onCurrentTimeline: false },
+        ],
+      });
+      expect(await gameplay.grantCurrency(owner.token, c.id, lateReward, now)).toMatchObject({
+        state: "already-granted",
+      });
+      expect((await checkpoints.queue(owner.token, c.id, now))?.requests).toContainEqual(
+        expect.objectContaining({ id: fresh, appliedAt: at }),
+      );
+      const safetyId = applied[0]?.safetyId;
+      if (!safetyId) throw new Error("Expected a safety checkpoint");
+      expect(
+        await sql(
+          "SELECT count(*) AS saved FROM campaign_checkpoints WHERE campaign_id=? AND kind='safety'",
+          c.id,
+        ).first("saved"),
+      ).toBe(1);
+      const undo = await checkpoints.preview(owner.token, c.id, safetyId, now);
+      if (!undo) throw new Error("Expected a safety preview");
+      const undoId = crypto.randomUUID();
+      expect(await checkpoints.ask(member.token, c.id, safetyId, undoId, now)).toBeTruthy();
+      expect(
+        await checkpoints.approve(owner.token, c.id, safetyId, undoId, undo.stateFingerprint, now),
+      ).toBeTruthy();
+      expect(
+        await checkpoints.executeRestore(
+          owner.token,
+          c.id,
+          safetyId,
+          undoId,
+          undo.stateFingerprint,
+          now,
+        ),
+      ).toMatchObject({ requestId: undoId });
+      expect(await persistence.readSheet(member.token, c.id, hero.id, now)).toMatchObject({
+        sheet: { experience: 57 },
+      });
+      expect(await gameplay.coins(member.token, c.id, hero.id, now)).toMatchObject({
+        coins: [
+          { denomination: "gp", balance: 26 },
+          { denomination: "sp", balance: 3 },
+        ],
+      });
+      expect(await gameplay.journal(owner.token, c.id, 6, now)).toMatchObject({
+        events: [
+          { sequence: 7, onCurrentTimeline: true },
+          { sequence: 8, onCurrentTimeline: true },
+        ],
+      });
+      expect(await quantity()).toBe(7);
+      expect(await checkpoints.readProgress(owner.token, c.id, now)).toEqual({
+        revision: 4,
+        document: advancedProgress,
+      });
+
+      await sql("UPDATE characters SET deleted_at=? WHERE id=?", at, hero.id).run();
+      const missingHero = await checkpoints.preview(owner.token, c.id, opening.checkpointId, now);
+      expect(missingHero?.changes.checkpointOnlyCharacters).toBe(1);
+      if (!missingHero) throw new Error("Expected roster difference");
+      const rosterRequest = crypto.randomUUID();
+      expect(
+        await checkpoints.ask(member.token, c.id, opening.checkpointId, rosterRequest, now),
+      ).toBeTruthy();
+      expect(
+        await checkpoints.approve(
+          owner.token,
+          c.id,
+          opening.checkpointId,
+          rosterRequest,
+          missingHero.stateFingerprint,
+          now,
+        ),
+      ).toBeTruthy();
+      expect(
+        await checkpoints.executeRestore(
+          owner.token,
+          c.id,
+          opening.checkpointId,
+          rosterRequest,
+          missingHero.stateFingerprint,
+          now,
+        ),
+      ).toBeNull();
+      expect(
+        await sql("SELECT deleted_at FROM characters WHERE id=?", hero.id).first("deleted_at"),
+      ).toBe(at);
+
+      const lifecycle = createCampaignLifecycleStore(binding);
+      const charScope = { kind: "character", campaignId: c.id } as const;
+      const champScope = { kind: "campaign" } as const;
+      expect(await lifecycle.change(charScope, hero.id, "recover", owner.token, now)).toBeNull();
+      expect(await lifecycle.list(charScope, owner.token, "", now)).toEqual({
+        items: [],
+        next: null,
+      });
+      expect(await lifecycle.list(charScope, member.token, "", now)).toMatchObject({
+        items: [{ id: hero.id, recoveryUntil: at + gameplayRecoveryWindowMs }],
+      });
+      expect(
+        await lifecycle.change(charScope, hero.id, "recover", member.token, now),
+      ).toMatchObject({ deletedAt: null });
+      expect(await persistence.readSheet(member.token, c.id, hero.id, now)).toMatchObject({
+        sheet: { experience: 57 },
+      });
+      const restoredFingerprint = await checkpoints.preview(
+        owner.token,
+        c.id,
+        opening.checkpointId,
+        now,
+      );
+      expect(restoredFingerprint?.stateFingerprint).not.toBe(missingHero.stateFingerprint);
+      expect(await lifecycle.change(charScope, hero.id, "delete", owner.token, now)).toBeNull();
+      expect(await lifecycle.change(charScope, hero.id, "delete", member.token, now)).toMatchObject(
+        { deletedAt: at },
+      );
+      expect(await lifecycle.change(charScope, hero.id, "delete", member.token, now)).toBeNull();
+      await sql(
+        "UPDATE characters SET deleted_at=? WHERE id=?",
+        at - gameplayRecoveryWindowMs,
+        hero.id,
+      ).run();
+      expect(await lifecycle.list(charScope, member.token, "", now)).toEqual({
+        items: [],
+        next: null,
+      });
+      expect(await lifecycle.change(charScope, hero.id, "recover", member.token, now)).toBeNull();
+      await sql(
+        "UPDATE characters SET deleted_at=? WHERE id=?",
+        at - gameplayRecoveryWindowMs + 1,
+        hero.id,
+      ).run();
+      expect(
+        await lifecycle.change(charScope, hero.id, "recover", member.token, now),
+      ).toMatchObject({ deletedAt: null });
+      const stablePreview = await checkpoints.preview(owner.token, c.id, opening.checkpointId, now);
+      expect(await lifecycle.change(champScope, c.id, "delete", member.token, now)).toBeNull();
+      expect(await lifecycle.change(champScope, c.id, "delete", owner.token, now)).toMatchObject({
+        deletedAt: at,
+      });
+      expect(await lifecycle.list(champScope, member.token, "", now)).toEqual({
+        items: [],
+        next: null,
+      });
+      expect(await lifecycle.list(champScope, owner.token, "", now)).toMatchObject({
+        items: [{ id: c.id, recoveryUntil: at + gameplayRecoveryWindowMs }],
+      });
+      expect(await persistence.readSheet(member.token, c.id, hero.id, now)).toBeNull();
+      expect(await checkpoints.preview(owner.token, c.id, opening.checkpointId, now)).toBeNull();
+      expect(await lifecycle.change(champScope, c.id, "recover", member.token, now)).toBeNull();
+      expect(await lifecycle.change(champScope, c.id, "recover", owner.token, now)).toMatchObject({
+        deletedAt: null,
+      });
+      expect(await persistence.readSheet(member.token, c.id, hero.id, now)).toMatchObject({
+        sheet: { experience: 57 },
+      });
+      expect(
+        (await checkpoints.preview(owner.token, c.id, opening.checkpointId, now))?.stateFingerprint,
+      ).not.toBe(stablePreview?.stateFingerprint);
+      const legacyId = crypto.randomUUID();
+      await checkpoints.pin(owner.token, c.id, ordinary[3]!, false, now);
+      await sql(
+        `INSERT INTO campaign_checkpoints(id,campaign_id,name,kind,pinned,snapshot,event_sequence,created_at)
+        SELECT ?,campaign_id,'Legacy checkpoint','manual',0,json_remove(snapshot,'$.progress'),event_sequence,?
+        FROM campaign_checkpoints WHERE id=?`,
+        legacyId,
+        at,
+        opening.checkpointId,
+      ).run();
+      const legacyPreview = await checkpoints.preview(owner.token, c.id, legacyId, now);
+      expect(legacyPreview).toMatchObject({ changes: { quests: null, encounters: null } });
+      if (!legacyPreview) throw new Error("Expected legacy checkpoint preview");
+      const legacyRequest = crypto.randomUUID();
+      expect(await checkpoints.ask(member.token, c.id, legacyId, legacyRequest, now)).toBeTruthy();
+      expect(
+        await checkpoints.approve(
+          owner.token,
+          c.id,
+          legacyId,
+          legacyRequest,
+          legacyPreview.stateFingerprint,
+          now,
+        ),
+      ).toBeTruthy();
+      expect(
+        await checkpoints.executeRestore(
+          owner.token,
+          c.id,
+          legacyId,
+          legacyRequest,
+          legacyPreview.stateFingerprint,
+          now,
+        ),
+      ).toBeTruthy();
+      expect(await checkpoints.readProgress(owner.token, c.id, now)).toEqual({
+        revision: 4,
+        document: advancedProgress,
+      });
+      await sql(
+        "UPDATE campaigns SET deleted_at=? WHERE id=?",
+        at - gameplayRecoveryWindowMs,
+        c.id,
+      ).run();
+      expect(await lifecycle.change(champScope, c.id, "recover", owner.token, now)).toBeNull();
+      expect(await lifecycle.list(champScope, owner.token, "", now)).toEqual({
+        items: [],
+        next: null,
+      });
+
+      // Reconcile a synthetic older copy which still has a later-purged character.
+      if (!rawSnapshot) throw new Error("Expected the old checkpoint payload");
+      // Other integration scenarios can already have recorded a synthetic hard delete.
+      const existingLedger = (
+        await sql(
+          "SELECT kind,entity_id AS entityId,campaign_id AS campaignId,recorded_at AS recordedAt FROM gameplay_deletion_tombstones",
+        ).all()
+      ).results;
+      const manifests = async (generation: number, tombstones: unknown[]) => {
+        const raw = JSON.stringify({
+          version: 1,
+          installationId: "local-restore-fixture",
+          generation,
+          tombstones: [...existingLedger, ...tombstones],
+        });
+        return {
+          raw,
+          head: {
+            installationId: "local-restore-fixture",
+            generation,
+            manifestSha256: await hashOpaqueAuthToken(raw),
+          },
+        };
+      };
+      const emptyBackup = await manifests(1, []);
+      const ledger = await manifests(2, [
+        { kind: "character", entityId: hero.id, campaignId: c.id, recordedAt: at },
+      ]);
+      expect(
+        await reconcileGameplayBackup(binding, "local-restore-fixture", ledger.raw, undefined),
+      ).toMatchObject({ state: "rejected" });
+      expect(
+        await reconcileGameplayBackup(binding, "some-other-installation", ledger.raw, ledger.head),
+      ).toMatchObject({ state: "rejected" });
+      expect(
+        await reconcileGameplayBackup(
+          binding,
+          "local-restore-fixture",
+          emptyBackup.raw,
+          ledger.head,
+        ),
+      ).toMatchObject({ state: "rejected" });
+      expect(
+        await reconcileGameplayBackup(binding, "local-restore-fixture", ledger.raw, ledger.head),
+      ).toMatchObject({
+        state: "blocked",
+        campaigns: 0,
+        characters: 1,
+        checkpoints: 0,
+      });
+      expect(await lifecycle.list(charScope, member.token, "", now)).toEqual({
+        items: [],
+        next: null,
+      });
+      expect(await lifecycle.change(charScope, hero.id, "recover", member.token, now)).toBeNull();
+      await expect(
+        sql("UPDATE characters SET deleted_at=NULL WHERE id=?", hero.id).run(),
+      ).rejects.toThrow(/permanently deleted/);
+      await expect(
+        sql(
+          `INSERT INTO campaign_checkpoints(id,campaign_id,name,kind,pinned,snapshot,event_sequence,created_at)
+        VALUES(?,?,'Copied old checkpoint','safety',0,?,6,?)`,
+          crypto.randomUUID(),
+          c.id,
+          rawSnapshot,
+          at,
+        ).run(),
+      ).rejects.toThrow(/checkpoint contains permanently deleted gameplay/);
+      expect(
+        await sql(
+          "SELECT count(*) AS snapshots FROM campaign_checkpoints WHERE campaign_id=?",
+          c.id,
+        ).first("snapshots"),
+      ).toBe(0);
+      expect(await persistence.readSheet(owner.token, other.id, separate.id, now)).not.toBeNull();
+
+      // Explicit scratch cleanup only. The verifier will not remove physical rows on its own.
+      await sql("DELETE FROM character_inventory WHERE character_id=?", hero.id).run();
+      await sql("DELETE FROM characters WHERE id=?", hero.id).run();
+      await expect(
+        sql(
+          "INSERT INTO characters(id,campaign_id,owner_id,name) VALUES (?,?,?,'Cannot return')",
+          hero.id,
+          c.id,
+          memberId,
+        ).run(),
+      ).rejects.toThrow(/permanently deleted/);
+      await expect(
+        sql("DELETE FROM gameplay_deletion_tombstones WHERE entity_id=?", hero.id).run(),
+      ).rejects.toThrow(/immutable/);
+      expect(
+        await reconcileGameplayBackup(binding, "local-restore-fixture", ledger.raw, ledger.head),
+      ).toEqual({
+        state: "verified",
+        generation: 2,
+        tombstones: existingLedger.length + 1,
+      });
+      const campaignLedger = await manifests(3, [
+        { kind: "character", entityId: hero.id, campaignId: c.id, recordedAt: at },
+        { kind: "campaign", entityId: other.id, campaignId: other.id, recordedAt: at },
+      ]);
+      expect(
+        await reconcileGameplayBackup(
+          binding,
+          "local-restore-fixture",
+          campaignLedger.raw,
+          campaignLedger.head,
+        ),
+      ).toMatchObject({
+        state: "blocked",
+        campaigns: 1,
+        characters: 1,
+      });
+      expect(await lifecycle.change(champScope, other.id, "recover", owner.token, now)).toBeNull();
+      await expect(
+        sql(
+          "INSERT INTO characters(id,campaign_id,owner_id,name) VALUES (?,?,?,'Blocked descendant')",
+          crypto.randomUUID(),
+          other.id,
+          ownerId,
+        ).run(),
+      ).rejects.toThrow(/permanently deleted/);
+
+      // A true scratch hard delete records an immutable ID automatically.
+      const hardDeleted = "tombstone-hard-deleted-campaign";
+      await sql(
+        "INSERT INTO campaigns(id,owner_id,name) VALUES (?,?,'Synthetic hard-deleted campaign')",
+        hardDeleted,
+        ownerId,
+      ).run();
+      await sql("DELETE FROM campaigns WHERE id=?", hardDeleted).run();
+      expect(
+        await sql(
+          "SELECT campaign_id FROM gameplay_deletion_tombstones WHERE kind='campaign' AND entity_id=?",
+          hardDeleted,
+        ).first("campaign_id"),
+      ).toBe(hardDeleted);
+      await expect(
+        sql(
+          "INSERT INTO campaigns(id,owner_id,name) VALUES (?,?,'Blocked old campaign')",
+          hardDeleted,
+          ownerId,
+        ).run(),
+      ).rejects.toThrow(/permanently deleted campaign/);
+      await expect(
+        sql(
+          "INSERT OR REPLACE INTO gameplay_deletion_tombstones(kind,entity_id,campaign_id,recorded_at) VALUES('campaign',?,?,?)",
+          hardDeleted,
+          hardDeleted,
+          1,
+        ).run(),
+      ).rejects.toThrow(/immutable/);
+    } finally {
+      await sql("DELETE FROM feature_flag_changes WHERE actor_id=?", ownerId).run();
+    }
+  }, 30_000);
+
+  it("shares the verified dev identity preferences between the browser, Android and desktop", async () => {
+    const access = createHostedDevAccountStore(binding);
+    const subject = "synthetic-verified-access-subject";
+    const other = "other-verified-access-subject";
+    const now = new Date();
+    const id = await access.prepare(subject, now);
+    expect(await access.prepare(subject, now)).toBe(id);
+    expect(await access.prepare(other, now)).not.toBe(id);
+    await access.update(subject, { highContrast: true, textScale: 150 });
+    const sessions = createAuthNativeSessionStore(binding);
+    const web = await createAuthWebSessionStore(binding).create(
+      id,
+      now,
+      new Date(now.getTime() + 900000),
+    );
+    const grants = createAuthNativeGrantStore(binding);
+    async function client(clientId: string, redirectUri: string) {
+      const binding = { clientId, redirectUri };
+      const pkce = await createPkcePair();
+      const grant = await grants.issue(web.token, binding, pkce.challenge, now);
+      if (!grant) throw new Error("Expected sign-in grant");
+      const result = await grants.redeem(grant.code, binding, pkce.verifier, now);
+      if (!result) throw new Error("Expected native session");
+      return result.accessToken;
+    }
+    const android = await client(
+      "endless-codex-android",
+      "https://dev.endless-codex.com/auth/native/android/callback",
+    );
+    const desktop = await client(
+      "endless-codex-desktop",
+      "http://127.0.0.1:49180/auth/native/desktop/callback",
+    );
+    expect(await sessions.readPreferences(android, "endless-codex-android", now)).toMatchObject({
+      highContrast: true,
+      textScale: 150,
+    });
+    await sessions.updatePreferences(
+      android,
+      "endless-codex-android",
+      { reducedMotion: true },
+      now,
+    );
+    expect(await sessions.readPreferences(desktop, "endless-codex-desktop", now)).toMatchObject({
+      reducedMotion: true,
+      textScale: 150,
+    });
+    await sessions.updatePreferences(desktop, "endless-codex-desktop", { textScale: 125 }, now);
+    expect(await access.read(subject)).toMatchObject({
+      textScale: 125,
+      highContrast: true,
+      reducedMotion: true,
+    });
+    expect(await access.read(other)).toMatchObject({
+      textScale: 100,
+      highContrast: false,
+      reducedMotion: false,
+    });
+  });
+
+  it("syncs one account across native platforms without opening another account or bypassing MFA", async () => {
+    const now = new Date(Date.now() - 1000);
+    const at = now.getTime();
+    const grants = createAuthNativeGrantStore(binding);
+    const browser = createAuthWebSessionStore(binding);
+    const sessions = createAuthNativeSessionStore(binding);
+    const primary = "preference-sync-primary";
+    const secondary = "preference-sync-secondary";
+    const desktop = {
+      clientId: "endless-codex-desktop",
+      redirectUri: "http://127.0.0.1:47637/auth/native/desktop/callback",
+    };
+    const android = {
+      clientId: "endless-codex-android",
+      redirectUri: "https://endless-codex.com/auth/native/android/callback",
+    };
+
+    for (const id of [primary, secondary]) {
+      await binding.batch([
+        binding.prepare("INSERT INTO users(id, display_name) VALUES (?, 'Sync fixture')").bind(id),
+        binding
+          .prepare("INSERT INTO auth_identities(user_id,email,email_verified_at) VALUES (?,?,?)")
+          .bind(id, id + "@example.test", at),
+      ]);
+    }
+
+    async function signIn(userId: string, client: typeof android) {
+      const web = await browser.create(userId, now, new Date(at + 900_000));
+      const pkce = await createPkcePair();
+      const grant = await grants.issue(web.token, client, pkce.challenge, now);
+      if (!grant) throw new Error("Expected native sync grant");
+      const result = await grants.redeem(grant.code, client, pkce.verifier, now);
+      if (!result) throw new Error("Expected native sync session");
+      return result;
+    }
+
+    const laptop = await signIn(primary, desktop);
+    const phone = await signIn(primary, android);
+    const otherPhone = await signIn(secondary, android);
+    // The web editor stores partial values in this same row.
+    await binding
+      .prepare("INSERT INTO account_profile_settings (user_id,profile,preferences) VALUES (?,?,?)")
+      .bind(primary, '{"biography":"private"}', '{"textScale":140}')
+      .run();
+    expect(await sessions.readPreferences(phone.accessToken, android.clientId, now)).toMatchObject({
+      textScale: 140,
+      highContrast: false,
+      reducedMotion: false,
+    });
+    await Promise.all([
+      sessions.updatePreferences(laptop.accessToken, desktop.clientId, { highContrast: true }, now),
+      sessions.updatePreferences(phone.accessToken, android.clientId, { reducedMotion: true }, now),
+    ]);
+    const merged = await sessions.readPreferences(laptop.accessToken, desktop.clientId, now);
+    expect(merged).toMatchObject({ textScale: 140, highContrast: true, reducedMotion: true });
+    expect(merged).not.toHaveProperty("biography");
+    await binding
+      .prepare(
+        "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) SELECT 'authEmailPassword',coalesce(max(revision),0)+1,1,?,'Native sync route fixture' FROM feature_flag_changes WHERE key='authEmailPassword'",
+      )
+      .bind(primary)
+      .run();
+    const env = {
+      DB: binding,
+      AUTH_NATIVE_SIGN_IN_PREVIEW_ENABLED: "true",
+      AUTH_ANDROID_EMULATOR_PREVIEW_ENABLED: "true",
+      AUTH_OAUTH_PREVIEW_ORIGIN: "http://localhost:4173",
+    } as unknown as Env;
+    const endpoint = (clientId: string, origin: string, access?: string, patch?: unknown) =>
+      handleNativeAuthPreview(
+        "preferences",
+        new Request("http://localhost:4173/api/v1/auth/native/preferences", {
+          method: "POST",
+          headers: {
+            Origin: origin,
+            "Content-Type": "application/json",
+            ...(access ? { Authorization: "Bearer " + access } : {}),
+          },
+          body: JSON.stringify({ clientId, ...(patch ? { patch } : {}) }),
+        }),
+        env,
+        "test",
+      );
+    expect((await endpoint(android.clientId, "http://tauri.localhost")).status).toBe(401);
+    expect(
+      (await endpoint(android.clientId, "http://tauri.localhost", laptop.accessToken)).status,
+    ).toBe(401);
+    const put = await endpoint(android.clientId, "http://tauri.localhost", phone.accessToken, {
+      preferCaptions: false,
+    });
+    expect(put.status).toBe(200);
+    expect(put.headers.get("Cache-Control")).toBe("no-store");
+    const read = await endpoint(desktop.clientId, "http://localhost:4173", laptop.accessToken);
+    expect(read.status).toBe(200);
+    expect(await read.json()).toMatchObject({
+      preferCaptions: false,
+      highContrast: true,
+      reducedMotion: true,
+    });
+
+    const syncOrigin = "http://localhost:4173";
+    const campaignWeb = await browser.create(primary, now, new Date(at + 900_000));
+    const persist = createCampaignPersistenceStore(binding);
+    for (const flag of ["campaigns", "characters"]) {
+      await binding
+        .prepare(
+          "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) SELECT ?,coalesce(max(revision),0)+1,1,?,'Native campaign sync fixture' FROM feature_flag_changes WHERE key=?",
+        )
+        .bind(flag, primary, flag)
+        .run();
+    }
+    const game = await persist.createCampaign(
+      campaignWeb.token,
+      { name: "Native campaign sync fixture", system: CampaignSystem.Dnd35 },
+      now,
+    );
+    if (!game) throw new Error("Expected campaign");
+    const hero = await persist.createCharacter(
+      campaignWeb.token,
+      game.id,
+      { name: "Native sync hero" },
+      now,
+    );
+    if (!hero) throw new Error("Expected character");
+    const scope = { kind: "character", campaignId: game.id, characterId: hero.id } as const;
+    const gameScope = { kind: "campaign", campaignId: game.id } as const;
+    const nativeApp = createApp();
+    const sync = (
+      clientId: string,
+      bearer: string | undefined,
+      request: unknown,
+      origin = "http://tauri.localhost",
+      extra: Record<string, string> = {},
+    ) =>
+      nativeApp.request(
+        syncOrigin + "/api/v1/auth/native/campaign-sync",
+        {
+          method: "POST",
+          headers: {
+            Origin: origin,
+            "Content-Type": "application/json",
+            ...(bearer ? { Authorization: "Bearer " + bearer } : {}),
+            ...extra,
+          },
+          body: JSON.stringify({ clientId, request }),
+        },
+        {
+          ...env,
+          APP_ENV: "test",
+          AUTH_NATIVE_CAMPAIGN_SYNC_LOCAL_ENABLED: "true",
+          AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED: "true",
+        } as unknown as Env,
+      );
+    const authDesktop = (request: unknown) =>
+      sync(desktop.clientId, laptop.accessToken, request, syncOrigin);
+    const authAndroid = (request: unknown, access = phone.accessToken) =>
+      sync(android.clientId, access, request);
+    expect((await sync(android.clientId, undefined, scope)).status).toBe(401);
+    expect(
+      (await sync(android.clientId, phone.accessToken, scope, "https://external.example")).status,
+    ).toBe(403);
+    expect((await sync(android.clientId, laptop.accessToken, scope)).status).toBe(404);
+    expect(
+      (await sync(android.clientId, laptop.accessToken, { kind: "list-campaigns" })).status,
+    ).toBe(404);
+    expect((await authAndroid(scope, otherPhone.accessToken)).status).toBe(404);
+    expect((await authAndroid({ kind: "list-campaigns" }, otherPhone.accessToken)).status).toBe(
+      200,
+    );
+    const owned = await authAndroid({ kind: "list-characters", campaignId: game.id });
+    expect(owned.status).toBe(200);
+    expect(await owned.json()).toEqual({
+      items: [{ id: hero.id, name: "Native sync hero" }],
+      hasMore: false,
+    });
+    expect(
+      await (
+        await authAndroid({ kind: "list-characters", campaignId: game.id }, otherPhone.accessToken)
+      ).json(),
+    ).toEqual({ items: [], hasMore: false });
+    const first = await authAndroid(scope);
+    expect(first.status).toBe(200);
+    expect(first.headers.get("cache-control")).toBe("no-store");
+    const initial = await first.json();
+    expect(initial).toEqual(await persist.readSyncMarker(campaignWeb.token, scope, now));
+    expect(await (await authDesktop(scope)).json()).toEqual(initial);
+    expect(await (await authAndroid(gameScope)).json()).toEqual(
+      await (await authDesktop(gameScope)).json(),
+    );
+    const previous = await persist.readSheet(campaignWeb.token, game.id, hero.id, now);
+    if (!previous) throw new Error("Expected initial sheet");
+    await persist.saveSheet(
+      campaignWeb.token,
+      game.id,
+      hero.id,
+      previous.revision,
+      { ...previous.sheet, experience: 10 },
+      now,
+    );
+    const updated = await (await authDesktop(scope)).json();
+    expect(updated).not.toEqual(initial);
+    expect(await (await authAndroid(scope)).json()).toEqual(updated);
+
+    const combined = await sessions.readPreferences(laptop.accessToken, desktop.clientId, now);
+
+    expect(
+      await binding
+        .prepare("SELECT profile FROM account_profile_settings WHERE user_id=?")
+        .bind(primary)
+        .first("profile"),
+    ).toBe('{"biography":"private"}');
+    expect(
+      await sessions.readPreferences(otherPhone.accessToken, android.clientId, now),
+    ).toMatchObject({ textScale: 100, highContrast: false });
+    expect(
+      await sessions.updatePreferences(
+        phone.accessToken,
+        android.clientId,
+        { userId: secondary, textScale: 125 },
+        now,
+      ),
+    ).toBeNull();
+    expect(
+      await sessions.updatePreferences(
+        phone.accessToken,
+        desktop.clientId,
+        { textScale: 125 },
+        now,
+      ),
+    ).toBeNull();
+    expect(await sessions.readPreferences(phone.refreshToken, android.clientId, now)).toBeNull();
+    expect(
+      await sessions.readPreferences(phone.accessToken, android.clientId, phone.accessExpiresAt),
+    ).toBeNull();
+    const rotation = await sessions.refresh(phone.refreshToken, android.clientId, now);
+    if (!rotation) throw new Error("Expected rotation");
+    expect(await sessions.readPreferences(phone.accessToken, android.clientId, now)).toBeNull();
+    expect(await sessions.readPreferences(rotation.accessToken, android.clientId, now)).toEqual(
+      combined,
+    );
+    const active = await sessions.findActive(rotation.accessToken, android.clientId, now);
+    if (!active) throw new Error("Expected active family");
+    await sessions.revokeFamily(primary, active.familyId, now);
+    expect((await authAndroid(scope, rotation.accessToken)).status).toBe(404);
+    expect(
+      await sessions.updatePreferences(
+        rotation.accessToken,
+        android.clientId,
+        { textScale: 125 },
+        now,
+      ),
+    ).toBeNull();
+
+    await binding
+      .prepare(
+        "INSERT INTO auth_totp_factors(user_id,factor_id,sealed_seed,key_version,created_at,enrollment_expires_at,confirmed_at,last_accepted_step) VALUES(?,?,?,1,?,?,?,0)",
+      )
+      .bind(primary, "sync-test-mfa", "0".repeat(96), at, at + 60000, at)
+      .run();
+    expect(await sessions.readPreferences(laptop.accessToken, desktop.clientId, now)).toBeNull();
+    expect((await authDesktop(scope)).status).toBe(404);
+    await binding
+      .prepare(
+        "DELETE FROM feature_flag_changes WHERE actor_id=? AND reason='Native campaign sync fixture'",
+      )
+      .bind(primary)
+      .run();
+    expect(
+      await sessions.updatePreferences(
+        laptop.accessToken,
+        desktop.clientId,
+        { textScale: 125 },
+        now,
+      ),
+    ).toBeNull();
+    await binding
+      .prepare(
+        "DELETE FROM feature_flag_changes WHERE key = 'authEmailPassword' AND actor_id = ? AND reason = 'Native sync route fixture'",
+      )
+      .bind(primary)
+      .run();
   });
 
   it("redeems a native grant once with S256 and a matching registered redirect", async () => {
@@ -1357,5 +4014,764 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     const body = (await response.json()) as { checks: { database: { status: string } } };
     expect(body.checks.database.status).toBe("ok");
+  });
+  it("requires a post-grant MFA session for staff action and denies the next request after revocation", async () => {
+    const user = "authz-staff";
+    const now = new Date();
+    const at = now.getTime();
+    const store = createAuthorizationStore(binding);
+    const sessions = createAuthWebSessionStore(binding);
+    await createAuthorizationUser(binding, user, at - 10_000);
+    await binding
+      .prepare(
+        "INSERT INTO staff_role_assignments (user_id, role, granted_at) VALUES (?, 'finance', ?)",
+      )
+      .bind(user, at - 2_000)
+      .run();
+    const expiredPrivilegeSession = await sessions.create(
+      user,
+      new Date(at - 3_000),
+      new Date(at + 60_000),
+    );
+    const fresh = await sessions.create(user, new Date(at - 1_000), new Date(at + 60_000));
+    const missingMfa = await sessions.create(user, new Date(at - 500), new Date(at + 60_000));
+    await binding
+      .prepare(
+        "INSERT INTO auth_totp_factors (user_id,factor_id,sealed_seed,key_version,created_at,enrollment_expires_at,confirmed_at,last_accepted_step) VALUES (?, 'authz-factor', ?, 1, ?, ?, ?, 2)",
+      )
+      .bind(user, "a".repeat(96), at - 9_000, at + 2_000, at - 5_000)
+      .run();
+    await binding
+      .prepare(
+        "UPDATE auth_web_sessions SET mfa_verified_factor_id = 'authz-factor' WHERE id IN (?, ?)",
+      )
+      .bind(expiredPrivilegeSession.id, fresh.id)
+      .run();
+
+    expect(await store.allowsStaff(missingMfa.token, "review-billing-dispute", now)).toBe(false);
+    expect(
+      await store.allowsStaff(expiredPrivilegeSession.token, "review-billing-dispute", now),
+    ).toBe(false);
+    expect(await store.allowsStaff(fresh.token, "review-billing-dispute", now)).toBe(true);
+    expect(await store.allowsStaff(fresh.token, "refund", now)).toBe(false);
+    expect(await store.allowsStaff(fresh.token, "view-operational-monitoring", now)).toBe(false);
+    await binding
+      .prepare("UPDATE staff_role_assignments SET revoked_at = ? WHERE user_id = ?")
+      .bind(at, user)
+      .run();
+    expect(await store.allowsStaff(fresh.token, "review-billing-dispute", now)).toBe(false);
+  });
+
+  it("scopes campaign grants to the signed-in member and never reuses revoked or removed grants", async () => {
+    const now = new Date();
+    const at = now.getTime();
+    const owner = "authz-dm";
+    const member = "authz-assistant";
+    for (const user of [owner, member]) await createAuthorizationUser(binding, user, at - 2000);
+    for (const id of ["authz-campaign", "authz-other"]) {
+      await binding
+        .prepare("INSERT INTO campaigns (id, owner_id, name) VALUES (?, ?, ?)")
+        .bind(id, owner, id)
+        .run();
+      await binding
+        .prepare("INSERT INTO campaign_members (campaign_id,user_id,joined_at) VALUES (?, ?, ?)")
+        .bind(id, owner, at - 2000)
+        .run();
+    }
+    const id = "authz-campaign";
+    await binding.batch([
+      binding
+        .prepare("INSERT INTO campaign_members (campaign_id,user_id,joined_at) VALUES (?, ?, ?)")
+        .bind(id, member, at - 2000),
+      binding
+        .prepare(
+          "INSERT INTO campaign_assistant_roles (campaign_id,user_id,appointed_at) VALUES (?, ?, ?)",
+        )
+        .bind(id, member, at - 1000),
+      binding
+        .prepare(
+          "INSERT INTO campaign_assistant_grants (campaign_id,user_id,permission,granted_at) VALUES (?, ?, 'combat', ?)",
+        )
+        .bind(id, member, at - 500),
+    ]);
+    const { token } = await createAuthWebSessionStore(binding).create(
+      member,
+      new Date(at - 1),
+      new Date(at + 60000),
+    );
+    const store = createAuthorizationStore(binding);
+    expect(await store.readCampaign(token, id, now)).toEqual({ id, name: id });
+    expect(await store.allowsCampaign(token, id, "combat", now)).toBe(true);
+    expect(await store.allowsCampaign(token, "authz-other", "combat", now)).toBe(false);
+    expect(await store.allowsCampaign(token, id, "delegate-permission", now, owner)).toBe(false);
+    await expect(
+      binding
+        .prepare(
+          "INSERT INTO campaign_assistant_grants (campaign_id,user_id,permission,granted_at) VALUES (?, ?, 'transfer-ownership', ?)",
+        )
+        .bind(id, member, at)
+        .run(),
+    ).rejects.toThrow();
+    await binding
+      .prepare("DELETE FROM campaign_assistant_roles WHERE campaign_id = ? AND user_id = ?")
+      .bind(id, member)
+      .run();
+    expect(await store.allowsCampaign(token, id, "combat", now)).toBe(false);
+    expect(await store.readCampaign(token, id, now)).not.toBeNull();
+    expect(
+      await binding
+        .prepare(
+          "SELECT count(*) AS n FROM campaign_assistant_grants WHERE campaign_id = ? AND user_id = ?",
+        )
+        .bind(id, member)
+        .first("n"),
+    ).toBe(0);
+    await binding
+      .prepare("DELETE FROM campaign_members WHERE campaign_id = ? AND user_id = ?")
+      .bind(id, member)
+      .run();
+    expect(await store.readCampaign(token, id, now)).toBeNull();
+  });
+
+  it("gates campaign reads on the actual local Worker route without leaking private campaigns", async () => {
+    const at = Date.now();
+    const owner = "authz-route-owner";
+    const outsider = "authz-route-outsider";
+    const id = "authz-route-campaign";
+    for (const user of [owner, outsider]) await createAuthorizationUser(binding, user, at - 1000);
+    await binding.batch([
+      binding
+        .prepare("INSERT INTO campaigns (id,owner_id,name) VALUES (?,?,'Local private campaign')")
+        .bind(id, owner),
+      binding
+        .prepare("INSERT INTO campaign_members (campaign_id,user_id,joined_at) VALUES (?,?,?)")
+        .bind(id, owner, at - 1000),
+      binding
+        .prepare(
+          "INSERT INTO feature_flag_changes (key,revision,enabled,actor_id,reason) SELECT 'authEmailPassword',coalesce(max(revision),0)+1,1,?,'Synthetic role test' FROM feature_flag_changes WHERE key='authEmailPassword'",
+        )
+        .bind(owner),
+    ]);
+    const sessions = createAuthWebSessionStore(binding);
+    const make = (user: string) => sessions.create(user, new Date(at - 1), new Date(at + 60_000));
+    const [allowed, denied] = await Promise.all([make(owner), make(outsider)]);
+    const origin = "http://localhost:8787";
+    const url = origin + "/api/v1/auth/authorization/campaign/" + id;
+    const app = createApp(undefined, () => undefined);
+    const env = {
+      DB: binding,
+      APP_ENV: "test",
+      AUTH_OAUTH_PREVIEW_ORIGIN: origin,
+      AUTH_AUTHORIZATION_PREVIEW_ENABLED: "true",
+    } as unknown as Env;
+    const request = (token: string, target = env, requestOrigin = origin, path = url) =>
+      app.request(
+        path,
+        {
+          method: "POST",
+          headers: { origin: requestOrigin, cookie: "authjs.session-token=" + token },
+        },
+        target,
+      );
+    expect(
+      (
+        await request(allowed.token, {
+          ...env,
+          AUTH_AUTHORIZATION_PREVIEW_ENABLED: "false",
+        } as unknown as Env)
+      ).status,
+    ).toBe(404);
+    expect((await request(allowed.token, env, "http://other.test")).status).toBe(403);
+    expect((await request(denied.token)).status).toBe(404);
+    expect((await request(allowed.token, env, origin, url + "-missing")).status).toBe(404);
+    const result = await request(allowed.token);
+    expect(result.status).toBe(200);
+    expect(result.headers.get("Cache-Control")).toBe("no-store");
+    expect(await result.json()).toEqual({ id, name: "Local private campaign" });
+    await sessions.revoke(allowed.token, new Date());
+    expect((await request(allowed.token)).status).toBe(404);
+  });
+  it("audits scoped role changes, revokes immediately, and transfers only with two current MFA sessions", async () => {
+    const at = Date.now(),
+      now = new Date(at);
+    const [owner, player, other] = [
+      "campaign-action-owner",
+      "campaign-action-player",
+      "campaign-action-other",
+    ];
+    const [campaign, second] = ["campaign-action-main", "campaign-action-secondary"];
+    const sessions = createAuthWebSessionStore(binding);
+    for (const who of [owner, player, other]) {
+      await createAuthorizationUser(binding, who, at - 600_000);
+      await binding
+        .prepare(
+          "INSERT INTO auth_totp_factors (user_id,factor_id,sealed_seed,key_version,created_at,enrollment_expires_at,confirmed_at,last_accepted_step) VALUES (?, ?, ?, 1, ?, ?, ?, 2)",
+        )
+        .bind(who, who + "-factor", "a".repeat(96), at - 600_000, at - 580_000, at - 590_000)
+        .run();
+    }
+    for (const id of [campaign, second]) {
+      await binding
+        .prepare("INSERT INTO campaigns (id,owner_id,name) VALUES (?,?,?)")
+        .bind(id, owner, id)
+        .run();
+      for (const who of id === campaign ? [owner, player, other] : [owner]) {
+        await binding
+          .prepare("INSERT INTO campaign_members (campaign_id,user_id,joined_at) VALUES (?,?,?)")
+          .bind(id, who, at - 600_000)
+          .run();
+      }
+    }
+    async function token(who: string, age: number) {
+      const s = await sessions.create(who, new Date(at - age), new Date(at + 600_000));
+      await binding
+        .prepare("UPDATE auth_web_sessions SET mfa_verified_factor_id=? WHERE id=?")
+        .bind(who + "-factor", s.id)
+        .run();
+      return s.token;
+    }
+    const dm = await token(owner, 500),
+      member = await token(player, 500);
+    const wrong = await token(other, 500),
+      stale = await token(owner, 300_000);
+    const actions = createCampaignAuthorizationActions(binding);
+    const checks = createAuthorizationStore(binding);
+    const role = {
+      kind: "save-role",
+      role: "chronicler",
+      name: "Chronicler",
+      permissions: ["story"],
+    };
+    const assign = { kind: "set-custom", role: "chronicler", target: player };
+    const assistant = { kind: "set-assistant", target: player, permissions: ["combat"] };
+    expect(await actions.execute(stale, campaign, role, now)).toBeNull();
+    expect(await actions.execute(dm, second, assign, now)).toBeNull();
+    expect(await actions.execute(dm, campaign, { ...assistant, target: owner }, now)).toBeNull();
+    expect(
+      await actions.execute(
+        dm,
+        campaign,
+        { ...assistant, permissions: ["transfer-ownership"] },
+        now,
+      ),
+    ).toBeNull();
+    expect(await actions.execute(member, campaign, role, now)).toBeNull();
+    expect(await actions.ownHistory(dm, campaign, now)).toEqual([]);
+    expect(await actions.execute(dm, campaign, role, now)).not.toBeNull();
+    expect(await actions.execute(dm, campaign, assign, now)).not.toBeNull();
+    expect(await checks.allowsCampaign(member, campaign, "story", now)).toBe(true);
+    expect(await checks.allowsCampaign(member, campaign, "combat", now)).toBe(false);
+    expect(await checks.allowsCampaign(member, second, "story", now)).toBe(false);
+    expect(await actions.execute(dm, campaign, { ...role, permissions: [] }, now)).not.toBeNull();
+    expect(await checks.allowsCampaign(member, campaign, "story", now)).toBe(false);
+    expect(await actions.execute(dm, campaign, assistant, now)).not.toBeNull();
+    expect(await checks.allowsCampaign(member, campaign, "combat", now)).toBe(true);
+    expect(
+      await actions.execute(dm, campaign, { kind: "remove-assistant", target: player }, now),
+    ).not.toBeNull();
+    expect(await checks.allowsCampaign(member, campaign, "combat", now)).toBe(false);
+    expect(
+      (await actions.ownHistory(member, campaign, now)).map((event) => event.kind).sort(),
+    ).toEqual(["remove-assistant", "set-assistant", "set-custom"]);
+    expect(await actions.ownHistory(wrong, campaign, now)).toEqual([]);
+
+    // The app requires pinned origin, session-bound CSRF, and explicit confirmation.
+    const app = createApp(undefined, () => undefined);
+    const origin = "http://localhost:8787";
+    const base = origin + "/api/v1/auth/authorization/campaign/" + campaign;
+    const env = {
+      DB: binding,
+      APP_ENV: "test",
+      AUTH_OAUTH_PREVIEW_ORIGIN: origin,
+      AUTH_AUTHORIZATION_PREVIEW_ENABLED: "true",
+    } as unknown as Env;
+    await binding
+      .prepare(
+        "INSERT INTO feature_flag_changes (key,revision,enabled,actor_id,reason) SELECT 'authEmailPassword',coalesce(max(revision),0)+1,1,?,'Synthetic campaign authorization test' FROM feature_flag_changes WHERE key='authEmailPassword'",
+      )
+      .bind(owner)
+      .run();
+    function req(
+      path: string,
+      cookie: string,
+      body: object,
+      csrf?: string,
+      requestOrigin = origin,
+    ) {
+      const headers: Record<string, string> = {
+        origin: requestOrigin,
+        cookie: "authjs.session-token=" + cookie,
+        "content-type": "application/json",
+      };
+      if (csrf) headers["x-csrf-token"] = csrf;
+      return app.request(
+        base + "/" + path,
+        { method: "POST", headers, body: JSON.stringify(body) },
+        env,
+      );
+    }
+    const initiate = { kind: "offer-transfer", target: player, confirm: true };
+    const readCsrf = async (cookie: string) =>
+      ((await (await req("csrf", cookie, {})).json()) as { csrfToken: string }).csrfToken;
+    const dmCsrf = await readCsrf(dm);
+    expect((await req("command", dm, initiate)).status).toBe(403);
+    expect((await req("command", dm, initiate, dmCsrf, "http://external.test")).status).toBe(403);
+    expect((await req("command", dm, { ...initiate, confirm: false }, dmCsrf)).status).toBe(400);
+    expect(
+      (await req("command", dm, { kind: "save-role", name: "x".repeat(5000) }, dmCsrf)).status,
+    ).toBe(400);
+    const offered = await req("command", dm, initiate, dmCsrf);
+    expect(offered.status).toBe(200);
+    const { id: offer } = (await offered.json()) as { id: string };
+    expect(await actions.pendingOffer(wrong, campaign, now)).toBeNull();
+    expect(await actions.pendingOffer(member, campaign, now)).toMatchObject({
+      id: offer,
+      targetUserId: player,
+    });
+    const accept = { kind: "accept-transfer", offer, confirm: true };
+    expect(await actions.execute(wrong, campaign, accept, now)).toBeNull();
+    expect(await actions.execute(member, second, accept, now)).toBeNull();
+    const memberCsrf = await readCsrf(member);
+    const concurrent = await Promise.all([
+      req("command", member, accept, memberCsrf),
+      req("command", member, accept, memberCsrf),
+    ]);
+    expect(concurrent.map((r) => r.status).sort()).toEqual([200, 404]);
+    expect(await actions.pendingOffer(member, campaign, new Date())).toBeNull();
+    expect(await checks.allowsCampaign(dm, campaign, "world", new Date())).toBe(false);
+    expect(await checks.allowsCampaign(member, campaign, "world", new Date())).toBe(true);
+    expect(
+      (await actions.ownHistory(member, campaign, new Date())).filter(
+        (e) => e.kind === "accept-transfer",
+      ),
+    ).toHaveLength(1);
+    expect(await actions.execute(dm, campaign, role, new Date())).toBeNull();
+  });
+  async function authorizationFixture(prefix: string) {
+    const now = new Date(),
+      at = now.getTime();
+    const users = Object.fromEntries(
+      await Promise.all(
+        ["owner", "helper", "player", "other"].map(async (role) => {
+          const id = prefix + "-" + role;
+          await createAuthorizationUser(binding, id, at - 20_000);
+          const session = await createAuthWebSessionStore(binding).create(
+            id,
+            new Date(at - 1000),
+            new Date(at + 600_000),
+          );
+          if (role !== "player") {
+            await binding.batch([
+              binding
+                .prepare(
+                  "INSERT INTO auth_totp_factors (user_id,factor_id,sealed_seed,key_version,created_at,enrollment_expires_at,confirmed_at,last_accepted_step) VALUES (?,?,?,1,?,?,?,2)",
+                )
+                .bind(id, id + "-factor", "b".repeat(96), at - 10_000, at + 1000, at - 5000),
+              binding
+                .prepare("UPDATE auth_web_sessions SET mfa_verified_factor_id=? WHERE id=?")
+                .bind(id + "-factor", session.id),
+            ]);
+          }
+          return [role, { id, token: session.token }] as const;
+        }),
+      ),
+    );
+    return {
+      now,
+      at,
+      owner: users.owner!,
+      helper: users.helper!,
+      player: users.player!,
+      other: users.other!,
+    };
+  }
+
+  it("restricts staff changes to a fresh owner and audits assignments and revocations", async () => {
+    const { at, now, owner, helper, player, other } = await authorizationFixture("staff-action");
+    await binding
+      .prepare("INSERT INTO staff_role_assignments (user_id,role,granted_at) VALUES (?,'owner',?)")
+      .bind(owner.id, at - 3000)
+      .run();
+    await expect(
+      binding
+        .prepare(
+          "INSERT INTO staff_role_assignments (user_id,role,granted_at) VALUES (?,'owner',?)",
+        )
+        .bind(other.id, at - 3000)
+        .run(),
+    ).rejects.toThrow();
+    const web = createAuthWebSessionStore(binding);
+    const grants = createAuthNativeGrantStore(binding);
+    const native = createAuthNativeSessionStore(binding);
+    const client = {
+      clientId: "staff-test-desktop",
+      redirectUri: "http://127.0.0.1:47637/callback",
+    };
+    const pair = await createPkcePair();
+    const [issued, pending] = await Promise.all([
+      grants.issue(helper.token, client, pair.challenge, now),
+      grants.issue(helper.token, client, pair.challenge, now),
+    ]);
+    const existing = await grants.redeem(issued!.code, client, pair.verifier, now);
+    expect(existing).not.toBeNull();
+    expect(await native.findActive(existing!.accessToken, client.clientId, now)).not.toBeNull();
+    expect(await web.saveVerifiedOAuth("a".repeat(64), owner.id, now, new Date(at + 60_000))).toBe(
+      false,
+    );
+    expect(await grants.issue(owner.token, client, pair.challenge, now)).toBeNull();
+    const store = createStaffAuthorizationActions(binding);
+    const needsOwner = { kind: "assign", target: helper.id, role: "finance", confirm: true };
+    expect(await store.execute(other.token, needsOwner, now)).toBeNull();
+    expect(await store.execute(owner.token, { ...needsOwner, target: owner.id }, now)).toBeNull();
+    expect(await store.execute(owner.token, { ...needsOwner, target: player.id }, now)).toBeNull();
+    expect(await store.execute(owner.token, { ...needsOwner, role: "owner" }, now)).toBeNull();
+    expect(await store.execute(owner.token, needsOwner, now)).not.toBeNull();
+    expect(await store.execute(owner.token, needsOwner, now)).toBeNull();
+    expect(await web.findActive(helper.token, now)).toBeNull();
+    expect(await grants.redeem(pending!.code, client, pair.verifier, now)).toBeNull();
+    expect(await native.findActive(existing!.accessToken, client.clientId, now)).toBeNull();
+    expect(await native.refresh(existing!.refreshToken, client.clientId, now)).toBeNull();
+    const checks = createAuthorizationStore(binding);
+    expect(await checks.allowsStaff(helper.token, "review-billing-dispute", now)).toBe(false);
+    const fresh = await createAuthWebSessionStore(binding).create(
+      helper.id,
+      new Date(at + 1),
+      new Date(at + 600_000),
+    );
+    await binding
+      .prepare("UPDATE auth_web_sessions SET mfa_verified_factor_id=? WHERE id=?")
+      .bind(helper.id + "-factor", fresh.id)
+      .run();
+    const later = new Date(at + 2);
+    expect(await checks.allowsStaff(fresh.token, "review-billing-dispute", later)).toBe(true);
+    const revoke = { kind: "revoke", target: helper.id, confirm: true };
+    expect(await store.execute(owner.token, revoke, later)).not.toBeNull();
+    expect(await checks.allowsStaff(fresh.token, "review-billing-dispute", later)).toBe(false);
+    expect(await native.findActive(existing!.accessToken, client.clientId, later)).toBeNull();
+    expect(await native.refresh(existing!.refreshToken, client.clientId, later)).toBeNull();
+    expect(await store.execute(owner.token, revoke, later)).toBeNull();
+    const { results } = await binding
+      .prepare(
+        "SELECT previous_role, next_role FROM staff_authorization_audit WHERE actor_id=? ORDER BY recorded_at",
+      )
+      .bind(owner.id)
+      .all();
+    expect(results).toEqual([
+      { previous_role: null, next_role: "finance" },
+      { previous_role: "finance", next_role: null },
+    ]);
+  });
+
+  it("scopes delegated membership, private notifications and dispute records to the right accounts", async () => {
+    const { at, now, owner, helper, player, other } =
+      await authorizationFixture("membership-action");
+    const campaign = "membership-campaign";
+    await binding.batch([
+      binding
+        .prepare("INSERT INTO campaigns (id,owner_id,name) VALUES (?,?,?)")
+        .bind(campaign, owner.id, campaign),
+      ...[owner, helper, other].map(({ id }) =>
+        binding
+          .prepare("INSERT INTO campaign_members (campaign_id,user_id,joined_at) VALUES (?,?,?)")
+          .bind(campaign, id, at - 10_000),
+      ),
+    ]);
+    const roles = createCampaignAuthorizationActions(binding);
+    const membership = createCampaignMembershipActions(binding);
+    const access = createAuthorizationStore(binding);
+    const invite = { kind: "invite", target: player.id };
+    expect(await membership.execute(helper.token, campaign, invite, now)).toBeNull();
+    const setAssistant = {
+      kind: "set-assistant",
+      target: helper.id,
+      permissions: ["invite-members", "remove-members"],
+    };
+    expect(await roles.execute(owner.token, campaign, setAssistant, now)).not.toBeNull();
+
+    const invitation = await membership.execute(helper.token, campaign, invite, now);
+    expect(invitation).not.toBeNull();
+    expect(await membership.execute(helper.token, campaign, invite, now)).toBeNull();
+    expect(await membership.inbox(other.token, now)).toEqual([]);
+    expect(await membership.inbox(player.token, now)).toEqual([
+      {
+        kind: "invite",
+        campaignId: campaign,
+        invitationId: invitation!.id,
+        recordedAt: at,
+      },
+    ]);
+    const accept = { kind: "accept-invite", invitation: invitation!.id, confirm: true };
+    expect(await membership.execute(other.token, campaign, accept, now)).toBeNull();
+    expect(
+      await roles.execute(
+        owner.token,
+        campaign,
+        { ...setAssistant, permissions: ["remove-members"] },
+        now,
+      ),
+    ).not.toBeNull();
+    expect(await membership.execute(player.token, campaign, accept, now)).toBeNull();
+    await roles.execute(owner.token, campaign, setAssistant, now);
+    expect(await membership.execute(player.token, campaign, accept, now)).not.toBeNull();
+    expect(await membership.execute(player.token, campaign, accept, now)).toBeNull();
+    expect(await access.readCampaign(player.token, campaign, now)).not.toBeNull();
+
+    const dispute = await membership.execute(
+      player.token,
+      campaign,
+      { kind: "open-dispute", summary: "Clarify the rules" },
+      now,
+    );
+    expect(dispute).not.toBeNull();
+    const resolve = {
+      kind: "resolve-dispute",
+      dispute: dispute!.id,
+      resolution: "Use the house rules",
+    };
+    expect(await membership.disputes(helper.token, campaign, now)).toEqual([]);
+    expect(await membership.execute(helper.token, campaign, resolve, now)).toBeNull();
+    expect(await membership.execute(owner.token, campaign, resolve, now)).not.toBeNull();
+    expect(await membership.execute(owner.token, campaign, resolve, now)).toBeNull();
+    expect(await membership.disputes(player.token, campaign, now)).toMatchObject([
+      { summary: "Clarify the rules", resolution: "Use the house rules" },
+    ]);
+
+    const remove = { kind: "remove-member", target: player.id, confirm: true };
+    expect(
+      await membership.execute(helper.token, campaign, { ...remove, target: owner.id }, now),
+    ).toBeNull();
+    expect(await membership.execute(helper.token, campaign, remove, now)).not.toBeNull();
+    expect(await access.readCampaign(player.token, campaign, now)).toBeNull();
+    expect(await membership.disputes(player.token, campaign, now)).toEqual([]);
+    expect((await membership.inbox(player.token, now)).map((item) => item.kind).sort()).toEqual([
+      "accept-invite",
+      "remove-member",
+      "resolve-dispute",
+    ]);
+  });
+  it("enforces role changes and resource permissions on the mounted product tRPC API", async () => {
+    const { at, owner, helper, player, other } = await authorizationFixture("product-auth");
+    const campaign = "product-campaign",
+      second = "product-other-campaign";
+    const hero = "product-hero",
+      otherHero = "product-other-hero";
+    const feature = (key: string, enabled: number) =>
+      binding
+        .prepare(
+          "INSERT INTO feature_flag_changes (key,revision,enabled,actor_id,reason) SELECT ?,coalesce(max(revision),0)+1,?,?,'Synthetic product authorization test' FROM feature_flag_changes WHERE key=?",
+        )
+        .bind(key, enabled, owner.id, key)
+        .run();
+    await binding.batch([
+      ...[campaign, second].map((id) =>
+        binding
+          .prepare("INSERT INTO campaigns (id,owner_id,name) VALUES (?,?,?)")
+          .bind(id, owner.id, id),
+      ),
+      ...[owner, helper, player].map(({ id }) =>
+        binding
+          .prepare("INSERT INTO campaign_members(campaign_id,user_id,joined_at) VALUES (?,?,?)")
+          .bind(campaign, id, at - 10_000),
+      ),
+      binding
+        .prepare("INSERT INTO campaign_members(campaign_id,user_id,joined_at) VALUES (?,?,?)")
+        .bind(second, owner.id, at - 10_000),
+      binding
+        .prepare(
+          "INSERT INTO characters(id,campaign_id,owner_id,name) VALUES (?,?,?,'Private hero')",
+        )
+        .bind(hero, campaign, player.id),
+      binding
+        .prepare("INSERT INTO characters(id,campaign_id,owner_id,name) VALUES (?,?,?,'Other hero')")
+        .bind(otherHero, second, owner.id),
+      binding.prepare("INSERT INTO items(id,name) VALUES ('product-item','Sword')"),
+      binding
+        .prepare(
+          "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES ('product-inventory',?,'product-item',2)",
+        )
+        .bind(hero),
+    ]);
+    for (const key of ["campaigns", "characters", "inventory", "adminConsole", "adminUsers"])
+      await feature(key, 1);
+    const origin = "http://localhost:8787";
+    const app = createApp(undefined, () => undefined);
+    const env = {
+      DB: binding,
+      APP_ENV: "test",
+      AUTH_PRODUCT_ROUTES_ENABLED: "true",
+      ANONYMOUS_RATE_LIMITER: { limit: async () => ({ success: true }) },
+      AUTH_OAUTH_PREVIEW_ORIGIN: origin,
+    } as unknown as Env;
+    const path = origin + "/api/v1/trpc/";
+    const cookie = (token: string) => "authjs.session-token=" + token;
+    function get(
+      procedure: string,
+      input: unknown,
+      token?: string,
+      target = env,
+      extra?: Record<string, string>,
+    ) {
+      const query = new URLSearchParams({ input: JSON.stringify(input) });
+      return app.request(
+        path + procedure + "?" + query,
+        {
+          headers: {
+            "CF-Connecting-IP": "192.0.2.5",
+            ...(token ? { Cookie: cookie(token) } : {}),
+            ...extra,
+          },
+        },
+        target,
+      );
+    }
+    function post(
+      procedure: string,
+      input: unknown,
+      token: string,
+      proof?: string,
+      requestOrigin = origin,
+    ) {
+      return app.request(
+        path + procedure,
+        {
+          method: "POST",
+          headers: {
+            Origin: requestOrigin,
+            "CF-Connecting-IP": "192.0.2.5",
+            Cookie: cookie(token),
+            "Content-Type": "application/json",
+            ...(proof ? { "X-CSRF-Token": proof } : {}),
+          },
+          body: JSON.stringify(input),
+        },
+        env,
+      );
+    }
+    const bootstrap = async (token: string) => {
+      const response = await post("authorization.csrf", null, token);
+      expect(response.status).toBe(200);
+      return ((await response.json()) as { result: { data: { csrfToken: string } } }).result.data
+        .csrfToken;
+    };
+    const scope = { campaignId: campaign };
+    const productInv = { ...scope, characterId: hero };
+    expect((await get("campaigns.get", scope)).status).toBe(401);
+    for (const override of [
+      { AUTH_PRODUCT_ROUTES_ENABLED: "false" },
+      { APP_ENV: "production" },
+      { APP_ENV: "staging" },
+      { AUTH_OAUTH_PREVIEW_ORIGIN: "http://127.0.0.1:8787" },
+    ])
+      expect(
+        (await get("campaigns.get", scope, owner.token, { ...env, ...override } as Env)).status,
+      ).toBe(404);
+    expect(
+      (await get("campaigns.get", scope, owner.token, env, { Authorization: "Bearer synthetic" }))
+        .status,
+    ).toBe(401);
+    expect(
+      (await get("campaigns.get", scope, owner.token, env, { Origin: "http://wrong.test" })).status,
+    ).toBe(403);
+    expect((await get("campaigns.get", scope, other.token)).status).toBe(404);
+    expect(
+      (await get("campaigns.get", { campaignId: "unknown-product-campaign" }, owner.token)).status,
+    ).toBe(404);
+    const joined = await get("campaigns.list", {}, helper.token);
+    expect(joined.status).toBe(200);
+    expect(await joined.json()).toMatchObject({
+      result: { data: { items: [{ id: campaign, name: campaign }], next: null } },
+    });
+    const noMemberships = await get("campaigns.list", {}, other.token);
+    expect(await noMemberships.json()).toMatchObject({
+      result: { data: { items: [], next: null } },
+    });
+    const owned = await get("characters.listOwn", scope, player.token);
+    expect(owned.status).toBe(200);
+    expect(owned.headers.get("Cache-Control")).toBe("no-store");
+    expect(await owned.json()).toMatchObject({
+      result: { data: { items: [{ id: hero, name: "Private hero" }], next: null } },
+    });
+    expect(await (await get("characters.listOwn", scope, helper.token)).json()).toMatchObject({
+      result: { data: { items: [], next: null } },
+    });
+    expect((await get("inventory.list", productInv, player.token)).status).toBe(200);
+    expect((await get("inventory.list", productInv, helper.token)).status).toBe(404);
+    expect(
+      (await get("inventory.list", { ...scope, characterId: otherHero }, owner.token)).status,
+    ).toBe(404);
+
+    const dmProof = await bootstrap(owner.token),
+      helperProof = await bootstrap(helper.token);
+    const grant = {
+      ...scope,
+      command: { kind: "set-assistant", target: helper.id, permissions: ["inventory"] },
+    };
+    expect((await post("campaigns.changeRole", grant, owner.token)).status).toBe(403);
+    expect((await post("campaigns.changeRole", grant, owner.token, helperProof)).status).toBe(403);
+    expect(
+      (await post("campaigns.changeRole", grant, owner.token, dmProof, "http://wrong.test")).status,
+    ).toBe(403);
+    expect((await post("campaigns.changeRole", grant, helper.token, helperProof)).status).toBe(404);
+    expect(
+      (
+        await post(
+          "authorization.changeStaffRole",
+          { kind: "assign", target: player.id, role: "administrator", confirm: true },
+          helper.token,
+          helperProof,
+        )
+      ).status,
+    ).toBe(404);
+    await feature("campaigns", 0);
+    expect((await post("campaigns.changeRole", grant, owner.token, dmProof)).status).toBe(404);
+    expect((await get("campaigns.get", scope, owner.token)).status).toBe(404);
+    await feature("campaigns", 1);
+    expect((await post("campaigns.changeRole", grant, owner.token, dmProof)).status).toBe(200);
+    const granted = await get("inventory.list", productInv, helper.token);
+    expect(granted.status).toBe(200);
+    expect(await granted.json()).toMatchObject({
+      result: {
+        data: { items: [{ itemId: "product-item", name: "Sword", quantity: 2 }], next: null },
+      },
+    });
+    expect(
+      (await get("inventory.list", { campaignId: second, characterId: hero }, helper.token)).status,
+    ).toBe(404);
+    await feature("inventory", 0);
+    expect((await get("inventory.list", productInv, helper.token)).status).toBe(404);
+    await feature("inventory", 1);
+    expect(
+      (
+        await post(
+          "campaigns.changeRole",
+          { ...scope, command: { kind: "remove-assistant", target: helper.id } },
+          owner.token,
+          dmProof,
+        )
+      ).status,
+    ).toBe(200);
+    expect((await get("inventory.list", productInv, helper.token)).status).toBe(404);
+    const history = await get("campaigns.history", scope, helper.token);
+    expect(history.status).toBe(200);
+    const historyBody = (await history.json()) as { result: { data: Array<{ kind: string }> } };
+    expect(historyBody.result.data.map(({ kind }) => kind).sort()).toEqual([
+      "remove-assistant",
+      "set-assistant",
+    ]);
+    expect(
+      (
+        await post(
+          "campaigns.changeMembership",
+          { ...scope, command: { kind: "remove-member", target: player.id, confirm: true } },
+          owner.token,
+          dmProof,
+        )
+      ).status,
+    ).toBe(200);
+    expect((await get("campaigns.get", scope, player.token)).status).toBe(404);
+    expect((await get("inventory.list", productInv, player.token)).status).toBe(404);
+    await createAuthWebSessionStore(binding).revoke(owner.token, new Date());
+    expect((await get("campaigns.get", scope, owner.token)).status).toBe(404);
+    expect((await post("authorization.csrf", null, owner.token)).status).toBe(401);
   });
 });

@@ -1,0 +1,790 @@
+import { publishCampaignLive } from "@/worker/routes/campaign-live";
+import { campaignSyncScopeSchema, campaignSyncStateSchema } from "@/shared/schemas/campaign-sync";
+import { createCampaignEquipmentCatalog } from "@/worker/database/campaign-equipment-catalog";
+import { createCampaignLifecycleStore } from "@/worker/database/campaign-lifecycle";
+import { createCampaignCheckpointStore } from "@/worker/database/campaign-checkpoints";
+import { createCampaignGameplayStore } from "@/worker/database/campaign-gameplay";
+import {
+  characterSheetSchema,
+  campaignWorldSchema,
+  campaignProgressSchema,
+  grantCampaignExperienceSchema,
+  grantCampaignItemSchema,
+  grantCampaignCurrencySchema,
+  newCampaignSchema,
+  newCharacterSchema,
+  newCampaignCheckpointSchema,
+} from "@/shared/schemas/campaign-persistence";
+import { createCampaignPersistenceStore } from "@/worker/database/campaign-persistence";
+import { TRPCError } from "@trpc/server";
+import { z } from "zod";
+import type { RequestContext } from "@/worker/lib/request/context";
+import { createAuthorizationStore, idPattern } from "@/worker/database/authorization";
+import { campaignRelease, staffRelease } from "@/worker/database/authorization-release";
+import { createProductAuthorization } from "@/worker/database/product-authorization";
+import {
+  campaignAuthorizationCommand,
+  createCampaignAuthorizationActions,
+} from "@/worker/database/campaign-authorization-actions";
+import {
+  campaignMembershipCommand,
+  createCampaignMembershipActions,
+} from "@/worker/database/campaign-membership-actions";
+import {
+  staffAuthorizationCommand,
+  createStaffAuthorizationActions,
+} from "@/worker/database/staff-authorization-actions";
+import { readLoopbackAuthOrigin } from "@/worker/lib/auth/preview-origin";
+import {
+  browserSessionCsrf,
+  readWebAuthCookie,
+  verifyBrowserSessionCsrf,
+} from "@/worker/lib/auth/session-csrf";
+import { publicProcedure, router } from "@/worker/trpc/trpc";
+
+const id = z.string().regex(idPattern);
+const scope = z.strictObject({ campaignId: id });
+const page = scope.extend({ after: id.optional() });
+const purpose = "product-authorization";
+
+function productContext(ctx: RequestContext) {
+  ctx.deadline.throwIfAborted();
+  const vars = ctx.env as Record<string, unknown>;
+  const origin = readLoopbackAuthOrigin(vars.AUTH_OAUTH_PREVIEW_ORIGIN);
+  if (
+    (ctx.config.environment !== "development" && ctx.config.environment !== "test") ||
+    vars.AUTH_PRODUCT_ROUTES_ENABLED !== "true" ||
+    !ctx.env.DB ||
+    !origin ||
+    new URL(ctx.request.url).origin !== origin
+  )
+    throw new TRPCError({ code: "NOT_FOUND" });
+  // Cookie-only until native handoffs carry verified staff MFA evidence.
+  if (ctx.request.headers.has("Authorization")) throw new TRPCError({ code: "UNAUTHORIZED" });
+  const suppliedOrigin = ctx.request.headers.get("Origin");
+  const fetchSite = ctx.request.headers.get("Sec-Fetch-Site");
+  if (
+    (suppliedOrigin && suppliedOrigin !== origin) ||
+    fetchSite === "cross-site" ||
+    fetchSite === "same-site"
+  )
+    throw new TRPCError({ code: "FORBIDDEN" });
+  const token = readWebAuthCookie(ctx.request);
+  if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+  return { db: ctx.env.DB, token, origin };
+}
+function result<T>(row: T | null): T {
+  // An inaccessible resource must be indistinguishable from a nonexistent one.
+  if (row === null) throw new TRPCError({ code: "NOT_FOUND" });
+  return row;
+}
+async function mutationContext(ctx: RequestContext, bootstrap = false) {
+  const access = productContext(ctx);
+  if (
+    ctx.request.method !== "POST" ||
+    ctx.request.headers.get("Origin") !== access.origin ||
+    (!bootstrap &&
+      !(await verifyBrowserSessionCsrf(
+        access.token,
+        ctx.request.headers.get("X-CSRF-Token"),
+        purpose,
+      )))
+  )
+    throw new TRPCError({ code: "FORBIDDEN" });
+  ctx.deadline.throwIfAborted();
+  return access;
+}
+
+function requirePersistencePreview(ctx: RequestContext) {
+  const flags = ctx.env as unknown as Record<string, unknown>;
+  if (flags.AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED !== "true") {
+    throw new TRPCError({ code: "NOT_FOUND" });
+  }
+}
+
+const lifecycleCommand = { action: z.enum(["delete", "recover"]), confirm: z.literal(true) };
+
+export const campaignProductRouter = router({
+  syncState: publicProcedure
+    .input(campaignSyncScopeSchema)
+    .output(campaignSyncStateSchema)
+    .query(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = productContext(ctx);
+      return result(
+        await createCampaignPersistenceStore(db).readSyncMarker(token, input, new Date()),
+      );
+    }),
+
+  equipmentCatalog: publicProcedure
+    .input(page.extend({ query: z.string().trim().max(80).default("") }))
+    .query(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = productContext(ctx);
+      return result(
+        await createCampaignEquipmentCatalog(db).list(
+          token,
+          input.campaignId,
+          input.after ?? "",
+          input.query,
+          new Date(),
+        ),
+      );
+    }),
+  recoveryBin: publicProcedure
+    .input(z.strictObject({ after: id.optional() }))
+    .query(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = productContext(ctx);
+      return result(
+        await createCampaignLifecycleStore(db).list(
+          { kind: "campaign" },
+          token,
+          input.after ?? "",
+          new Date(),
+        ),
+      );
+    }),
+  changeLifecycle: publicProcedure
+    .input(scope.extend(lifecycleCommand))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      return result(
+        await createCampaignLifecycleStore(db).change(
+          { kind: "campaign" },
+          input.campaignId,
+          input.action,
+          token,
+          new Date(),
+        ),
+      );
+    }),
+  characterRecoveryBin: publicProcedure.input(page).query(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = productContext(ctx);
+    return result(
+      await createCampaignLifecycleStore(db).list(
+        { kind: "character", campaignId: input.campaignId },
+        token,
+        input.after ?? "",
+        new Date(),
+      ),
+    );
+  }),
+  changeCharacterLifecycle: publicProcedure
+    .input(scope.extend({ characterId: id, ...lifecycleCommand }))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      return result(
+        await createCampaignLifecycleStore(db).change(
+          { kind: "character", campaignId: input.campaignId },
+          input.characterId,
+          input.action,
+          token,
+          new Date(),
+        ),
+      );
+    }),
+  executeCheckpointRestore: publicProcedure
+    .input(
+      scope.extend({
+        checkpointId: z.uuid(),
+        requestId: z.uuid(),
+        stateFingerprint: z.string().regex(/^[0-9a-f]{64}$/),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const restored = await createCampaignCheckpointStore(db).executeRestore(
+        token,
+        input.campaignId,
+        input.checkpointId,
+        input.requestId,
+        input.stateFingerprint,
+        new Date(),
+      );
+      if (!restored)
+        throw new TRPCError({
+          code: "CONFLICT",
+          message:
+            "Restore unavailable. Review the roster and request a fresh approval if the campaign changed.",
+        });
+      publishCampaignLive(ctx, input.campaignId);
+      return restored;
+    }),
+
+  restoreQueue: publicProcedure.input(scope).query(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = productContext(ctx);
+    return result(
+      await createCampaignCheckpointStore(db).queue(token, input.campaignId, new Date()),
+    );
+  }),
+  appointRestoreRequester: publicProcedure
+    .input(scope.extend({ userId: id }))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      return result(
+        await createCampaignCheckpointStore(db).appoint(
+          token,
+          input.campaignId,
+          input.userId,
+          new Date(),
+        ),
+      );
+    }),
+  revokeRestoreRequester: publicProcedure.input(scope).mutation(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = await mutationContext(ctx);
+    return result(
+      await createCampaignCheckpointStore(db).revoke(token, input.campaignId, new Date()),
+    );
+  }),
+  requestCheckpointRestore: publicProcedure
+    .input(scope.extend({ checkpointId: z.uuid(), requestId: z.uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      return result(
+        await createCampaignCheckpointStore(db).ask(
+          token,
+          input.campaignId,
+          input.checkpointId,
+          input.requestId,
+          new Date(),
+        ),
+      );
+    }),
+  approveCheckpointRestore: publicProcedure
+    .input(
+      scope.extend({
+        checkpointId: z.uuid(),
+        requestId: z.uuid(),
+        stateFingerprint: z.string().regex(/^[0-9a-f]{64}$/),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const approval = await createCampaignCheckpointStore(db).approve(
+        token,
+        input.campaignId,
+        input.checkpointId,
+        input.requestId,
+        input.stateFingerprint,
+        new Date(),
+      );
+      if (!approval)
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "Approval unavailable. Review the current checkpoint and request again.",
+        });
+      return approval;
+    }),
+  grantExperience: publicProcedure
+    .input(scope.extend(grantCampaignExperienceSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...reward } = input;
+      const outcome = await createCampaignGameplayStore(db).grantExperience(
+        token,
+        campaignId,
+        reward,
+        new Date(),
+      );
+      if (outcome.state === "missing") throw new TRPCError({ code: "NOT_FOUND" });
+      if (outcome.state === "conflict")
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "That operation ID is already used by a different reward.",
+        });
+      if (outcome.state === "granted")
+        publishCampaignLive(ctx, campaignId, { characterId: reward.characterId });
+      return outcome;
+    }),
+  grantItem: publicProcedure
+    .input(scope.extend(grantCampaignItemSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...reward } = input;
+      const outcome = await createCampaignGameplayStore(db).grantItem(
+        token,
+        campaignId,
+        reward,
+        new Date(),
+      );
+      if (outcome.state === "missing") throw new TRPCError({ code: "NOT_FOUND" });
+      if (outcome.state === "conflict")
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "That operation ID is already used by a different reward.",
+        });
+      return outcome;
+    }),
+  grantCurrency: publicProcedure
+    .input(scope.extend(grantCampaignCurrencySchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...reward } = input;
+      const outcome = await createCampaignGameplayStore(db).grantCurrency(
+        token,
+        campaignId,
+        reward,
+        new Date(),
+      );
+      if (outcome.state === "missing") throw new TRPCError({ code: "NOT_FOUND" });
+      if (outcome.state === "conflict")
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "That operation ID is already used by a different reward.",
+        });
+      return outcome;
+    }),
+  previewCheckpoint: publicProcedure
+    .input(scope.extend({ checkpointId: z.uuid() }))
+    .query(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = productContext(ctx);
+      return result(
+        await createCampaignCheckpointStore(db).preview(
+          token,
+          input.campaignId,
+          input.checkpointId,
+          new Date(),
+        ),
+      );
+    }),
+  checkpoints: publicProcedure.input(scope).query(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = productContext(ctx);
+    return result(
+      await createCampaignCheckpointStore(db).list(token, input.campaignId, new Date()),
+    );
+  }),
+
+  progress: publicProcedure.input(scope).query(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = productContext(ctx);
+    return result(
+      await createCampaignCheckpointStore(db).readProgress(token, input.campaignId, new Date()),
+    );
+  }),
+  saveProgress: publicProcedure
+    .input(scope.extend(campaignProgressSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      const store = createCampaignCheckpointStore(db);
+      const saved = await store.saveProgress(token, campaignId, draft, new Date());
+      if (saved) return saved;
+      result(await store.readProgress(token, campaignId, new Date()));
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: "Progress changed. Refresh the tracker before saving.",
+      });
+    }),
+  playSession: publicProcedure.input(scope).query(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = productContext(ctx);
+    return result(
+      await createCampaignCheckpointStore(db).playSession(token, input.campaignId, new Date()),
+    );
+  }),
+  startPlaySession: publicProcedure
+    .input(scope.extend({ sessionId: z.uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const store = createCampaignCheckpointStore(db);
+      const started = await store.startPlaySession(
+        token,
+        input.campaignId,
+        input.sessionId,
+        new Date(),
+      );
+      if (!started) {
+        result(await store.playSession(token, input.campaignId, new Date()));
+        throw new TRPCError({ code: "CONFLICT", message: "Another play session is already open." });
+      }
+      return { id: started.id, startedAt: started.startedAt };
+    }),
+  endPlaySession: publicProcedure
+    .input(scope.extend({ sessionId: z.uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const outcome = await createCampaignCheckpointStore(db).endPlaySession(
+        token,
+        input.campaignId,
+        input.sessionId,
+        new Date(),
+      );
+      if (outcome.state === "missing") throw new TRPCError({ code: "NOT_FOUND" });
+      if (outcome.state === "slots-pinned")
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "Unpin a checkpoint before ending the play session.",
+        });
+      if (outcome.state === "unavailable")
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "No complete checkpoint could be saved. Your play session is still open.",
+        });
+      return outcome;
+    }),
+  createCheckpoint: publicProcedure
+    .input(scope.extend(newCampaignCheckpointSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      const outcome = await createCampaignCheckpointStore(db).create(
+        token,
+        campaignId,
+        draft,
+        new Date(),
+      );
+      if (outcome.state === "missing") throw new TRPCError({ code: "NOT_FOUND" });
+      if (outcome.state === "slots-pinned")
+        throw new TRPCError({ code: "CONFLICT", message: "Unpin a checkpoint to save a new one." });
+      if (outcome.state === "conflict")
+        throw new TRPCError({ code: "CONFLICT", message: "That checkpoint ID is already used." });
+      if (outcome.state === "unavailable")
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "The current campaign cannot be captured completely.",
+        });
+      return outcome;
+    }),
+  pinCheckpoint: publicProcedure
+    .input(scope.extend({ checkpointId: z.uuid(), pinned: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      return result(
+        await createCampaignCheckpointStore(db).pin(
+          token,
+          input.campaignId,
+          input.checkpointId,
+          input.pinned,
+          new Date(),
+        ),
+      );
+    }),
+  rewardTargets: publicProcedure.input(page).query(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = productContext(ctx);
+    return result(
+      await createCampaignGameplayStore(db).rewardTargets(
+        token,
+        input.campaignId,
+        input.after ?? "",
+        new Date(),
+      ),
+    );
+  }),
+  recentGameplayJournal: publicProcedure
+    .input(scope.extend({ beforeSequence: z.number().int().positive().optional() }))
+    .query(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = productContext(ctx);
+      return result(
+        await createCampaignGameplayStore(db).journal(
+          token,
+          input.campaignId,
+          input.beforeSequence ?? Number.MAX_SAFE_INTEGER,
+          new Date(),
+          "before",
+        ),
+      );
+    }),
+  gameplayJournal: publicProcedure
+    .input(scope.extend({ afterSequence: z.number().int().min(0).default(0) }))
+    .query(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = productContext(ctx);
+      return result(
+        await createCampaignGameplayStore(db).journal(
+          token,
+          input.campaignId,
+          input.afterSequence,
+          new Date(),
+        ),
+      );
+    }),
+  persistencePreview: publicProcedure.query(async ({ ctx }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = productContext(ctx);
+    if (!(await createCampaignMembershipActions(db).hasSession(token, new Date())))
+      throw new TRPCError({ code: "UNAUTHORIZED" });
+    return true;
+  }),
+  world: publicProcedure.input(scope).query(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = productContext(ctx);
+    return result(
+      await createCampaignPersistenceStore(db).readWorld(token, input.campaignId, new Date()),
+    );
+  }),
+  saveWorld: publicProcedure
+    .input(
+      scope.extend({
+        revision: z.number().int().min(0).max(2147483646),
+        world: campaignWorldSchema,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const store = createCampaignPersistenceStore(db);
+      const saved = await store.saveWorld(
+        token,
+        input.campaignId,
+        input.revision,
+        input.world,
+        new Date(),
+      );
+      if (saved) {
+        publishCampaignLive(ctx, input.campaignId, "campaign");
+        return saved;
+      }
+      const current = await store.readWorld(token, input.campaignId, new Date());
+      if (!current?.canEdit) throw new TRPCError({ code: "NOT_FOUND" });
+      throw new TRPCError({ code: "CONFLICT", message: "Reload the world before saving changes." });
+    }),
+  create: publicProcedure.input(newCampaignSchema).mutation(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = await mutationContext(ctx);
+    return result(
+      await createCampaignPersistenceStore(db).createCampaign(token, input, new Date()),
+    );
+  }),
+  ruleset: publicProcedure.input(scope).query(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = productContext(ctx);
+    return result(
+      await createCampaignPersistenceStore(db).ruleset(token, input.campaignId, new Date()),
+    );
+  }),
+  list: publicProcedure
+    .input(z.strictObject({ after: id.optional() }))
+    .query(async ({ ctx, input }) => {
+      const { db, token } = productContext(ctx);
+      return result(
+        await createProductAuthorization(db).listCampaigns(token, input.after ?? "", new Date()),
+      );
+    }),
+  get: publicProcedure.input(scope).query(async ({ ctx, input }) => {
+    const { db, token } = productContext(ctx);
+    return result(
+      await createProductAuthorization(db).campaign(token, input.campaignId, new Date()),
+    );
+  }),
+  access: publicProcedure.input(scope).query(async ({ ctx, input }) => {
+    const { db, token } = productContext(ctx);
+    return result(
+      await createAuthorizationStore(db).readOwnCampaignAccess(
+        token,
+        input.campaignId,
+        new Date(),
+        campaignRelease,
+      ),
+    );
+  }),
+  offer: publicProcedure.input(scope).query(async ({ ctx, input }) => {
+    const { db, token } = productContext(ctx);
+    return result(
+      await createCampaignAuthorizationActions(db).pendingOffer(
+        token,
+        input.campaignId,
+        new Date(),
+        campaignRelease,
+      ),
+    );
+  }),
+  history: publicProcedure.input(scope).query(async ({ ctx, input }) => {
+    const { db, token } = productContext(ctx);
+    return createCampaignAuthorizationActions(db).ownHistory(
+      token,
+      input.campaignId,
+      new Date(),
+      campaignRelease,
+    );
+  }),
+  disputes: publicProcedure.input(scope).query(async ({ ctx, input }) => {
+    const { db, token } = productContext(ctx);
+    return createCampaignMembershipActions(db).disputes(
+      token,
+      input.campaignId,
+      new Date(),
+      campaignRelease,
+    );
+  }),
+  inbox: publicProcedure.query(async ({ ctx }) => {
+    const { db, token } = productContext(ctx);
+    return createCampaignMembershipActions(db).inbox(token, new Date(), campaignRelease);
+  }),
+  changeRole: publicProcedure
+    .input(scope.extend({ command: campaignAuthorizationCommand }))
+    .mutation(async ({ ctx, input }) => {
+      const { db, token } = await mutationContext(ctx);
+      return result(
+        await createCampaignAuthorizationActions(db).execute(
+          token,
+          input.campaignId,
+          input.command,
+          new Date(),
+          campaignRelease,
+        ),
+      );
+    }),
+  changeMembership: publicProcedure
+    .input(scope.extend({ command: campaignMembershipCommand }))
+    .mutation(async ({ ctx, input }) => {
+      const { db, token } = await mutationContext(ctx);
+      return result(
+        await createCampaignMembershipActions(db).execute(
+          token,
+          input.campaignId,
+          input.command,
+          new Date(),
+          campaignRelease,
+        ),
+      );
+    }),
+});
+
+export const characterProductRouter = router({
+  create: publicProcedure
+    .input(scope.extend(newCharacterSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      return result(
+        await createCampaignPersistenceStore(db).createCharacter(
+          token,
+          input.campaignId,
+          { name: input.name },
+          new Date(),
+        ),
+      );
+    }),
+  sheet: publicProcedure.input(scope.extend({ characterId: id })).query(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = productContext(ctx);
+    return result(
+      await createCampaignPersistenceStore(db).readSheet(
+        token,
+        input.campaignId,
+        input.characterId,
+        new Date(),
+      ),
+    );
+  }),
+  saveSheet: publicProcedure
+    .input(
+      scope.extend({
+        characterId: id,
+        revision: z.number().int().min(1).max(2147483646),
+        sheet: characterSheetSchema,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const saved = await createCampaignPersistenceStore(db).saveSheet(
+        token,
+        input.campaignId,
+        input.characterId,
+        input.revision,
+        input.sheet,
+        new Date(),
+      );
+      if (saved.state === "missing") throw new TRPCError({ code: "NOT_FOUND" });
+      if (saved.state === "invalid")
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Sheet does not match the campaign ruleset.",
+        });
+      if (saved.state === "conflict")
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "Reload the latest sheet before saving.",
+        });
+      publishCampaignLive(ctx, input.campaignId, { characterId: input.characterId });
+      return saved;
+    }),
+  listOwn: publicProcedure.input(page).query(async ({ ctx, input }) => {
+    const { db, token } = productContext(ctx);
+    return result(
+      await createProductAuthorization(db).ownCharacters(
+        token,
+        input.campaignId,
+        input.after ?? "",
+        new Date(),
+      ),
+    );
+  }),
+});
+
+export const inventoryProductRouter = router({
+  coins: publicProcedure.input(scope.extend({ characterId: id })).query(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = productContext(ctx);
+    return result(
+      await createCampaignGameplayStore(db).coins(
+        token,
+        input.campaignId,
+        input.characterId,
+        new Date(),
+      ),
+    );
+  }),
+
+  list: publicProcedure.input(page.extend({ characterId: id })).query(async ({ ctx, input }) => {
+    const { db, token } = productContext(ctx);
+    return result(
+      await createProductAuthorization(db).inventory(
+        token,
+        input.campaignId,
+        input.characterId,
+        input.after ?? "",
+        new Date(),
+      ),
+    );
+  }),
+});
+
+export const authorityProductRouter = router({
+  csrf: publicProcedure.mutation(async ({ ctx }) => {
+    const { db, token } = await mutationContext(ctx, true);
+    if (!(await createCampaignMembershipActions(db).hasSession(token, new Date())))
+      throw new TRPCError({ code: "UNAUTHORIZED" });
+    return { csrfToken: await browserSessionCsrf(token, purpose) };
+  }),
+  canManageStaff: publicProcedure.query(async ({ ctx }) => {
+    const { db, token } = productContext(ctx);
+    return await createAuthorizationStore(db).allowsStaff(
+      token,
+      "manage-staff-roles",
+      new Date(),
+      staffRelease,
+    );
+  }),
+  changeStaffRole: publicProcedure
+    .input(staffAuthorizationCommand)
+    .mutation(async ({ ctx, input }) => {
+      const { db, token } = await mutationContext(ctx);
+      return result(
+        await createStaffAuthorizationActions(db).execute(token, input, new Date(), staffRelease),
+      );
+    }),
+});

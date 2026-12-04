@@ -257,7 +257,7 @@ export async function handleAuthPreview(
         });
         return Boolean(
           linked?.emailVerified &&
-          !(await createAuthWebSessionStore(env.DB).hasActiveAuthenticator(linked.id)),
+          !(await createAuthWebSessionStore(env.DB).requiresMfa(linked.id)),
         );
       },
       session({ user, session }) {

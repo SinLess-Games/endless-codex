@@ -170,6 +170,6 @@ describe("tRPC security regressions", () => {
     );
     expect(response.status).toBe(429);
     expect(response.headers.get("Retry-After")).toBe("60");
-    expect(limit).toHaveBeenCalledWith({ key: "192.0.2.10", delta: 1 });
+    expect(limit).toHaveBeenCalledWith({ key: "192.0.2.10" });
   });
 });

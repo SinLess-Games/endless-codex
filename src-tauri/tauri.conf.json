@@ -6,7 +6,7 @@
   "build": {
     "frontendDist": "../dist/client",
     "devUrl": "http://localhost:5173",
-    "beforeDevCommand": "pnpm dev",
+    "beforeDevCommand": "pnpm dev --host localhost --port 5173",
     "beforeBuildCommand": "pnpm build"
   },
   "app": {

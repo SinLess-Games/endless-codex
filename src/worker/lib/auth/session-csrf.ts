@@ -21,7 +21,20 @@ export function readWebAuthCookie(request: Request) {
  * session. This proof is specific to a security operation and session. */
 export async function browserSessionCsrf(
   token: string,
-  purpose: "connections" | "authenticator-enrollment" | "passkeys" | "session-management",
+  purpose:
+    | "connections"
+    | "authenticator-enrollment"
+    | "passkeys"
+    | "session-management"
+    | "campaign-authorization"
+    | "staff-authorization"
+    | "product-authorization"
+    | "account-profile-preview"
+    | "native-sign-in"
+    | "profile-cosmetics"
+    | "profile-blocking"
+    | "account-data-export"
+    | "account-deletion",
 ) {
   if (!authTokenPattern.test(token)) return null;
   const key = await crypto.subtle.importKey(
@@ -46,7 +59,20 @@ export async function browserSessionCsrf(
 export async function verifyBrowserSessionCsrf(
   token: string,
   supplied: string | null,
-  purpose: "connections" | "authenticator-enrollment" | "passkeys" | "session-management",
+  purpose:
+    | "connections"
+    | "authenticator-enrollment"
+    | "passkeys"
+    | "session-management"
+    | "campaign-authorization"
+    | "staff-authorization"
+    | "product-authorization"
+    | "account-profile-preview"
+    | "native-sign-in"
+    | "profile-cosmetics"
+    | "profile-blocking"
+    | "account-data-export"
+    | "account-deletion",
 ) {
   if (!supplied || !authTokenPattern.test(supplied)) return false;
   const expected = await browserSessionCsrf(token, purpose);

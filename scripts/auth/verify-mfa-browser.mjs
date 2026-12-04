@@ -100,9 +100,11 @@ try {
   const folder = new URL("migrations/", root);
   const migrations = (await readdir(folder)).filter((name) => /^\d+_.+\.sql$/.test(name)).sort();
   for (const name of migrations) {
-    const sql = (await readFile(new URL(name, folder), "utf8")).replace(/^--.*$/gm, "");
-    for (const statement of sql
-      .split(";")
+    const sql = (await readFile(new URL(name, folder), "utf8")).replace(/^--(?!>).*$/gm, "");
+    for (const statement of (sql.includes("--> statement-breakpoint")
+      ? sql.split("--> statement-breakpoint")
+      : sql.split(";")
+    )
       .map((part) => part.trim())
       .filter(Boolean)) {
       await db.prepare(statement).run();

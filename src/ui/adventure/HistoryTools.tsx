@@ -1,4 +1,4 @@
-import { formatDate } from "@/ui/i18n/locale";
+import { accountReaderAttributes, readerDate } from "@/ui/account/account-reader";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,8 +9,12 @@ import { useAdventure } from "./AdventureContext";
 import { gameplayToolsSchema, questStatuses, type GameplayTools } from "./gameplay-tools";
 import { Entry } from "./RichNarrative";
 
-export function HistoryTools({ initial = "transcript" }: { initial?: string }) {
-  const { tools, updateTools, entries } = useAdventure();
+export function HistoryTools({ initial }: { initial?: string }) {
+  const { tools, updateTools, entries, reader } = useAdventure();
+  const labels =
+    reader?.displayLanguage === "es"
+      ? ["transcripción", "resumen", "misiones", "notas", "cronología"]
+      : ["transcript", "summary", "quests", "notes", "timeline"];
   const [search, setSearch] = useState("");
   const [only, setOnly] = useState(false);
   const [note, setNote] = useState("");
@@ -64,11 +68,13 @@ export function HistoryTools({ initial = "transcript" }: { initial?: string }) {
         Temporary local records. Not a complete or server-confirmed session transcript. No private
         DM data is supplied.
       </p>
-      <PanelTabs defaultValue={initial}>
+      <PanelTabs
+        defaultValue={initial ?? (reader?.preferCaptions === false ? "timeline" : "transcript")}
+      >
         <PanelTabList aria-label="History tools">
-          {["transcript", "summary", "quests", "notes", "timeline"].map((t) => (
+          {["transcript", "summary", "quests", "notes", "timeline"].map((t, index) => (
             <PanelTab key={t} value={t}>
-              {t}
+              {labels[index]}
             </PanelTab>
           ))}
         </PanelTabList>
@@ -84,7 +90,11 @@ export function HistoryTools({ initial = "transcript" }: { initial?: string }) {
             Export preview history
           </Button>
           {rows.map((e, i) => (
-            <article key={e.id ?? i} className="grid gap-1 rounded border p-2">
+            <article
+              key={e.id ?? i}
+              className="grid gap-1 rounded border p-2"
+              {...accountReaderAttributes(reader)}
+            >
               <Entry entry={e} />
               {e.id && (
                 <Button
@@ -223,8 +233,14 @@ export function HistoryTools({ initial = "transcript" }: { initial?: string }) {
         </PanelTabContent>
         <PanelTabContent value="timeline" className="grid gap-2">
           {entries.map((e, i) => (
-            <div key={e.id ?? i} className="rounded border p-2">
-              <p>{e.at !== undefined ? formatDate(new Date(e.at)) : "Time unavailable"}</p>
+            <div
+              key={e.id ?? i}
+              className="rounded border p-2"
+              {...accountReaderAttributes(reader)}
+            >
+              <p lang={reader?.regionalFormat}>
+                {e.at !== undefined ? readerDate(new Date(e.at), reader) : "Time unavailable"}
+              </p>
               <Entry entry={e} />
             </div>
           ))}

@@ -2,8 +2,12 @@ const policies = {
   password: { max: 6, ms: 600_000 },
   authenticator: { max: 6, ms: 300_000 },
   recoveryCode: { max: 5, ms: 900_000 },
+  verificationEmail: { max: 3, ms: 1_800_000 },
   recoveryEmail: { max: 3, ms: 1_800_000 },
   emailSignIn: { max: 3, ms: 1_800_000 },
+  accountExport: { max: 6, ms: 600_000 },
+  accountDeletion: { max: 4, ms: 600_000 },
+  accountDeletionRecovery: { max: 6, ms: 600_000 },
 } as const;
 
 type Scope = keyof typeof policies;

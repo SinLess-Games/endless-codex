@@ -1,3 +1,40 @@
+import {
+  deletionBase,
+  deletionActions,
+  handleAccountDeletionPreview,
+} from "@/worker/routes/account-deletion-preview";
+import {
+  accountExportPreviewBase,
+  accountExportActions,
+  handleAccountExportPreview,
+} from "@/worker/routes/account-export-preview";
+import {
+  handleProfileBlocking,
+  handlePublicProfile,
+  profileBlockingActions,
+  profileBlockingPreviewBase,
+  publicProfilesPreviewBase,
+} from "@/worker/routes/public-profile-preview";
+import {
+  handleProfileCosmeticsPreview,
+  profileCosmeticActions,
+  profileCosmeticsBase,
+} from "@/worker/routes/profile-cosmetics-preview";
+import {
+  handleHostedDevAndroid,
+  hostedDevAndroidAssetLinks,
+  hostedDevWebPreferences,
+} from "@/worker/routes/auth-android-hosted-dev";
+import {
+  NATIVE_AUTH_PREVIEW,
+  nativeAuthPreviewActions,
+  handleNativeAuthPreview,
+} from "@/worker/routes/auth-native-preview";
+import {
+  ACCOUNT_PROFILE_PREVIEW_BASE,
+  accountProfilePreviewActions,
+  handleAccountProfilePreview,
+} from "@/worker/routes/account-profile-preview";
 import { Hono } from "hono";
 import { trpcServer } from "@hono/trpc-server";
 import { appRouter } from "@/worker/trpc/root";
@@ -15,6 +52,7 @@ import { apiSecurityHeaders } from "@/worker/middleware/security-headers";
 import {
   AUTH_PASSWORD_RESET_PREVIEW_PATH,
   AUTH_REGISTRATION_PREVIEW_PATH,
+  AUTH_VERIFICATION_RESEND_PREVIEW_PATH,
   handleCredentialPreview,
 } from "@/worker/routes/auth-credentials-preview";
 import {
@@ -55,6 +93,13 @@ import {
   sessionManagementPreviewActions,
   handleSessionManagementPreview,
 } from "@/worker/routes/auth-session-management-preview";
+import {
+  AUTHORIZATION_CAMPAIGN_PREVIEW,
+  AUTHORIZATION_ACCOUNT_PREVIEW,
+  authorizationAccountActions,
+  campaignAuthorizationPreviewActions,
+  handleAuthorizationCampaignPreview,
+} from "@/worker/routes/authorization-preview";
 import { AUTH_PREVIEW_PATH, handleAuthPreview } from "@/worker/routes/auth-preview";
 import { createHealthResponse } from "@/worker/routes/health";
 import { createDetailedHealthResponse } from "@/worker/routes/detailed-health";
@@ -99,6 +144,15 @@ export function createApp(
 
   app.all(AUTH_REGISTRATION_PREVIEW_PATH, (c) =>
     handleCredentialPreview("register", c.req.raw, c.env, c.get("config").environment),
+  );
+  app.all(AUTH_VERIFICATION_RESEND_PREVIEW_PATH, (c) =>
+    handleCredentialPreview(
+      "resend",
+      c.req.raw,
+      c.env,
+      c.get("config").environment,
+      c.get("requestContext").executionCtx,
+    ),
   );
   app.all(AUTH_PASSWORD_RESET_PREVIEW_PATH, (c) =>
     handleCredentialPreview("reset", c.req.raw, c.env, c.get("config").environment),
@@ -164,9 +218,99 @@ export function createApp(
       handlePasskeyPreview(action, c.req.raw, c.env, c.get("config").environment),
     );
   }
+  app.get("/.well-known/assetlinks.json", (c) => hostedDevAndroidAssetLinks(c.req.raw, c.env));
+  for (const action of nativeAuthPreviewActions) {
+    app.all(NATIVE_AUTH_PREVIEW + "/" + action, (c) => {
+      const environment = c.get("config").environment;
+      return action !== "campaign-sync" &&
+        new URL(c.req.url).origin === "https://dev.endless-codex.com"
+        ? handleHostedDevAndroid(action, c.req.raw, c.env, environment)
+        : handleNativeAuthPreview(action, c.req.raw, c.env, environment);
+    });
+  }
+  app.all("/api/v1/account/dev-preferences", (c) =>
+    hostedDevWebPreferences(c.req.raw, c.env, c.get("config").environment),
+  );
+  app.get(publicProfilesPreviewBase + "/:username/media/:slot", (c) =>
+    handlePublicProfile(
+      c.req.raw,
+      c.env,
+      c.get("config").environment,
+      c.req.param("username") ?? "",
+      c.req.param("slot") ?? "",
+    ),
+  );
+  app.get(publicProfilesPreviewBase + "/:username", (c) =>
+    handlePublicProfile(
+      c.req.raw,
+      c.env,
+      c.get("config").environment,
+      c.req.param("username") ?? "",
+    ),
+  );
+  for (const action of profileBlockingActions) {
+    app.all(profileBlockingPreviewBase + "/" + action, (c) =>
+      handleProfileBlocking(action, c.req.raw, c.env, c.get("config").environment),
+    );
+  }
+  app.get(profileCosmeticsBase + "/assets/:id", (c) =>
+    handleProfileCosmeticsPreview(
+      "asset",
+      c.req.raw,
+      c.env,
+      c.get("config").environment,
+      c.req.param("id"),
+    ),
+  );
+  for (const action of profileCosmeticActions) {
+    app.all(profileCosmeticsBase + "/" + action, (c) =>
+      handleProfileCosmeticsPreview(action, c.req.raw, c.env, c.get("config").environment),
+    );
+  }
+  for (const action of deletionActions) {
+    app.all(deletionBase + "/" + action, (c) =>
+      handleAccountDeletionPreview(action, c.req.raw, c.env, c.get("config").environment),
+    );
+  }
+  for (const action of accountExportActions) {
+    app.all(accountExportPreviewBase + "/" + action, (c) =>
+      handleAccountExportPreview(action, c.req.raw, c.env, c.get("config").environment, (task) => {
+        c.executionCtx.waitUntil(task().catch(() => undefined));
+      }),
+    );
+  }
+  for (const action of accountProfilePreviewActions) {
+    app.all(ACCOUNT_PROFILE_PREVIEW_BASE + "/" + action, (c) =>
+      handleAccountProfilePreview(action, c.req.raw, c.env, c.get("config").environment),
+    );
+  }
   for (const action of sessionManagementPreviewActions) {
     app.all(AUTH_SESSION_MANAGEMENT_PREVIEW_BASE + "/" + action, (c) =>
       handleSessionManagementPreview(action, c.req.raw, c.env, c.get("config").environment),
+    );
+  }
+  app.all(AUTHORIZATION_CAMPAIGN_PREVIEW, (c) =>
+    handleAuthorizationCampaignPreview(
+      c.req.raw,
+      c.req.param("campaignId"),
+      c.env,
+      c.get("config").environment,
+    ),
+  );
+  for (const action of campaignAuthorizationPreviewActions) {
+    app.all(AUTHORIZATION_CAMPAIGN_PREVIEW + "/" + action, (c) =>
+      handleAuthorizationCampaignPreview(
+        c.req.raw,
+        c.req.param("campaignId") ?? "",
+        c.env,
+        c.get("config").environment,
+        action,
+      ),
+    );
+  }
+  for (const action of authorizationAccountActions) {
+    app.all(AUTHORIZATION_ACCOUNT_PREVIEW + "/" + action, (c) =>
+      handleAuthorizationCampaignPreview(c.req.raw, "", c.env, c.get("config").environment, action),
     );
   }
   app.all(AUTH_PREVIEW_PATH, (c) =>
@@ -176,7 +320,7 @@ export function createApp(
     handleAuthPreview(c.req.raw, c.env, c.get("config").environment),
   );
 
-  // Reject unsupported HTTP methods before the tRPC content-type parser.
+  // API security headers apply no-store to both single and batched calls.
   app.use(`${API_PATHS.trpc}/*`, async (c, next) => {
     if (c.req.method !== "GET" && c.req.method !== "POST") {
       c.header("Allow", "GET, POST");

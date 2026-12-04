@@ -241,9 +241,11 @@ try {
     .filter((name) => /^\d+_.+\.sql$/.test(name))
     .sort();
   for (const migration of migrations) {
-    const sql = (await read("migrations/" + migration)).replace(/^--.*$/gm, "");
-    for (const part of sql
-      .split(";")
+    const sql = (await read("migrations/" + migration)).replace(/^--(?!>).*$/gm, "");
+    for (const part of (sql.includes("--> statement-breakpoint")
+      ? sql.split("--> statement-breakpoint")
+      : sql.split(";")
+    )
       .map((statement) => statement.trim())
       .filter(Boolean)) {
       await db.prepare(part).run();

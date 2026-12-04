@@ -56,6 +56,23 @@ AUTH_MFA_PREVIEW_ENABLED=false
 AUTH_MFA_ENROLLMENT_PREVIEW_ENABLED=false
 AUTH_PASSKEY_PREVIEW_ENABLED=false
 AUTH_SESSION_MANAGEMENT_PREVIEW_ENABLED=false
+# Native campaign read-only sync is loopback-only. It also requires the local
+# native sign-in and campaign persistence previews and the matching D1 flags.
+AUTH_NATIVE_SIGN_IN_PREVIEW_ENABLED=false
+AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED=false
+AUTH_NATIVE_CAMPAIGN_SYNC_LOCAL_ENABLED=false
+AUTH_AUTHORIZATION_PREVIEW_ENABLED=false
+# Product tRPC policies (loopback test/development only).
+AUTH_PRODUCT_ROUTES_ENABLED=false
 AUTH_ADMISSION_KEY=
 AUTH_EMAIL_CODE_KEY=
 AUTH_TOTP_PREVIEW_KEY=
+
+# Resend auth mail (server-only). Use a domain-restricted sending key.
+AUTH_RESEND_API_KEY=
+AUTH_EMAIL_SENDER=
+# For local auth emails, set to the exact AUTH_OAUTH_PREVIEW_ORIGIN.
+AUTH_EMAIL_PUBLIC_ORIGIN=
+# Local registration UI accepts the test policy version local-preview-2026-12-03.
+AUTH_PREVIEW_TERMS_VERSION=
+AUTH_PREVIEW_PRIVACY_VERSION=

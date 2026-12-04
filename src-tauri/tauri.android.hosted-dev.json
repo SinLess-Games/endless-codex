@@ -1,0 +1,26 @@
+{
+  "bundle": {
+    "android": {
+      "debugApplicationIdSuffix": ".authsmoke"
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "mobile": [
+        {
+          "scheme": ["https"],
+          "host": "dev.endless-codex.com",
+          "path": ["/auth/native/android/callback"],
+          "appLink": true
+        }
+      ]
+    }
+  },
+  "app": {
+    "security": {
+      "csp": {
+        "connect-src": "'self' ipc: http://ipc.localhost https://dev.endless-codex.com"
+      }
+    }
+  }
+}

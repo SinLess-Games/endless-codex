@@ -1,3 +1,17 @@
+import { RecoverAccountDeletionPreview } from "@/ui/account/AccountDeletionPreview";
+import { PublicProfilePreview } from "@/ui/account/PublicProfilePreview";
+import { HostedDevPreferences } from "@/ui/account/HostedDevPreferences";
+import { NativeAndroidSignIn } from "@/ui/account/NativeAndroidSignIn";
+import { NativeDesktopSignIn } from "@/ui/account/NativeDesktopSignIn";
+import { useAccountAppearance } from "@/ui/account/use-account-appearance";
+import { AccountProfilePreview } from "@/ui/account/AccountProfilePreview";
+import { SignInDialog } from "@/ui/account/SignInDialog";
+import { AuthEmailPreview } from "@/ui/account/AuthEmailPreview";
+import {
+  authEmailPreviewRoutes,
+  isAuthEmailPreviewPath,
+} from "@/ui/account/auth-email-preview-routes";
+import { AuthorizationPreview } from "@/ui/account/AuthorizationPreview";
 import { ConnectionsPreview } from "@/ui/account/ConnectionsPreview";
 import { SessionsPreview } from "@/ui/account/SessionsPreview";
 import { PasskeyPreview } from "@/ui/account/PasskeyPreview";
@@ -45,6 +59,7 @@ import landscapeMedium from "@/ui/assets/brand/celestial-realm-1280.webp";
 import landscapeLarge from "@/ui/assets/brand/celestial-realm-1672.webp";
 import "./public/public-site.css";
 import "./public/home-page.css";
+import "./account/account-appearance.css";
 
 const discordInvite = "https://discord.gg/q8YePmsK3r";
 const githubRepository = "https://github.com/SinLess-Games/endless-codex";
@@ -327,6 +342,12 @@ function SiteHeader({ route, native }: { route: PublicRoute | null; native: bool
             {publicRoutes[path]}
           </SiteLink>
         ))}
+        {!native && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname) && (
+          <>
+            <SignInDialog />
+            <a href="/account/register-preview">Sign up</a>
+          </>
+        )}
         <Button
           asChild
           variant="celestial"
@@ -668,12 +689,22 @@ export default function App() {
   const native = isTauri();
   const localAccountPreview =
     !native && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+  const path = window.location.pathname;
+  const emailPreviewTitle =
+    localAccountPreview && isAuthEmailPreviewPath(path) ? authEmailPreviewRoutes[path] : null;
+  const localAuthorizationPreview =
+    localAccountPreview && window.location.pathname === "/account/authorization-preview";
   const localAuthenticatorPreview =
     localAccountPreview && window.location.pathname === "/account/authenticator-preview";
   const localPasskeyPreview =
     localAccountPreview && window.location.pathname === "/account/passkey-preview";
   const localSessionsPreview =
     localAccountPreview && window.location.pathname === "/account/sessions-preview";
+  const localProfilePreview = localAccountPreview && path === "/account/profile-preview";
+  const sharedUsername = localAccountPreview
+    ? /^\/players\/([A-Za-z][A-Za-z0-9_]{2,23})$/.exec(path)?.[1]
+    : undefined;
+
   const localConnectionsPreview =
     localAccountPreview && window.location.pathname === "/account/connections-preview";
   const [route, setRoute] = useState(() =>
@@ -689,6 +720,12 @@ export default function App() {
       window.removeEventListener("popstate", update);
     };
   }, [native]);
+  const appearance = useAccountAppearance(
+    localAccountPreview &&
+      ((path.startsWith("/account/") && !emailPreviewTitle) ||
+        route === "/app" ||
+        route === "/admin"),
+  );
   const previous = useRef(route);
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -697,26 +734,52 @@ export default function App() {
       window.scrollTo(0, 0);
       previous.current = route;
     }
-    document.title = localAuthenticatorPreview
-      ? "Authenticator setup | Endless Codex"
-      : localPasskeyPreview
-        ? "Passkey setup | Endless Codex"
-        : localSessionsPreview
-          ? "Active sessions | Endless Codex"
-          : localConnectionsPreview
-            ? "Connected accounts | Endless Codex"
-            : route === "/"
-              ? "Endless Codex | Forge Infinite Adventures"
-              : (route ? publicRoutes[route] : "Page not found") + " | Endless Codex";
+    document.title = localProfilePreview
+      ? "Profile and preferences | Endless Codex"
+      : emailPreviewTitle
+        ? emailPreviewTitle + " | Endless Codex"
+        : localAuthorizationPreview
+          ? "Campaign access | Endless Codex"
+          : localAuthenticatorPreview
+            ? "Authenticator setup | Endless Codex"
+            : localPasskeyPreview
+              ? "Passkey setup | Endless Codex"
+              : localSessionsPreview
+                ? "Active sessions | Endless Codex"
+                : localConnectionsPreview
+                  ? "Connected accounts | Endless Codex"
+                  : route === "/"
+                    ? "Endless Codex | Forge Infinite Adventures"
+                    : (route ? publicRoutes[route] : "Page not found") + " | Endless Codex";
   }, [
     route,
+    emailPreviewTitle,
+    localAuthorizationPreview,
     localAuthenticatorPreview,
     localPasskeyPreview,
     localSessionsPreview,
     localConnectionsPreview,
+    localProfilePreview,
   ]);
+  if (localAccountPreview && isAuthEmailPreviewPath(path)) {
+    return (
+      <DesignSurface surface="cinematic" className="site-root min-h-screen">
+        <main>
+          <AuthEmailPreview key={path} path={path} />
+        </main>
+      </DesignSurface>
+    );
+  }
   return (
-    <DesignSurface surface="cinematic" className="site-root min-h-screen" data-home={route === "/"}>
+    <DesignSurface
+      surface="cinematic"
+      className="site-root min-h-screen"
+      data-home={route === "/"}
+      highContrast={appearance?.highContrast}
+      reducedMotion={appearance && (appearance.reducedMotion || appearance.lowStimulation)}
+      data-account-low-stimulation={appearance?.lowStimulation || undefined}
+      style={appearance ? { fontSize: `${appearance.textScale}%` } : undefined}
+    >
       <a
         className="site-skip"
         href="#site-main"
@@ -731,12 +794,43 @@ export default function App() {
       <div className="site-container">
         <SiteHeader key={route ?? "missing"} route={route} native={native} />
         <main ref={main} id="site-main" tabIndex={-1} className="site-main">
-          {localAuthenticatorPreview ? (
+          {native &&
+            import.meta.env.VITE_DESKTOP_DEV_HOSTED === "true" &&
+            /Linux/i.test(navigator.userAgent) &&
+            !/Android/i.test(navigator.userAgent) && <NativeDesktopSignIn hosted />}
+
+          {native &&
+            import.meta.env.VITE_ANDROID_SIGN_IN_PREVIEW === "true" &&
+            /Android/i.test(navigator.userAgent) && <NativeAndroidSignIn />}
+          {native &&
+            import.meta.env.DEV &&
+            import.meta.env.VITE_DESKTOP_DEV_HOSTED !== "true" &&
+            window.location.origin === "http://localhost:5173" &&
+            /Linux/i.test(navigator.userAgent) &&
+            !/Android/i.test(navigator.userAgent) && <NativeDesktopSignIn />}
+          {window.location.origin === "https://dev.endless-codex.com" &&
+          path === "/account/dev-preferences" ? (
+            <HostedDevPreferences />
+          ) : localAccountPreview && (route === "/app" || route === "/admin") ? (
+            <AuthorizationPreview
+              key={route}
+              surface={route === "/admin" ? "staff" : "campaigns"}
+              appearance={appearance}
+            />
+          ) : localAuthorizationPreview ? (
+            <AuthorizationPreview appearance={appearance} />
+          ) : localAuthenticatorPreview ? (
             <AuthenticatorEnrollmentPreview />
           ) : localPasskeyPreview ? (
             <PasskeyPreview />
           ) : localSessionsPreview ? (
             <SessionsPreview />
+          ) : localAccountPreview && path === "/account/recover-deletion-preview" ? (
+            <RecoverAccountDeletionPreview />
+          ) : sharedUsername ? (
+            <PublicProfilePreview key={sharedUsername} username={sharedUsername} />
+          ) : localProfilePreview ? (
+            <AccountProfilePreview />
           ) : localConnectionsPreview ? (
             <ConnectionsPreview />
           ) : route === "/" ? (

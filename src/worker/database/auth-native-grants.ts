@@ -1,3 +1,4 @@
+import { webSessionMfaScope, nativeSourceIsNonStaff } from "@/worker/database/auth-session-policy";
 import { isNativeRedirectUri } from "@/shared/auth/native-callback";
 import {
   createNativeTokenMaterial,
@@ -13,7 +14,9 @@ import { s256PkceChallengePattern, verifyPkceChallenge } from "@/worker/lib/auth
 
 const lifetime = 120_000;
 const liveWebSession =
-  "s.revoked_at IS NULL AND s.created_at <= ? AND s.expires_at > ? AND i.email_verified_at IS NOT NULL";
+  "s.revoked_at IS NULL AND s.created_at <= ? AND s.expires_at > ? AND i.email_verified_at IS NOT NULL AND " +
+  webSessionMfaScope("s") +
+  nativeSourceIsNonStaff;
 type ClientBinding = { clientId: string; redirectUri: string };
 
 function validBinding({ clientId, redirectUri }: ClientBinding) {

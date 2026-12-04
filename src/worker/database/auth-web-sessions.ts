@@ -1,3 +1,4 @@
+import { webSessionMfaScope } from "@/worker/database/auth-session-policy";
 import {
   authTokenPattern,
   createOpaqueAuthToken,
@@ -60,20 +61,58 @@ export function createAuthWebSessionStore(binding: D1Database) {
           "INSERT INTO auth_web_sessions (id, token_hash, user_id, created_at, expires_at) " +
             "SELECT ?, ?, i.user_id, ?, ? FROM auth_identities i WHERE i.user_id = ? " +
             "AND i.email_verified_at IS NOT NULL AND NOT EXISTS (" +
-            "SELECT 1 FROM auth_totp_factors f WHERE f.user_id = i.user_id AND f.confirmed_at IS NOT NULL)",
+            "SELECT 1 FROM auth_totp_factors f WHERE f.user_id = i.user_id AND f.confirmed_at IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM staff_role_assignments a WHERE a.user_id=i.user_id AND a.revoked_at IS NULL)",
         )
         .bind(crypto.randomUUID(), await hashOpaqueAuthToken(token), start, end, userId)
         .run();
       return inserted.meta.changes === 1;
     },
 
-    async hasActiveAuthenticator(userId: string) {
+    // Single-factor sessions are only for verified players who haven't
+    // enrolled MFA. Check the password revision, staff grant, and factor in
+    // the same write so a reset, promotion, or enrollment cannot race login.
+    async createVerifiedPlayerPasswordSession(
+      proof: { userId: string; credentialRevision: number },
+      now: Date,
+    ) {
+      const at = now.getTime();
+      if (
+        !Number.isSafeInteger(at) ||
+        at <= 0 ||
+        !Number.isSafeInteger(proof.credentialRevision) ||
+        proof.credentialRevision < 1
+      )
+        return null;
+      const expiresAt = new Date(at + 900_000);
+      const token = createOpaqueAuthToken();
+      const inserted = await primary()
+        .prepare(
+          "INSERT INTO auth_web_sessions (id, token_hash, user_id, created_at, expires_at) " +
+            "SELECT ?, ?, i.user_id, ?, ? FROM auth_identities i " +
+            "JOIN auth_password_credentials p ON p.user_id = i.user_id " +
+            "WHERE i.user_id = ? AND i.email_verified_at IS NOT NULL AND p.revision = ? " +
+            "AND NOT EXISTS (SELECT 1 FROM auth_totp_factors f WHERE f.user_id = i.user_id AND f.confirmed_at IS NOT NULL) " +
+            "AND NOT EXISTS (SELECT 1 FROM staff_role_assignments a WHERE a.user_id = i.user_id AND a.revoked_at IS NULL)",
+        )
+        .bind(
+          crypto.randomUUID(),
+          await hashOpaqueAuthToken(token),
+          at,
+          expiresAt.getTime(),
+          proof.userId,
+          proof.credentialRevision,
+        )
+        .run();
+      return inserted.meta.changes === 1 ? { token, expiresAt } : null;
+    },
+
+    async requiresMfa(userId: string) {
       return (
         (await primary()
           .prepare(
-            "SELECT 1 AS present FROM auth_totp_factors WHERE user_id = ? AND confirmed_at IS NOT NULL",
+            "SELECT 1 AS present WHERE EXISTS (SELECT 1 FROM auth_totp_factors WHERE user_id = ? AND confirmed_at IS NOT NULL) OR EXISTS (SELECT 1 FROM staff_role_assignments WHERE user_id = ? AND revoked_at IS NULL)",
           )
-          .bind(userId)
+          .bind(userId, userId)
           .first<number>("present")) === 1
       );
     },
@@ -91,8 +130,8 @@ export function createAuthWebSessionStore(binding: D1Database) {
         .prepare(
           "SELECT s.id, s.user_id, s.created_at, s.expires_at FROM auth_web_sessions s " +
             "WHERE s.token_hash = ? AND s.created_at <= ? AND s.expires_at > ? AND s.revoked_at IS NULL " +
-            "AND NOT EXISTS (SELECT 1 FROM auth_totp_factors f WHERE f.user_id = s.user_id AND f.confirmed_at IS NOT NULL " +
-            "AND f.factor_id <> coalesce(s.mfa_verified_factor_id, ''))",
+            "AND " +
+            webSessionMfaScope("s"),
         )
         .bind(await hashOpaqueAuthToken(token), at, at)
         .first<SessionRow>();

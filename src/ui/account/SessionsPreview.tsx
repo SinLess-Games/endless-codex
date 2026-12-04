@@ -1,3 +1,4 @@
+import { accountAppearanceChanged } from "./use-account-appearance";
 import { useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -89,6 +90,7 @@ export function SessionsPreview() {
         setSessions([]);
         setCsrf(null);
         setStatus("Signed out. Sign in again to manage sessions.");
+        window.dispatchEvent(new Event(accountAppearanceChanged));
       } else {
         const current = await loadSessions(csrf);
         if (current) {

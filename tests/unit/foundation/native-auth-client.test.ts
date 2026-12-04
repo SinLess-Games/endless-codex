@@ -46,6 +46,24 @@ describe("native app sign-in handoff", () => {
     },
   );
 
+  it("only allows the localhost issuer in the explicitly enabled desktop preview", async () => {
+    const local = "http://localhost:5173";
+    const release = createNativeSignIn();
+    const normal = await release.begin("desktop", desktop);
+    if (!normal) throw new Error("Expected production authorization");
+    expect(release.accept(callback(desktop, normal, local))).toBeNull();
+
+    const preview = createNativeSignIn(Date.now, true);
+    expect(await preview.begin("android", nativeAndroidReceiver)).toBeNull();
+    const request = await preview.begin("desktop", desktop);
+    if (!request) throw new Error("Expected local authorization");
+    expect(new URL(request).pathname).toBe("/api/v1/auth/native/authorize");
+    expect(preview.accept(callback(desktop, request))).toBeNull();
+    const accepted = preview.accept(callback(desktop, request, local));
+    expect(accepted?.clientId).toBe("endless-codex-desktop");
+    expect(preview.accept(callback(desktop, request, local))).toBeNull();
+  });
+
   it("drops expired and cancelled attempts, including one still generating PKCE", async () => {
     let now = 0;
     const flow = createNativeSignIn(() => now);

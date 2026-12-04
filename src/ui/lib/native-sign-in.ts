@@ -2,6 +2,7 @@ import { parseNativeAuthCallback } from "@/shared/auth/native-callback";
 
 import {
   nativeAuthIssuer,
+  nativeDevAndroidIssuer,
   registeredNativeClient,
   type NativePlatform,
 } from "@/shared/auth/native-client-registry";
@@ -20,7 +21,20 @@ function base64url(bytes: Uint8Array) {
 
 /** In-memory, single-attempt controller for the trusted native host. The PKCE
  * verifier is never part of the URL. Restart/cancel requires a new attempt. */
-export function createNativeSignIn(clock: () => number = Date.now) {
+export function createNativeSignIn(
+  clock: () => number = Date.now,
+  localDesktopPreview: boolean | "android-emulator" | "android-dev" | "desktop-dev" = false,
+) {
+  const androidEmulatorPreview = localDesktopPreview === "android-emulator";
+  const hostedDevelopment =
+    localDesktopPreview === "android-dev" || localDesktopPreview === "desktop-dev";
+  const issuer = androidEmulatorPreview
+    ? "http://localhost:4173"
+    : hostedDevelopment
+      ? nativeDevAndroidIssuer
+      : localDesktopPreview === true
+        ? "http://localhost:5173"
+        : nativeAuthIssuer;
   let generation = 0;
   let pending: {
     clientId: string;
@@ -36,7 +50,19 @@ export function createNativeSignIn(clock: () => number = Date.now) {
       pending = null;
     },
     async begin(platform: NativePlatform, redirectUri: string) {
-      const clientId = registeredNativeClient(platform, redirectUri, (raw) => new URL(raw));
+      if (
+        ((androidEmulatorPreview || localDesktopPreview === "android-dev") &&
+          platform !== "android") ||
+        ((localDesktopPreview === true || localDesktopPreview === "desktop-dev") &&
+          platform !== "desktop")
+      )
+        return null;
+      const clientId = registeredNativeClient(
+        platform,
+        redirectUri,
+        (raw) => new URL(raw),
+        hostedDevelopment,
+      );
       if (!clientId) return null;
       const attempt = ++generation;
       pending = null;
@@ -47,7 +73,10 @@ export function createNativeSignIn(clock: () => number = Date.now) {
       );
       if (attempt !== generation) return null;
       pending = { clientId, redirectUri, state, verifier, expiresAt: clock() + 5 * 60_000 };
-      const url = new URL("/auth/native/authorize", nativeAuthIssuer);
+      const url = new URL(
+        localDesktopPreview ? "/api/v1/auth/native/authorize" : "/auth/native/authorize",
+        issuer,
+      );
       url.search = new URLSearchParams({
         client_id: clientId,
         redirect_uri: redirectUri,
@@ -66,7 +95,12 @@ export function createNativeSignIn(clock: () => number = Date.now) {
       }
       const result = parseNativeAuthCallback(
         callback,
-        { ...pending, issuer: nativeAuthIssuer },
+        {
+          ...pending,
+          issuer,
+          localDesktopPreview: localDesktopPreview === true,
+          androidEmulatorPreview,
+        },
         (raw) => new URL(raw),
       );
       if (!result) return null;

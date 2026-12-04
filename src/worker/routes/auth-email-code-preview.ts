@@ -120,7 +120,12 @@ export async function handleEmailCodePreview(
         const { email } = parsed.data;
         const limiter = createAuthAdmissionStore(env.DB, await readKey(admissionSecret));
         if (!(await limiter.consume("emailSignIn", email, now))) return;
-        const deliver = createAuthEmailCodeDelivery({ apiKey, senderAddress, appOrigin });
+        const deliver = createAuthEmailCodeDelivery({
+          apiKey,
+          senderAddress,
+          appOrigin,
+          localPreviewOrigin: origin,
+        });
         const store = createAuthEmailCodeStore(env.DB, await readKey(secret));
         const issued = await store.issue(email, token, now);
         if (issued) await deliver(issued.address, issued.code, issued.challengeHash);

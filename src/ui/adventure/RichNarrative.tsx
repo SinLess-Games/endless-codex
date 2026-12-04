@@ -1,3 +1,4 @@
+import { accountReaderAttributes } from "@/ui/account/account-reader";
 import { isFeatureEnabled } from "@/shared/schemas/feature-flags";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -73,7 +74,7 @@ export function Entry({ entry }: { entry: PreviewEntry }) {
   );
 }
 export function Narrative() {
-  const { state, entries, addEntry, tools, updateTools, flags } = useAdventure();
+  const { state, entries, addEntry, tools, updateTools, flags, reader } = useAdventure();
   const voiceEnabled = isFeatureEnabled(
     flags.find((flag) => flag.key === "voiceInput") ?? null,
     true,
@@ -113,8 +114,14 @@ export function Narrative() {
   }
   return (
     <div className="grid min-w-0 gap-3">
-      <p className="font-narrative">
-        An unwritten story awaits. Compose a local draft; nothing is sent to a Game Master.
+      <p
+        className="font-narrative"
+        {...accountReaderAttributes(reader)}
+        lang={reader?.displayLanguage ?? "en"}
+      >
+        {reader?.displayLanguage === "es"
+          ? "Te espera una historia por escribir. Redacta un borrador local; no se enviará al director de juego."
+          : "An unwritten story awaits. Compose a local draft; nothing is sent to a Game Master."}
       </p>
       <Field label="Current actor">
         <select
@@ -157,7 +164,7 @@ export function Narrative() {
       {type === "voice" && (
         <p>Microphone and transcription are unavailable. Select a text action instead.</p>
       )}
-      <div className="grid gap-2">
+      <div className="grid gap-2" {...accountReaderAttributes(reader)}>
         {entries.slice(-5).map((entry, i) => (
           <Entry key={entry.id ?? i} entry={entry} />
         ))}

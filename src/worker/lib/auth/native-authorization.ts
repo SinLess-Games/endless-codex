@@ -1,11 +1,15 @@
-import { nativeAuthIssuer, registeredNativeClient } from "@/shared/auth/native-client-registry";
+import {
+  nativeAuthIssuer,
+  nativeDevAndroidIssuer,
+  registeredNativeClient,
+} from "@/shared/auth/native-client-registry";
 import type { createAuthNativeGrantStore } from "@/worker/database/auth-native-grants";
 import { s256PkceChallengePattern } from "./pkce";
 
 const statePattern = /^[0-9a-f]{64}$/;
 const parse = (raw: string) => new URL(raw);
 
-function nativeBinding(clientId: string, redirectUri: string) {
+function nativeBinding(clientId: string, redirectUri: string, hostedDevelopment = false) {
   if (redirectUri.length > 512) return null;
   const platform =
     clientId === "endless-codex-android"
@@ -13,11 +17,15 @@ function nativeBinding(clientId: string, redirectUri: string) {
       : clientId === "endless-codex-desktop"
         ? "desktop"
         : null;
-  if (!platform || registeredNativeClient(platform, redirectUri, parse) !== clientId) return null;
+  if (
+    !platform ||
+    registeredNativeClient(platform, redirectUri, parse, hostedDevelopment) !== clientId
+  )
+    return null;
   return { clientId, redirectUri };
 }
 
-export function nativeAuthorizeRequest(query: URLSearchParams) {
+export function nativeAuthorizeRequest(query: URLSearchParams, hostedDevelopment = false) {
   const keys = [
     "client_id",
     "redirect_uri",
@@ -29,7 +37,11 @@ export function nativeAuthorizeRequest(query: URLSearchParams) {
   if (query.size !== keys.length || keys.some((key) => query.getAll(key).length !== 1)) return null;
   const state = query.get("state") ?? "";
   const challenge = query.get("code_challenge") ?? "";
-  const binding = nativeBinding(query.get("client_id") ?? "", query.get("redirect_uri") ?? "");
+  const binding = nativeBinding(
+    query.get("client_id") ?? "",
+    query.get("redirect_uri") ?? "",
+    hostedDevelopment,
+  );
   if (
     !binding ||
     query.get("response_type") !== "code" ||
@@ -46,10 +58,11 @@ export function nativeAuthorizeRequest(query: URLSearchParams) {
 export function createNativeAuthorization(
   grants: ReturnType<typeof createAuthNativeGrantStore>,
   canAuthorize: (webToken: string, now: Date) => Promise<boolean>,
+  issuer: string = nativeAuthIssuer,
 ) {
   return {
     async authorizeConfirmedBrowser(query: URLSearchParams, webToken: string, now: Date) {
-      const request = nativeAuthorizeRequest(query);
+      const request = nativeAuthorizeRequest(query, issuer === nativeDevAndroidIssuer);
       if (!request || !(await canAuthorize(webToken, now))) return null;
       const grant = await grants.issue(webToken, request.binding, request.challenge, now);
       if (!grant) return null;
@@ -57,7 +70,7 @@ export function createNativeAuthorization(
       receiver.search = new URLSearchParams({
         code: grant.code,
         state: request.state,
-        iss: nativeAuthIssuer,
+        iss: issuer,
       }).toString();
       return receiver.href;
     },
@@ -65,7 +78,11 @@ export function createNativeAuthorization(
       input: { clientId: string; redirectUri: string; code: string; verifier: string },
       now: Date,
     ) {
-      const binding = nativeBinding(input.clientId, input.redirectUri);
+      const binding = nativeBinding(
+        input.clientId,
+        input.redirectUri,
+        issuer === nativeDevAndroidIssuer,
+      );
       return binding ? grants.redeem(input.code, binding, input.verifier, now) : null;
     },
   };

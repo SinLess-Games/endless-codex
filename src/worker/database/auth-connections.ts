@@ -1,3 +1,4 @@
+import { webSessionMfaScope } from "@/worker/database/auth-session-policy";
 import {
   authTokenPattern,
   createOpaqueAuthToken,
@@ -16,8 +17,8 @@ export const isConnectionProvider = (input: string): input is ConnectionProvider
 const lifetime = 300_000;
 const binds =
   "s.token_hash=? AND s.revoked_at IS NULL AND s.created_at<=? AND s.expires_at>? " +
-  "AND i.email_verified_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM auth_totp_factors f " +
-  "WHERE f.user_id=s.user_id AND f.confirmed_at IS NOT NULL AND f.factor_id<>coalesce(s.mfa_verified_factor_id,''))";
+  "AND i.email_verified_at IS NOT NULL AND " +
+  webSessionMfaScope("s");
 const sessionSources =
   "auth_web_sessions s JOIN auth_identities i ON i.user_id=s.user_id " +
   "JOIN auth_password_credentials p ON p.user_id=s.user_id";

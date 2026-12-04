@@ -160,6 +160,7 @@ export function ConnectionsPreview() {
           </Button>
         </form>
       )}
+      <a href="/account/profile-preview">Edit profile and preferences</a>
       <a href="/account/sessions-preview">View active sessions</a>
     </section>
   );

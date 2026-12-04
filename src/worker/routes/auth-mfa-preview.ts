@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createAuthWebSessionStore } from "@/worker/database/auth-web-sessions";
 import type { AppEnvironment } from "@/worker/config/environment";
 import { createAuthAdmissionStore } from "@/worker/database/auth-admission";
 import { createAuthCredentialStore } from "@/worker/database/auth-credentials";
@@ -41,6 +42,22 @@ export const mfaBrowserCookie = (value: string, age: number, secure: boolean) =>
   age +
   "; HttpOnly; SameSite=Strict" +
   (secure ? "; Secure" : "");
+
+function signedIn(session: { token: string; expiresAt: Date }, secure: boolean) {
+  const sessionName = (secure ? "__Secure-" : "") + "authjs.session-token";
+  const sent = new Headers(headers);
+  sent.append("Set-Cookie", mfaBrowserCookie("", 0, secure));
+  sent.append(
+    "Set-Cookie",
+    sessionName +
+      "=" +
+      session.token +
+      "; Path=/; HttpOnly; SameSite=Lax; Expires=" +
+      session.expiresAt.toUTCString() +
+      (secure ? "; Secure" : ""),
+  );
+  return new Response(null, { status: 204, headers: sent });
+}
 
 export async function handleMfaPreview(
   action: "password" | "verify",
@@ -112,7 +129,13 @@ export async function handleMfaPreview(
       if (!proof) return response(401);
       const binding = createOpaqueAuthToken();
       const challenge = await challenges.begin(proof, binding, now);
-      if (!challenge) return response(401);
+      if (!challenge) {
+        const player = await createAuthWebSessionStore(env.DB).createVerifiedPlayerPasswordSession(
+          proof,
+          now,
+        );
+        return player ? signedIn(player, secure) : response(401);
+      }
       return Response.json(
         { challenge: challenge.token },
         {
@@ -132,20 +155,7 @@ export async function handleMfaPreview(
       method === "authenticator"
         ? await challenges.complete(challenge, browser, code, now)
         : await challenges.completeWithRecovery(challenge, browser, code, now);
-    if (!next) return response(401);
-    const sessionName = (secure ? "__Secure-" : "") + "authjs.session-token";
-    const sent = new Headers(headers);
-    sent.append("Set-Cookie", mfaBrowserCookie("", 0, secure));
-    sent.append(
-      "Set-Cookie",
-      sessionName +
-        "=" +
-        next.token +
-        "; Path=/; HttpOnly; SameSite=Lax; Expires=" +
-        next.expiresAt.toUTCString() +
-        (secure ? "; Secure" : ""),
-    );
-    return new Response(null, { status: 204, headers: sent });
+    return next ? signedIn(next, secure) : response(401);
   } catch {
     return response(503);
   }

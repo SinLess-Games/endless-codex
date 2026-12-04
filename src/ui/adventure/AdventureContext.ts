@@ -1,3 +1,4 @@
+import type { AccountPreferences } from "@/shared/schemas/account-profile";
 import type { FeatureFlagState } from "@/shared/schemas/feature-flags";
 import { createContext, useContext } from "react";
 import { emptyAdventure, type AdventurePreview } from "./preview-model";
@@ -14,6 +15,7 @@ export interface AdventureContextValue {
   addEntry: (entry: PreviewEntry) => void;
   tools: GameplayTools;
   diceMotion: boolean;
+  reader?: AccountPreferences;
   updateTools: (fn: (state: GameplayTools) => GameplayTools) => void;
 }
 export const AdventureContext = createContext<AdventureContextValue>({

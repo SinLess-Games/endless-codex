@@ -1,18 +1,41 @@
+#[cfg(target_os = "android")]
+mod android_sign_in;
+
+#[cfg(all(debug_assertions, target_os = "linux"))]
+mod native_sign_in_preview;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-  tauri::Builder::default()
-    .setup(|app| {
-      if cfg!(debug_assertions) {
-        app.handle().plugin(
-          tauri_plugin_log::Builder::default()
-            .level(log::LevelFilter::Info)
-            .build(),
-        )?;
-      }
-      Ok(())
-    })
-    .run(tauri::generate_context!())
-    .expect("error while building tauri application");
+    let builder = tauri::Builder::default();
+    #[cfg(all(debug_assertions, target_os = "linux"))]
+    let builder = builder
+        .manage(native_sign_in_preview::DesktopSignIn::default())
+        .invoke_handler(tauri::generate_handler![
+            native_sign_in_preview::desktop_sign_in_listener,
+            native_sign_in_preview::desktop_sign_in_browser
+        ]);
+    #[cfg(target_os = "android")]
+    let builder = builder
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
+        .invoke_handler(tauri::generate_handler![
+            android_sign_in::android_sign_in_browser
+        ]);
+    builder
+        .setup(|app| {
+            #[cfg(target_os = "android")]
+            android_sign_in::route_app_links(app);
+            if cfg!(debug_assertions) {
+                app.handle().plugin(
+                    tauri_plugin_log::Builder::default()
+                        .level(log::LevelFilter::Info)
+                        .build(),
+                )?;
+            }
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while building tauri application");
 }
 
 #[cfg(test)]
@@ -43,7 +66,12 @@ mod tests {
             .collect();
         assert_eq!(
             connect,
-            ["'self'", "ipc:", "http://ipc.localhost", "https://endless-codex.com"]
+            [
+                "'self'",
+                "ipc:",
+                "http://ipc.localhost",
+                "https://endless-codex.com"
+            ]
         );
         assert_eq!(csp["default-src"], "'self'");
         assert_eq!(csp["script-src"], "'self'");

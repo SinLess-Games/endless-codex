@@ -1,8 +1,18 @@
+import {
+  authorityProductRouter,
+  campaignProductRouter,
+  characterProductRouter,
+  inventoryProductRouter,
+} from "@/worker/trpc/routers/product-authorization";
 import { systemRouter } from "@/worker/trpc/routers";
 import { createCallerFactory, router } from "@/worker/trpc/trpc";
 
 export const appRouter = router({
   system: systemRouter,
+  campaigns: campaignProductRouter,
+  characters: characterProductRouter,
+  inventory: inventoryProductRouter,
+  authorization: authorityProductRouter,
 });
 
 export type AppRouter = typeof appRouter;

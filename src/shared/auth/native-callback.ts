@@ -36,6 +36,8 @@ export type PendingNativeCallback = {
   redirectUri: string;
   state: string;
   issuer: string;
+  localDesktopPreview?: boolean;
+  androidEmulatorPreview?: boolean;
 };
 
 /**
@@ -59,7 +61,19 @@ export function parseNativeAuthCallback(
     return null;
   try {
     const issuer = parseUrl(expected.issuer);
-    if (issuer.protocol !== "https:" || issuer.origin !== expected.issuer) return null;
+    const preview =
+      expected.localDesktopPreview === true &&
+      expected.issuer === "http://localhost:5173" &&
+      parseUrl(expected.redirectUri).hostname === "127.0.0.1";
+    const emulator =
+      expected.androidEmulatorPreview === true &&
+      expected.issuer === "http://localhost:4173" &&
+      expected.redirectUri === "https://endless-codex.com/auth/native/android/callback";
+    if (
+      (!preview && !emulator && issuer.protocol !== "https:") ||
+      issuer.origin !== expected.issuer
+    )
+      return null;
     const parsed = parseUrl(callback);
     if (parsed.href !== callback) return null;
     const fields = parsed.searchParams;

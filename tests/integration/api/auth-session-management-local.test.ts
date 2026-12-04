@@ -63,6 +63,7 @@ describe("account session management on local D1", () => {
       "0011_auth_native_sessions.sql",
       "0012_auth_email_codes.sql",
       "0013_auth_mfa_enrollment.sql",
+      "0016_authorization_roles.sql",
     ]) {
       await db.batch(
         migration(file)

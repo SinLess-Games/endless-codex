@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { createAuthAdmissionStore } from "@/worker/database/auth-admission";
+import { normalizedAuthEmail } from "@/worker/lib/auth/email-identity";
 import type { AppEnvironment } from "@/worker/config/environment";
 import { createAuthCredentialStore } from "@/worker/database/auth-credentials";
 import { createAccountEmailService } from "@/worker/lib/auth/account-email-service";
@@ -7,10 +9,15 @@ import { authTokenPattern } from "@/worker/lib/auth/opaque-token";
 import { readLoopbackAuthOrigin } from "@/worker/lib/auth/preview-origin";
 
 export const AUTH_REGISTRATION_PREVIEW_PATH = "/api/v1/auth/register";
+export const AUTH_VERIFICATION_RESEND_PREVIEW_PATH = "/api/v1/auth/resend-verification";
 export const AUTH_PASSWORD_RESET_PREVIEW_PATH = "/api/v1/auth/reset-password";
 const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
 const resetInput = z.strictObject({
   token: z.string().regex(authTokenPattern),
+  password: z.string().max(1024),
+});
+const resendInput = z.strictObject({
+  email: normalizedAuthEmail,
   password: z.string().max(1024),
 });
 const problem = (status: number, text: string) =>
@@ -18,15 +25,17 @@ const problem = (status: number, text: string) =>
 const accepted = () => Response.json({ status: "accepted" }, { status: 202, headers });
 
 export async function handleCredentialPreview(
-  kind: "register" | "reset",
+  kind: "register" | "reset" | "resend",
   request: Request,
   env: Env,
   environment: AppEnvironment,
+  execution?: Pick<ExecutionContext, "waitUntil">,
 ): Promise<Response> {
   const vars = env as unknown as Record<string, unknown> | undefined;
   if (
     (environment !== "test" && environment !== "development") ||
-    vars?.AUTH_CREDENTIALS_PREVIEW_ENABLED !== "true"
+    vars?.AUTH_CREDENTIALS_PREVIEW_ENABLED !== "true" ||
+    (kind === "resend" && vars.AUTH_EMAIL_VERIFICATION_PREVIEW_ENABLED !== "true")
   ) {
     return new Response(null, { status: 404, headers });
   }
@@ -44,7 +53,7 @@ export async function handleCredentialPreview(
     return problem(400, "Invalid auth request");
   }
   const primary = env.DB.withSession("first-primary");
-  const flag = kind === "register" ? "registration" : "authEmailPassword";
+  const flag = kind === "reset" ? "authEmailPassword" : "registration";
   const enabled = await primary
     .prepare(
       "SELECT enabled FROM feature_flag_changes WHERE key = ? ORDER BY revision DESC LIMIT 1",
@@ -88,10 +97,62 @@ export async function handleCredentialPreview(
   }
   let send: ReturnType<typeof createAuthEmailDelivery>;
   try {
-    send = createAuthEmailDelivery({ apiKey, senderAddress: from, appOrigin });
+    send = createAuthEmailDelivery({
+      apiKey,
+      senderAddress: from,
+      appOrigin,
+      localPreviewOrigin: origin,
+    });
   } catch {
     return problem(503, "Registration unavailable");
   }
+  if (kind === "resend") {
+    const secret = vars.AUTH_ADMISSION_KEY;
+    if (!execution || typeof secret !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(secret)) {
+      return problem(503, "Verification resend unavailable");
+    }
+    const started = new Date();
+    // Keep account existence and password validity out of the HTTP response.
+    execution.waitUntil(
+      Promise.resolve()
+        .then(async () => {
+          const values = resendInput.safeParse(data);
+          if (!values.success) return;
+          const bytes = Uint8Array.from(
+            atob(secret.replace(/-/g, "+").replace(/_/g, "/") + "="),
+            (c) => c.charCodeAt(0),
+          );
+          const mac = await crypto.subtle.importKey(
+            "raw",
+            bytes,
+            { name: "HMAC", hash: "SHA-256" },
+            false,
+            ["sign"],
+          );
+          if (
+            !(await createAuthAdmissionStore(env.DB, mac).consume(
+              "verificationEmail",
+              values.data.email,
+              started,
+            ))
+          )
+            return;
+          const proof = await store.authorizeVerificationResend(
+            values.data.email,
+            values.data.password,
+          );
+          if (proof)
+            await createAccountEmailService(env.DB, send).issueForAuthorizedAccount(
+              proof.userId,
+              "verify_email",
+              started,
+            );
+        })
+        .catch(() => undefined),
+    );
+    return accepted();
+  }
+
   try {
     const now = new Date();
     const registered = await store.register(data, { termsVersion, privacyVersion }, now);

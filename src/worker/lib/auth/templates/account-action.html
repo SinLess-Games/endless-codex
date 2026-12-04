@@ -3,36 +3,55 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="color-scheme" content="dark" />
     <meta name="supported-color-schemes" content="dark" />
     <title>{{{ACTION_LABEL}}} | Endless Codex</title>
+    <style>
+      @media (max-width: 460px) {
+        .codex-title {
+          font-size: 28px !important;
+          line-height: 34px !important;
+        }
+        .codex-copy {
+          font-size: 16px !important;
+          line-height: 23px !important;
+        }
+        .codex-card {
+          padding-right: 20px !important;
+          padding-left: 20px !important;
+        }
+        .codex-feature {
+          font-size: 13px !important;
+          line-height: 17px !important;
+        }
+      }
+    </style>
   </head>
-  <body bgcolor="#110719" style="margin: 0; padding: 0; background-color: #110719; color: #f9efff">
+  <body bgcolor="#100619" style="margin: 0; padding: 0; background-color: #100619; color: #f9efff">
     <table
       role="presentation"
       width="100%"
       cellpadding="0"
       cellspacing="0"
       border="0"
-      bgcolor="#110719"
-      style="background-color: #110719"
+      bgcolor="#100619"
+      style="background-color: #100619"
     >
       <tr>
-        <td align="center" style="padding: 18px 12px 32px">
+        <td align="center" style="padding-bottom: 24px">
           <!--[if mso]><table role="presentation" width="620" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
           <table
             role="presentation"
             width="100%"
-            cellpadding="0"
             cellspacing="0"
+            cellpadding="0"
             border="0"
             style="max-width: 620px"
           >
             <tr>
               <td align="center">
                 <img
-                  src="cid:endless-codex-hero"
+                  src="cid:codex-header"
                   alt="Endless Codex"
                   width="620"
                   style="
@@ -43,39 +62,41 @@
                     border: 0;
                     color: #97f5ff;
                     font:
-                      bold 27px Georgia,
+                      bold 26px Georgia,
                       serif;
                   "
                 />
               </td>
             </tr>
             <tr>
-              <td
-                align="center"
-                aria-hidden="true"
-                style="
-                  padding: 0 0 2px;
-                  color: #ffc981;
-                  font:
-                    24px/22px Georgia,
-                    serif;
-                "
-              >
-                &#10022;
-              </td>
-            </tr>
-            <tr>
-              <td
-                bgcolor="#170b25"
-                style="border: 2px solid #dc9e60; border-radius: 24px; background-color: #170b25"
-              >
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <td align="center">
+                <table
+                  role="presentation"
+                  width="88%"
+                  cellpadding="0"
+                  cellspacing="0"
+                  border="0"
+                  style="max-width: 546px"
+                >
                   <tr>
-                    <td align="center" style="padding: 27px 20px 12px">
+                    <td
+                      class="codex-card"
+                      align="center"
+                      bgcolor="#100619"
+                      background="cid:codex-frame"
+                      style="
+                        padding: 30px 26px 29px;
+                        background-color: #100619;
+                        background-image: url(&quot;cid:codex-frame&quot;);
+                        background-repeat: no-repeat;
+                        background-position: center;
+                        background-size: 100% 100%;
+                      "
+                    >
                       <p
                         style="
-                          margin: 0 0 12px;
-                          color: #77f5ff;
+                          margin: 0 0 7px;
+                          color: #63f2ff;
                           font:
                             bold 12px/18px Arial,
                             sans-serif;
@@ -85,14 +106,15 @@
                         ACCOUNT SECURITY
                       </p>
                       <h1
+                        class="codex-title"
                         style="
                           margin: 0;
                           color: #fff5ff;
                           font:
-                            bold 36px/42px Georgia,
+                            bold 39px/46px Georgia,
                             &quot;Times New Roman&quot;,
                             serif;
-                          text-shadow: 0 0 18px #8f49de;
+                          text-shadow: 0 0 16px #8f49de;
                         "
                       >
                         {{{ACTION_LABEL}}}
@@ -100,21 +122,23 @@
                       <p
                         aria-hidden="true"
                         style="
-                          margin: 7px 0 12px;
+                          margin: 3px 0 7px;
                           color: #ffc781;
                           font:
-                            21px/23px Georgia,
+                            20px/23px Georgia,
                             serif;
                         "
                       >
-                        &#9472;&#9472; &#10022; &#9472;&#9472;
+                        &#9472;&#9472;&#9472; &#10022; &#9472;&#9472;&#9472;
                       </p>
                       <p
+                        class="codex-copy"
                         style="
-                          margin: 0 0 22px;
-                          color: #f0dff9;
+                          max-width: 400px;
+                          margin: 0 auto 16px;
+                          color: #f5e3ff;
                           font:
-                            18px/27px Georgia,
+                            18px/25px Georgia,
                             &quot;Times New Roman&quot;,
                             serif;
                         "
@@ -124,115 +148,155 @@
                       {{{ACTION_CONTENT}}} {{{ACTION_NOTE}}}
                     </td>
                   </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" aria-hidden="true" style="padding: 8px 0 3px">
+                <table role="presentation" width="85%" cellpadding="0" cellspacing="0" border="0">
                   <tr>
-                    <td align="center">
+                    <td width="42%" valign="middle">
+                      <div style="border-top: 1px solid #a56e54; font-size: 0">&nbsp;</div>
+                    </td>
+                    <td
+                      align="center"
+                      style="
+                        color: #83f4ff;
+                        font:
+                          bold 24px/29px Georgia,
+                          serif;
+                      "
+                    >
+                      &#8734;
+                    </td>
+                    <td width="42%" valign="middle">
+                      <div style="border-top: 1px solid #a56e54; font-size: 0">&nbsp;</div>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td align="center">
+                <table
+                  role="presentation"
+                  width="86%"
+                  cellpadding="0"
+                  cellspacing="0"
+                  border="0"
+                  style="max-width: 533px"
+                >
+                  <tr>
+                    <td
+                      width="33%"
+                      class="codex-feature"
+                      align="center"
+                      valign="top"
+                      style="
+                        padding: 0 4px;
+                        color: #f6eaff;
+                        font:
+                          16px/19px Georgia,
+                          serif;
+                      "
+                    >
                       <img
-                        src="cid:endless-codex-landscape"
+                        src="cid:codex-character-icon"
                         alt=""
-                        width="616"
+                        width="82"
                         style="
                           display: block;
-                          width: 100%;
-                          max-width: 616px;
+                          width: 82%;
+                          max-width: 82px;
                           height: auto;
+                          margin: 0 auto;
                           border: 0;
-                          border-radius: 0 0 22px 22px;
                         "
                       />
+                      Create<br />characters
+                    </td>
+                    <td
+                      width="33%"
+                      class="codex-feature"
+                      align="center"
+                      valign="top"
+                      style="
+                        padding: 0 4px;
+                        border-right: 1px solid #583151;
+                        border-left: 1px solid #583151;
+                        color: #f6eaff;
+                        font:
+                          16px/19px Georgia,
+                          serif;
+                      "
+                    >
+                      <img
+                        src="cid:codex-world-icon"
+                        alt=""
+                        width="82"
+                        style="
+                          display: block;
+                          width: 82%;
+                          max-width: 82px;
+                          height: auto;
+                          margin: 0 auto;
+                          border: 0;
+                        "
+                      />
+                      Build<br />worlds
+                    </td>
+                    <td
+                      width="33%"
+                      class="codex-feature"
+                      align="center"
+                      valign="top"
+                      style="
+                        padding: 0 4px;
+                        color: #f6eaff;
+                        font:
+                          16px/19px Georgia,
+                          serif;
+                      "
+                    >
+                      <img
+                        src="cid:codex-ai-icon"
+                        alt=""
+                        width="82"
+                        style="
+                          display: block;
+                          width: 82%;
+                          max-width: 82px;
+                          height: auto;
+                          margin: 0 auto;
+                          border: 0;
+                        "
+                      />
+                      Run campaigns<br />with AI assistance
                     </td>
                   </tr>
                 </table>
               </td>
             </tr>
             <tr>
-              <td
-                align="center"
-                aria-hidden="true"
-                style="
-                  padding: 10px 0 2px;
-                  color: #82f5ff;
-                  font:
-                    bold 34px/36px Georgia,
-                    serif;
-                "
-              >
-                &#8734;
-              </td>
-            </tr>
-            <tr>
-              <td align="center" style="padding: 0 0 18px">
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <td align="center" aria-hidden="true" style="padding: 8px 0 3px">
+                <table role="presentation" width="85%" cellpadding="0" cellspacing="0" border="0">
                   <tr>
-                    <td
-                      width="33%"
-                      align="center"
-                      valign="top"
-                      style="
-                        padding: 2px 4px;
-                        color: #f6eaff;
-                        font:
-                          16px/20px Georgia,
-                          serif;
-                      "
-                    >
-                      <span
-                        aria-hidden="true"
-                        style="
-                          color: #c0a4ff;
-                          font:
-                            27px/34px Georgia,
-                            serif;
-                        "
-                        >&#10023;</span
-                      ><br />Create<br />characters
+                    <td width="42%" valign="middle">
+                      <div style="border-top: 1px solid #a56e54; font-size: 0">&nbsp;</div>
                     </td>
                     <td
-                      width="33%"
                       align="center"
-                      valign="top"
                       style="
-                        padding: 2px 4px;
-                        border-right: 1px solid #50304f;
-                        border-left: 1px solid #50304f;
-                        color: #f6eaff;
+                        color: #ffc781;
                         font:
-                          16px/20px Georgia,
+                          bold 24px/29px Georgia,
                           serif;
                       "
                     >
-                      <span
-                        aria-hidden="true"
-                        style="
-                          color: #88f3ff;
-                          font:
-                            27px/34px Georgia,
-                            serif;
-                        "
-                        >&#9814;</span
-                      ><br />Build<br />worlds
+                      &#10022;
                     </td>
-                    <td
-                      width="33%"
-                      align="center"
-                      valign="top"
-                      style="
-                        padding: 2px 4px;
-                        color: #f6eaff;
-                        font:
-                          16px/20px Georgia,
-                          serif;
-                      "
-                    >
-                      <span
-                        aria-hidden="true"
-                        style="
-                          color: #c0a4ff;
-                          font:
-                            bold 18px/34px Arial,
-                            sans-serif;
-                        "
-                        >AI</span
-                      ><br />Run campaigns<br />with AI assistance
+                    <td width="42%" valign="middle">
+                      <div style="border-top: 1px solid #a56e54; font-size: 0">&nbsp;</div>
                     </td>
                   </tr>
                 </table>
@@ -242,24 +306,22 @@
               <td
                 align="center"
                 style="
-                  border-top: 1px solid #b0784f;
-                  padding-top: 11px;
+                  padding: 0 15px;
                   color: #f5e7ff;
                   font:
                     16px/24px Georgia,
                     serif;
                 "
               >
-                <span aria-hidden="true" style="color: #ffc981">&#10022;</span><br />Endless Codex
-                &middot; SinLess Games<br />
+                Endless Codex &middot; SinLess Games<br />
                 <span
                   style="
                     color: #d4bddc;
                     font:
-                      13px/20px Arial,
-                      sans-serif;
+                      13px/19px Georgia,
+                      serif;
                   "
-                  >This is an account-related email from Endless Codex.</span
+                  >This is an account-related email from Endless Codex.{{{FOOTER_HELP}}}</span
                 >
               </td>
             </tr>

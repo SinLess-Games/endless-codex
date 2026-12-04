@@ -62,7 +62,9 @@ export const apiRateLimit: MiddlewareHandler<WorkerAppEnv> = async (c, next) => 
   if (!ip) return c.json({ error: "Client identity unavailable" }, 503);
 
   try {
-    const result = await limiter.limit({ key: ip, delta });
+    // A single request is the binding's default weight. This also works in
+    // local runtimes that accept only the documented key for ordinary calls.
+    const result = await limiter.limit(delta === 1 ? { key: ip } : { key: ip, delta });
     if (!result.success) {
       c.header("Retry-After", "60");
       return c.json({ error: "Too many requests" }, 429);

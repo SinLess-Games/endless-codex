@@ -59,13 +59,25 @@
   "routes": [{ "pattern": "endless-codex.com", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
+  "r2_buckets": [{ "binding": "PROFILE_MEDIA", "bucket_name": "endless-codex-assets-prod" }],
   "env": {
     "dev": {
       "name": "endless-codex-dev",
-      "vars": { "APP_ENV": "development" },
+      "vars": {
+        "APP_ENV": "development",
+        "AUTH_ANDROID_HOSTED_DEV_ENABLED": "true",
+        "AUTH_NATIVE_HOSTED_SYNC_ENABLED": "true",
+        "AUTH_NATIVE_HOSTED_CAMPAIGN_SYNC_ENABLED": "true"
+      },
+      "r2_buckets": [{ "binding": "PROFILE_MEDIA", "bucket_name": "endless-codex-assets-dev" }],
       "workers_dev": false,
       "preview_urls": false,
       "routes": [{ "pattern": "dev.endless-codex.com", "custom_domain": true }],
+      "assets": {
+        "directory": "./dist/client",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/api", "/api/*", "/.well-known/assetlinks.json"]
+      },
       "ratelimits": [
         {
           "name": "ANONYMOUS_RATE_LIMITER",

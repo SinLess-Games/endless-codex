@@ -44,12 +44,49 @@ describe("Auth email delivery", () => {
     expect(body.html).toContain('alt="Endless Codex"');
     expect(body.attachments).toEqual(accountEmailArtwork());
     for (const image of body.attachments) {
-      expect(body.html).toContain('src="cid:' + image.content_id + '"');
-      expect(image.content_type).toBe("image/jpeg");
-      expect(image.content).toMatch(/^\/9j\//);
-      expect(image.content.length).toBeLessThan(150_000);
+      expect(body.html).toContain("cid:" + image.content_id);
+      expect(image.content_type).toBe("image/png");
+      expect(image.content).toMatch(/^iVBORw0KGgo/);
+      const png = Buffer.from(image.content, "base64");
+      expect(png[25]).toBe(6); // PNG RGBA color type, including alpha.
+      expect(image.content.length).toBeLessThan(750_000);
       expect(image).not.toHaveProperty("path");
     }
+  });
+
+  it("only renders loopback email links for an explicitly matching local preview", async () => {
+    const appOrigin = "http://localhost:8787";
+    const localConfig = { ...config, appOrigin };
+    const post = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ id: "synthetic-local" }));
+    expect(() => createAuthEmailDelivery(localConfig, post)).toThrow();
+    expect(() =>
+      createAuthEmailDelivery(
+        {
+          ...localConfig,
+          localPreviewOrigin: "http://localhost:5173",
+        },
+        post,
+      ),
+    ).toThrow();
+    const unrelated = "https://unrelated.example.test";
+    expect(() =>
+      createAuthEmailDelivery(
+        {
+          ...localConfig,
+          appOrigin: unrelated,
+          localPreviewOrigin: unrelated,
+        },
+        post,
+      ),
+    ).toThrow();
+    const token = "d".repeat(64);
+    await createAuthEmailDelivery({ ...localConfig, localPreviewOrigin: appOrigin }, post)(
+      "reset_password",
+      "player@example.test",
+      token,
+    );
+    const body = JSON.parse(String(post.mock.calls[0]?.[1]?.body));
+    expect(body.text).toContain(appOrigin + "/account/reset-password#token=" + token);
   });
 
   it("renders the welcome layout without sending, tokens, or external image URLs", () => {
@@ -58,6 +95,25 @@ describe("Auth email delivery", () => {
     expect(welcome.html).toContain("Open Endless Codex");
     expect(welcome.html).toContain('href="https://endless-codex.com/help"');
     expect(welcome.html).not.toMatch(/src="https?:|#token=|\{\{\{/);
+    expect(welcome.attachments.map((art) => art.content_id)).toEqual([
+      "codex-header",
+      "codex-frame",
+      "codex-character-icon",
+      "codex-world-icon",
+      "codex-ai-icon",
+    ]);
+    expect(welcome.attachments.reduce((size, art) => size + art.content.length, 0)).toBeLessThan(
+      650_000,
+    );
+    for (const art of welcome.attachments) expect(welcome.html).toContain("cid:" + art.content_id);
+    expect(welcome.html).toMatch(/<h1[^>]*>\s*Your Codex Awaits\s*<\/h1>/);
+    expect(welcome.html).toMatch(
+      /<a href="https:\/\/endless-codex\.com\/"[^>]*>Open Endless Codex<\/a>/,
+    );
+    expect(welcome.html).not.toMatch(/frame-top|frame-bottom|codex-valley/);
+    expect(welcome.html).toContain('background="cid:codex-frame"');
+    expect(welcome.html).toContain("Create<br");
+    expect(welcome.html).toContain("Run campaigns<br");
     expect(welcome.text).toContain("Your account is ready");
     expect(() => renderAuthWelcomeEmail("https://outside.example.test")).toThrow();
   });

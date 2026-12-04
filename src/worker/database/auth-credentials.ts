@@ -43,6 +43,25 @@ const resetEligibility =
 export function createAuthCredentialStore(binding: D1Database) {
   const primary = () => binding.withSession("first-primary");
 
+  async function provePassword(email: string, password: string, verified: boolean) {
+    const parsed = normalizedAuthEmail.safeParse(email);
+    if (!parsed.success) return null;
+    const lookup =
+      "SELECT p.user_id, p.password_hash, p.revision FROM auth_password_credentials p " +
+      "JOIN auth_identities i ON i.user_id = p.user_id " +
+      "WHERE i.email = ? AND i.email_verified_at " +
+      (verified ? "IS NOT NULL" : "IS NULL");
+    const candidate = await primary().prepare(lookup).bind(parsed.data).first<PasswordCandidate>();
+    const matches = await verifyPassword(password, candidate?.password_hash ?? dummyHash);
+    if (!matches || !candidate) return null;
+    const current = await primary()
+      .prepare(lookup + " AND p.user_id = ? AND p.revision = ?")
+      .bind(parsed.data, candidate.user_id, candidate.revision)
+      .first<PasswordCandidate>();
+    if (current?.password_hash !== candidate.password_hash) return null;
+    return { userId: candidate.user_id, credentialRevision: candidate.revision };
+  }
+
   return {
     async register(input: unknown, policy: RegistrationPolicy, now: Date) {
       const allowed = legalVersions.parse(policy);
@@ -92,24 +111,12 @@ export function createAuthCredentialStore(binding: D1Database) {
      * credential revision atomically before issuing a session after MFA.
      */
     async verifyFirstFactor(email: string, password: string) {
-      const parsed = normalizedAuthEmail.safeParse(email);
-      if (!parsed.success) return null;
-      const lookup =
-        "SELECT p.user_id, p.password_hash, p.revision FROM auth_password_credentials p " +
-        "JOIN auth_identities i ON i.user_id = p.user_id " +
-        "WHERE i.email = ? AND i.email_verified_at IS NOT NULL";
-      const candidate = await primary()
-        .prepare(lookup)
-        .bind(parsed.data)
-        .first<PasswordCandidate>();
-      const matches = await verifyPassword(password, candidate?.password_hash ?? dummyHash);
-      if (!matches || !candidate) return null;
-      const current = await primary()
-        .prepare(lookup + " AND p.user_id = ? AND p.revision = ?")
-        .bind(parsed.data, candidate.user_id, candidate.revision)
-        .first<PasswordCandidate>();
-      if (current?.password_hash !== candidate.password_hash) return null;
-      return { userId: candidate.user_id, credentialRevision: candidate.revision };
+      return provePassword(email, password, true);
+    },
+
+    /** Password proof for verification email only. Never used to sign in. */
+    async authorizeVerificationResend(email: string, password: string) {
+      return provePassword(email, password, false);
     },
 
     async resetPassword(token: string, newPassword: string, now: Date): Promise<boolean> {

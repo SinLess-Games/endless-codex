@@ -1,3 +1,4 @@
+import { webSessionMfaScope, nonStaffNativeFamily } from "@/worker/database/auth-session-policy";
 import { authTokenPattern, hashOpaqueAuthToken } from "@/worker/lib/auth/opaque-token";
 
 export type ManagedSessionKind = "web" | "native";
@@ -11,12 +12,9 @@ type SessionRow = {
 
 const active = (alias: string) =>
   `${alias}.revoked_at IS NULL AND ${alias}.created_at <= ? AND ${alias}.expires_at > ?`;
-const currentFactor = (alias: string) =>
-  `NOT EXISTS (SELECT 1 FROM auth_totp_factors f WHERE f.user_id = ${alias}.user_id
-    AND f.confirmed_at IS NOT NULL AND f.factor_id <> coalesce(${alias}.mfa_verified_factor_id, ''))`;
 const callerScope = `
   FROM auth_web_sessions s JOIN auth_identities i ON i.user_id = s.user_id
-  WHERE s.token_hash = ? AND ${active("s")} AND ${currentFactor("s")} AND i.email_verified_at IS NOT NULL
+  WHERE s.token_hash = ? AND ${active("s")} AND ${webSessionMfaScope("s")} AND i.email_verified_at IS NOT NULL
 `;
 const mutationCaller =
   "SELECT s.user_id " +
@@ -40,11 +38,11 @@ export function createAuthSessionManagementStore(binding: D1Database) {
           SELECT w.id, 'web' AS kind, w.created_at AS createdAt,
             w.expires_at AS expiresAt, w.id = c.id AS isCurrent
           FROM caller c JOIN auth_web_sessions w ON c.user_id = w.user_id
-          WHERE ${active("w")} AND ${currentFactor("w")}
+          WHERE ${active("w")} AND ${webSessionMfaScope("w")}
           UNION ALL
-          SELECT n.id, 'native', n.created_at, n.expires_at, 0
-          FROM caller c JOIN auth_native_session_families n ON c.user_id = n.user_id
-          WHERE ${active("n")}
+          SELECT f.id, 'native', f.created_at, f.expires_at, 0
+          FROM caller c JOIN auth_native_session_families f ON c.user_id = f.user_id
+          WHERE ${active("f")} ${nonStaffNativeFamily}
         ) ORDER BY isCurrent DESC, createdAt DESC, kind, id LIMIT 101
       `,
         )
