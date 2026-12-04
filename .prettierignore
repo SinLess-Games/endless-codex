@@ -9,3 +9,6 @@ src-tauri/gen/
 worker-configuration.d.ts
 pnpm-lock.yaml
 src-tauri/Cargo.lock
+
+# Upstream D&D seed pack notes are kept byte-for-byte.
+src/worker/database/seeds/dnd_3.5/*/README.md
