@@ -16,6 +16,8 @@ const targets = Object.freeze({
     queue: "endless-codex-otlp",
     rateLimits: ["1001", "1002"],
     vars: {},
+    mediaBucket: "endless-codex-assets-prod",
+    workerFirst: ["/api", "/api/*"],
   },
   development: {
     name: "endless-codex-dev",
@@ -25,7 +27,14 @@ const targets = Object.freeze({
     kv: "1a8c0aa853cf497191b826587b704113",
     queue: "endless-codex-otlp-dev",
     rateLimits: ["2001", "2002"],
-    vars: { APP_ENV: "development" },
+    vars: {
+      APP_ENV: "development",
+      AUTH_ANDROID_HOSTED_DEV_ENABLED: "true",
+      AUTH_NATIVE_HOSTED_SYNC_ENABLED: "true",
+      AUTH_NATIVE_HOSTED_CAMPAIGN_SYNC_ENABLED: "true",
+    },
+    mediaBucket: "endless-codex-assets-dev",
+    workerFirst: ["/api", "/api/*", "/.well-known/assetlinks.json"],
   },
 });
 
@@ -103,10 +112,14 @@ export function verifyWorkerBuild(environment, config) {
     ],
     "rate-limit namespaces",
   );
-  // These capabilities are not implemented in this milestone. Adding them
+  equal(
+    config.r2_buckets,
+    [{ binding: "PROFILE_MEDIA", bucket_name: target.mediaBucket }],
+    "R2 media binding",
+  );
+  // These additional capabilities are not implemented in this milestone. Adding them
   // requires extending the independently reviewed environment contract.
   for (const field of [
-    "r2_buckets",
     "services",
     "durable_objects",
     "secrets_store_secrets",
@@ -117,7 +130,7 @@ export function verifyWorkerBuild(environment, config) {
     if (field === "durable_objects") equal(config[field]?.bindings, [], field);
     else equal(config[field], [], field);
   }
-  equal(config.assets?.run_worker_first, ["/api", "/api/*"], "API asset routing");
+  equal(config.assets?.run_worker_first, target.workerFirst, "API asset routing");
   equal(config.assets?.not_found_handling, "single-page-application", "SPA fallback");
   return target.name;
 }
