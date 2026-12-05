@@ -49,9 +49,7 @@
       "indexes": {
         "account_profile_username_unique": {
           "name": "account_profile_username_unique",
-          "columns": [
-            "lower(\"username\")"
-          ],
+          "columns": ["lower(\"username\")"],
           "isUnique": true
         }
       },
@@ -60,12 +58,8 @@
           "name": "account_profile_settings_user_id_users_id_fk",
           "tableFrom": "account_profile_settings",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -137,17 +131,12 @@
       "indexes": {
         "auth_action_tokens_user_purpose_idx": {
           "name": "auth_action_tokens_user_purpose_idx",
-          "columns": [
-            "user_id",
-            "purpose"
-          ],
+          "columns": ["user_id", "purpose"],
           "isUnique": false
         },
         "auth_action_tokens_expiry_idx": {
           "name": "auth_action_tokens_expiry_idx",
-          "columns": [
-            "expires_at"
-          ],
+          "columns": ["expires_at"],
           "isUnique": false
         }
       },
@@ -156,12 +145,8 @@
           "name": "auth_action_tokens_user_id_auth_identities_user_id_fk",
           "tableFrom": "auth_action_tokens",
           "tableTo": "auth_identities",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -223,9 +208,7 @@
       "indexes": {
         "auth_admission_expiry_idx": {
           "name": "auth_admission_expiry_idx",
-          "columns": [
-            "expires_at"
-          ],
+          "columns": ["expires_at"],
           "isUnique": false
         }
       },
@@ -290,10 +273,7 @@
       "indexes": {
         "auth_connection_events_account_idx": {
           "name": "auth_connection_events_account_idx",
-          "columns": [
-            "user_id",
-            "created_at"
-          ],
+          "columns": ["user_id", "created_at"],
           "isUnique": false
         }
       },
@@ -302,12 +282,8 @@
           "name": "auth_connection_events_user_id_auth_identities_user_id_fk",
           "tableFrom": "auth_connection_events",
           "tableTo": "auth_identities",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -396,9 +372,7 @@
       "indexes": {
         "auth_connection_intent_expiry_idx": {
           "name": "auth_connection_intent_expiry_idx",
-          "columns": [
-            "expires_at"
-          ],
+          "columns": ["expires_at"],
           "isUnique": false
         }
       },
@@ -407,12 +381,8 @@
           "name": "auth_connection_intents_user_id_auth_identities_user_id_fk",
           "tableFrom": "auth_connection_intents",
           "tableTo": "auth_identities",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -499,16 +469,12 @@
       "indexes": {
         "auth_email_codes_user_idx": {
           "name": "auth_email_codes_user_idx",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         },
         "auth_email_codes_expiry_idx": {
           "name": "auth_email_codes_expiry_idx",
-          "columns": [
-            "expires_at"
-          ],
+          "columns": ["expires_at"],
           "isUnique": false
         }
       },
@@ -517,12 +483,8 @@
           "name": "auth_email_codes_user_id_auth_identities_user_id_fk",
           "tableFrom": "auth_email_codes",
           "tableTo": "auth_identities",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -576,9 +538,7 @@
       "indexes": {
         "auth_identities_email_unique": {
           "name": "auth_identities_email_unique",
-          "columns": [
-            "email"
-          ],
+          "columns": ["email"],
           "isUnique": true
         }
       },
@@ -587,12 +547,8 @@
           "name": "auth_identities_user_id_users_id_fk",
           "tableFrom": "auth_identities",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -688,9 +644,7 @@
       "indexes": {
         "auth_native_grants_expiry_idx": {
           "name": "auth_native_grants_expiry_idx",
-          "columns": [
-            "expires_at"
-          ],
+          "columns": ["expires_at"],
           "isUnique": false
         }
       },
@@ -699,12 +653,8 @@
           "name": "auth_native_grants_user_id_auth_identities_user_id_fk",
           "tableFrom": "auth_native_grants",
           "tableTo": "auth_identities",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -780,16 +730,12 @@
       "indexes": {
         "auth_native_families_user_idx": {
           "name": "auth_native_families_user_idx",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         },
         "auth_native_families_expiry_idx": {
           "name": "auth_native_families_expiry_idx",
-          "columns": [
-            "expires_at"
-          ],
+          "columns": ["expires_at"],
           "isUnique": false
         }
       },
@@ -798,12 +744,8 @@
           "name": "auth_native_session_families_user_id_auth_identities_user_id_fk",
           "tableFrom": "auth_native_session_families",
           "tableTo": "auth_identities",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -885,23 +827,17 @@
       "indexes": {
         "auth_native_session_tokens_access_hash_unique": {
           "name": "auth_native_session_tokens_access_hash_unique",
-          "columns": [
-            "access_hash"
-          ],
+          "columns": ["access_hash"],
           "isUnique": true
         },
         "auth_native_session_tokens_refresh_hash_unique": {
           "name": "auth_native_session_tokens_refresh_hash_unique",
-          "columns": [
-            "refresh_hash"
-          ],
+          "columns": ["refresh_hash"],
           "isUnique": true
         },
         "auth_native_tokens_family_idx": {
           "name": "auth_native_tokens_family_idx",
-          "columns": [
-            "family_id"
-          ],
+          "columns": ["family_id"],
           "isUnique": false
         }
       },
@@ -910,12 +846,8 @@
           "name": "auth_native_session_tokens_family_id_auth_native_session_families_id_fk",
           "tableFrom": "auth_native_session_tokens",
           "tableTo": "auth_native_session_families",
-          "columnsFrom": [
-            "family_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["family_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1029,9 +961,7 @@
       "indexes": {
         "auth_passkey_challenges_expiry_idx": {
           "name": "auth_passkey_challenges_expiry_idx",
-          "columns": [
-            "expires_at"
-          ],
+          "columns": ["expires_at"],
           "isUnique": false
         }
       },
@@ -1074,9 +1004,7 @@
       "indexes": {
         "auth_passkey_handles_handle_unique": {
           "name": "auth_passkey_handles_handle_unique",
-          "columns": [
-            "handle"
-          ],
+          "columns": ["handle"],
           "isUnique": true
         }
       },
@@ -1085,12 +1013,8 @@
           "name": "auth_passkey_handles_user_id_auth_identities_user_id_fk",
           "tableFrom": "auth_passkey_handles",
           "tableTo": "auth_identities",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1177,10 +1101,7 @@
       "indexes": {
         "auth_passkeys_account_idx": {
           "name": "auth_passkeys_account_idx",
-          "columns": [
-            "user_id",
-            "rp_id"
-          ],
+          "columns": ["user_id", "rp_id"],
           "isUnique": false
         }
       },
@@ -1189,12 +1110,8 @@
           "name": "auth_passkeys_user_id_auth_passkey_handles_user_id_fk",
           "tableFrom": "auth_passkeys",
           "tableTo": "auth_passkey_handles",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1256,12 +1173,8 @@
           "name": "auth_password_credentials_user_id_auth_identities_user_id_fk",
           "tableFrom": "auth_password_credentials",
           "tableTo": "auth_identities",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1315,9 +1228,7 @@
       "indexes": {
         "auth_provider_accounts_user_idx": {
           "name": "auth_provider_accounts_user_idx",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -1326,22 +1237,15 @@
           "name": "auth_provider_accounts_user_id_auth_identities_user_id_fk",
           "tableFrom": "auth_provider_accounts",
           "tableTo": "auth_identities",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "auth_provider_accounts_provider_provider_account_id_pk": {
-          "columns": [
-            "provider",
-            "provider_account_id"
-          ],
+          "columns": ["provider", "provider_account_id"],
           "name": "auth_provider_accounts_provider_provider_account_id_pk"
         }
       },
@@ -1400,10 +1304,7 @@
       "indexes": {
         "auth_recovery_codes_account_idx": {
           "name": "auth_recovery_codes_account_idx",
-          "columns": [
-            "user_id",
-            "factor_id"
-          ],
+          "columns": ["user_id", "factor_id"],
           "isUnique": false
         }
       },
@@ -1412,12 +1313,8 @@
           "name": "auth_recovery_codes_user_id_auth_identities_user_id_fk",
           "tableFrom": "auth_recovery_codes",
           "tableTo": "auth_identities",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1481,12 +1378,8 @@
           "name": "auth_registration_acceptances_user_id_auth_identities_user_id_fk",
           "tableFrom": "auth_registration_acceptances",
           "tableTo": "auth_identities",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1575,9 +1468,7 @@
       "indexes": {
         "auth_totp_challenge_expiry_idx": {
           "name": "auth_totp_challenge_expiry_idx",
-          "columns": [
-            "expires_at"
-          ],
+          "columns": ["expires_at"],
           "isUnique": false
         }
       },
@@ -1586,12 +1477,8 @@
           "name": "auth_totp_challenges_user_id_auth_identities_user_id_fk",
           "tableFrom": "auth_totp_challenges",
           "tableTo": "auth_identities",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1702,9 +1589,7 @@
       "indexes": {
         "auth_totp_factors_factor_id_unique": {
           "name": "auth_totp_factors_factor_id_unique",
-          "columns": [
-            "factor_id"
-          ],
+          "columns": ["factor_id"],
           "isUnique": true
         }
       },
@@ -1713,12 +1598,8 @@
           "name": "auth_totp_factors_user_id_auth_identities_user_id_fk",
           "tableFrom": "auth_totp_factors",
           "tableTo": "auth_identities",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1808,23 +1689,17 @@
       "indexes": {
         "auth_web_sessions_token_hash_unique": {
           "name": "auth_web_sessions_token_hash_unique",
-          "columns": [
-            "token_hash"
-          ],
+          "columns": ["token_hash"],
           "isUnique": true
         },
         "auth_web_sessions_user_idx": {
           "name": "auth_web_sessions_user_idx",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         },
         "auth_web_sessions_expiry_idx": {
           "name": "auth_web_sessions_expiry_idx",
-          "columns": [
-            "expires_at"
-          ],
+          "columns": ["expires_at"],
           "isUnique": false
         }
       },
@@ -1833,12 +1708,8 @@
           "name": "auth_web_sessions_user_id_auth_identities_user_id_fk",
           "tableFrom": "auth_web_sessions",
           "tableTo": "auth_identities",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1899,25 +1770,15 @@
           "name": "campaign_assistant_grants_campaign_id_user_id_campaign_assistant_roles_campaign_id_user_id_fk",
           "tableFrom": "campaign_assistant_grants",
           "tableTo": "campaign_assistant_roles",
-          "columnsFrom": [
-            "campaign_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "campaign_id",
-            "user_id"
-          ],
+          "columnsFrom": ["campaign_id", "user_id"],
+          "columnsTo": ["campaign_id", "user_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "campaign_assistant_grants_campaign_id_user_id_permission_pk": {
-          "columns": [
-            "campaign_id",
-            "user_id",
-            "permission"
-          ],
+          "columns": ["campaign_id", "user_id", "permission"],
           "name": "campaign_assistant_grants_campaign_id_user_id_permission_pk"
         }
       },
@@ -1961,24 +1822,15 @@
           "name": "campaign_assistant_roles_campaign_id_user_id_campaign_members_campaign_id_user_id_fk",
           "tableFrom": "campaign_assistant_roles",
           "tableTo": "campaign_members",
-          "columnsFrom": [
-            "campaign_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "campaign_id",
-            "user_id"
-          ],
+          "columnsFrom": ["campaign_id", "user_id"],
+          "columnsTo": ["campaign_id", "user_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "campaign_assistant_roles_campaign_id_user_id_pk": {
-          "columns": [
-            "campaign_id",
-            "user_id"
-          ],
+          "columns": ["campaign_id", "user_id"],
           "name": "campaign_assistant_roles_campaign_id_user_id_pk"
         }
       },
@@ -2042,19 +1894,12 @@
       "indexes": {
         "campaign_authorization_audit_scope_idx": {
           "name": "campaign_authorization_audit_scope_idx",
-          "columns": [
-            "campaign_id",
-            "recorded_at"
-          ],
+          "columns": ["campaign_id", "recorded_at"],
           "isUnique": false
         },
         "campaign_authorization_audit_subject_idx": {
           "name": "campaign_authorization_audit_subject_idx",
-          "columns": [
-            "campaign_id",
-            "subject_id",
-            "recorded_at"
-          ],
+          "columns": ["campaign_id", "subject_id", "recorded_at"],
           "isUnique": false
         }
       },
@@ -2063,12 +1908,8 @@
           "name": "campaign_authorization_audit_campaign_id_campaigns_id_fk",
           "tableFrom": "campaign_authorization_audit",
           "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["campaign_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2113,14 +1954,8 @@
           "name": "campaign_custom_assignments_campaign_id_user_id_campaign_members_campaign_id_user_id_fk",
           "tableFrom": "campaign_custom_assignments",
           "tableTo": "campaign_members",
-          "columnsFrom": [
-            "campaign_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "campaign_id",
-            "user_id"
-          ],
+          "columnsFrom": ["campaign_id", "user_id"],
+          "columnsTo": ["campaign_id", "user_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2128,24 +1963,15 @@
           "name": "campaign_custom_assignments_campaign_id_role_id_campaign_custom_roles_campaign_id_id_fk",
           "tableFrom": "campaign_custom_assignments",
           "tableTo": "campaign_custom_roles",
-          "columnsFrom": [
-            "campaign_id",
-            "role_id"
-          ],
-          "columnsTo": [
-            "campaign_id",
-            "id"
-          ],
+          "columnsFrom": ["campaign_id", "role_id"],
+          "columnsTo": ["campaign_id", "id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "campaign_custom_assignments_campaign_id_user_id_pk": {
-          "columns": [
-            "campaign_id",
-            "user_id"
-          ],
+          "columns": ["campaign_id", "user_id"],
           "name": "campaign_custom_assignments_campaign_id_user_id_pk"
         }
       },
@@ -2190,22 +2016,15 @@
           "name": "campaign_custom_roles_campaign_id_campaigns_id_fk",
           "tableFrom": "campaign_custom_roles",
           "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["campaign_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "campaign_custom_roles_campaign_id_id_pk": {
-          "columns": [
-            "campaign_id",
-            "id"
-          ],
+          "columns": ["campaign_id", "id"],
           "name": "campaign_custom_roles_campaign_id_id_pk"
         }
       },
@@ -2281,10 +2100,7 @@
       "indexes": {
         "campaign_disputes_scope_idx": {
           "name": "campaign_disputes_scope_idx",
-          "columns": [
-            "campaign_id",
-            "opened_at"
-          ],
+          "columns": ["campaign_id", "opened_at"],
           "isUnique": false
         }
       },
@@ -2293,12 +2109,8 @@
           "name": "campaign_disputes_campaign_id_campaigns_id_fk",
           "tableFrom": "campaign_disputes",
           "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["campaign_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2354,9 +2166,7 @@
       "indexes": {
         "campaign_invitations_id_unique": {
           "name": "campaign_invitations_id_unique",
-          "columns": [
-            "id"
-          ],
+          "columns": ["id"],
           "isUnique": true
         }
       },
@@ -2365,12 +2175,8 @@
           "name": "campaign_invitations_campaign_id_campaigns_id_fk",
           "tableFrom": "campaign_invitations",
           "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["campaign_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2378,12 +2184,8 @@
           "name": "campaign_invitations_target_id_users_id_fk",
           "tableFrom": "campaign_invitations",
           "tableTo": "users",
-          "columnsFrom": [
-            "target_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["target_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2391,24 +2193,15 @@
           "name": "campaign_invitations_campaign_id_inviter_id_campaign_members_campaign_id_user_id_fk",
           "tableFrom": "campaign_invitations",
           "tableTo": "campaign_members",
-          "columnsFrom": [
-            "campaign_id",
-            "inviter_id"
-          ],
-          "columnsTo": [
-            "campaign_id",
-            "user_id"
-          ],
+          "columnsFrom": ["campaign_id", "inviter_id"],
+          "columnsTo": ["campaign_id", "user_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "campaign_invitations_campaign_id_target_id_pk": {
-          "columns": [
-            "campaign_id",
-            "target_id"
-          ],
+          "columns": ["campaign_id", "target_id"],
           "name": "campaign_invitations_campaign_id_target_id_pk"
         }
       },
@@ -2449,9 +2242,7 @@
       "indexes": {
         "campaign_members_user_id_idx": {
           "name": "campaign_members_user_id_idx",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -2460,12 +2251,8 @@
           "name": "campaign_members_campaign_id_campaigns_id_fk",
           "tableFrom": "campaign_members",
           "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["campaign_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2473,22 +2260,15 @@
           "name": "campaign_members_user_id_users_id_fk",
           "tableFrom": "campaign_members",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "campaign_members_campaign_id_user_id_pk": {
-          "columns": [
-            "campaign_id",
-            "user_id"
-          ],
+          "columns": ["campaign_id", "user_id"],
           "name": "campaign_members_campaign_id_user_id_pk"
         }
       },
@@ -2545,10 +2325,7 @@
       "indexes": {
         "campaign_membership_events_inbox_idx": {
           "name": "campaign_membership_events_inbox_idx",
-          "columns": [
-            "subject_id",
-            "recorded_at"
-          ],
+          "columns": ["subject_id", "recorded_at"],
           "isUnique": false
         }
       },
@@ -2557,12 +2334,8 @@
           "name": "campaign_membership_events_campaign_id_campaigns_id_fk",
           "tableFrom": "campaign_membership_events",
           "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["campaign_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2618,9 +2391,7 @@
       "indexes": {
         "campaign_ownership_offers_id_unique": {
           "name": "campaign_ownership_offers_id_unique",
-          "columns": [
-            "id"
-          ],
+          "columns": ["id"],
           "isUnique": true
         }
       },
@@ -2629,12 +2400,8 @@
           "name": "campaign_ownership_offers_campaign_id_campaigns_id_fk",
           "tableFrom": "campaign_ownership_offers",
           "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["campaign_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2642,14 +2409,8 @@
           "name": "campaign_ownership_offers_campaign_id_from_user_id_campaign_members_campaign_id_user_id_fk",
           "tableFrom": "campaign_ownership_offers",
           "tableTo": "campaign_members",
-          "columnsFrom": [
-            "campaign_id",
-            "from_user_id"
-          ],
-          "columnsTo": [
-            "campaign_id",
-            "user_id"
-          ],
+          "columnsFrom": ["campaign_id", "from_user_id"],
+          "columnsTo": ["campaign_id", "user_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2657,14 +2418,8 @@
           "name": "campaign_ownership_offers_campaign_id_target_user_id_campaign_members_campaign_id_user_id_fk",
           "tableFrom": "campaign_ownership_offers",
           "tableTo": "campaign_members",
-          "columnsFrom": [
-            "campaign_id",
-            "target_user_id"
-          ],
-          "columnsTo": [
-            "campaign_id",
-            "user_id"
-          ],
+          "columnsFrom": ["campaign_id", "target_user_id"],
+          "columnsTo": ["campaign_id", "user_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2729,9 +2484,7 @@
       "indexes": {
         "campaigns_owner_id_idx": {
           "name": "campaigns_owner_id_idx",
-          "columns": [
-            "owner_id"
-          ],
+          "columns": ["owner_id"],
           "isUnique": false
         }
       },
@@ -2740,12 +2493,8 @@
           "name": "campaigns_owner_id_users_id_fk",
           "tableFrom": "campaigns",
           "tableTo": "users",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2806,16 +2555,12 @@
       "indexes": {
         "character_inventory_character_idx": {
           "name": "character_inventory_character_idx",
-          "columns": [
-            "character_id"
-          ],
+          "columns": ["character_id"],
           "isUnique": false
         },
         "character_inventory_item_idx": {
           "name": "character_inventory_item_idx",
-          "columns": [
-            "item_id"
-          ],
+          "columns": ["item_id"],
           "isUnique": false
         }
       },
@@ -2824,12 +2569,8 @@
           "name": "character_inventory_character_id_characters_id_fk",
           "tableFrom": "character_inventory",
           "tableTo": "characters",
-          "columnsFrom": [
-            "character_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["character_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2837,12 +2578,8 @@
           "name": "character_inventory_item_id_items_id_fk",
           "tableFrom": "character_inventory",
           "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2914,24 +2651,17 @@
       "indexes": {
         "characters_campaign_id_idx": {
           "name": "characters_campaign_id_idx",
-          "columns": [
-            "campaign_id"
-          ],
+          "columns": ["campaign_id"],
           "isUnique": false
         },
         "characters_owner_id_idx": {
           "name": "characters_owner_id_idx",
-          "columns": [
-            "owner_id"
-          ],
+          "columns": ["owner_id"],
           "isUnique": false
         },
         "characters_campaign_deleted_idx": {
           "name": "characters_campaign_deleted_idx",
-          "columns": [
-            "campaign_id",
-            "deleted_at"
-          ],
+          "columns": ["campaign_id", "deleted_at"],
           "isUnique": false
         }
       },
@@ -2940,12 +2670,8 @@
           "name": "characters_campaign_id_campaigns_id_fk",
           "tableFrom": "characters",
           "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["campaign_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2953,12 +2679,8 @@
           "name": "characters_owner_id_users_id_fk",
           "tableFrom": "characters",
           "tableTo": "users",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3020,22 +2742,15 @@
           "name": "feature_flag_changes_actor_id_users_id_fk",
           "tableFrom": "feature_flag_changes",
           "tableTo": "users",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "feature_flag_changes_key_revision_pk": {
-          "columns": [
-            "key",
-            "revision"
-          ],
+          "columns": ["key", "revision"],
           "name": "feature_flag_changes_key_revision_pk"
         }
       },
@@ -3126,12 +2841,8 @@
           "name": "profile_cosmetic_preview_credits_user_id_users_id_fk",
           "tableFrom": "profile_cosmetic_preview_credits",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3180,9 +2891,7 @@
       "indexes": {
         "profile_cosmetic_preview_operation_unique": {
           "name": "profile_cosmetic_preview_operation_unique",
-          "columns": [
-            "operation_id"
-          ],
+          "columns": ["operation_id"],
           "isUnique": true
         }
       },
@@ -3191,22 +2900,15 @@
           "name": "profile_cosmetic_preview_purchases_user_id_users_id_fk",
           "tableFrom": "profile_cosmetic_preview_purchases",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "profile_cosmetic_preview_purchases_user_id_cosmetic_id_pk": {
-          "columns": [
-            "user_id",
-            "cosmetic_id"
-          ],
+          "columns": ["user_id", "cosmetic_id"],
           "name": "profile_cosmetic_preview_purchases_user_id_cosmetic_id_pk"
         }
       },
@@ -3268,9 +2970,7 @@
       "indexes": {
         "staff_authorization_audit_recorded_idx": {
           "name": "staff_authorization_audit_recorded_idx",
-          "columns": [
-            "recorded_at"
-          ],
+          "columns": ["recorded_at"],
           "isUnique": false
         }
       },
@@ -3328,9 +3028,7 @@
       "indexes": {
         "staff_role_single_active_owner_idx": {
           "name": "staff_role_single_active_owner_idx",
-          "columns": [
-            "role"
-          ],
+          "columns": ["role"],
           "isUnique": true,
           "where": "\"staff_role_assignments\".\"role\" = 'owner' AND \"staff_role_assignments\".\"revoked_at\" IS NULL"
         }
@@ -3340,12 +3038,8 @@
           "name": "staff_role_assignments_user_id_users_id_fk",
           "tableFrom": "staff_role_assignments",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }

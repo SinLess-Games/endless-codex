@@ -1405,7 +1405,7 @@ try {
       .filter({ hasText: "open" })
       .waitFor({ state: "attached" });
     await page.waitForFunction(() => {
-      const field = document.querySelector(
+      const field = globalThis.document.querySelector(
         '[aria-label="Quests and encounters"] input[type="number"]',
       );
       return field?.value === "1";
@@ -1567,7 +1567,7 @@ try {
     await localSheet.getByRole("button", { name: "Reload character sheet", exact: true }).click();
     await page.waitForFunction(() => {
       const label = Array.from(
-        document.querySelectorAll('[aria-label="Character sheet"] label'),
+        globalThis.document.querySelectorAll('[aria-label="Character sheet"] label'),
       ).find((part) => part.textContent?.trim() === "Strength");
       return label?.querySelector("input")?.value === "4";
     });
