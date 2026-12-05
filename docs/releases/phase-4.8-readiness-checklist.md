@@ -121,3 +121,16 @@ Local sandbox setup and isolated D1 test instructions: [phase-4.8-stripe-sandbox
 - [x] Implement sandbox-only signed refund event processing for a single successful full refund of a previously fulfilled credit or shard pack, using independent provider retrieval and the immutable original Checkout and purchase records.
 - [x] Verify local D1 compensation, replay/concurrency safety, negative purchased-credit recovery, unrelated balance preservation, denied provider/ownership mismatches, out-of-order delivery and Lifetime exclusion with five synthetic-response integration tests.
 - [ ] Verify actual Stripe sandbox response and webhook replay, unsupported/partial refund and dispute queue, refund status changes, subscription reversals and daily reconciliation; keep production disabled.
+
+### December 5: full-pack disputes
+
+- [x] Implement immutable sandbox dispute observations, verified full-pack loss compensation and a once-per-dispute fraud restriction audit in migration 0054.
+- [x] Local D1 integration tests verify open/won/lost status behavior, signed replay, simultaneous loss reconciliation, reviewed restriction lift, conflict rejection and immutable evidence. No external Stripe actions were performed.
+- [ ] Verify actual Stripe sandbox dispute lifecycle and delivery, operator review visibility, partial/inquiry/subscription cases, provider status corrections, reconciliation and approved fraud thresholds.
+- [ ] Complete remaining 4.8 integration and release gates; the sandbox implementation does not establish commercial payment readiness.
+
+### Updated foundation coverage gate
+
+- [x] All 565 foundation tests across 81 files passed in an isolated local checkout. Lines 92.54%, statements 89.00%, functions 89.68%, branches 85.35%; all four satisfy the new 85% ADR-010 floor. Schema validation now compares equivalent inline uniqueness and declared foreign keys with the actual migrated database. Additional tests cover privacy, native authentication, campaign sync, image handling and OTLP boundaries. No implementation exclusions.
+- [x] TypeScript, lint, formatting, Drizzle history/schema validation, production build guard and Wrangler dry run passed. Local Node 24 differs from pinned CI Node 22.
+- [ ] Repeat CI and complete browser/native/Worker release gates.

@@ -123,12 +123,12 @@ The [Phase 4 roadmap](phase-04.md) is the detailed source of truth, with [issues
 
 ### Current checkpoint and critical path
 
-Recorded December 5, 2026, at commit `7284681`:
+Recorded December 5, 2026, after the full-pack dispute implementation:
 
-- All 542 local foundation tests across 80 files passed. Coverage: 86.90% lines, 82.54% statements, 80.77% functions and 77.66% branches. TypeScript, ESLint, formatting, production build and Wrangler dry run passed.
-- The latest recorded [foundation CI run](https://github.com/SinLess-Games/endless-codex/actions/runs/47498695476) passed the earlier checks, including OTLP and Worker security, but failed a tRPC browser integration assertion. Later steps remain unverified. Housekeeping and Commitlint passed; Windows readiness is queued while its runner is offline.
-- Sandbox Stripe purchases, subscription lifecycle, credit ledger primitives and an authorized read-only expired-invoice inbox are implemented. Production payments remain disabled.
-- Next: resolve the browser test and runner blockers; implement audited financial review resolution, verified refunds/disputes, AI usage settlement, reconciliation, marketplace and billing UI; complete remaining Phase 4 milestones.
+- All 565 local foundation tests across 81 files passed. Coverage: 92.54% lines, 89.00% statements, 89.68% functions and 85.35% branches, exceeding the new 85% minimum in every metric. TypeScript, ESLint, formatting, database checks, production build and Wrangler dry run passed.
+- The previous [foundation CI run](https://github.com/SinLess-Games/endless-codex/actions/runs/47549505529) failed a schema uniqueness assertion. Its correction passed locally; CI and browser/native verification remain open. Housekeeping and Commitlint passed; Windows readiness is queued while its runner is offline.
+- Sandbox Stripe purchases, subscription lifecycle, credit ledger primitives, audited expired-invoice refund resolution, and full credit/shard pack refund and dispute compensation are implemented. Refund/dispute verification uses synthetic provider responses so far; production payments remain disabled.
+- Next: complete CI and runner verification, verify actual sandbox refunds/disputes and remaining case handling, implement subscription upgrades/proration, AI usage settlement, reconciliation, marketplace and billing UI; complete remaining Phase 4 milestones.
 - Protected release tags, production approval enforcement, full platform packaging, legal clearance and D&D catalog licensing are independent release gates.
 
 ## Proposed post-Phase-4 development

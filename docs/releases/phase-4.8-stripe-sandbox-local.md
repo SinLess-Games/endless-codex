@@ -214,3 +214,56 @@ References reviewed December 5, 2026: [refund object](https://docs.stripe.com/ap
 [D1 database API](https://developers.cloudflare.com/d1/worker-api/d1-database/),
 [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) and
 [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
+
+## Verified full-pack dispute reconciliation
+
+Migration `0054_stripe_sandbox_pack_disputes.sql` records immutable
+provider observations for full one-time credit or Astral Shard pack disputes.
+The sandbox webhook accepts the supported `charge.dispute.created`,
+`charge.dispute.updated`, `charge.dispute.closed`,
+`charge.dispute.funds_withdrawn` and `charge.dispute.funds_reinstated` events.
+The signed event's object ID is a lookup key only. The server retrieves the
+configured sandbox account, current dispute, associated charge and unique
+completed payment-mode Checkout session using Stripe API version 2024-06-20.
+Original server-owned Checkout and fulfilled purchase evidence must match.
+No account selection, amounts, provider status or metadata in the event body
+are trusted for compensation.
+
+The supported statuses are needs_response, under_review, won and lost.
+An open or won dispute records evidence but does not debit a wallet. A lost
+dispute for the full, previously unrefunded pack creates one compensating
+chargeback entry using the existing reversal ledger. A confirmed fraudulent
+open/lost dispute triggers an audited financial restriction when the wallet
+is not already restricted. This deliberately narrow fraud rule is an initial
+implementation of ADR-024, not a comprehensive fraud scoring policy.
+Restriction and loss accounting happen atomically with new evidence in a
+D1 trigger. A repeated observation cannot debit or restrict twice. Staff
+review may lift the restriction through the existing fresh-MFA Owner/Finance
+operation; a later observation of the same fraudulent dispute does not
+automatically undo that review. A provider win does not automatically lift
+restrictions. The provider observation and system audit record retain the
+evidence of the decision, without introducing a synthetic staff account.
+
+Conflicting terminal observations, different disputes for the same purchase,
+changed evidence, partial disputes, invoices, Lifetime transactions,
+previous refunds, warning/inquiry statuses and unfulfilled or unverifiable
+purchases remain retryable reconciliation cases. They do not trigger a
+second debit. A late delivery retrieves current status, not the stale
+event status; a concurrent stale observation cannot overwrite a terminal
+record. There is no submission of dispute evidence or provider mutation.
+
+Local D1 tests use synthetic Stripe GET responses to exercise signed event
+delivery, concurrent full losses, restriction and reviewed lift, won and
+ordinary open disputes, stale/contradictory states, partial or wrong-provider
+evidence, conflicting reversals and immutable audit records. Actual sandbox
+dispute delivery, operator case management, partial disputes, terminal
+reinstatement corrections and daily reconciliation remain separate release
+gates.
+
+Current references: [Stripe dispute object](https://docs.stripe.com/api/disputes/object?api-version=2024-06-20),
+[dispute retrieval](https://docs.stripe.com/api/disputes/retrieve?api-version=2024-06-20),
+[D1 database API](https://developers.cloudflare.com/d1/worker-api/d1-database/),
+[D1 limits](https://developers.cloudflare.com/d1/platform/limits/) and
+[Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
+Four external verification requests and bounded prepared statements fit
+within the reviewed limits. No new bindings or hosted resources are needed.

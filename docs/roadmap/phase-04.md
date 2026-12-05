@@ -4,7 +4,7 @@ Owner discussion, November 30, 2026. Phase 3 has since been merged into master; 
 
 ## Current implementation status (December 5, 2026)
 
-Snapshot of branch `feat/phase-4-infrastructure` at commit `7284681`. Statuses distinguish documented requirements, implemented and verified components, and outstanding release gates. Historical discussion and verification notes below are retained; the latest evidence takes precedence over earlier pending-state descriptions.
+Snapshot of branch `feat/phase-4-infrastructure` after the December 5 full-pack dispute and coverage work. Statuses distinguish documented requirements, implemented and verified components, and outstanding release gates. Historical discussion and verification notes below are retained; the latest evidence takes precedence over earlier pending-state descriptions.
 
 | Milestone | Deliverable                                                   | Issue                                                           | Current status                                                                                             |
 | --------- | ------------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -15,7 +15,7 @@ Snapshot of branch `feat/phase-4-infrastructure` at commit `7284681`. Statuses d
 | 4.5       | User profiles and persistent preferences                      | [#14](https://github.com/SinLess-Games/endless-codex/issues/14) | Owner accepted implementation; deferred release work remains                                               |
 | 4.6       | Campaign and character persistence                            | [#15](https://github.com/SinLess-Games/endless-codex/issues/15) | Local gameplay persistence and development restore smoke verified; catalogs and purge gates remain         |
 | 4.7       | API integration, cache isolation and synchronization          | [#16](https://github.com/SinLess-Games/endless-codex/issues/16) | Local realtime hints and restricted native development sync verified; hosted room and AI streaming pending |
-| 4.8       | Subscription, entitlements and credit accounting              | [#17](https://github.com/SinLess-Games/endless-codex/issues/17) | In progress: local ledger, sandbox payments and authorized read-only invoice inbox verified                |
+| 4.8       | Subscription, entitlements and credit accounting              | [#17](https://github.com/SinLess-Games/endless-codex/issues/17) | In progress: local ledger, sandbox payments and full-pack refund/dispute reconciliation verified           |
 | 4.9       | Background jobs, queues and scheduled operations              | [#18](https://github.com/SinLess-Games/endless-codex/issues/18) | Requirements approved; milestone integration pending                                                       |
 | 4.10      | Observability and operational monitoring                      | [#19](https://github.com/SinLess-Games/endless-codex/issues/19) | Existing telemetry foundation and candidate billing alert; milestone integration pending                   |
 | 4.11      | Security hardening and abuse prevention                       | [#20](https://github.com/SinLess-Games/endless-codex/issues/20) | Existing security foundation; milestone integration pending                                                |
@@ -31,16 +31,16 @@ Snapshot of branch `feat/phase-4-infrastructure` at commit `7284681`. Statuses d
 
 ### Current verification and blockers
 
-- Local verification at `7284681`: 542 foundation tests in 80 files passed. Coverage: 82.54% statements, 77.66% branches, 80.77% functions and 86.90% lines. All ADR-010 thresholds passed without reduction. TypeScript, lint, formatting, production build and Wrangler dry run passed.
-- [Latest foundation CI run](https://github.com/SinLess-Games/endless-codex/actions/runs/47498695476): passed binding freshness, infrastructure regressions, typecheck, lint, formatting, coverage, production build, detailed health, OTLP/Queue, request telemetry and bundled Worker security. Stopped at tRPC browser integration with a count assertion (actual 4, expected 3). Later steps did not run. Investigate rather than assume a code regression.
+- Latest isolated local verification: 565 foundation tests in 81 files passed. Coverage: 89.00% statements, 85.35% branches, 89.68% functions and 92.54% lines. All four new 85% global ADR-010 thresholds passed without exclusions. TypeScript, lint, formatting, database checks, production build and Wrangler dry run passed. Local Node 24 differs from the pinned CI Node 22.
+- The previous [foundation CI run](https://github.com/SinLess-Games/endless-codex/actions/runs/47549505529) failed the schema uniqueness assertion for migration 0051. The corrected schema test verifies the actual equivalent inline unique constraint and foreign keys; local verification passed. Full CI rerun and earlier browser timeout investigation remain outstanding.
 - Commit conventions and Housekeeping/security checks passed. Linux and Android readiness passed; Windows runner offline and its readiness job queued. Full platform packaging remains unverified.
 - GitHub protected-tag ruleset and private-repository production approval eligibility remain release blockers. No protection bypass or automatic merge.
 - Production payments remain disabled. D&D catalog licensing review and seed work remain separate.
 
 ### Immediate implementation sequence
 
-1. Diagnose the current tRPC browser integration failure and complete CI verification; recover the Windows runner without discarding its persistent storage.
-2. Complete audited expired-invoice resolution and independently verified Stripe refund/dispute handling.
+1. Verify the corrected foundation CI and remaining browser/native gates; recover the Windows runner without discarding its persistent storage.
+2. Verify actual sandbox refund/dispute delivery, extend unsupported-case reconciliation and implement subscription upgrades/proration.
 3. Connect authorized AI reservation and settlement to metered execution, complete marketplace and reconciliation, then finish billing UI and legal/store release gates.
 4. Proceed through 4.9–4.20 using their approved requirements and issue acceptance criteria. Do not close the entire Phase 4 PR merely because a component passed local tests.
 
@@ -330,7 +330,9 @@ On December 4, the migration journal and Drizzle schema were reconciled through 
 
 December 5 follow-up: the internal paginated expired-invoice review inbox is implemented and tested. It requires currently assigned Owner/Finance authority, a fresh post-assignment MFA session, enabled admin billing flags and exclusion of the operator's own invoice. It is read-only and has no HTTP endpoint. All 18 billing integration tests and the full 542-test foundation suite passed; the latest coverage and CI status are recorded at the top of this roadmap. The remaining resolution workflow must preserve immutable evidence and must not grant access, alter balances or issue refunds without verified authority and provider evidence.
 
-Next: finish browser/native/Worker verification, then implement authorized review resolution and verified Stripe refund/dispute handling, connect AI accounting to execution, implement the marketplace and scheduled reconciliation, and complete UI, compliance and release gates. See the [4.8 readiness checklist](../releases/phase-4.8-readiness-checklist.md). No shared development or production billing migration, live checkout activation or financial mutation is authorized by this record.
+December 5 subsequent implementation: migration 0053 adds evidence-only closure after a verified completed full sandbox refund; migration 0054 adds immutable full-pack dispute observations, atomic lost-dispute compensation and a narrowly scoped fraudulent-dispute restriction. Signed sandbox full-pack refund events also use the existing reversal ledger. Synthetic-response integration tests verify replay, concurrency, evidence and balance isolation. Actual Stripe refund and dispute delivery remains unverified.
+
+Next: maintain the passing 85% foundation coverage gate and finish browser/native/Worker verification; verify real sandbox refunds/disputes, implement remaining review and reconciliation cases, subscription upgrades/proration, connect AI accounting to execution, implement the marketplace and scheduled reconciliation, and complete UI, compliance and release gates. See the [4.8 readiness checklist](../releases/phase-4.8-readiness-checklist.md). No shared development or production billing migration, live checkout activation or financial mutation is authorized by this record.
 
 ## 4.9 discussion
 
