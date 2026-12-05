@@ -455,11 +455,11 @@ try {
       }
       if (path === "pricing") {
         const plans = page.locator(".site-price-card");
-        assert.equal(await plans.count(), 3);
-        for (const price of ["$0", "$9.99", "$99.99"]) {
+        assert.equal(await plans.count(), 4);
+        for (const price of ["$0", "$9.99", "$99.99", "$399.99"]) {
           await plans.getByText(price, { exact: false }).first().waitFor();
         }
-        assert.equal(await plans.getByText("Not available for purchase").count(), 3);
+        assert.equal(await plans.getByText("Not available for purchase").count(), 4);
       }
       if (path === "licenses") {
         const notice = page
