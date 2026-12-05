@@ -90,12 +90,12 @@ Sources: `docs/roadmap/phase-04.md` section 4.8; `docs/decisions/ADR-024-entitle
 ## Gate 8: Full release validation (NOT COMPLETE)
 
 - [x] Initial foundation Vitest baseline: 486/486 passing; 67/67 files.
-- [x] Latest expanded foundation suite: 532/532 passing (79/79 files) with two workers. The previously timed-out privacy test also passed in a separate targeted run.
-- [ ] Coverage gate: statements 71.81% / 80%, branches 66.29% / 75%, functions 72.73% / 80%, lines 75.99% / 80%. Prioritize authorization and account/authentication routes; do not lower thresholds.
+- [x] Previous expanded foundation suite: 532/532 passing (79/79 files) with two workers. The previously timed-out privacy test also passed in a separate targeted run.
+- [x] Final foundation coverage gate: 541/541 tests passing across 80 files with two workers. Statements 82.50% / 80%, branches 77.59% / 75%, functions 80.73% / 80%, lines 86.87% / 80%. Added nine isolated D1/R2 integration tests for authorization, account privacy, authentication and campaign operations; no thresholds changed. Full TypeScript, ESLint and formatting rerun passed.
 - [x] Full TypeScript, ESLint and formatting checks passed after fixing two browser-test globals and generated JSON formatting. Production build and Wrangler dry run passed in the isolated checkout. Local Node 24 differs from the pinned CI Node 22; repeat full CI before release.
 - [x] D1/Drizzle history through 0052 reconciled, generated table shapes checked against original SQL, history guard passed, no pending schema changes. No remote migration applied.
 - [x] TypeScript and focused ESLint/Prettier checks for test-harness fix.
-- [ ] Required coverage and complete Worker/browser/native verification.
+- [ ] Complete Worker/browser/native verification.
 - [ ] Wrangler dry run, sandbox end-to-end tests, recovery and rollback verification.
 
 ## Gate 9: Production approval (BLOCKED)
@@ -105,6 +105,6 @@ Sources: `docs/roadmap/phase-04.md` section 4.8; `docs/decisions/ADR-024-entitle
 
 ## Next action
 
-Restore the required foundation coverage, complete the remaining verification gates, and implement authorized expired-invoice review resolution and verified refund/dispute handling. Keep Stripe signing secrets out of source control and use the sandbox only. Do not turn on payments until all mandatory gates pass.
+Complete the remaining verification gates and implement authorized expired-invoice review resolution and verified refund/dispute handling. Keep Stripe signing secrets out of source control and use the sandbox only. Do not turn on payments until all mandatory gates pass.
 
 Local sandbox setup and isolated D1 test instructions: [phase-4.8-stripe-sandbox-local.md](phase-4.8-stripe-sandbox-local.md). An actual sandbox test-card payment passed through the local Checkout route. Stripe CLI forwarded the sandbox completion event to the local Worker. The original signed delivery and an unchanged replay both returned HTTP 200, and D1 recorded exactly one 5,000-credit purchase. Direct hosted delivery is verified on a temporary sandbox Worker and isolated D1. Actual Stripe sandbox monthly subscription events were forwarded to the local Worker and verified for activation, paid renewal, failed renewal, grace recovery and duplicate delivery. The $99.99 annual sandbox Checkout and signed invoice granted one calendar year of Premium exactly once. An actual Stripe sandbox annual renewal extended Premium by one calendar year exactly once. On the temporary hosted Worker, Stripe's actual resend returned HTTP 200 and did not grant credits twice. The temporary destination and infrastructure were removed. Shared dev remains unchanged and intentionally does not receive Stripe webhooks. A real Stripe sandbox payment one day after grace was marked paid by Stripe, but the signed event and its replay returned 503 and did not restore access. Post-grace reactivation now passes locally for the unexpired paid period without backfilling grants. The day-eight reactivation also passed with actual Stripe sandbox delivery and replay, without changing the wallet. Verified payments for fully expired periods now create one durable sandbox review item without restarting access or moving funds. An actual Stripe sandbox payment after the whole period ended returned HTTP 200 on its initial delivery and replay, with one review item and no access or wallet changes. A redacted sandbox signal and candidate Loki rule are implemented; operator resolution, hosted alert delivery and notification routing remain release gates.
