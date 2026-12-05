@@ -1,6 +1,7 @@
 import {
   listExpiredSandboxInvoiceReviews,
   recordExpiredSandboxInvoiceReview,
+  resolveRefundedSandboxInvoiceReview,
 } from "@/worker/database/stripe-expired-invoice-review";
 import { recordStripeCheckoutIntent } from "@/worker/database/stripe-checkout-intents";
 import { recordSandboxSubscriptionOwnership } from "@/worker/database/stripe-subscription-ownership";
@@ -154,6 +155,7 @@ describe("billing reservation atomicity in local D1", () => {
       "0050_stripe_sandbox_invoice_transitions.sql",
       "0051_stripe_sandbox_late_invoice_reactivations.sql",
       "0052_stripe_sandbox_expired_invoice_reviews.sql",
+      "0053_stripe_sandbox_expired_invoice_resolutions.sql",
     ]) {
       const sql = readFileSync(new URL("../../../migrations/" + name, import.meta.url), "utf8");
       await db.batch(
@@ -1112,6 +1114,126 @@ describe("billing reservation atomicity in local D1", () => {
     await flags(0);
     expect(await read()).toBeNull();
     await flags(1);
+    const resolution = {
+      invoiceId: "in_inbox_0",
+      refundId: "re_inbox_0",
+      reason: "Verified completed full refund",
+    };
+    const refund = {
+      id: resolution.refundId,
+      object: "refund",
+      status: "succeeded",
+      currency: "usd",
+      amount: 999,
+      charge: "ch_inbox_0",
+      payment_intent: "pi_inbox_0",
+      created: (at - 4000) / 1000,
+    };
+    const charge = {
+      id: refund.charge,
+      object: "charge",
+      livemode: false,
+      status: "succeeded",
+      paid: true,
+      captured: true,
+      refunded: true,
+      disputed: false,
+      currency: "usd",
+      amount: 999,
+      amount_captured: 999,
+      amount_refunded: 999,
+      payment_intent: refund.payment_intent,
+      invoice: resolution.invoiceId,
+    };
+    let requests = 0;
+    const provider = (
+      refundPatch: Record<string, unknown> = {},
+      chargePatch: Record<string, unknown> = {},
+      accountId = "acct_synthetic",
+      beforeCharge?: () => Promise<void>,
+    ) =>
+      (async (url, init) => {
+        requests++;
+        expect(init?.method).toBe("GET");
+        expect(init?.redirect).toBe("error");
+        expect(new Headers(init?.headers).get("Stripe-Version")).toBe("2024-06-20");
+        if (url === "https://api.stripe.com/v1/account") return Response.json({ id: accountId });
+        if (url === "https://api.stripe.com/v1/refunds/" + refund.id)
+          return Response.json({ ...refund, ...refundPatch });
+        if (url === "https://api.stripe.com/v1/charges/" + charge.id) {
+          await beforeCharge?.();
+          return Response.json({ ...charge, ...chargePatch });
+        }
+        throw new Error("Unexpected provider request");
+      }) as typeof fetch;
+    const resolve = (
+      input: unknown = resolution,
+      fetcher = provider(),
+      session = token,
+      accountId = "acct_synthetic",
+    ) =>
+      resolveRefundedSandboxInvoiceReview(db, session, input, {
+        apiKey: "sk_test_example",
+        expectedAccountId: accountId,
+        fetcher,
+        clock: () => now,
+      });
+    expect(await resolve(resolution, provider(), playerToken)).toBeNull();
+    expect(await resolve({ ...resolution, invoiceId: "in_inbox_1" })).toBeNull();
+    expect(await resolve({ ...resolution, reason: " " })).toBeNull();
+    expect(await resolve({ ...resolution, refundId: "invalid" })).toBeNull();
+    expect(await resolve(resolution, provider(), token, "acct_other")).toBeNull();
+    expect(requests).toBe(0);
+    for (const [refundPatch, chargePatch, account] of [
+      [{ status: "pending" }, {}, "acct_synthetic"],
+      [{ amount: 500 }, {}, "acct_synthetic"],
+      [{ payment_intent: "pi_other" }, {}, "acct_synthetic"],
+      [{}, { livemode: true }, "acct_synthetic"],
+      [{}, { disputed: true }, "acct_synthetic"],
+      [{}, { invoice: "in_other" }, "acct_synthetic"],
+      [{}, { amount_refunded: 500 }, "acct_synthetic"],
+      [{}, {}, "acct_other"],
+    ] as const) {
+      await expect(
+        resolve(resolution, provider(refundPatch, chargePatch, account)),
+      ).rejects.toThrow("Full sandbox invoice refund could not be verified");
+    }
+    expect(await resolve(resolution, provider({ created: (at - 6000) / 1000 }))).toBeNull();
+    expect(await resolve(resolution, provider({ created: (at + 1000) / 1000 }))).toBeNull();
+    expect(
+      await resolve(
+        resolution,
+        provider({}, {}, "acct_synthetic", () => flags(0)),
+      ),
+    ).toBeNull();
+    await flags(1);
+    const simultaneous = await Promise.all(Array.from({ length: 4 }, () => resolve()));
+    expect(simultaneous.filter(Boolean)).toEqual([
+      { invoiceId: resolution.invoiceId, refundId: refund.id, resolvedAt: at },
+    ]);
+    expect(await resolve()).toBeNull();
+    expect(await read()).toMatchObject({ items: [{ invoiceId: "in_inbox_2" }], nextCursor: null });
+    expect(
+      await db
+        .prepare(
+          "SELECT invoice_id AS invoiceId,refund_id AS refundId,actor_id AS actorId,reason FROM stripe_sandbox_expired_invoice_resolutions",
+        )
+        .all()
+        .then((r) => r.results),
+    ).toEqual([
+      {
+        invoiceId: resolution.invoiceId,
+        refundId: refund.id,
+        actorId: actor,
+        reason: resolution.reason,
+      },
+    ]);
+    await expect(
+      db.prepare("UPDATE stripe_sandbox_expired_invoice_resolutions SET reason='changed'").run(),
+    ).rejects.toThrow("invoice resolution is immutable");
+    await expect(
+      db.prepare("DELETE FROM stripe_sandbox_expired_invoice_resolutions").run(),
+    ).rejects.toThrow("invoice resolution is immutable");
     await db
       .prepare("UPDATE staff_role_assignments SET revoked_at=? WHERE user_id=?")
       .bind(at, actor)

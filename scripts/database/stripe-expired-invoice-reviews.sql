@@ -12,6 +12,7 @@ SELECT
   strftime('%Y-%m-%dT%H:%M:%fZ', paid_at / 1000.0, 'unixepoch') AS payment_utc,
   strftime('%Y-%m-%dT%H:%M:%fZ', observed_at / 1000.0, 'unixepoch') AS queued_utc,
   reason
-FROM stripe_sandbox_expired_invoice_reviews
+FROM stripe_sandbox_expired_invoice_reviews r
+WHERE NOT EXISTS (SELECT 1 FROM stripe_sandbox_expired_invoice_resolutions x WHERE x.invoice_id=r.invoice_id)
 ORDER BY observed_at, invoice_id
 LIMIT 100;

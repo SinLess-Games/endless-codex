@@ -1819,3 +1819,31 @@ export const stripeSandboxExpiredInvoiceReviews = sqliteTable(
     check("stripe_expired_invoice_reason", sql`${t.reason}='billing_period_expired'`),
   ],
 );
+
+/** Evidence-only closure of an expired invoice after a verified full sandbox refund. */
+export const stripeSandboxExpiredInvoiceResolutions = sqliteTable(
+  "stripe_sandbox_expired_invoice_resolutions",
+  {
+    invoiceId: text("invoice_id")
+      .primaryKey()
+      .references(() => stripeSandboxExpiredInvoiceReviews.invoiceId, { onDelete: "restrict" }),
+    refundId: text("refund_id").notNull().unique(),
+    chargeId: text("charge_id").notNull().unique(),
+    paymentIntentId: text("payment_intent_id").notNull().unique(),
+    actorId: text("actor_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    usdCents: integer("usd_cents").notNull(),
+    refundCreatedAt: integer("refund_created_at").notNull(),
+    resolvedAt: integer("resolved_at").notNull(),
+    reason: text("reason").notNull(),
+  },
+  (t) => [
+    check("stripe_review_resolution_amount", sql`${t.usdCents} IN (999,9999)`),
+    check(
+      "stripe_review_resolution_time",
+      sql`${t.refundCreatedAt}>0 AND ${t.resolvedAt}>=${t.refundCreatedAt}`,
+    ),
+    check("stripe_review_resolution_reason", sql`length(trim(${t.reason})) BETWEEN 1 AND 500`),
+  ],
+);

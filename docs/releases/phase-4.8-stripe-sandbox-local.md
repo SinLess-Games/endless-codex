@@ -100,10 +100,49 @@ no data. The local D1 integration test verifies pagination, self-review
 exclusion, stale MFA, role revocation and flag changes, without creating
 wallet records or modifying the review evidence.
 
-This internal function has no HTTP endpoint or hosted operator UI. Case
-resolution, independent provider refund/dispute verification and audited
-resolution evidence remain separate implementation gates. Do not resolve
-a case by directly editing the immutable review table.
+### Evidence-only refund resolution (December 5)
+
+Migration `0053_stripe_sandbox_expired_invoice_resolutions.sql` adds an immutable
+audit record for a review that has been resolved by an independently verified,
+already completed full sandbox refund. The internal
+`resolveRefundedSandboxInvoiceReview` function checks current Owner/Finance
+authority, fresh post-assignment MFA, billing flags and self-review exclusion
+before and after provider I/O. It reads the configured sandbox account, refund
+and associated charge through Stripe's GET endpoints, using the existing
+2024-06-20 API version. Only a single successful USD refund for the exact
+original charge, payment intent, invoice and amount is supported. Partial,
+pending, disputed, live-mode or mismatched payments are not resolved. The
+refund, charge and payment intent are unique across resolution records.
+
+The record retains the actor, reason, provider evidence identifiers, amount
+and timestamps. A guarded write inserts at most one record, and the unresolved
+inbox and local diagnostic query exclude resolved items. Original review
+evidence remains immutable and still prevents duplicate entitlement fulfillment.
+There are no wallet, entitlement, grant or Stripe mutations. The reason is
+private audit evidence, not telemetry; do not include secrets or personal data.
+
+Local D1 integration tests with synthetic provider responses cover denied
+authority, malformed input, provider mismatches, timestamp validation, flag
+revocation during provider verification, concurrent submissions, immutable
+audit records and unchanged wallet state. No real refund was issued or
+retrieved for this test. The existing sandbox API version's actual refund
+response must still be verified using a separately authorized synthetic
+provider fixture.
+
+This internal function has no HTTP endpoint or hosted operator UI. This is
+reconciliation of a completed provider action, not refund-issuing authority.
+Partial or multiple refunds, chargeback resolution, active subscription
+reversals, provider webhook integration, reconciliation of subsequent
+provider changes and the remaining approval and UI gates remain open.
+Do not resolve a case by editing immutable review or resolution records.
+
+Provider and database references reviewed December 5: [Stripe refund
+retrieval](https://docs.stripe.com/api/refunds/retrieve), [charge
+retrieval](https://docs.stripe.com/api/charges/retrieve), [D1 binding
+API](https://developers.cloudflare.com/d1/worker-api/d1-database/) and
+[D1 limits](https://developers.cloudflare.com/d1/platform/limits/). The
+guarded statements remain below D1's 100-bound-parameter limit and no
+new bindings or remote database changes are introduced.
 
 A Stripe test clock advanced beyond the entire renewal period before payment.
 The actual signed sandbox payment and its replay both returned HTTP 200.
