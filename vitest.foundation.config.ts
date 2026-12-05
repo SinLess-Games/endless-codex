@@ -5,6 +5,10 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // Node harness only: the actual Durable Object runs in Cloudflare Workers.
+      "cloudflare:workers": fileURLToPath(
+        new URL("./tests/helpers/cloudflare-workers-node.ts", import.meta.url),
+      ),
     },
   },
   test: {

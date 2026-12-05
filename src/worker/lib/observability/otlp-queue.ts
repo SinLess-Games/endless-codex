@@ -13,6 +13,7 @@ import {
 import type { OtlpAdmission } from "@/worker/routes/otlp";
 
 export const OTLP_QUEUE_NAME = "endless-codex-otlp";
+export const DEV_OTLP_QUEUE_NAME = "endless-codex-otlp-dev";
 const MAX_QUEUE_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_BASE64 = Math.ceil(MAX_OTLP_BODY_BYTES / 3) * 4;
 
@@ -64,20 +65,25 @@ function decode(envelope: Envelope): Uint8Array | undefined {
 export function createQueueOtlpAdmission(
   env: unknown,
   signal: OtlpSignal,
+  allowInternalBillingReview = false,
 ): OtlpAdmission | undefined {
   const config = readOtlpDeliveryConfig(env);
   if (!config?.signals[signal]) return undefined;
   const queue = (env as { OTLP_QUEUE?: Producer }).OTLP_QUEUE;
   if (typeof queue?.send !== "function") return undefined;
   const environment = readWorkerConfig(env).environment;
-  return createValidatedOtlpAdmission(async (actual, payload, deadline) => {
-    if (actual !== signal) throw new Error("OTLP signal mismatch");
-    deadline.throwIfAborted();
-    await queue.send(
-      { version: 1, signal, acceptedAt: Date.now(), payload: encode(payload) },
-      { contentType: "json" },
-    );
-  }, environment);
+  return createValidatedOtlpAdmission(
+    async (actual, payload, deadline) => {
+      if (actual !== signal) throw new Error("OTLP signal mismatch");
+      deadline.throwIfAborted();
+      await queue.send(
+        { version: 1, signal, acceptedAt: Date.now(), payload: encode(payload) },
+        { contentType: "json" },
+      );
+    },
+    environment,
+    allowInternalBillingReview,
+  );
 }
 
 const defaultSink: Sink = (outcome, details) => {
@@ -91,8 +97,11 @@ export async function consumeOtlpBatch(
   send: typeof fetch = fetch,
   sink: Sink = defaultSink,
 ): Promise<void> {
-  if (batch.queue !== OTLP_QUEUE_NAME) throw new Error("Unsupported queue");
   const environment = readWorkerConfig(env).environment;
+  const developmentQueue =
+    batch.queue === DEV_OTLP_QUEUE_NAME &&
+    (environment === "development" || environment === "test");
+  if (batch.queue !== OTLP_QUEUE_NAME && !developmentQueue) throw new Error("Unsupported queue");
   const config = readOtlpDeliveryConfig(env);
   const report = (outcome: Diagnostic, details?: DiagnosticDetails) => {
     try {
@@ -124,7 +133,10 @@ export async function consumeOtlpBatch(
       continue;
     }
     const payload = decode(envelope);
-    if (!payload || !validateOtlpPayload(envelope.signal, payload, now, undefined, environment)) {
+    if (
+      !payload ||
+      !validateOtlpPayload(envelope.signal, payload, now, undefined, environment, true)
+    ) {
       report("invalid");
       message.ack();
       continue;

@@ -1376,3 +1376,446 @@ export const rulesetCatalogItemSources = sqliteTable(
     }).onDelete("cascade"),
   ],
 );
+
+// Phase 4.8: isolated financial state, independent of campaign restoration.
+export const billingWallets = sqliteTable(
+  "billing_wallets",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    daily: integer("daily").notNull().default(0),
+    accumulated: integer("accumulated").notNull().default(0),
+    purchased: integer("purchased").notNull().default(0),
+    shards: integer("shards").notNull().default(0),
+    dailyPeriod: text("daily_period").notNull(),
+    restricted: integer("restricted", { mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [
+    check(
+      "billing_wallet_safe_balances",
+      sql`typeof(${t.daily})='integer' AND ${t.daily} BETWEEN 0 AND 9007199254740991 AND typeof(${t.accumulated})='integer' AND abs(${t.accumulated})<=9007199254740991 AND typeof(${t.purchased})='integer' AND abs(${t.purchased})<=9007199254740991 AND typeof(${t.shards})='integer' AND abs(${t.shards})<=9007199254740991 AND max(0,${t.daily})+max(0,${t.accumulated})+max(0,${t.purchased})<=9007199254740991`,
+    ),
+    check("billing_wallet_restricted_boolean", sql`${t.restricted} IN (0,1)`),
+  ],
+);
+
+export const billingEntitlements = sqliteTable(
+  "billing_entitlements",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    plan: text("plan", { enum: ["free", "monthly", "annual", "lifetime"] })
+      .notNull()
+      .default("free"),
+    paidUntil: integer("paid_until"),
+    graceUntil: integer("grace_until"),
+    updatedAt: timestamp("updated_at"),
+  },
+  (t) => [
+    check(
+      "billing_entitlement_period",
+      sql`(${t.plan} IN ('free','lifetime') AND ${t.paidUntil} IS NULL AND ${t.graceUntil} IS NULL) OR (${t.plan} IN ('monthly','annual') AND ${t.paidUntil} IS NOT NULL AND ${t.paidUntil}>0 AND (${t.graceUntil} IS NULL OR ${t.graceUntil}>${t.paidUntil}))`,
+    ),
+  ],
+);
+
+// One immutable operation per account and idempotency key. Reservation
+// allocations are captured explicitly so later settlement can restore buckets.
+export const billingLedger = sqliteTable(
+  "billing_ledger",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => billingWallets.userId, { onDelete: "restrict" }),
+    operationId: text("operation_id").notNull(),
+    kind: text("kind", { enum: ["reservation"] }).notNull(),
+    amount: integer("amount").notNull(),
+    dailyDelta: integer("daily_delta").notNull(),
+    accumulatedDelta: integer("accumulated_delta").notNull(),
+    purchasedDelta: integer("purchased_delta").notNull(),
+    dailyPeriod: text("daily_period").notNull(),
+    createdAt: timestamp("created_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.operationId] }),
+    check(
+      "billing_reservation_allocation",
+      sql`${t.kind}='reservation' AND typeof(${t.amount})='integer' AND ${t.amount} BETWEEN 1 AND 9007199254740991 AND typeof(${t.dailyDelta})='integer' AND typeof(${t.accumulatedDelta})='integer' AND typeof(${t.purchasedDelta})='integer' AND ${t.dailyDelta}<=0 AND ${t.accumulatedDelta}<=0 AND ${t.purchasedDelta}<=0 AND -(${t.dailyDelta}+${t.accumulatedDelta}+${t.purchasedDelta})=${t.amount}`,
+    ),
+  ],
+);
+
+export const billingSettlements = sqliteTable(
+  "billing_settlements",
+  {
+    userId: text("user_id").notNull(),
+    operationId: text("operation_id").notNull(),
+    actual: integer("actual").notNull(),
+    settledPeriod: text("settled_period").notNull(),
+    createdAt: timestamp("created_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.operationId] }),
+    foreignKey({
+      columns: [t.userId, t.operationId],
+      foreignColumns: [billingLedger.userId, billingLedger.operationId],
+    }).onDelete("restrict"),
+    check(
+      "billing_settlement_actual",
+      sql`typeof(${t.actual})='integer' AND ${t.actual} BETWEEN 0 AND 9007199254740991`,
+    ),
+  ],
+);
+
+export const billingGrants = sqliteTable(
+  "billing_grants",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => billingWallets.userId, { onDelete: "restrict" }),
+    kind: text("kind", { enum: ["daily", "premium-daily", "premium-monthly"] }).notNull(),
+    period: text("period").notNull(),
+    amount: integer("amount").notNull(),
+    createdAt: timestamp("created_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.kind, t.period] }),
+    check(
+      "billing_grant_amount",
+      sql`typeof(${t.amount})='integer' AND ${t.amount} BETWEEN 0 AND 9007199254740991`,
+    ),
+    check("billing_grant_kind", sql`${t.kind} IN ('daily','premium-daily','premium-monthly')`),
+  ],
+);
+
+// Verified renewal evidence is immutable. Provider authenticity and ownership
+// must be established before invoking this internal recovery operation.
+export const billingRecoveries = sqliteTable(
+  "billing_recoveries",
+  {
+    eventId: text("event_id").primaryKey().notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => billingEntitlements.userId, { onDelete: "restrict" }),
+    previousPaidUntil: integer("previous_paid_until").notNull(),
+    recoveredAt: integer("recovered_at").notNull(),
+    newPaidUntil: integer("new_paid_until").notNull(),
+    dailyAmount: integer("daily_amount").notNull(),
+    monthlyAmount: integer("monthly_amount").notNull(),
+  },
+  (t) => [
+    uniqueIndex("billing_recovery_period_idx").on(t.userId, t.previousPaidUntil),
+    check(
+      "billing_recovery_window",
+      sql`${t.recoveredAt}>=${t.previousPaidUntil} AND ${t.recoveredAt}<${t.previousPaidUntil}+604800000 AND ${t.newPaidUntil}>${t.recoveredAt}`,
+    ),
+    check(
+      "billing_recovery_amounts",
+      sql`typeof(${t.dailyAmount})='integer' AND ${t.dailyAmount} BETWEEN 0 AND 9007199254740991 AND typeof(${t.monthlyAmount})='integer' AND ${t.monthlyAmount} BETWEEN 0 AND 9007199254740991`,
+    ),
+  ],
+);
+
+export const billingPurchases = sqliteTable(
+  "billing_purchases",
+  {
+    transactionId: text("transaction_id").primaryKey().notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => billingWallets.userId, { onDelete: "restrict" }),
+    kind: text("kind", { enum: ["credits", "shards", "lifetime"] }).notNull(),
+    usdCents: integer("usd_cents").notNull(),
+    units: integer("units").notNull(),
+    createdAt: timestamp("created_at"),
+  },
+  (t) => [
+    index("billing_purchase_user_idx").on(t.userId),
+    uniqueIndex("billing_lifetime_once_idx")
+      .on(t.userId)
+      .where(sql`${t.kind}='lifetime'`),
+    check(
+      "billing_purchase_values",
+      sql`${t.kind} IN ('credits','shards','lifetime') AND typeof(${t.usdCents})='integer' AND ${t.usdCents} BETWEEN 1 AND 9007199254740991 AND typeof(${t.units})='integer' AND ${t.units} BETWEEN 1 AND 9007199254740991`,
+    ),
+  ],
+);
+
+export const billingPurchaseReversals = sqliteTable(
+  "billing_purchase_reversals",
+  {
+    transactionId: text("transaction_id")
+      .primaryKey()
+      .notNull()
+      .references(() => billingPurchases.transactionId, { onDelete: "restrict" }),
+    reversalId: text("reversal_id").notNull().unique(),
+    reason: text("reason", { enum: ["refund", "chargeback"] }).notNull(),
+    createdAt: timestamp("created_at"),
+  },
+  (t) => [check("billing_purchase_reversal_reason", sql`${t.reason} IN ('refund','chargeback')`)],
+);
+
+export const billingRestrictionAudit = sqliteTable(
+  "billing_restriction_audit",
+  {
+    id: text("id").primaryKey().notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => billingWallets.userId, { onDelete: "restrict" }),
+    actorId: text("actor_id").notNull(),
+    restricted: integer("restricted", { mode: "boolean" }).notNull(),
+    reason: text("reason").notNull(),
+    createdAt: timestamp("created_at"),
+  },
+  (t) => [
+    index("billing_restriction_user_idx").on(t.userId, t.createdAt),
+    check(
+      "billing_restriction_values",
+      sql`${t.restricted} IN (0,1) AND length(trim(${t.reason})) BETWEEN 1 AND 500`,
+    ),
+  ],
+);
+
+// A pending adjustment cannot change a balance. Approval is recorded separately
+// from the final immutable application record; the write path must recheck
+// staff authority and cumulative limits when the adjustment is applied.
+export const billingAdjustments = sqliteTable(
+  "billing_adjustments",
+  {
+    id: text("id").primaryKey().notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => billingWallets.userId, { onDelete: "restrict" }),
+    actorId: text("actor_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    approverId: text("approver_id").references(() => users.id, { onDelete: "restrict" }),
+    currency: text("currency", { enum: ["aiCredits", "astralShards"] }).notNull(),
+    amount: integer("amount").notNull(),
+    reason: text("reason").notNull(),
+    status: text("status", { enum: ["pending", "applied"] }).notNull(),
+    createdAt: timestamp("created_at"),
+    appliedAt: integer("applied_at"),
+  },
+  (t) => [
+    index("billing_adjustments_actor_period_idx").on(t.actorId, t.currency, t.appliedAt),
+    check(
+      "billing_adjustment_values",
+      sql`${t.currency} IN ('aiCredits','astralShards') AND typeof(${t.amount})='integer' AND ${t.amount}<>0 AND abs(${t.amount})<=9007199254740991 AND length(trim(${t.reason})) BETWEEN 1 AND 500 AND ${t.actorId}<>${t.userId} AND (${t.approverId} IS NULL OR (${t.approverId}<>${t.actorId} AND ${t.approverId}<>${t.userId})) AND ((${t.status}='pending' AND ${t.appliedAt} IS NULL) OR (${t.status}='applied' AND ${t.appliedAt} IS NOT NULL))`,
+    ),
+  ],
+);
+
+// Pending review is separate from the immutable applied-adjustment ledger.
+export const billingAdjustmentRequests = sqliteTable(
+  "billing_adjustment_requests",
+  {
+    id: text("id").primaryKey().notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => billingWallets.userId, { onDelete: "restrict" }),
+    requesterId: text("requester_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    currency: text("currency", { enum: ["aiCredits", "astralShards"] }).notNull(),
+    amount: integer("amount").notNull(),
+    reason: text("reason").notNull(),
+    createdAt: integer("created_at").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    status: text("status", { enum: ["pending", "approved", "rejected"] })
+      .notNull()
+      .default("pending"),
+    reviewerId: text("reviewer_id").references(() => users.id, { onDelete: "restrict" }),
+    reviewedAt: integer("reviewed_at"),
+  },
+  (t) => [
+    index("billing_adjustment_requests_pending_idx").on(t.status, t.expiresAt),
+    check(
+      "billing_adjustment_request_currency",
+      sql`${t.currency} IN ('aiCredits','astralShards')`,
+    ),
+    check("billing_adjustment_request_amount", sql`${t.amount}<>0`),
+    check("billing_adjustment_request_reason", sql`length(trim(${t.reason})) BETWEEN 1 AND 500`),
+    check(
+      "billing_adjustment_request_expiration",
+      sql`${t.requesterId}<>${t.userId} AND ${t.expiresAt}=${t.createdAt}+86400000`,
+    ),
+    check(
+      "billing_adjustment_request_review",
+      sql`(${t.status}='pending' AND ${t.reviewerId} IS NULL AND ${t.reviewedAt} IS NULL) OR (${t.status} IN ('approved','rejected') AND ${t.reviewerId} IS NOT NULL AND ${t.reviewedAt} IS NOT NULL AND ${t.reviewerId}<>${t.requesterId} AND ${t.reviewerId}<>${t.userId})`,
+    ),
+  ],
+);
+
+/** Stripe sandbox ingress only; immutable evidence, not a purchase ledger. */
+export const stripeSandboxEvents = sqliteTable(
+  "stripe_sandbox_events",
+  {
+    eventId: text("event_id").primaryKey(),
+    eventType: text("event_type").notNull(),
+    objectId: text("object_id").notNull(),
+    digest: text("digest").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [check("stripe_sandbox_event_digest", sql`length(${table.digest})=64`)],
+);
+
+/** Sandbox-only server-issued Checkout ownership records. */
+export const stripeSandboxCheckoutIntents = sqliteTable(
+  "stripe_sandbox_checkout_intents",
+  {
+    sessionId: text("session_id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    kind: text("kind").notNull(),
+    usdCents: integer("usd_cents").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    index("stripe_sandbox_checkout_user_idx").on(table.userId),
+    check(
+      "stripe_checkout_kind",
+      sql`${table.kind} IN ('credits','shards','lifetime','monthly','annual')`,
+    ),
+    check("stripe_checkout_amount", sql`${table.usdCents} > 0`),
+  ],
+);
+
+/** Immutable association of a sandbox subscription with its server-issued Checkout intent. */
+export const stripeSandboxSubscriptionOwnership = sqliteTable(
+  "stripe_sandbox_subscription_ownership",
+  {
+    subscriptionId: text("subscription_id").primaryKey(),
+    customerId: text("customer_id").notNull(),
+    checkoutSessionId: text("checkout_session_id")
+      .notNull()
+      .unique()
+      .references(() => stripeSandboxCheckoutIntents.sessionId, { onDelete: "restrict" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    plan: text("plan", { enum: ["monthly", "annual"] }).notNull(),
+    usdCents: integer("usd_cents").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("stripe_sandbox_subscription_customer_idx").on(t.customerId, t.subscriptionId),
+    check("stripe_subscription_plan", sql`${t.plan} IN ('monthly','annual')`),
+    check("stripe_subscription_amount", sql`${t.usdCents} IN (999,9999)`),
+    check("stripe_subscription_created", sql`${t.createdAt}>0`),
+    check(
+      "stripe_subscription_plan_amount",
+      sql`(${t.plan}='monthly' AND ${t.usdCents}=999) OR (${t.plan}='annual' AND ${t.usdCents}=9999)`,
+    ),
+  ],
+);
+
+/** Paid and failed invoice evidence. SQL triggers implement the transition. */
+export const stripeSandboxInvoiceTransitions = sqliteTable(
+  "stripe_sandbox_invoice_transitions",
+  {
+    invoiceId: text("invoice_id").primaryKey(),
+    subscriptionId: text("subscription_id")
+      .notNull()
+      .references(() => stripeSandboxSubscriptionOwnership.subscriptionId, {
+        onDelete: "restrict",
+      }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    kind: text("kind", { enum: ["paid", "failed"] }).notNull(),
+    periodStart: integer("period_start").notNull(),
+    periodEnd: integer("period_end").notNull(),
+    processedAt: integer("processed_at").notNull(),
+  },
+  (t) => [
+    check("stripe_invoice_kind", sql`${t.kind} IN ('paid','failed')`),
+    check("stripe_invoice_period_start", sql`${t.periodStart}>0`),
+    check("stripe_invoice_period_end", sql`${t.periodEnd}>${t.periodStart}`),
+    check("stripe_invoice_processed", sql`${t.processedAt}>0`),
+  ],
+);
+
+/** An already-paid, still-unexpired period may reactivate after grace. */
+export const stripeSandboxLateInvoiceReactivations = sqliteTable(
+  "stripe_sandbox_late_invoice_reactivations",
+  {
+    invoiceId: text("invoice_id").primaryKey(),
+    subscriptionId: text("subscription_id")
+      .notNull()
+      .references(() => stripeSandboxSubscriptionOwnership.subscriptionId, {
+        onDelete: "restrict",
+      }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    plan: text("plan", { enum: ["monthly", "annual"] }).notNull(),
+    periodStart: integer("period_start").notNull(),
+    periodEnd: integer("period_end").notNull(),
+    graceUntil: integer("grace_until").notNull(),
+    paidAt: integer("paid_at").notNull(),
+    observedAt: integer("observed_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("stripe_late_invoice_subscription_period").on(t.subscriptionId, t.periodStart),
+    check("stripe_late_invoice_plan", sql`${t.plan} IN ('monthly','annual')`),
+    check("stripe_late_invoice_period_start", sql`${t.periodStart}>0`),
+    check("stripe_late_invoice_period_end", sql`${t.periodEnd}>${t.periodStart}`),
+    check("stripe_late_invoice_grace", sql`${t.graceUntil}=${t.periodStart}+604800000`),
+    check(
+      "stripe_late_invoice_paid",
+      sql`${t.paidAt}>=${t.graceUntil} AND ${t.paidAt}<${t.periodEnd}`,
+    ),
+    check(
+      "stripe_late_invoice_observed",
+      sql`${t.observedAt}>=${t.paidAt} AND ${t.observedAt}<${t.periodEnd}`,
+    ),
+  ],
+);
+
+/** Verified expired-period payments awaiting review; evidence is immutable. */
+export const stripeSandboxExpiredInvoiceReviews = sqliteTable(
+  "stripe_sandbox_expired_invoice_reviews",
+  {
+    invoiceId: text("invoice_id").primaryKey(),
+    subscriptionId: text("subscription_id")
+      .notNull()
+      .references(() => stripeSandboxSubscriptionOwnership.subscriptionId, {
+        onDelete: "restrict",
+      }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    accountId: text("account_id").notNull(),
+    paymentIntentId: text("payment_intent_id").notNull(),
+    plan: text("plan", { enum: ["monthly", "annual"] }).notNull(),
+    usdCents: integer("usd_cents").notNull(),
+    periodStart: integer("period_start").notNull(),
+    periodEnd: integer("period_end").notNull(),
+    paidAt: integer("paid_at").notNull(),
+    observedAt: integer("observed_at").notNull(),
+    reason: text("reason", { enum: ["billing_period_expired"] })
+      .notNull()
+      .default("billing_period_expired"),
+  },
+  (t) => [
+    index("stripe_expired_invoice_review_queue").on(t.observedAt, t.invoiceId),
+    check("stripe_expired_invoice_plan", sql`${t.plan} IN ('monthly','annual')`),
+    check(
+      "stripe_expired_invoice_amount",
+      sql`(${t.plan}='monthly' AND ${t.usdCents}=999) OR (${t.plan}='annual' AND ${t.usdCents}=9999)`,
+    ),
+    check("stripe_expired_invoice_period_start", sql`${t.periodStart}>0`),
+    check("stripe_expired_invoice_period_end", sql`${t.periodEnd}>${t.periodStart}`),
+    check("stripe_expired_invoice_paid", sql`${t.paidAt}>0`),
+    check(
+      "stripe_expired_invoice_observed",
+      sql`${t.observedAt}>=${t.periodEnd} AND ${t.observedAt}>=${t.paidAt}`,
+    ),
+    check("stripe_expired_invoice_reason", sql`${t.reason}='billing_period_expired'`),
+  ],
+);

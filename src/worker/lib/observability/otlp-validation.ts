@@ -1,4 +1,5 @@
 import {
+  BILLING_REVIEW_QUEUED_EVENT,
   MAX_OTLP_BODY_BYTES,
   otlpAttributesSchema,
   otlpEventSchema,
@@ -40,6 +41,7 @@ class Validator {
     nowMs: number,
     private readonly deadline?: RequestDeadline,
     private readonly expectedEnvironment?: AppEnvironment,
+    private readonly allowInternalBillingReview = false,
   ) {
     if (!Number.isSafeInteger(nowMs) || nowMs < 0) invalid();
     this.now = BigInt(nowMs) * 1_000_000n;
@@ -199,6 +201,17 @@ class Validator {
     const body = fields.has(5)
       ? string(required(this.fields(required(fields, 5), { 1: [2] }), 1))
       : undefined;
+    if ((event ?? body) === BILLING_REVIEW_QUEUED_EVENT) {
+      if (
+        !this.allowInternalBillingReview ||
+        (this.expectedEnvironment !== "development" && this.expectedEnvironment !== "test") ||
+        body !== BILLING_REVIEW_QUEUED_EVENT ||
+        severity !== 13 ||
+        [...fields.keys()].some((key) => key !== 1 && key !== 2 && key !== 5)
+      )
+        invalid();
+      return;
+    }
     if (
       !otlpEventSchema.safeParse(event ?? body).success ||
       (event !== undefined && body !== undefined && event !== body)
@@ -287,6 +300,7 @@ export function validateOtlpPayload(
   nowMs = Date.now(),
   deadline?: RequestDeadline,
   expectedEnvironment?: AppEnvironment,
+  allowInternalBillingReview = false,
 ): boolean {
   try {
     if (
@@ -295,7 +309,10 @@ export function validateOtlpPayload(
       payload.length > MAX_OTLP_BODY_BYTES
     )
       return false;
-    new Validator(nowMs, deadline, expectedEnvironment).envelope(signal, payload);
+    new Validator(nowMs, deadline, expectedEnvironment, allowInternalBillingReview).envelope(
+      signal,
+      payload,
+    );
     deadline?.throwIfAborted();
     return true;
   } catch (error) {
@@ -308,12 +325,22 @@ export function validateOtlpPayload(
 export function createValidatedOtlpAdmission(
   enqueue: (signal: OtlpSignal, payload: Uint8Array, deadline: RequestDeadline) => Promise<void>,
   expectedEnvironment?: AppEnvironment,
+  allowInternalBillingReview = false,
 ): OtlpAdmission {
   return async (signal, payload, deadline) => {
     deadline.throwIfAborted();
     if (!payload.length || payload.length > MAX_OTLP_BODY_BYTES) return "invalid";
     const snapshot = payload.slice();
-    if (!validateOtlpPayload(signal, snapshot, Date.now(), deadline, expectedEnvironment))
+    if (
+      !validateOtlpPayload(
+        signal,
+        snapshot,
+        Date.now(),
+        deadline,
+        expectedEnvironment,
+        allowInternalBillingReview,
+      )
+    )
       return "invalid";
     deadline.throwIfAborted();
     try {

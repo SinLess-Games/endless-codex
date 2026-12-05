@@ -1556,6 +1556,116 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     }
   }, 30_000);
 
+  it("links sandbox Checkout through the mounted API and withholds links after session revocation", async () => {
+    const now = new Date(Date.now() - 1000);
+    const who = "checkout-route-owner";
+    const web = createAuthWebSessionStore(binding);
+    await binding.batch([
+      binding.prepare("INSERT INTO users(id,display_name) VALUES(?,'Checkout fixture')").bind(who),
+      binding
+        .prepare(
+          "INSERT INTO auth_identities(user_id,email,email_verified_at) VALUES(?,'checkout-fixture@example.test',?)",
+        )
+        .bind(who, now.getTime()),
+    ]);
+    const session = await web.create(who, now, new Date(Date.now() + 90_000));
+    const origin = "http://localhost:8787";
+    const app = createApp();
+    const env = {
+      APP_ENV: "test",
+      DB: binding,
+      AUTH_OAUTH_PREVIEW_ORIGIN: origin,
+      STRIPE_SANDBOX_CHECKOUT_PREVIEW_ENABLED: "true",
+      STRIPE_SANDBOX_SECRET_KEY: "sk_test_fixture_only",
+      ANONYMOUS_RATE_LIMITER: { limit: async () => ({ success: true }) },
+    } as unknown as Env;
+    const send = (body: object, headers: Record<string, string> = {}) =>
+      app.request(
+        origin + "/api/v1/billing/stripe/checkout-preview",
+        {
+          method: "POST",
+          headers: {
+            Origin: origin,
+            "Content-Type": "application/json",
+            "CF-Connecting-IP": "192.0.2.45",
+            Cookie: "authjs.session-token=" + session.token,
+            ...headers,
+          },
+          body: JSON.stringify(body),
+        },
+        env,
+      );
+    const sku = { kind: "monthly", usdCents: 999 };
+    try {
+      const stripe = vi.spyOn(globalThis, "fetch");
+      stripe.mockImplementation(async (url, init) => {
+        expect(url).toBe("https://api.stripe.com/v1/checkout/sessions");
+        const payload = init?.body as URLSearchParams;
+        expect(payload.get("client_reference_id")).toBe(who);
+        expect(payload.get("success_url")).toBe(
+          origin + "/account/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}",
+        );
+        return Response.json({
+          id: "cs_test_fixture_first",
+          url: "https://checkout.stripe.com/c/test-fixture",
+        });
+      });
+      const admission = await send({}, { "X-Checkout-Action": "csrf" });
+      expect(admission.status).toBe(200);
+      const { csrfToken } = await admission.json<{ csrfToken: string }>();
+      const proof = { "X-CSRF-Token": csrfToken };
+      expect((await send(sku)).status).toBe(403);
+      expect((await send({ ...sku, userId: "other" }, proof)).status).toBe(400);
+      expect((await send(sku, proof)).status).toBe(503);
+      expect(stripe).not.toHaveBeenCalled();
+      const migration = readFileSync(
+        new URL("../../../migrations/0048_stripe_sandbox_checkout_intents.sql", import.meta.url),
+        "utf8",
+      );
+      await binding.batch(
+        migration
+          .split("--> statement-breakpoint")
+          .map((p) => p.trim())
+          .filter(Boolean)
+          .map((p) => binding.prepare(p)),
+      );
+      const success = await send(sku, proof);
+      expect(success.status).toBe(200);
+      expect(success.headers.get("cache-control")).toBe("no-store");
+      expect(await success.json()).toEqual({ url: "https://checkout.stripe.com/c/test-fixture" });
+      const saved = await binding
+        .prepare(
+          "SELECT user_id,kind,usd_cents FROM stripe_sandbox_checkout_intents WHERE session_id=?",
+        )
+        .bind("cs_test_fixture_first")
+        .first();
+      expect(saved).toEqual({ user_id: who, kind: "monthly", usd_cents: 999 });
+      stripe.mockImplementationOnce(async () => {
+        await binding
+          .prepare("UPDATE auth_web_sessions SET revoked_at=? WHERE user_id=?")
+          .bind(Date.now(), who)
+          .run();
+        return Response.json({
+          id: "cs_test_fixture_revoked",
+          url: "https://checkout.stripe.com/c/test-revoked",
+        });
+      });
+      const rejected = await send(sku, proof);
+      expect(rejected.status).toBe(503);
+      expect(await rejected.text()).toBe("");
+      expect(
+        await binding
+          .prepare("SELECT session_id FROM stripe_sandbox_checkout_intents WHERE session_id=?")
+          .bind("cs_test_fixture_revoked")
+          .first(),
+      ).toBeNull();
+      expect((await send(sku, proof)).status).toBe(401);
+      expect(stripe).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it("purges expired gameplay only with complete external receipts and rolls back dependent cleanup", async () => {
     const sql = (query: string, ...values: (string | number)[]) =>
       binding.prepare(query).bind(...values);

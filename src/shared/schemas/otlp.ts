@@ -2,6 +2,8 @@ import { z } from "zod";
 import { API_PATHS } from "@/shared/constants/api";
 import { APPLICATION_VERSION, SERVICE_NAME } from "@/shared/constants/application";
 
+export const BILLING_REVIEW_QUEUED_EVENT = "billing.stripe.expired_invoice_review_queued";
+
 export const MAX_OTLP_BODY_BYTES = 60 * 1024;
 export const otlpSignalSchema = z.enum(["metrics", "logs", "traces"]);
 export type OtlpSignal = z.infer<typeof otlpSignalSchema>;

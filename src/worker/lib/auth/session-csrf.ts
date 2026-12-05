@@ -34,7 +34,8 @@ export async function browserSessionCsrf(
     | "profile-cosmetics"
     | "profile-blocking"
     | "account-data-export"
-    | "account-deletion",
+    | "account-deletion"
+    | "stripe-checkout",
 ) {
   if (!authTokenPattern.test(token)) return null;
   const key = await crypto.subtle.importKey(
@@ -72,7 +73,8 @@ export async function verifyBrowserSessionCsrf(
     | "profile-cosmetics"
     | "profile-blocking"
     | "account-data-export"
-    | "account-deletion",
+    | "account-deletion"
+    | "stripe-checkout",
 ) {
   if (!supplied || !authTokenPattern.test(supplied)) return false;
   const expected = await browserSessionCsrf(token, purpose);

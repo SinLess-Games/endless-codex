@@ -1,4 +1,8 @@
 import {
+  STRIPE_CHECKOUT_PREVIEW_PATH,
+  handleStripeCheckoutPreview,
+} from "@/worker/routes/stripe-checkout-preview";
+import {
   deletionBase,
   deletionActions,
   handleAccountDeletionPreview,
@@ -35,12 +39,17 @@ import {
   accountProfilePreviewActions,
   handleAccountProfilePreview,
 } from "@/worker/routes/account-profile-preview";
+import { STRIPE_WEBHOOK_PATH, handleStripeWebhook } from "@/worker/routes/stripe-webhook";
 import { Hono } from "hono";
 import { trpcServer } from "@hono/trpc-server";
 import { appRouter } from "@/worker/trpc/root";
 import { SERVICE_NAME } from "@/shared/constants/application";
 import { API_PATHS } from "@/shared/constants/api";
 import { MethodNotSupportedError, ResourceNotFoundError } from "@/worker/lib/errors/app-error";
+import {
+  emitSandboxBillingReviewQueued,
+  scheduleSandboxBillingReviewWarning,
+} from "@/worker/lib/observability/billing-review";
 import { consoleSink, type LogSink } from "@/worker/lib/observability/logger";
 import { renderHttpError } from "@/worker/middleware/error-handler";
 import { csrfOriginGuard } from "@/worker/middleware/csrf-origin";
@@ -138,9 +147,23 @@ export function createApp(
     );
   }
 
+  // Stripe is a machine-to-machine sender: signature verification replaces browser CSRF.
+  // Keep this route before the browser origin guard; the handler fails closed.
+  app.all(STRIPE_WEBHOOK_PATH, (c) => {
+    const { environment } = c.get("config");
+    return handleStripeWebhook(c.req.raw, c.env, environment, () => {
+      emitSandboxBillingReviewQueued(environment, sink);
+      scheduleSandboxBillingReviewWarning(c.env, c.get("requestContext").executionCtx, environment);
+    });
+  });
+
   app.use("*", csrfOriginGuard);
   app.use("*", apiRateLimit);
   app.use("*", apiBodyLimit);
+
+  app.all(STRIPE_CHECKOUT_PREVIEW_PATH, (c) =>
+    handleStripeCheckoutPreview(c.req.raw, c.env, c.get("config").environment),
+  );
 
   app.all(AUTH_REGISTRATION_PREVIEW_PATH, (c) =>
     handleCredentialPreview("register", c.req.raw, c.env, c.get("config").environment),

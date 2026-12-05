@@ -1,6 +1,6 @@
 import { APPLICATION_VERSION, SERVICE_NAME } from "@/shared/constants/application";
 import { API_PATHS } from "@/shared/constants/api";
-import type { OtlpSignal } from "@/shared/schemas/otlp";
+import { BILLING_REVIEW_QUEUED_EVENT, type OtlpSignal } from "@/shared/schemas/otlp";
 import type { AppEnvironment } from "@/worker/config/environment";
 import { createQueueOtlpAdmission } from "@/worker/lib/observability/otlp-queue";
 import {
@@ -47,6 +47,30 @@ function fixed(field: number, value: bigint | number) {
 }
 const attribute = (key: string, value: string | number) =>
   concat(text(1, key), message(2, typeof value === "number" ? integer(3, value) : text(1, value)));
+
+/** Fixed operational record: no fields from the underlying invoice or request. */
+export function encodeBillingReviewWarning(
+  environment: "development" | "test",
+  now = Date.now(),
+): Uint8Array {
+  const resource = concat(
+    message(1, attribute("service.name", SERVICE_NAME)),
+    message(1, attribute("service.version", APPLICATION_VERSION)),
+    message(1, attribute("deployment.environment.name", environment)),
+  );
+  const record = concat(
+    fixed(1, BigInt(now) * 1_000_000n),
+    integer(2, 13),
+    message(5, text(1, BILLING_REVIEW_QUEUED_EVENT)),
+  );
+  return message(
+    1,
+    concat(
+      message(1, resource),
+      message(2, concat(message(1, text(1, SERVICE_NAME)), message(2, record))),
+    ),
+  );
+}
 
 function fromHex(value: string) {
   return Uint8Array.from(value.match(/../g) ?? [], (part) => Number.parseInt(part, 16));

@@ -14,7 +14,12 @@ import {
 } from "@/worker/lib/observability/otlp-delivery";
 import { consumeOtlpBatch, OTLP_QUEUE_NAME } from "@/worker/lib/observability/otlp-queue";
 import { createDeadline } from "@/worker/lib/request/deadline";
-import { MAX_OTLP_BODY_BYTES, type OtlpSignal } from "@/shared/schemas/otlp";
+import { encodeBillingReviewWarning } from "@/worker/lib/observability/request-measurements";
+import {
+  BILLING_REVIEW_QUEUED_EVENT,
+  MAX_OTLP_BODY_BYTES,
+  type OtlpSignal,
+} from "@/shared/schemas/otlp";
 
 const now = 1_800_000_000_000;
 const encoder = new TextEncoder();
@@ -111,6 +116,22 @@ function span(extra = new Uint8Array(), name = "GET /api/v1/health", end = now) 
 describe("restricted OTLP validation profile", () => {
   const valid = (signal: OtlpSignal, record: Uint8Array) =>
     validateOtlpPayload(signal, batch(record), now);
+
+  it("allows an internal fixed sandbox warning, not a public or attributed record", () => {
+    const payload = encodeBillingReviewWarning("test", now);
+    expect(validateOtlpPayload("logs", payload, now, undefined, "test", true)).toBe(true);
+    expect(validateOtlpPayload("logs", payload, now, undefined, "test")).toBe(false);
+    expect(validateOtlpPayload("logs", payload, now, undefined, "production", true)).toBe(false);
+    const attributed = batch(
+      bytes(
+        time(1),
+        integer(2, 13),
+        message(5, text(1, BILLING_REVIEW_QUEUED_EVENT)),
+        attr(6, "http.route", "/api/v1/otlp/logs"),
+      ),
+    );
+    expect(validateOtlpPayload("logs", attributed, now, undefined, "test", true)).toBe(false);
+  });
 
   it("accepts reviewed gauges, delta counters, structured logs and spans", () => {
     expect(valid("metrics", gauge())).toBe(true);
@@ -290,6 +311,7 @@ describe("OTLP queue and Grafana delivery", () => {
       app.request(path, { method: "POST", headers, body }, env);
     const payload = freshLog();
     expect((await request(bytes(10, 0))).status).toBe(400);
+    expect((await request(encodeBillingReviewWarning("test"))).status).toBe(400);
     expect((await request(payload, API_PATHS.otlpMetrics)).status).toBe(503);
     expect(send).not.toHaveBeenCalled();
     expect((await request(payload)).status).toBe(200);
