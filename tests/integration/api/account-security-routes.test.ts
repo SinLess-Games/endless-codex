@@ -1,6 +1,24 @@
+import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
+import * as schema from "@/worker/database/schema";
+import { handleNativeAuthPreview } from "@/worker/routes/auth-native-preview";
+import {
+  handleHostedDevAndroid,
+  hostedDevWebPreferences,
+  hostedDevAndroidAssetLinks,
+} from "@/worker/routes/auth-android-hosted-dev";
+import { handleAccountProfilePreview } from "@/worker/routes/account-profile-preview";
+import { handleAuthPreview, createExistingAccountAdapter } from "@/worker/routes/auth-preview";
+import { handleAuthorizationCampaignPreview } from "@/worker/routes/authorization-preview";
+import { createPkcePair } from "@/worker/lib/auth/pkce";
+import {
+  nativeDevAndroidIssuer,
+  nativeDevAndroidReceiver,
+  nativeAndroidReceiver,
+} from "@/shared/auth/native-client-registry";
+import { hostedDevAccountId } from "@/worker/database/hosted-dev-account";
 import { createRequire } from "node:module";
 import { readFileSync, readdirSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAuthWebSessionStore } from "@/worker/database/auth-web-sessions";
 import { createAuthCredentialStore } from "@/worker/database/auth-credentials";
 import { browserSessionCsrf } from "@/worker/lib/auth/session-csrf";
@@ -722,5 +740,663 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
     );
     expect((await call("request", req())).status).toBe(503);
     expect((await call("verify", req(owner.token, { code: "123456" }))).status).toBe(400);
+  });
+  it("keeps every declared Drizzle table and column backed by migrated SQLite schema", async () => {
+    for (const table of Object.values(schema).filter(
+      (v): v is SQLiteTable => v instanceof SQLiteTable,
+    )) {
+      const config = getTableConfig(table);
+      const columns = await db
+        .prepare("SELECT name FROM pragma_table_info(?)")
+        .bind(config.name)
+        .all<{ name: string }>();
+      expect(
+        columns.results.map((c) => c.name),
+        config.name,
+      ).toEqual(expect.arrayContaining(config.columns.map((c) => c.name)));
+      const indexes = await db
+        .prepare("SELECT name FROM pragma_index_list(?)")
+        .bind(config.name)
+        .all<{ name: string }>();
+      for (const index of config.indexes)
+        expect(
+          indexes.results.map((i) => i.name),
+          config.name,
+        ).toContain(index.config.name);
+    }
+  });
+  it("persists account profile field patches and denies invalid, duplicate or revoked writes", async () => {
+    const e = { ...env, AUTH_ACCOUNT_PROFILE_PREVIEW_ENABLED: "true" } as Env;
+    const call = (
+      action: "read" | "update" | "preferences",
+      body: unknown = {},
+      proof = "",
+      token = owner.token,
+      opts: Parameters<typeof req>[3] = {},
+      binding = e,
+      mode: "test" | "production" = "test",
+    ) => handleAccountProfilePreview(action, req(token, body, proof, opts), binding, mode);
+    expect((await call("read", {}, "", owner.token, {}, e, "production")).status).toBe(404);
+    for (const patch of [
+      { AUTH_ACCOUNT_PROFILE_PREVIEW_ENABLED: "false" },
+      { AUTH_OAUTH_PREVIEW_ORIGIN: "https://example.test" },
+      { DB: undefined },
+    ])
+      expect((await call("read", {}, "", owner.token, {}, { ...e, ...patch } as Env)).status).toBe(
+        404,
+      );
+    expect((await call("read", {}, "", owner.token, { method: "GET" })).status).toBe(405);
+    expect((await call("read", {}, "", owner.token, { from: "https://else.test" })).status).toBe(
+      403,
+    );
+    expect((await call("read", {}, "", owner.token, { url: origin + "/profile?x=1" })).status).toBe(
+      400,
+    );
+    expect((await call("read", {}, "", owner.token, { mime: "text/plain" })).status).toBe(400);
+    expect((await call("read", {}, "", "")).status).toBe(401);
+    expect((await call("read", {}, "", "f".repeat(64))).status).toBe(401);
+    const first = (await (await call("read")).json()) as { csrfToken: string };
+    expect(first).toMatchObject({ username: null, publicProfile: false, profile: {} });
+    expect((await call("update", { username: "newname" })).status).toBe(403);
+    for (const patch of [
+      {},
+      { profile: {} },
+      { preferences: {} },
+      { username: "admin" },
+      { unknown: true },
+    ])
+      expect((await call("update", patch, first.csrfToken)).status).toBe(400);
+    const updated = await call(
+      "update",
+      {
+        username: "CoverageOwner",
+        publicProfile: true,
+        profile: { displayName: "Owner", pronouns: "they" },
+        visibility: { displayName: "public" },
+        preferences: { highContrast: true },
+      },
+      first.csrfToken,
+    );
+    expect(updated.status).toBe(200);
+    expect(await updated.json()).toMatchObject({
+      username: "coverageowner",
+      publicProfile: true,
+      profile: { displayName: "Owner", pronouns: "they" },
+      visibility: { displayName: "public", pronouns: "private" },
+      preferences: { highContrast: true },
+    });
+    expect(
+      await (
+        await call(
+          "update",
+          { publicProfile: false, preferences: { preferCaptions: false } },
+          first.csrfToken,
+        )
+      ).json(),
+    ).toMatchObject({
+      username: "coverageowner",
+      publicProfile: false,
+      profile: { displayName: "Owner" },
+      preferences: { highContrast: true, preferCaptions: false },
+    });
+    expect(await (await call("preferences")).json()).toMatchObject({
+      highContrast: true,
+      preferCaptions: false,
+    });
+    expect((await call("update", { username: "coveragevisitor" }, first.csrfToken)).status).toBe(
+      409,
+    );
+    await flag("authEmailPassword", 0);
+    expect((await call("read")).status).toBe(401);
+    await flag("authEmailPassword", 1);
+    expect(
+      (
+        await call("read", {}, "", owner.token, {}, {
+          ...e,
+          DB: {
+            withSession() {
+              throw new Error("fixture failure");
+            },
+          },
+        } as unknown as Env)
+      ).status,
+    ).toBe(503);
+  });
+  it("exchanges a browser-confirmed native PKCE grant once and restricts sync to the bound client", async () => {
+    const e = {
+      ...env,
+      AUTH_NATIVE_SIGN_IN_PREVIEW_ENABLED: "true",
+      AUTH_NATIVE_CAMPAIGN_SYNC_LOCAL_ENABLED: "true",
+    } as Env;
+    const clientId = "endless-codex-desktop";
+    const redirectUri = "http://127.0.0.1:44555/auth/native/desktop/callback";
+    const { verifier, challenge } = await createPkcePair();
+    const query = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: "code",
+      state: "a".repeat(64),
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+    });
+    const url = origin + "/api/v1/auth/native/authorize?" + query;
+    const auth = (method: string, token = owner.token, form = "", binding = e) =>
+      handleNativeAuthPreview(
+        "authorize",
+        new Request(url, {
+          method,
+          headers: {
+            Origin: origin,
+            Cookie: cookie(token),
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          ...(method === "POST" ? { body: form } : {}),
+        }),
+        binding,
+        "test",
+      );
+    expect((await auth("GET", "")).status).toBe(401);
+    const page = await auth("GET");
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain("Connect the Endless Codex desktop app");
+    expect((await auth("POST", owner.token, "csrf=bad")).status).toBe(403);
+    const proof = await browserSessionCsrf(owner.token, "native-sign-in");
+    const confirmation = await auth("POST", owner.token, "csrf=" + proof);
+    expect(confirmation.status).toBe(303);
+    const callback = new URL(confirmation.headers.get("Location")!);
+    expect(callback.origin).toBe("http://127.0.0.1:44555");
+    expect(callback.searchParams.get("state")).toBe("a".repeat(64));
+    const grant = { clientId, redirectUri, code: callback.searchParams.get("code"), verifier };
+    const exchange = (input: unknown, opts: Parameters<typeof req>[3] = {}) =>
+      handleNativeAuthPreview("exchange", req("", input, "", opts), e, "test");
+    expect((await exchange(grant, { method: "GET" })).status).toBe(405);
+    expect((await exchange(grant, { from: "https://other.test" })).status).toBe(403);
+    expect((await exchange(grant, { mime: "text/plain" })).status).toBe(400);
+    expect((await exchange({ ...grant, clientId: "endless-codex-android" })).status).toBe(400);
+    expect((await exchange({ ...grant, verifier: "z".repeat(43) })).status).toBe(401);
+    const tokens = await exchange(grant);
+    expect(tokens.status).toBe(200);
+    const { accessToken } = (await tokens.json()) as { accessToken: string };
+    expect((await exchange(grant)).status).toBe(401);
+    const native = (
+      action: "preferences" | "campaign-sync",
+      body: unknown,
+      opts: { auth?: string; cookie?: string; type?: string; query?: string; binding?: Env } = {},
+    ) =>
+      handleNativeAuthPreview(
+        action,
+        new Request(origin + "/native" + (opts.query ?? ""), {
+          method: "POST",
+          headers: {
+            Origin: origin,
+            "Content-Type": opts.type ?? "application/json",
+            ...(opts.auth === undefined
+              ? { Authorization: "Bearer " + accessToken }
+              : opts.auth
+                ? { Authorization: opts.auth }
+                : {}),
+            ...(opts.cookie ? { Cookie: opts.cookie } : {}),
+          },
+          body: JSON.stringify(body),
+        }),
+        opts.binding ?? e,
+        "test",
+      );
+    expect((await native("preferences", { clientId }, { auth: "" })).status).toBe(401);
+    expect((await native("preferences", { clientId }, { type: "text/plain" })).status).toBe(400);
+    expect((await native("preferences", { clientId }, { query: "?x=1" })).status).toBe(400);
+    expect((await native("preferences", { clientId, patch: {} })).status).toBe(400);
+    expect((await native("preferences", { clientId: "endless-codex-android" })).status).toBe(404);
+    expect(
+      await (await native("preferences", { clientId, patch: { reducedMotion: true } })).json(),
+    ).toMatchObject({ reducedMotion: true });
+    expect(await (await native("preferences", { clientId })).json()).toMatchObject({
+      reducedMotion: true,
+    });
+    const list = { clientId, request: { kind: "list-campaigns" } };
+    expect(
+      (
+        await native("campaign-sync", list, {
+          binding: { ...e, AUTH_NATIVE_CAMPAIGN_SYNC_LOCAL_ENABLED: "false" } as Env,
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await native("campaign-sync", list, {
+          binding: { ...e, AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED: "false" } as Env,
+        })
+      ).status,
+    ).toBe(404);
+    expect((await native("campaign-sync", list, { auth: "" })).status).toBe(401);
+    expect((await native("campaign-sync", list, { cookie: cookie(owner.token) })).status).toBe(401);
+    expect((await native("campaign-sync", list, { query: "?x=1" })).status).toBe(400);
+    expect((await native("campaign-sync", { clientId, request: { kind: "invalid" } })).status).toBe(
+      400,
+    );
+    expect(
+      (await native("campaign-sync", { ...list, clientId: "endless-codex-android" })).status,
+    ).toBe(404);
+    expect(await (await native("campaign-sync", list)).json()).toMatchObject({
+      items: expect.any(Array),
+      hasMore: false,
+    });
+    expect(
+      (
+        await native("campaign-sync", {
+          clientId,
+          request: { kind: "campaign", campaignId: "nonexistent" },
+        })
+      ).status,
+    ).toBe(404);
+    const emulator = {
+      ...e,
+      AUTH_OAUTH_PREVIEW_ORIGIN: "http://localhost:4173",
+      AUTH_ANDROID_EMULATOR_PREVIEW_ENABLED: "true",
+    } as Env;
+    expect(
+      (
+        await handleNativeAuthPreview(
+          "capabilities",
+          new Request("http://localhost:4173/native"),
+          emulator,
+          "test",
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (await handleNativeAuthPreview("capabilities", new Request(origin + "/native"), e, "test"))
+        .status,
+    ).toBe(404);
+    expect(
+      (await handleNativeAuthPreview("authorize", new Request(origin + "/native?bad=1"), e, "test"))
+        .status,
+    ).toBe(400);
+    expect(
+      (await handleNativeAuthPreview("authorize", new Request(url), e, "production")).status,
+    ).toBe(404);
+  }, 30000);
+  it("enforces hosted development identity, signed Access assertion, PKCE and synthetic-only preferences", async () => {
+    const host = nativeDevAndroidIssuer;
+    const e = {
+      ...env,
+      APP_ENV: "development",
+      AUTH_ANDROID_HOSTED_DEV_ENABLED: "true",
+      AUTH_NATIVE_HOSTED_SYNC_ENABLED: "true",
+      AUTH_NATIVE_HOSTED_CAMPAIGN_SYNC_ENABLED: "true",
+    } as Env;
+    const clientId = "endless-codex-android";
+    const pair = await createPkcePair();
+    const q = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: nativeDevAndroidReceiver,
+      response_type: "code",
+      state: "c".repeat(64),
+      code_challenge: pair.challenge,
+      code_challenge_method: "S256",
+    });
+    const url = host + "/native?" + q;
+    const keys = await crypto.subtle.generateKey(
+      {
+        name: "RSASSA-PKCS1-v1_5",
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: "SHA-256",
+      },
+      true,
+      ["sign", "verify"],
+    );
+    const jwk = await crypto.subtle.exportKey("jwk", keys.publicKey);
+    const encode = (obj: unknown) => Buffer.from(JSON.stringify(obj)).toString("base64url");
+    const stamp = Math.floor(Date.now() / 1000);
+    const claims = {
+      iss: "https://sinless-industries.cloudflareaccess.com",
+      aud: ["cec8fa166596dad25bbca90abaf317024ec5eeb29ee90563d7d99e88abf0def4"],
+      sub: "coverage-synthetic-access",
+      type: "app",
+      email: "fixture@example.test",
+      exp: stamp + 600,
+      iat: stamp,
+    };
+    async function jwt(patch: Record<string, unknown> = {}) {
+      const content =
+        encode({ alg: "RS256", kid: "fixture" }) + "." + encode({ ...claims, ...patch });
+      return (
+        content +
+        "." +
+        Buffer.from(
+          await crypto.subtle.sign(
+            "RSASSA-PKCS1-v1_5",
+            keys.privateKey,
+            new TextEncoder().encode(content),
+          ),
+        ).toString("base64url")
+      );
+    }
+    const token = await jwt();
+    const original = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input) === claims.iss + "/cdn-cgi/access/certs"
+        ? Promise.resolve(
+            Response.json({ keys: [{ ...jwk, kid: "fixture", alg: "RS256", use: "sig" }] }),
+          )
+        : original(input, init),
+    );
+    try {
+      const make = (
+        url: string,
+        method = "GET",
+        body?: string,
+        assertion = token,
+        from = host,
+        mime = "application/json",
+      ) =>
+        new Request(url, {
+          method,
+          headers: { Origin: from, "Content-Type": mime, "Cf-Access-Jwt-Assertion": assertion },
+          ...(body === undefined ? {} : { body }),
+        });
+      const auth = (r: Request, binding = e, mode: "development" | "test" = "development") =>
+        handleHostedDevAndroid("authorize", r, binding, mode);
+      expect((await auth(make(url), e, "test")).status).toBe(404);
+      expect((await auth(make("https://else.test/native"))).status).toBe(404);
+      expect(
+        (await auth(make(url), { ...e, AUTH_ANDROID_HOSTED_DEV_ENABLED: "false" } as Env)).status,
+      ).toBe(404);
+      expect((await auth(make(url, "PUT"))).status).toBe(405);
+      expect((await auth(make(host + "/native?bad=1"))).status).toBe(400);
+      for (const patch of [
+        { exp: stamp - 1 },
+        { aud: ["wrong"] },
+        { iss: "https://wrong.test" },
+        { iat: stamp + 1000 },
+        { nbf: stamp + 1000 },
+      ])
+        expect((await auth(make(url, "GET", undefined, await jwt(patch)))).status).toBe(401);
+      expect((await auth(make(url, "GET", undefined, "bad"))).status).toBe(401);
+      const page = await auth(make(url));
+      expect(page.status).toBe(200);
+      const html = await page.text();
+      expect(html).toContain("Confirm Android developer sign-in");
+      const proof = html.match(/name="csrf" value="([^"]+)"/)?.[1];
+      expect(proof).toBeTruthy();
+      expect(
+        (
+          await auth(
+            make(
+              url,
+              "POST",
+              "csrf=" + proof,
+              token,
+              "https://else.test",
+              "application/x-www-form-urlencoded",
+            ),
+          )
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await auth(
+            make(url, "POST", "csrf=bad", token, host, "application/x-www-form-urlencoded"),
+          )
+        ).status,
+      ).toBe(403);
+      const confirmed = await auth(
+        make(url, "POST", "csrf=" + proof, token, host, "application/x-www-form-urlencoded"),
+      );
+      expect(confirmed.status).toBe(303);
+      const code = new URL(confirmed.headers.get("Location")!).searchParams.get("code");
+      const grant = {
+        clientId,
+        redirectUri: nativeDevAndroidReceiver,
+        code,
+        verifier: pair.verifier,
+      };
+      const exchange = (
+        body: unknown,
+        method = "POST",
+        from = "http://tauri.localhost",
+        mime = "application/json",
+        suffix = "",
+      ) =>
+        handleHostedDevAndroid(
+          "exchange",
+          make(
+            host + "/exchange" + suffix,
+            method,
+            method === "GET" ? undefined : JSON.stringify(body),
+            token,
+            from,
+            mime,
+          ),
+          e,
+          "development",
+        );
+      expect((await exchange(grant, "GET")).status).toBe(405);
+      expect((await exchange(grant, "POST", "https://else.test")).status).toBe(403);
+      expect((await exchange(grant, "POST", "http://tauri.localhost", "text/plain")).status).toBe(
+        400,
+      );
+      expect((await exchange({ ...grant, redirectUri: nativeAndroidReceiver })).status).toBe(400);
+      expect((await exchange({ ...grant, verifier: "z".repeat(43) })).status).toBe(401);
+      const session = await exchange(grant);
+      expect(session.status).toBe(200);
+      const { accessToken } = (await session.json()) as { accessToken: string };
+      const pref = (
+        body: unknown,
+        opts: {
+          method?: string;
+          from?: string;
+          mime?: string;
+          auth?: string;
+          cookie?: string;
+          binding?: Env;
+        } = {},
+      ) =>
+        handleHostedDevAndroid(
+          "preferences",
+          new Request(host + "/preferences", {
+            method: opts.method ?? "POST",
+            headers: {
+              Origin: opts.from ?? "http://tauri.localhost",
+              "Content-Type": opts.mime ?? "application/json",
+              Authorization: opts.auth ?? "Bearer " + accessToken,
+              ...(opts.cookie ? { Cookie: opts.cookie } : {}),
+            },
+            ...(opts.method === "GET" ? {} : { body: JSON.stringify(body) }),
+          }),
+          opts.binding ?? e,
+          "development",
+        );
+      expect(
+        (
+          await pref(
+            { clientId },
+            { binding: { ...e, AUTH_NATIVE_HOSTED_SYNC_ENABLED: "false" } as Env },
+          )
+        ).status,
+      ).toBe(404);
+      expect((await pref({ clientId }, { method: "GET" })).status).toBe(405);
+      expect((await pref({ clientId }, { from: "https://else.test" })).status).toBe(403);
+      expect((await pref({ clientId }, { mime: "text/plain" })).status).toBe(400);
+      expect((await pref({ clientId }, { auth: "" })).status).toBe(401);
+      expect((await pref({ clientId, patch: {} })).status).toBe(400);
+      expect((await pref({ clientId }, { auth: "Bearer " + "f".repeat(64) })).status).toBe(401);
+      expect(
+        await (
+          await pref({ clientId, patch: { highContrast: true, displayLanguage: "es" } })
+        ).json(),
+      ).toMatchObject({ highContrast: true });
+      const legacy = await (await pref({ clientId })).json();
+      expect(legacy).not.toHaveProperty("displayLanguage");
+      const sync = { clientId, campaignSync: { kind: "list-campaigns" } };
+      expect(
+        (
+          await pref(sync, {
+            binding: { ...e, AUTH_NATIVE_HOSTED_CAMPAIGN_SYNC_ENABLED: "false" } as Env,
+          })
+        ).status,
+      ).toBe(404);
+      expect((await pref(sync, { cookie: "test=x" })).status).toBe(401);
+      expect(await (await pref(sync)).json()).toEqual({ items: [], hasMore: false });
+      const web = (method = "GET", body?: unknown, csrf = "", assertion = token, binding = e) =>
+        hostedDevWebPreferences(
+          new Request(host + "/prefs", {
+            method,
+            headers: {
+              Origin: host,
+              "Content-Type": "application/json",
+              "Cf-Access-Jwt-Assertion": assertion,
+              "X-CSRF-Token": csrf,
+            },
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          }),
+          binding,
+          "development",
+        );
+      expect((await web("GET", undefined, "", "bad")).status).toBe(401);
+      expect((await web("PUT", {})).status).toBe(405);
+      expect(
+        (
+          await web("GET", undefined, "", token, {
+            ...e,
+            AUTH_NATIVE_HOSTED_SYNC_ENABLED: "false",
+          } as Env)
+        ).status,
+      ).toBe(404);
+      const settings = (await (await web()).json()) as { csrfToken: string; settings: unknown };
+      expect(settings.settings).toMatchObject({ highContrast: true, displayLanguage: "es" });
+      expect((await web("POST", { preferCaptions: false })).status).toBe(403);
+      expect((await web("POST", {}, settings.csrfToken)).status).toBe(400);
+      expect(
+        await (await web("POST", { preferCaptions: false }, settings.csrfToken)).json(),
+      ).toMatchObject({ settings: { preferCaptions: false, highContrast: true } });
+      expect(
+        await db
+          .prepare("SELECT email FROM auth_identities WHERE user_id=?")
+          .bind(await hostedDevAccountId(claims.sub))
+          .first(),
+      ).toMatchObject({ email: expect.stringMatching(/@example.test$/) });
+      expect(
+        (await handleHostedDevAndroid("capabilities", make(host + "/native"), e, "development"))
+          .status,
+      ).toBe(200);
+      expect(
+        (await handleHostedDevAndroid("capabilities", make(host + "/native?x=1"), e, "development"))
+          .status,
+      ).toBe(405);
+      expect(
+        hostedDevAndroidAssetLinks(make(host + "/.well-known/assetlinks.json"), e).status,
+      ).toBe(200);
+      expect(
+        hostedDevAndroidAssetLinks(make(host + "/.well-known/assetlinks.json?x=1"), e).status,
+      ).toBe(404);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }, 30000);
+  it("keeps legacy campaign authorization gated and supports only authorized read and command shapes", async () => {
+    const e = { ...env, AUTH_AUTHORIZATION_PREVIEW_ENABLED: "true" } as Env;
+    const call = (
+      action?: Parameters<typeof handleAuthorizationCampaignPreview>[4],
+      body: unknown = {},
+      proof = "",
+      token = owner.token,
+      opts: Parameters<typeof req>[3] = {},
+      campaignId = "",
+      binding = e,
+      mode: "test" | "production" = "test",
+    ) =>
+      handleAuthorizationCampaignPreview(
+        req(token, body, proof, opts),
+        campaignId,
+        binding,
+        mode,
+        action,
+      );
+    expect((await call("csrf", {}, "", owner.token, {}, "", e, "production")).status).toBe(404);
+    expect(
+      (
+        await call("csrf", {}, "", owner.token, {}, "", {
+          ...e,
+          AUTH_AUTHORIZATION_PREVIEW_ENABLED: "false",
+        } as Env)
+      ).status,
+    ).toBe(404);
+    expect((await call("csrf", {}, "", owner.token, { url: origin + "/auth?x=1" })).status).toBe(
+      404,
+    );
+    expect((await call("csrf", {}, "", owner.token, { method: "GET" })).status).toBe(405);
+    expect((await call("csrf", {}, "", owner.token, { from: "https://other.test" })).status).toBe(
+      403,
+    );
+    expect((await call("csrf", {}, "", "")).status).toBe(401);
+    expect((await call("csrf", {}, "", owner.token, { mime: "text/plain" })).status).toBe(400);
+    expect((await call("staff-csrf")).status).toBe(404);
+    const { csrfToken } = (await (await call("csrf")).json()) as { csrfToken: string };
+    expect((await call("inbox")).status).toBe(403);
+    expect(await (await call("inbox", {}, csrfToken)).json()).toBeDefined();
+    expect((await call("membership", {}, csrfToken)).status).toBe(400);
+    expect((await call("command", {}, csrfToken)).status).toBe(400);
+    expect((await call("offer", {}, csrfToken)).status).toBe(404);
+    expect((await call("access", {}, csrfToken)).status).toBe(404);
+    expect((await call("history", {}, csrfToken)).status).toBe(200);
+    expect((await call("disputes", {}, csrfToken)).status).toBe(200);
+    expect((await call(undefined)).status).toBe(404);
+    await flag("authEmailPassword", 0);
+    expect((await call("csrf")).status).toBe(404);
+    await flag("authEmailPassword", 1);
+  });
+  it("keeps OAuth provider discovery and adapter access limited to verified existing accounts", async () => {
+    const e = {
+      ...env,
+      AUTH_OAUTH_PREVIEW_ENABLED: "true",
+      AUTH_SECRET: "synthetic-secret-for-local-tests-only-1234567890",
+      AUTH_DISCORD_ID: "fixture-id",
+      AUTH_DISCORD_SECRET: "fixture-secret",
+      AUTH_GITHUB_ID: "fixture-id",
+      AUTH_GITHUB_SECRET: "fixture-secret",
+      AUTH_GOOGLE_ID: "fixture-id",
+      AUTH_GOOGLE_SECRET: "fixture-secret",
+    } as Env;
+    const request = (method = "GET", url = origin + "/api/v1/auth/providers") =>
+      new Request(url, { method });
+    expect((await handleAuthPreview(request(), e, "production")).status).toBe(404);
+    expect(
+      (await handleAuthPreview(request(), { ...e, AUTH_SECRET: "short" } as Env, "test")).status,
+    ).toBe(404);
+    expect((await handleAuthPreview(request("PUT"), e, "test")).status).toBe(405);
+    for (const name of ["authDiscord", "authGitHub", "authGoogle"]) await flag(name, 0);
+    expect((await handleAuthPreview(request(), e, "test")).status).toBe(404);
+    for (const name of ["authDiscord", "authGitHub", "authGoogle"]) await flag(name, 1);
+    const providers = await handleAuthPreview(request(), e, "test");
+    expect(providers.status).toBe(200);
+    expect(Object.keys(await providers.json()).sort()).toEqual(["discord", "github", "google"]);
+    const adapter = createExistingAccountAdapter(db);
+    expect(await adapter.getUser?.(owner.id)).toMatchObject({ id: owner.id });
+    expect(await adapter.getUser?.("missing")).toBeNull();
+    expect(await adapter.getUserByEmail?.("coverage-owner@example.test")).toMatchObject({
+      id: owner.id,
+    });
+    expect(
+      await adapter.getUserByAccount?.({ provider: "bad", providerAccountId: "x" }),
+    ).toBeNull();
+    expect(
+      await adapter.getUserByAccount?.({ provider: "github", providerAccountId: "missing" }),
+    ).toBeNull();
+    expect(await adapter.getSessionAndUser?.(owner.token)).toMatchObject({
+      user: { id: owner.id },
+    });
+    expect(await adapter.updateSession?.({ sessionToken: owner.token })).toMatchObject({
+      userId: owner.id,
+    });
+    expect(await adapter.getSessionAndUser?.("f".repeat(64))).toBeNull();
+    expect(await adapter.updateSession?.({ sessionToken: "f".repeat(64) })).toBeNull();
+    await expect(
+      adapter.createUser?.({ id: "new", email: "new@example.test", emailVerified: new Date() }),
+    ).rejects.toThrow("not available");
+    const disposable = await user("coverage-oauth-disposable");
+    await adapter.deleteSession?.(disposable.token);
+    expect(await adapter.getSessionAndUser?.(disposable.token)).toBeNull();
   });
 });

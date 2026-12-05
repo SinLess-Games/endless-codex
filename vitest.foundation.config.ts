@@ -25,7 +25,7 @@ export default defineConfig({
         "src/ui/public/routes.ts",
       ],
       reporter: ["text", "json-summary", "html"],
-      thresholds: { statements: 80, functions: 80, lines: 80, branches: 75 },
+      thresholds: { statements: 85, functions: 85, lines: 85, branches: 85 },
     },
     include: ["tests/unit/foundation/**/*.test.ts", "tests/integration/api/**/*.test.ts"],
   },

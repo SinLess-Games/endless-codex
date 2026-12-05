@@ -1,3 +1,4 @@
+import { applyVerifiedSandboxPackRefund } from "@/worker/lib/billing/stripe-pack-refund";
 import { verifySandboxSubscriptionInvoiceEvent } from "@/worker/lib/billing/stripe-subscription-invoice-event";
 import { applySandboxInvoiceEntitlement } from "@/worker/database/stripe-invoice-entitlement";
 import { bindVerifiedSandboxSubscriptionCheckout } from "@/worker/lib/billing/stripe-subscription-checkout";
@@ -50,11 +51,15 @@ export async function handleStripeWebhook(
   } catch {
     return new Response(null, { status: 503, headers });
   }
+  const packRefund = ["refund.created", "refund.updated", "charge.refund.updated"].includes(
+    event.type,
+  );
   // Subscription Checkout binds ownership; verified invoice events handle access.
   if (
     event.type !== "checkout.session.completed" &&
     event.type !== "invoice.paid" &&
-    event.type !== "invoice.payment_failed"
+    event.type !== "invoice.payment_failed" &&
+    !packRefund
   )
     return new Response(null, { status: 503, headers: { ...headers, "Retry-After": "60" } });
   const apiKey = vars.STRIPE_SANDBOX_SECRET_KEY;
@@ -62,6 +67,18 @@ export async function handleStripeWebhook(
   if (typeof apiKey !== "string" || typeof expectedAccountId !== "string")
     return new Response(null, { status: 503, headers });
   try {
+    if (packRefund) {
+      if (event.account !== undefined && event.account !== expectedAccountId)
+        throw new Error("Stripe account mismatch");
+      await applyVerifiedSandboxPackRefund({
+        db: env.DB,
+        apiKey,
+        expectedAccountId,
+        refundId: event.data.object.id,
+        signal: request.signal,
+      });
+      return new Response(null, { status: 200, headers });
+    }
     if (event.type === "invoice.paid" || event.type === "invoice.payment_failed") {
       const invoice = await verifySandboxSubscriptionInvoiceEvent({
         db: env.DB,

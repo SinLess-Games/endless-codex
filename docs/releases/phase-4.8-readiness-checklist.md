@@ -115,3 +115,9 @@ Local sandbox setup and isolated D1 test instructions: [phase-4.8-stripe-sandbox
 - [x] Local D1 tests with mocked Stripe GET responses verify rejection of partial/pending/live/disputed/mismatched payments, revocation during I/O, concurrent resolution and no wallet changes. Migration 0053, generated snapshot and journal validated locally.
 - [ ] Verify actual Stripe sandbox refund response and replay using an explicitly authorized fixture. Implement remaining provider refund/chargeback event processing, financial adjustments and reconciliation, staff UI and authorized release.
 - [ ] Confirm refund-issuing authority and approval limits. The internal function never initiates a refund or authorizes a financial adjustment.
+
+### December 5: full pack refund event reconciliation
+
+- [x] Implement sandbox-only signed refund event processing for a single successful full refund of a previously fulfilled credit or shard pack, using independent provider retrieval and the immutable original Checkout and purchase records.
+- [x] Verify local D1 compensation, replay/concurrency safety, negative purchased-credit recovery, unrelated balance preservation, denied provider/ownership mismatches, out-of-order delivery and Lifetime exclusion with five synthetic-response integration tests.
+- [ ] Verify actual Stripe sandbox response and webhook replay, unsupported/partial refund and dispute queue, refund status changes, subscription reversals and daily reconciliation; keep production disabled.

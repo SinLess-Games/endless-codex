@@ -1,29 +1,48 @@
 # Phase 4: Infrastructure, identity and core service integration
 
-Owner discussion, November 30, 2026. Phase 3 local UI foundation is accepted; its release gates remain outstanding. The owner approved expanding the milestone sequence to 4.1–4.20 on November 30, 2026; detailed requirements and implementation status remain tracked individually. The 4.1 decisions are accepted in [ADR-025](../decisions/ADR-025-environment-and-release-management.md). No provisioning or deployment is authorized by this roadmap alone.
+Owner discussion, November 30, 2026. Phase 3 has since been merged into master; release gates remain outstanding. The owner approved the sequence 4.1–4.20 on November 30. Track the [Phase 4 draft PR #30](https://github.com/SinLess-Games/endless-codex/pull/30) and its twenty milestone issues. The 4.1 decisions are accepted in [ADR-025](../decisions/ADR-025-environment-and-release-management.md). No provisioning, deployment or financial mutation is authorized by this roadmap alone.
 
-| Milestone | Deliverable                                                   | Status                                                               |
-| --------- | ------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 4.1       | Environment architecture and automated release management     | Runner and isolated build checks passed; release protections pending |
-| 4.2       | Cloudflare resource inventory, provisioning and configuration | R2 state adopted; D1 provider update remains an apply gate           |
-| 4.3       | Authentication, OAuth and sessions                            | Requirements approved; implementation pending                        |
-| 4.4       | Authorization, roles and permissions                          | Local roles, transfers and audit verified; release gates remain      |
-| 4.5       | User profiles and persistent preferences                      | Implementation complete; owner release work deferred                 |
-| 4.6       | Campaign and character persistence                            | Local campaign and sheet foundation started                          |
-| 4.7       | API integration, cache isolation and synchronization          | Local sync contract started; live transport pending                  |
-| 4.8       | Subscription, entitlements and credit accounting              | Local ledger and sandbox payments verified; production gates open    |
-| 4.9       | Background jobs, queues and scheduled operations              | Requirements approved; implementation pending                        |
-| 4.10      | Observability and operational monitoring                      | Requirements approved; implementation pending                        |
-| 4.11      | Security hardening and abuse prevention                       | Requirements approved; implementation pending                        |
-| 4.12      | Backup and disaster recovery                                  | Requirements approved; implementation pending                        |
-| 4.13      | Secrets and configuration management                          | Requirements approved; implementation pending                        |
-| 4.14      | AI service infrastructure                                     | Requirements approved; implementation pending                        |
-| 4.15      | Media and object storage                                      | Requirements approved; implementation pending                        |
-| 4.16      | Support and external integrations                             | Requirements approved; implementation pending                        |
-| 4.17      | Data lifecycle and privacy compliance                         | Requirements approved; implementation pending                        |
-| 4.18      | Infrastructure cost management                                | Requirements approved; implementation pending                        |
-| 4.19      | Authoritative feature flag management                         | Requirements approved; implementation pending                        |
-| 4.20      | Infrastructure and integration verification                   | Discussion pending                                                   |
+## Current implementation status (December 5, 2026)
+
+Snapshot of branch `feat/phase-4-infrastructure` at commit `7284681`. Statuses distinguish documented requirements, implemented and verified components, and outstanding release gates. Historical discussion and verification notes below are retained; the latest evidence takes precedence over earlier pending-state descriptions.
+
+| Milestone | Deliverable                                                   | Issue                                                           | Current status                                                                                             |
+| --------- | ------------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 4.1       | Environment architecture and automated release management     | [#10](https://github.com/SinLess-Games/endless-codex/issues/10) | Isolated builds verified; release protection and rollout gates open                                        |
+| 4.2       | Cloudflare resource inventory, provisioning and configuration | [#11](https://github.com/SinLess-Games/endless-codex/issues/11) | Existing resources adopted; clean plans verified Dec 3; backup and expansion gates open                    |
+| 4.3       | Authentication, OAuth and sessions                            | [#12](https://github.com/SinLess-Games/endless-codex/issues/12) | Local account/authentication previews and native handoffs implemented; public release gates open           |
+| 4.4       | Authorization, roles and permissions                          | [#13](https://github.com/SinLess-Games/endless-codex/issues/13) | Local roles, transfers and audit verified; release gates open                                              |
+| 4.5       | User profiles and persistent preferences                      | [#14](https://github.com/SinLess-Games/endless-codex/issues/14) | Owner accepted implementation; deferred release work remains                                               |
+| 4.6       | Campaign and character persistence                            | [#15](https://github.com/SinLess-Games/endless-codex/issues/15) | Local gameplay persistence and development restore smoke verified; catalogs and purge gates remain         |
+| 4.7       | API integration, cache isolation and synchronization          | [#16](https://github.com/SinLess-Games/endless-codex/issues/16) | Local realtime hints and restricted native development sync verified; hosted room and AI streaming pending |
+| 4.8       | Subscription, entitlements and credit accounting              | [#17](https://github.com/SinLess-Games/endless-codex/issues/17) | In progress: local ledger, sandbox payments and authorized read-only invoice inbox verified                |
+| 4.9       | Background jobs, queues and scheduled operations              | [#18](https://github.com/SinLess-Games/endless-codex/issues/18) | Requirements approved; milestone integration pending                                                       |
+| 4.10      | Observability and operational monitoring                      | [#19](https://github.com/SinLess-Games/endless-codex/issues/19) | Existing telemetry foundation and candidate billing alert; milestone integration pending                   |
+| 4.11      | Security hardening and abuse prevention                       | [#20](https://github.com/SinLess-Games/endless-codex/issues/20) | Existing security foundation; milestone integration pending                                                |
+| 4.12      | Backup and disaster recovery                                  | [#21](https://github.com/SinLess-Games/endless-codex/issues/21) | Requirements approved; end-to-end operational recovery pending                                             |
+| 4.13      | Secrets and configuration management                          | [#22](https://github.com/SinLess-Games/endless-codex/issues/22) | Existing environment isolation; milestone integration pending                                              |
+| 4.14      | AI service infrastructure                                     | [#23](https://github.com/SinLess-Games/endless-codex/issues/23) | Requirements approved; provider execution integration pending                                              |
+| 4.15      | Media and object storage                                      | [#24](https://github.com/SinLess-Games/endless-codex/issues/24) | R2 profile media foundation verified; broader media milestone pending                                      |
+| 4.16      | Support and external integrations                             | [#25](https://github.com/SinLess-Games/endless-codex/issues/25) | Requirements approved; milestone integration pending                                                       |
+| 4.17      | Data lifecycle and privacy compliance                         | [#26](https://github.com/SinLess-Games/endless-codex/issues/26) | Export/deletion previews exist; retention, purge and compliance gates pending                              |
+| 4.18      | Infrastructure cost management                                | [#27](https://github.com/SinLess-Games/endless-codex/issues/27) | Requirements approved; operational cost integration pending                                                |
+| 4.19      | Authoritative feature flag management                         | [#28](https://github.com/SinLess-Games/endless-codex/issues/28) | Existing D1 flag ledger; milestone management and rollout gates pending                                    |
+| 4.20      | Infrastructure and integration verification                   | [#29](https://github.com/SinLess-Games/endless-codex/issues/29) | Final acceptance scope not yet approved                                                                    |
+
+### Current verification and blockers
+
+- Local verification at `7284681`: 542 foundation tests in 80 files passed. Coverage: 82.54% statements, 77.66% branches, 80.77% functions and 86.90% lines. All ADR-010 thresholds passed without reduction. TypeScript, lint, formatting, production build and Wrangler dry run passed.
+- [Latest foundation CI run](https://github.com/SinLess-Games/endless-codex/actions/runs/47498695476): passed binding freshness, infrastructure regressions, typecheck, lint, formatting, coverage, production build, detailed health, OTLP/Queue, request telemetry and bundled Worker security. Stopped at tRPC browser integration with a count assertion (actual 4, expected 3). Later steps did not run. Investigate rather than assume a code regression.
+- Commit conventions and Housekeeping/security checks passed. Linux and Android readiness passed; Windows runner offline and its readiness job queued. Full platform packaging remains unverified.
+- GitHub protected-tag ruleset and private-repository production approval eligibility remain release blockers. No protection bypass or automatic merge.
+- Production payments remain disabled. D&D catalog licensing review and seed work remain separate.
+
+### Immediate implementation sequence
+
+1. Diagnose the current tRPC browser integration failure and complete CI verification; recover the Windows runner without discarding its persistent storage.
+2. Complete audited expired-invoice resolution and independently verified Stripe refund/dispute handling.
+3. Connect authorized AI reservation and settlement to metered execution, complete marketplace and reconciliation, then finish billing UI and legal/store release gates.
+4. Proceed through 4.9–4.20 using their approved requirements and issue acceptance criteria. Do not close the entire Phase 4 PR merely because a component passed local tests.
 
 ## 4.1 implementation
 
@@ -43,11 +62,19 @@ The two initial Cloudflare Terraform roots now declare all twelve existing resou
 
 A disabled-by-default Terraform expansion now covers application queues/DLQs, backup storage and retention, development Access, AI Gateway, production-owned DNS/WAF, and separate Grafana dashboard/alert roots. Wrangler retains deployment and bindings. The [expansion runbook](../../infrastructure/phase4-expansion.md) documents remaining provider-specific setup, including Turnstile secret state restrictions, independent backup copies and CI. No provisioning or live activation is authorized.
 
+### 4.2 latest recorded outcome (December 3)
+
+The [resource inventory runbook](../operations/phase-4-resource-inventory.md#december-3-follow-up-clean-plans-and-state-output-apply) records cross-bucket access checks, disposable lock contention and recovery probes, and state-only adoption of six existing resources per environment. Matching live D1 replication settings resolved the computed-field update plan. Reviewed output-only applies recorded deployment contracts in state with zero resources added, changed or destroyed; subsequent plans reported no changes. Existing production Grafana dashboard and alert-group ownership was also adopted separately. Real independent state backups, ongoing restore drills, optional resource approval and deployment remain open. This supersedes the earlier pending-import and D1-update descriptions above.
+
 ## 4.3 discussion
 
 The owner selected Auth.js on November 30, 2026. See [ADR-003](../decisions/ADR-003-authentication.md) for the library decision, compatibility investigation, provider and session constraints, release gates and cache policy. Preserve ADR-004 and ADR-023; reconcile the existing Phase 6 and Phase 8 implementation references before enabling authentication. No provider credentials, dependencies, migrations, live routes or production changes are introduced by this decision.
 
 The owner subsequently approved account linking, MFA, passwordless sign-in, verification and recovery, Resend transactional email, session/device management, public registration and abuse controls, native system-browser sign-in, independent authentication release flags, security auditing and five-minute step-up authentication. The consolidated requirements are in ADR-003. Provider compatibility, exact credential/session schema, delivery and retention policies, native platform verification and authorization dependencies remain implementation/release gates.
+
+### 4.3 implementation status
+
+The [authentication foundation runbook](../operations/phase-4-auth-foundation.md) documents Auth.js preview integration, verified account linking, hashed browser sessions, password and action-token flows, TOTP, recovery codes, email code and passkey previews, session-bound CSRF, session/device revocation and native system-browser authorization. Local Chromium and isolated D1 checks cover supported flows. Native development pilots are described in 4.7. Do not treat these previews as public authentication activation; real provider callbacks, applicable MFA proof, secure storage, abuse protection and deployment release gates remain.
 
 ## 4.4 discussion
 
@@ -301,6 +328,8 @@ The local billing implementation includes authoritative wallet and ledger primit
 
 On December 4, the migration journal and Drizzle schema were reconciled through migration 0052, with snapshots generated for the six sandbox migrations. The generated table shapes matched the original SQLite migration tables (columns, foreign keys and index structure), existing SQL bytes were retained, and Drizzle reports no pending schema changes. The migration history guard is now part of the database check. The first full foundation run passed 531 of 532 tests; an unrelated privacy-page test timed out under heavy disk load. The rerun passed all 532 tests in 79 files, including the previously timed-out privacy test. TypeScript, lint, formatting, database checks, production build and Wrangler dry run passed. Nine additional isolated D1/R2 account-security and campaign authorization integration tests restored all four coverage gates without changing the existing thresholds or production code. The final rerun passed 541/541 tests across 80 files, with 82.50% statements, 77.59% branches, 80.73% functions and 86.87% lines. TypeScript, ESLint and formatting passed again. This does not establish release readiness.
 
+December 5 follow-up: the internal paginated expired-invoice review inbox is implemented and tested. It requires currently assigned Owner/Finance authority, a fresh post-assignment MFA session, enabled admin billing flags and exclusion of the operator's own invoice. It is read-only and has no HTTP endpoint. All 18 billing integration tests and the full 542-test foundation suite passed; the latest coverage and CI status are recorded at the top of this roadmap. The remaining resolution workflow must preserve immutable evidence and must not grant access, alter balances or issue refunds without verified authority and provider evidence.
+
 Next: finish browser/native/Worker verification, then implement authorized review resolution and verified Stripe refund/dispute handling, connect AI accounting to execution, implement the marketplace and scheduled reconciliation, and complete UI, compliance and release gates. See the [4.8 readiness checklist](../releases/phase-4.8-readiness-checklist.md). No shared development or production billing migration, live checkout activation or financial mutation is authorized by this record.
 
 ## 4.9 discussion
@@ -423,3 +452,16 @@ Implementation guardrails and release gates:
 - Verify direct API enforcement, concurrent/stale updates, missing state and dependency failures, environment isolation, restricted audit access, safe in-flight behavior, emergency propagation and recovery before activation.
 
 Exact permission keys, approval workflow, propagation objectives, safe shutdown behavior, audit retention and client availability contract remain implementation gates. No live flag changes, migrations, new infrastructure or deployments are authorized.
+
+## 4.20 verification and release acceptance (proposed checklist)
+
+The detailed 4.20 requirements have not yet been approved. This checklist is a proposed consolidation of existing milestone gates, not a new acceptance decision.
+
+- [ ] Verify each issue's acceptance criteria against code, tests and recorded decisions.
+- [ ] Complete foundation, actual local Worker, browser, native and target-platform packaging gates.
+- [ ] Verify isolated development and production configuration, scoped credentials, state recovery, safe migration, deployment provenance and rollback.
+- [ ] Verify authoritative authorization, billing idempotency, reconciliation, privacy/retention, security controls and observability failure handling.
+- [ ] Confirm legal and content licensing approval, provider/store compliance and owner-authorized release readiness.
+- [ ] Record outstanding risks and limitations; obtain owner approval before merging or deploying.
+
+The [quality gates](../operations/quality-gates.md), [release preflight](../operations/phase-4-release-preflight.md) and [billing readiness checklist](../releases/phase-4.8-readiness-checklist.md) remain the operational evidence sources. No live activation follows from this checklist alone.

@@ -171,3 +171,46 @@ It warns when new cases were observed in the last 15 minutes. Alert resolution
 only means the log left that window; it does not resolve a review case.
 If logs are missing, inspect D1 with the read-only query above. This candidate
 does not install a Grafana rule or change permanent notification routing.
+
+## One-time pack refund webhooks
+
+The sandbox webhook now handles `refund.created`, `refund.updated`, and the legacy
+`charge.refund.updated` event for a single successful full refund of an already
+fulfilled AI credit or Astral Shard pack. Raw signatures and the immutable
+event digest are checked before provider processing. Four read-only requests
+to the configured sandbox account verify the account, refund, charge and
+unique completed payment-mode Checkout session (filtered by PaymentIntent,
+with a two-result limit). The verification uses the pinned Stripe API version
+2024-06-20 and rejects redirects, non-USD amounts, live-mode charges, invoice
+payments, disputes, partial refunds, ambiguous Checkout results and mismatched
+amounts or identifiers. The original server-recorded Checkout intent and
+fulfilled purchase must match on account owner, pack kind and price. Webhook
+metadata is not authority for ownership or amounts.
+
+The existing immutable purchase reversal ledger and atomic balance trigger
+apply the compensating debit once using the original payment transaction and
+provider refund ID. Duplicate events and concurrent delivery cannot debit
+twice. A refund arriving before fulfillment receives a retryable 503 rather
+than creating a wallet or acknowledging an unresolved action. Refunds that
+are pending, failed, unsupported or unverifiable also fail closed; a durable
+unsupported-case queue and follow-up reconciliation remain necessary.
+Negative purchased-credit balances are repaid by future purchases in that
+balance; unrelated balances remain untouched. No refund is initiated through
+the application and no refund authority limit is implied.
+
+Five local integration tests with synthetic Stripe responses cover signed
+event replays and updates, concurrent shard reversals, spent-credit debt and
+recovery, mismatched provider/ownership evidence, out-of-order delivery and
+Lifetime exclusion. No new database migration or binding is required.
+Real sandbox response and webhook delivery verification, partial/multiple
+refunds, `charge.refunded`, disputes, subscription reversals, subsequent
+provider status changes, operator visibility and daily reconciliation remain
+open. Do not enable live payments based on this verification.
+
+References reviewed December 5, 2026: [refund object](https://docs.stripe.com/api/refunds/object?api-version=2024-06-20),
+[charge object](https://docs.stripe.com/api/charges/object?api-version=2024-06-20),
+[Checkout session list](https://docs.stripe.com/api/checkout/sessions/list?api-version=2024-06-20),
+[event types](https://docs.stripe.com/api/events/types),
+[D1 database API](https://developers.cloudflare.com/d1/worker-api/d1-database/),
+[D1 limits](https://developers.cloudflare.com/d1/platform/limits/) and
+[Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
