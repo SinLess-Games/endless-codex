@@ -1,6 +1,7 @@
 // Local-only integration smoke test for the bundled Worker. No account access,
 // deployment, persisted queues, real credentials, or outbound network delivery.
 import assert from "node:assert/strict";
+import { withinRateLimitWindow } from "../security/rate-limit-window.mjs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -219,15 +220,28 @@ try {
   assert.equal((await post("logs", Buffer.alloc(60 * 1024 + 1))).status, 413);
   assert.equal((await post("logs", log(), token, { Origin: origin })).status, 401);
   assert.equal((await post("logs", log(), token, { "Content-Encoding": "gzip" })).status, 415);
-  for (let i = 0; i < 10; i++)
-    assert.equal(
-      (await post("logs", log(), "wrong-token", { "CF-Connecting-IP": "192.0.2.99" })).status,
-      401,
-    );
-  assert.equal(
-    (await post("logs", log(), token, { "CF-Connecting-IP": "192.0.2.99" })).status,
-    429,
-  );
+  const burst = await withinRateLimitWindow(async (attempt) => {
+    const headers = { "CF-Connecting-IP": "192.0.2." + (99 + attempt) };
+    const rejected = [];
+    for (let i = 0; i < 10; i++) {
+      const response = await post("logs", log(), "wrong-token", headers);
+      rejected.push(response.status);
+      await response.arrayBuffer();
+    }
+    // Use valid authentication but malformed telemetry: even if the minute
+    // changes during this probe, it cannot enter the real local queue.
+    const denied = await post("logs", Buffer.from([10, 0]), token, headers);
+    const result = {
+      rejected,
+      status: denied.status,
+      retryAfter: denied.headers.get("retry-after"),
+    };
+    await denied.arrayBuffer();
+    return result;
+  });
+  assert.deepEqual(burst.rejected, Array(10).fill(401));
+  assert.equal(burst.status, 429);
+  assert.equal(burst.retryAfter, "60");
   assert.equal(calls.length, 0);
   console.log("PASS: HTTP entry point, health, authentication, privacy, size limits.");
 
