@@ -12,7 +12,12 @@ import {
   readOtlpDeliveryConfig,
   retryAfter,
 } from "@/worker/lib/observability/otlp-delivery";
-import { consumeOtlpBatch, OTLP_QUEUE_NAME } from "@/worker/lib/observability/otlp-queue";
+import {
+  consumeOtlpBatch,
+  OTLP_QUEUE_NAME,
+  DEV_OTLP_QUEUE_NAME,
+  createQueueOtlpAdmission,
+} from "@/worker/lib/observability/otlp-queue";
 import { createDeadline } from "@/worker/lib/request/deadline";
 import { encodeBillingReviewWarning } from "@/worker/lib/observability/request-measurements";
 import {
@@ -216,6 +221,141 @@ describe("restricted OTLP validation profile", () => {
     expect(
       validateOtlpPayload("logs", payload(...Array(3).fill(group(Array(43).fill(log())))), now),
     ).toBe(false);
+  });
+});
+
+describe("OTLP wire format boundaries", () => {
+  const valid = (signal: OtlpSignal, record: Uint8Array) =>
+    validateOtlpPayload(signal, batch(record), now);
+  const fixed32 = (field: number, value: number) => {
+    const raw = new Uint8Array(4);
+    new DataView(raw.buffer).setUint32(0, value, true);
+    return bytes(varint(field * 8 + 5), raw);
+  };
+  it("accepts reviewed optional trace fields and rejects invalid flag combinations", () => {
+    const parent = message(4, new Uint8Array(8).fill(3));
+    for (const flags of [0, 1, 0x100, 0x301])
+      expect(
+        valid("traces", span(bytes(parent, message(15, integer(3, 2)), fixed32(16, flags)))),
+      ).toBe(true);
+    expect(valid("traces", span(message(15, bytes())))).toBe(true);
+    for (const flags of [2, 0x200, 0x400])
+      expect(valid("traces", span(fixed32(16, flags)))).toBe(false);
+    expect(valid("traces", span(message(15, integer(3, 3))))).toBe(false);
+    expect(valid("traces", span(message(4, bytes(1))))).toBe(false);
+    const trace = (kind: number) =>
+      bytes(
+        message(1, new Uint8Array(16).fill(1)),
+        message(2, new Uint8Array(8).fill(2)),
+        text(5, "GET /api/v1/health"),
+        integer(6, kind),
+        time(7),
+        time(8),
+      );
+    expect(valid("traces", trace(5))).toBe(true);
+    expect(valid("traces", trace(6))).toBe(false);
+  });
+  it("checks log event/body agreement, severity, timestamp, IDs and flags", () => {
+    const event = "http.request.completed";
+    const base = bytes(time(1), integer(2, 9));
+    expect(valid("logs", bytes(base, text(12, event)))).toBe(true);
+    expect(
+      valid(
+        "logs",
+        log(
+          bytes(
+            text(12, event),
+            time(11),
+            fixed32(8, 1),
+            message(9, new Uint8Array(16).fill(1)),
+            message(10, new Uint8Array(8).fill(2)),
+          ),
+        ),
+      ),
+    ).toBe(true);
+    for (const record of [
+      base,
+      bytes(time(1), integer(2, 0), text(12, event)),
+      bytes(time(1), integer(2, 25), text(12, event)),
+      bytes(base, text(3, "OTHER"), text(12, event)),
+      log(time(11, now + 300001)),
+      log(fixed32(8, 2)),
+      log(message(10, new Uint8Array(8).fill(2))),
+      log(bytes(message(9, new Uint8Array(16)), message(10, new Uint8Array(8).fill(2)))),
+      log(message(12, bytes(255))),
+      log(text(12, "")),
+    ])
+      expect(valid("logs", record)).toBe(false);
+    expect(
+      validateOtlpPayload(
+        "logs",
+        batch(log(), resource, bytes(text(1, SERVICE_NAME), text(2, APPLICATION_VERSION))),
+        now,
+      ),
+    ).toBe(true);
+    expect(
+      validateOtlpPayload(
+        "logs",
+        batch(log(), resource, bytes(text(1, SERVICE_NAME), text(2, "other"))),
+        now,
+      ),
+    ).toBe(false);
+    expect(validateOtlpPayload("logs", batch(log()), -1)).toBe(false);
+    expect(validateOtlpPayload("logs", batch(log()), NaN)).toBe(false);
+  });
+  it("requires one value and valid time/temporality for every metric point", () => {
+    const point = (body: Uint8Array, sum = false) =>
+      bytes(
+        text(1, sum ? "endless_codex.http.requests" : "endless_codex.http.request.duration"),
+        text(3, sum ? "1" : "s"),
+        message(
+          sum ? 7 : 5,
+          bytes(message(1, body), ...(sum ? [integer(2, 1), integer(3, 1)] : [])),
+        ),
+      );
+    expect(valid("metrics", point(bytes(time(3), fixed(6, 3n))))).toBe(true);
+    expect(valid("metrics", point(bytes(time(2, now - 1000), time(3), fixed(4, 3)), true))).toBe(
+      true,
+    );
+    for (const p of [
+      point(bytes(time(3), fixed(4, 86401))),
+      point(bytes(time(3), fixed(4, 3)), true),
+      point(bytes(time(2, now + 1), time(3), fixed(4, 3))),
+      point(bytes(time(3), fixed(4, 3), fixed(6, 3n))),
+      point(time(3)),
+      point(bytes(time(2), time(3), fixed(4, 0.5)), true),
+      point(bytes(time(3, 0), fixed(4, 1))),
+      bytes(
+        text(1, "endless_codex.http.requests"),
+        text(3, "1"),
+        message(5, message(1, bytes(time(3), fixed(4, 1)))),
+      ),
+      bytes(
+        text(1, "endless_codex.http.request.duration"),
+        text(3, "s"),
+        message(5, bytes()),
+        message(7, bytes()),
+      ),
+    ])
+      expect(valid("metrics", p)).toBe(false);
+  });
+  it("rejects malformed and ambiguous partial-success responses", () => {
+    for (const body of [
+      bytes(8, 1),
+      bytes(10, 3, 8, 1),
+      bytes(10, 4, 8, 1, 8, 1),
+      bytes(10, 3, 8, 129, 1),
+      bytes(10, 2, 18, 1),
+      bytes(10, 2, 24, 0),
+      new Uint8Array(4097),
+      bytes(10, 1, 128),
+    ])
+      expect(classifyOtlpResponse(body)).toBe("ambiguous");
+    expect(classifyOtlpResponse(bytes(10, 2, 18, 0))).toBe("sent");
+    expect(classifyOtlpResponse(bytes(10, 3, 18, 1, 65))).toBe("partial");
+    expect(retryAfter(null, now)).toBeUndefined();
+    expect(retryAfter("nonsense", now)).toBeUndefined();
+    expect(retryAfter(new Date(now - 1000).toUTCString(), now)).toBeUndefined();
   });
 });
 
@@ -513,5 +653,69 @@ describe("OTLP queue and Grafana delivery", () => {
     await consumeOtlpBatch(queue(message), configEnv, send, vi.fn());
     expect(message.ack).toHaveBeenCalledOnce();
     expect(message.retry).not.toHaveBeenCalled();
+  });
+  it("rejects missing delivery bindings and disabled signals before outbound calls", async () => {
+    expect(readOtlpDeliveryConfig(null)).toBeUndefined();
+    expect(readOtlpDeliveryConfig("not a binding")).toBeUndefined();
+    expect(readOtlpDeliveryConfig({ ...configEnv, OTLP_LOGS_ENABLED: "false" })).toBeUndefined();
+    expect(createQueueOtlpAdmission(configEnv, "logs")).toBeUndefined();
+    const producer = vi.fn().mockResolvedValue(undefined);
+    const admission = createQueueOtlpAdmission(
+      { ...configEnv, OTLP_QUEUE: { send: producer } },
+      "logs",
+    )!;
+    const deadline = createDeadline(1000);
+    try {
+      expect(
+        await admission("metrics", batch(gauge(new Uint8Array(), 0.25, Date.now())), deadline),
+      ).toBe("unavailable");
+      expect(producer).not.toHaveBeenCalled();
+    } finally {
+      deadline.dispose();
+    }
+    const config = readOtlpDeliveryConfig(configEnv)!;
+    const send = vi.fn<typeof fetch>();
+    expect(await deliverOtlp(config, "metrics", freshLog(), send)).toEqual({ outcome: "rejected" });
+    expect(send).not.toHaveBeenCalled();
+  });
+  it("bounds provider responses, handles empty acknowledgments and isolates diagnostic failures", async () => {
+    const config = readOtlpDeliveryConfig(configEnv)!;
+    const send = vi.fn<typeof fetch>();
+    send.mockResolvedValueOnce(
+      new Response(null, { status: 200, headers: { "Content-Type": "application/x-protobuf" } }),
+    );
+    expect(await deliverOtlp(config, "logs", freshLog(), send)).toEqual({ outcome: "sent" });
+    send.mockResolvedValueOnce(success(new Uint8Array(4097)));
+    expect(await deliverOtlp(config, "logs", freshLog(), send)).toEqual({ outcome: "ambiguous" });
+    const disabled = item();
+    await consumeOtlpBatch(
+      queue(disabled),
+      { ...configEnv, OTLP_LOGS_ENABLED: "false", OTLP_METRICS_ENABLED: "true" },
+      send,
+      () => {
+        throw new Error("synthetic sink");
+      },
+    );
+    expect(disabled.retry).toHaveBeenCalledWith({ delaySeconds: 15 });
+    const expired = item({ ...envelope(), acceptedAt: Date.now() + 3600000 });
+    const bad = item({ malformed: true });
+    await consumeOtlpBatch(
+      { queue: DEV_OTLP_QUEUE_NAME, messages: [expired, bad] },
+      configEnv,
+      send,
+      () => {
+        throw new Error("synthetic sink");
+      },
+    );
+    expect(expired.ack).toHaveBeenCalledOnce();
+    expect(bad.ack).toHaveBeenCalledOnce();
+    await expect(
+      consumeOtlpBatch(
+        { queue: DEV_OTLP_QUEUE_NAME, messages: [] },
+        { ...configEnv, APP_ENV: "production" },
+        send,
+      ),
+    ).rejects.toThrow("Unsupported queue");
+    expect(send).toHaveBeenCalledTimes(2);
   });
 });

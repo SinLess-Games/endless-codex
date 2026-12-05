@@ -1,3 +1,6 @@
+import { acceptCampaignLive, publishCampaignLive } from "@/worker/routes/campaign-live";
+import { campaignSocketPath } from "@/shared/schemas/campaign-live";
+import type { RequestContext } from "@/worker/lib/request/context";
 import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
 import * as schema from "@/worker/database/schema";
 import { handleNativeAuthPreview } from "@/worker/routes/auth-native-preview";
@@ -401,6 +404,68 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
     expect(await (await call("equip", { slot: "picture", id: null }, proof)).json()).toMatchObject({
       equipped: { picture: null },
     });
+    // An actual private upload must be readable only by its owner and never
+    // returned as a public catalog asset.
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=",
+      "base64",
+    );
+    const uploaded = await handleProfileCosmeticsPreview(
+      "upload",
+      new Request(origin + "/fixture", {
+        method: "POST",
+        headers: {
+          Origin: origin,
+          Cookie: cookie(visitor.token),
+          "Content-Type": "image/png",
+          "X-CSRF-Token": proof,
+        },
+        body: png,
+      }),
+      env,
+      "test",
+    );
+    expect(uploaded.status).toBe(200);
+    expect(await uploaded.json()).toMatchObject({ hasUpload: true });
+    expect((await call("asset", {}, "", owner.token, "uploaded-picture")).status).toBe(404);
+    expect((await call("asset", {}, "", visitor.token, "uploaded-picture")).status).toBe(200);
+    expect(
+      await (await call("equip", { slot: "picture", id: "uploaded-picture" }, proof)).json(),
+    ).toMatchObject({ equipped: { picture: "uploaded-picture" } });
+    expect(
+      (
+        await handlePublicProfile(
+          req(owner.token, {}, "", { method: "GET" }),
+          env,
+          "test",
+          "coveragevisitor",
+          "picture",
+        )
+      ).status,
+    ).toBe(404);
+    expect((await call("equip", { slot: "frame", id: "uploaded-picture" }, proof)).status).toBe(
+      400,
+    );
+    expect((await call("equip", { slot: "frame", id: "silver-border" }, proof)).status).toBe(200);
+    expect((await call("purchase", { id: "codex-mark" }, proof)).status).toBe(200);
+    await run("UPDATE profile_cosmetic_preview_credits SET balance=0 WHERE user_id=?", visitor.id);
+    expect((await call("purchase", { id: "astral-road" }, proof)).status).toBe(402);
+    const catalogItem = profileCosmeticCatalog.find((item) => item.id === "gilded-veil")!;
+    await media.delete(profileCosmeticAsset(catalogItem));
+    expect((await call("purchase", { id: "gilded-veil" }, proof)).status).toBe(503);
+    expect((await call("asset", {}, "", visitor.token, "gilded-veil")).status).toBe(404);
+    await media.put(profileCosmeticAsset(catalogItem), "invalid", {
+      httpMetadata: { contentType: "text/plain" },
+    });
+    expect((await call("asset", {}, "", visitor.token, "gilded-veil")).status).toBe(404);
+    expect(
+      (
+        await call("read", {}, "", visitor.token, undefined, {
+          ...env,
+          PROFILE_MEDIA: undefined,
+        } as unknown as Env)
+      ).status,
+    ).toBe(404);
   });
   it("requires fresh proof for exports, processes an isolated export and excludes other account data", async () => {
     const tasks: Promise<unknown>[] = [];
@@ -451,6 +516,118 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
     expect(
       (await call("request", credential.token, { password: "incorrect" }, pass.csrfToken)).status,
     ).toBe(401);
+  }, 30000);
+  it("fails closed when privacy release flags, proofs or storage are unavailable", async () => {
+    const u = await user("coverage-privacy-blocked");
+    const e = (
+      action: "csrf" | "request" | "status" | "download",
+      body: unknown = {},
+      proof = "",
+      token = u.token,
+      binding = env,
+      opts: Parameters<typeof req>[3] = {},
+    ) => handleAccountExportPreview(action, req(token, body, proof, opts), binding, "test");
+    const d = (
+      action: "status" | "schedule" | "cancel",
+      body: unknown = {},
+      proof = "",
+      token = u.token,
+      binding = env,
+      opts: Parameters<typeof req>[3] = {},
+    ) => handleAccountDeletionPreview(action, req(token, body, proof, opts), binding, "test");
+    const eProof = ((await (await e("csrf")).json()) as { csrfToken: string }).csrfToken;
+    const dProof = ((await (await d("status")).json()) as { csrfToken: string }).csrfToken;
+    expect(
+      (await e("csrf", {}, "", u.token, { ...env, PROFILE_MEDIA: undefined } as unknown as Env))
+        .status,
+    ).toBe(404);
+    expect((await e("csrf", {}, "", u.token, env, { url: origin + "/fixture?x=1" })).status).toBe(
+      400,
+    );
+    expect((await d("status", {}, "", u.token, env, { url: origin + "/fixture?x=1" })).status).toBe(
+      400,
+    );
+    await flag("authEmailPassword", 0);
+    expect((await e("csrf")).status).toBe(404);
+    expect((await d("status")).status).toBe(404);
+    await flag("authEmailPassword", 1);
+    expect(
+      (await e("request", {}, eProof, u.token, { ...env, AUTH_ADMISSION_KEY: "invalid" } as Env))
+        .status,
+    ).toBe(503);
+    expect(
+      (
+        await d("schedule", { confirmation: "DELETE MY ACCOUNT" }, dProof, u.token, {
+          ...env,
+          AUTH_ADMISSION_KEY: "invalid",
+        } as Env)
+      ).status,
+    ).toBe(503);
+    expect((await d("cancel", { email: "invalid", code: "bad" })).status).toBe(400);
+    expect(
+      (
+        await d(
+          "cancel",
+          { email: "coverage-privacy-blocked@example.test", code: "f".repeat(64) },
+          "",
+          "",
+          { ...env, AUTH_ADMISSION_KEY: "invalid" } as Env,
+        )
+      ).status,
+    ).toBe(503);
+    const oldProof = (await (await d("status", {}, "", stale.token)).json()) as {
+      csrfToken: string;
+      confirmation: string;
+    };
+    expect(oldProof.confirmation).toBe("sign-in-again");
+    expect(
+      (await d("schedule", { confirmation: "DELETE MY ACCOUNT" }, oldProof.csrfToken, stale.token))
+        .status,
+    ).toBe(401);
+    expect(
+      (await d("schedule", { confirmation: "DELETE MY ACCOUNT", password: "unexpected" }, dProof))
+        .status,
+    ).toBe(401);
+    const credentialProof = (await (await d("status", {}, "", credential.token)).json()) as {
+      csrfToken: string;
+      confirmation: string;
+    };
+    expect(credentialProof.confirmation).toBe("password");
+    expect(
+      (
+        await d(
+          "schedule",
+          { confirmation: "DELETE MY ACCOUNT" },
+          credentialProof.csrfToken,
+          credential.token,
+        )
+      ).status,
+    ).toBe(401);
+    expect(
+      (
+        await d(
+          "schedule",
+          { confirmation: "DELETE MY ACCOUNT", password: "incorrect" },
+          credentialProof.csrfToken,
+          credential.token,
+        )
+      ).status,
+    ).toBe(401);
+    expect((await e("request", { password: "unexpected" }, eProof)).status).toBe(401);
+    expect((await e("request", {}, eProof)).status).toBe(202);
+    expect(await (await e("status", {}, eProof)).json()).toMatchObject({ state: "pending" });
+    // Failed provider/storage access is reported as unavailable rather than
+    // leaking the underlying exception.
+    const broken = {
+      ...env,
+      DB: {
+        withSession() {
+          throw new Error("synthetic storage failure");
+        },
+      },
+    } as unknown as Env;
+    expect((await e("csrf", {}, "", u.token, broken)).status).toBe(503);
+    expect((await d("status", {}, "", u.token, broken)).status).toBe(503);
   }, 30000);
   it("requires fresh deletion proof and allows one recovery only without exposing other accounts", async () => {
     const u = await user("coverage-delete");
@@ -635,6 +812,96 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
       id: string;
     };
     const h = { ...scope, characterId: hero.id };
+    // Exercise authorization at the room boundary. The namespace stub records
+    // forwarding only; actual WebSocket/DO execution has a separate Worker gate.
+    const internal = vi.fn(async () => new Response(null, { status: 204 }));
+    const idFromName = vi.fn((name: string) => name);
+    const room = { idFromName, get: vi.fn(() => ({ fetch: internal })) };
+    const liveEnv = {
+      ...env,
+      AUTH_CAMPAIGN_LIVE_LOCAL_ENABLED: "true",
+      CAMPAIGN_LIVE: room,
+    } as unknown as Parameters<typeof acceptCampaignLive>[1];
+    const liveQuery = new URLSearchParams({ kind: "campaign", campaignId: c.id }).toString();
+    const socket = (
+      options: {
+        method?: string;
+        upgrade?: string;
+        from?: string;
+        token?: string;
+        query?: string;
+        path?: string;
+        authorization?: boolean;
+      } = {},
+    ) =>
+      new Request(
+        origin + (options.path ?? campaignSocketPath) + "?" + (options.query ?? liveQuery),
+        {
+          method: options.method ?? "GET",
+          headers: {
+            Origin: options.from ?? origin,
+            Upgrade: options.upgrade ?? "websocket",
+            Cookie: cookie(options.token ?? owner.token),
+            ...(options.authorization ? { Authorization: "Bearer fixture" } : {}),
+          },
+        },
+      );
+    expect(await acceptCampaignLive(socket({ path: "/other" }), liveEnv)).toBeUndefined();
+    for (const patch of [
+      { APP_ENV: "production" },
+      { AUTH_CAMPAIGN_LIVE_LOCAL_ENABLED: "false" },
+      { AUTH_PRODUCT_ROUTES_ENABLED: "false" },
+      { AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED: "false" },
+      { CAMPAIGN_LIVE: undefined },
+      { DB: undefined },
+      { AUTH_OAUTH_PREVIEW_ORIGIN: "https://other.test" },
+    ]) {
+      expect((await acceptCampaignLive(socket(), { ...liveEnv, ...patch }))?.status).toBe(404);
+    }
+    expect((await acceptCampaignLive(socket({ method: "POST" }), liveEnv))?.status).toBe(426);
+    expect((await acceptCampaignLive(socket({ upgrade: "h2" }), liveEnv))?.status).toBe(426);
+    expect(
+      (await acceptCampaignLive(socket({ from: "https://other.test" }), liveEnv))?.status,
+    ).toBe(403);
+    expect((await acceptCampaignLive(socket({ authorization: true }), liveEnv))?.status).toBe(403);
+    expect((await acceptCampaignLive(socket({ token: "" }), liveEnv))?.status).toBe(401);
+    expect(
+      (await acceptCampaignLive(socket({ query: liveQuery + "&kind=campaign" }), liveEnv))?.status,
+    ).toBe(400);
+    expect((await acceptCampaignLive(socket({ query: "kind=invalid" }), liveEnv))?.status).toBe(
+      400,
+    );
+    expect((await acceptCampaignLive(socket({ token: visitor.token }), liveEnv))?.status).toBe(404);
+    expect(internal).not.toHaveBeenCalled();
+    expect((await acceptCampaignLive(socket(), liveEnv))?.status).toBe(204);
+    expect(idFromName).toHaveBeenCalledWith(c.id);
+    expect(internal).toHaveBeenCalledWith("https://campaign-live.internal/connect", {
+      headers: expect.objectContaining({
+        "X-Sync-Session": expect.stringMatching(/^[0-9a-f]{64}$/),
+        "X-Sync-Scope": JSON.stringify({ kind: "campaign", campaignId: c.id }),
+        "X-Sync-Marker": expect.stringMatching(/^[0-9a-f]{64}$/),
+      }),
+    });
+    const tasks: Promise<unknown>[] = [];
+    const context = {
+      env: liveEnv,
+      executionCtx: { waitUntil: (task: Promise<unknown>) => tasks.push(task) },
+    } as unknown as RequestContext;
+    publishCampaignLive({ ...context, env: { ...env } } as RequestContext, c.id);
+    publishCampaignLive({ ...context, executionCtx: undefined }, c.id);
+    expect(tasks).toHaveLength(0);
+    publishCampaignLive(context, c.id);
+    publishCampaignLive(context, c.id, "campaign");
+    publishCampaignLive(context, c.id, { characterId: hero.id });
+    await Promise.all(tasks);
+    for (const target of [null, "campaign", { characterId: hero.id }])
+      expect(internal).toHaveBeenCalledWith("https://campaign-live.internal/publish", {
+        method: "POST",
+        body: JSON.stringify({ campaignId: c.id, target }),
+      });
+    internal.mockRejectedValueOnce(new Error("synthetic unavailable"));
+    publishCampaignLive(context, c.id);
+    await expect(tasks.at(-1)).resolves.toBeUndefined();
     const sheet = newBuiltInSheet(CampaignSystem.Dnd35);
     expect(await rpc("characters.sheet", h)).toMatchObject({ sheet, revision: 1 });
     await rpc("characters.saveSheet", { ...h, revision: 1, sheet }, "POST");
@@ -754,15 +1021,46 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
         columns.results.map((c) => c.name),
         config.name,
       ).toEqual(expect.arrayContaining(config.columns.map((c) => c.name)));
-      const indexes = await db
-        .prepare("SELECT name FROM pragma_index_list(?)")
+      const foreignKeys = await db
+        .prepare(
+          "SELECT [table] AS target, [from] AS source, [to] AS destination, on_delete AS onDelete FROM pragma_foreign_key_list(?)",
+        )
         .bind(config.name)
-        .all<{ name: string }>();
-      for (const index of config.indexes)
-        expect(
-          indexes.results.map((i) => i.name),
-          config.name,
-        ).toContain(index.config.name);
+        .all<{ target: string; source: string; destination: string; onDelete: string }>();
+      for (const key of config.foreignKeys) {
+        const reference = key.reference();
+        const target = getTableConfig(reference.foreignTable).name;
+        for (const [i, column] of reference.columns.entries()) {
+          expect(foreignKeys.results, config.name).toContainEqual({
+            target,
+            source: column.name,
+            destination: reference.foreignColumns[i].name,
+            onDelete: (key.onDelete ?? "no action").toUpperCase(),
+          });
+        }
+      }
+      const indexes = await db
+        .prepare("SELECT name, [unique] AS isUnique, origin FROM pragma_index_list(?)")
+        .bind(config.name)
+        .all<{ name: string; isUnique: number; origin: string }>();
+      for (const index of config.indexes) {
+        if (indexes.results.some((i) => i.name === index.config.name)) continue;
+        // Historical SQL 0051 represents this unique index as an inline UNIQUE
+        // constraint. SQLite chooses its name; assert equivalent uniqueness.
+        expect(index.config.unique, config.name).toBe(true);
+        const expected = index.config.columns.map((column) =>
+          "name" in column ? column.name : null,
+        );
+        const inline = [];
+        for (const i of indexes.results.filter((i) => i.origin === "u" && i.isUnique === 1)) {
+          const fields = await db
+            .prepare("SELECT name FROM pragma_index_info(?) ORDER BY seqno")
+            .bind(i.name)
+            .all<{ name: string }>();
+          inline.push(fields.results.map((field) => field.name));
+        }
+        expect(inline, config.name).toContainEqual(expected);
+      }
     }
   });
   it("persists account profile field patches and denies invalid, duplicate or revoked writes", async () => {
