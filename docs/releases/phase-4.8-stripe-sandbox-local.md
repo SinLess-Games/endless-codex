@@ -1,0 +1,121 @@
+# Stripe sandbox local verification (Phase 4.8)
+
+**Status: not payment-ready.** Never use a live Stripe key or enable production checkout. The sandbox Checkout route is development/test-only, opt-in, and loopback-origin restricted.
+
+## Local secrets (do not commit or paste into chat)
+
+Use the ignored `.dev.vars` on the development PC or a secure secrets manager. Configure:
+
+- `STRIPE_SANDBOX_SECRET_KEY`: **test-mode** `rk_test_...` (preferred) or `sk_test_...` key from the Endless Codex sandbox Stripe account, never a publishable or live key.
+- `STRIPE_SANDBOX_WEBHOOK_SECRET`: test webhook endpoint signing secret `whsec_...`, not the API key.
+- `STRIPE_SANDBOX_ACCOUNT_ID`: expected Endless Codex sandbox `acct_...` identifier. Verify this in Stripe's account settings.
+- `STRIPE_SANDBOX_CHECKOUT_PREVIEW_ENABLED=true`: only while running isolated local checkout tests; default is disabled.
+- `AUTH_OAUTH_PREVIEW_ORIGIN`: approved local loopback origin, consistent with existing auth-preview setup.
+
+The local development PC has the restricted test key and sandbox account ID. No permanent Stripe webhook signing secret is configured. Do not copy credentials into source code, `VITE_*`, logs, or committed example files. Confirm `.dev.vars` is ignored before entering credentials.
+
+## Verification sequence
+
+1. Run `pnpm exec vitest run --config vitest.foundation.config.ts tests/integration/api/stripe-sandbox-local.test.ts` to verify the isolated Miniflare D1 migrations, duplicate event handling and immutable checkout ownership. This test never calls Stripe.
+2. After the auth and D1 migrations are present locally, start the Worker in development mode. Request a CSRF proof using the authenticated checkout preview endpoint with `X-Checkout-Action: csrf` and the same-origin `Origin` header. The session must be verified and MFA-compliant.
+3. Submit a server-approved kind and amount to the same endpoint with `X-CSRF-Token`. Verify that a `cs_test_` Checkout session is recorded in D1 **before** the hosted URL is returned. Use only Stripe test cards and test mode.
+4. Deliver signed test events and inspect the immutable inbox. The webhook can acknowledge completed, paid one-time Checkout events only after Stripe account/session retrieval and idempotent D1 fulfillment. It still returns 503 for unsupported event types and failed verification; unsupported recurring cases and reversals remain gated. Do not treat 503 as success or activate production.
+5. Verify the provider account, locally recorded owner, price and billing period before applying entitlements. Exercise initial payment, renewal, failure and recovery from actual Stripe subscription events before any release.
+
+The mounted-route test verifies authenticated Checkout creation using isolated D1 and a simulated Stripe response, including refusal after session revocation. It does **not** verify a successful Stripe API call or an end-to-end sandbox payment. No migration should be applied to remote D1 without separate approval.
+
+On December 4, an isolated local Worker opened an actual $5 AI credits
+Checkout in the Endless Codex sandbox. Stripe marked the test-card payment
+paid. Duplicate locally signed events were verified against Stripe. This
+does not test direct webhook delivery from Stripe or enable any live flows.
+
+A second isolated $5 sandbox purchase exercised an actual Stripe event via
+the official Stripe CLI loopback relay. The Worker returned HTTP 200 to
+both the forwarded event and an unchanged replay of its body and signature.
+D1 recorded exactly one purchase of 5,000 AI credits for the original account.
+The temporary sandbox relay key was expired and local secrets were removed.
+The isolated Cloudflare webhook test is recorded below; hosted development and production remain untouched.
+
+Signed-route tests now exercise first payment, routine renewal, payment failure,
+and recovery of the same invoice within seven days. Invoice hydration is pinned
+to Stripe API version 2024-06-20. The round trip requires sandbox invoice read
+permission; the existing one-time Checkout key does not have it. Real Stripe sandbox subscription events now pass for monthly Premium using a
+synthetic customer on a Stripe test clock and the official CLI loopback relay.
+The first paid invoice retried after Checkout ownership was recorded. A paid
+renewal advanced access once, a declined renewal began seven-day grace, and
+payment on the same invoice after two simulated days restored missed daily
+grants once. Repeating its signed failure event after recovery did not reopen
+grace. The test clocks and subscriptions were removed; the temporary key was
+expired. No live or hosted payment behavior was enabled. A separate $99.99 annual Premium sandbox Checkout also passed. A verified
+Stripe invoice applied one calendar year of Premium to the original account,
+and duplicate signed deliveries produced exactly one transition. The synthetic
+subscription and temporary key were removed. The Stripe test clock subsequently verified a paid $99.99 annual renewal:
+it extended Premium by one calendar year exactly once across signed replays.
+Shared dev delivery and post-grace reactivation remain open.
+
+## Direct hosted sandbox webhook
+
+A temporary Cloudflare Worker and separate D1 database accepted Stripe's
+direct `checkout.session.completed` delivery for a synthetic $5 sandbox
+Checkout. Unsigned requests were rejected and app routes were not served.
+Stripe's real resend exposed that its delivery envelope can vary, so the
+inbox now fingerprints the authenticated event snapshot independently of
+the pending-delivery count and JSON ordering. Signature verification still
+uses the raw request bytes. After the fix, Cloudflare recorded HTTP 200 for
+Stripe's direct resend, and D1 retained one purchase and exactly 5,000 AI
+credits. The temporary destination, Worker, database, and test credential
+were removed. Shared development, production, and Cloudflare Access were
+not changed.
+
+## Post-grace payment reactivation
+
+A real sandbox payment after the grace window previously returned HTTP 503
+without restoring access. Verified late payments now reactivate only the
+unexpired remainder of the original paid period. The transition is recorded
+atomically by invoice and does not grant missed credits or change existing
+balances. A fully expired payment now enters the sandbox billing review queue instead of reactivating access. The signed
+local integration test covers concurrent replays and a delayed failed-payment
+event. Actual Stripe sandbox delivery also passed: payment on day eight restored access through the original end date exactly once, replaying the old failure left Premium active, and the existing wallet did not change. The synthetic subscription and temporary key were removed.
+
+## Review an invoice for an expired period
+
+After applying the sandbox migrations to an isolated local D1 database,
+authorized operators can list the 100 oldest flagged payments. This query
+is read-only and never targets a remote database:
+
+    pnpm exec wrangler d1 execute DB --env dev --local --file scripts/database/stripe-expired-invoice-reviews.sql
+
+The inbox records one immutable review item per independently verified paid
+invoice and only acknowledges Stripe after the item is durable (or a
+matching fulfillment is already recorded). Replays and a delayed failure
+do not create another review. No Premium time, balance adjustment, refund,
+or credit grant is triggered by recording the item. Automatic case
+resolution and a hosted operator UI are outside this step.
+
+A Stripe test clock advanced beyond the entire renewal period before payment.
+The actual signed sandbox payment and its replay both returned HTTP 200.
+The database retained one review item, Premium stayed expired, and the
+existing wallet and grant history were unchanged. The synthetic subscription
+was removed and its temporary sandbox key was expired.
+
+## Review queue alerting
+
+A committed new review emits the fixed event
+`billing.stripe.expired_invoice_review_queued`. The log has service,
+environment, severity and timestamp only, with no request, user, invoice,
+account, payment, amount or balance data. There is no signal for a replay,
+failed database write or existing fulfillment. Telemetry failures do not
+change the webhook result. The D1 review queue remains the source of truth.
+
+The Worker queues this fixed warning in development and test when the existing
+OTLP Queue and logs export are enabled. The external OTLP receiver cannot submit
+this internal event, and production will not accept or emit it. Queue delivery is
+best effort and may be retried independently of Stripe's acknowledgement.
+
+The [candidate Loki alert](../../config/observability/loki-billing-review-alerts.example.yaml)
+matches the exact queued OTLP body, excludes test and production, and labels
+notifications **DEV** for the existing Endless Codex Discord destination.
+It warns when new cases were observed in the last 15 minutes. Alert resolution
+only means the log left that window; it does not resolve a review case.
+If logs are missing, inspect D1 with the read-only query above. This candidate
+does not install a Grafana rule or change permanent notification routing.
