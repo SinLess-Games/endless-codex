@@ -1847,3 +1847,35 @@ export const stripeSandboxExpiredInvoiceResolutions = sqliteTable(
     check("stripe_review_resolution_reason", sql`length(trim(${t.reason})) BETWEEN 1 AND 500`),
   ],
 );
+
+/** Immutable provider observations for full one-time sandbox pack disputes. */
+export const stripeSandboxPackDisputes = sqliteTable(
+  "stripe_sandbox_pack_disputes",
+  {
+    disputeId: text("dispute_id").notNull(),
+    status: text("status", { enum: ["needs_response", "under_review", "won", "lost"] }).notNull(),
+    transactionId: text("transaction_id")
+      .notNull()
+      .references(() => billingPurchases.transactionId, { onDelete: "restrict" }),
+    chargeId: text("charge_id").notNull(),
+    accountId: text("account_id").notNull(),
+    usdCents: integer("usd_cents").notNull(),
+    reason: text("reason").notNull(),
+    providerCreatedAt: integer("provider_created_at").notNull(),
+    observedAt: integer("observed_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.disputeId, t.status] }),
+    index("stripe_pack_dispute_transaction_idx").on(t.transactionId),
+    check(
+      "stripe_pack_dispute_status",
+      sql`${t.status} IN ('needs_response','under_review','won','lost')`,
+    ),
+    check("stripe_pack_dispute_amount", sql`typeof(${t.usdCents})='integer' AND ${t.usdCents}>0`),
+    check("stripe_pack_dispute_reason", sql`length(${t.reason}) BETWEEN 1 AND 64`),
+    check(
+      "stripe_pack_dispute_time",
+      sql`${t.providerCreatedAt}>0 AND ${t.observedAt}>=${t.providerCreatedAt}`,
+    ),
+  ],
+);
