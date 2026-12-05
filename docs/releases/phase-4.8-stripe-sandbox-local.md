@@ -89,8 +89,21 @@ The inbox records one immutable review item per independently verified paid
 invoice and only acknowledges Stripe after the item is durable (or a
 matching fulfillment is already recorded). Replays and a delayed failure
 do not create another review. No Premium time, balance adjustment, refund,
-or credit grant is triggered by recording the item. Automatic case
-resolution and a hosted operator UI are outside this step.
+or credit grant is triggered by recording the item. The internal `listExpiredSandboxInvoiceReviews` repository function now
+provides a paginated read of review evidence, ordered by queue time and
+invoice ID. It requires a currently assigned Owner or Finance role, a
+post-assignment MFA session less than five minutes old, and enabled
+`adminConsole` and `adminBilling` flags. It excludes the operator's own
+invoice records. Authority and evidence are read together on the primary
+database. Pages contain at most 100 items, and unauthorized requests return
+no data. The local D1 integration test verifies pagination, self-review
+exclusion, stale MFA, role revocation and flag changes, without creating
+wallet records or modifying the review evidence.
+
+This internal function has no HTTP endpoint or hosted operator UI. Case
+resolution, independent provider refund/dispute verification and audited
+resolution evidence remain separate implementation gates. Do not resolve
+a case by directly editing the immutable review table.
 
 A Stripe test clock advanced beyond the entire renewal period before payment.
 The actual signed sandbox payment and its replay both returned HTTP 200.

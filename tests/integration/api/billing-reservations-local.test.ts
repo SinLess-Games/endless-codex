@@ -1,4 +1,10 @@
 import {
+  listExpiredSandboxInvoiceReviews,
+  recordExpiredSandboxInvoiceReview,
+} from "@/worker/database/stripe-expired-invoice-review";
+import { recordStripeCheckoutIntent } from "@/worker/database/stripe-checkout-intents";
+import { recordSandboxSubscriptionOwnership } from "@/worker/database/stripe-subscription-ownership";
+import {
   submitBillingAdjustmentRequest,
   reviewBillingAdjustmentRequest,
 } from "@/worker/database/billing-approval-requests";
@@ -141,6 +147,23 @@ describe("billing reservation atomicity in local D1", () => {
         .map((statement) => db.prepare(statement)),
     );
     await db.prepare("ALTER TABLE auth_web_sessions ADD mfa_verified_factor_id text").run();
+    for (const name of [
+      "0047_stripe_sandbox_events.sql",
+      "0048_stripe_sandbox_checkout_intents.sql",
+      "0049_stripe_sandbox_subscription_ownership.sql",
+      "0050_stripe_sandbox_invoice_transitions.sql",
+      "0051_stripe_sandbox_late_invoice_reactivations.sql",
+      "0052_stripe_sandbox_expired_invoice_reviews.sql",
+    ]) {
+      const sql = readFileSync(new URL("../../../migrations/" + name, import.meta.url), "utf8");
+      await db.batch(
+        sql
+          .split("--> statement-breakpoint")
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((s) => db.prepare(s)),
+      );
+    }
   });
   afterAll(async () => {
     await mf?.dispose();
@@ -968,5 +991,143 @@ describe("billing reservation atomicity in local D1", () => {
         .prepare("SELECT purchased FROM billing_wallets WHERE user_id='approval-live-target'")
         .first(),
     ).toEqual({ purchased: 19001 });
+  });
+  it("restricts the paginated sandbox invoice inbox to fresh authorized finance sessions", async () => {
+    const at = now.getTime();
+    const actor = "inbox-finance";
+    const token = "b".repeat(64);
+    const playerToken = "7".repeat(64);
+    await db.batch([
+      db.prepare("INSERT INTO users(id,display_name) VALUES (?,?)").bind(actor, actor),
+      db.prepare(
+        "INSERT INTO users(id,display_name) VALUES ('inbox-customer','Synthetic customer')",
+      ),
+      db
+        .prepare("INSERT INTO auth_identities(user_id,email,email_verified_at) VALUES (?,?,?)")
+        .bind(actor, "inbox-finance@example.test", at - 1000000),
+      db
+        .prepare("INSERT INTO auth_identities(user_id,email,email_verified_at) VALUES (?,?,?)")
+        .bind("inbox-customer", "inbox-customer@example.test", at - 1000000),
+      db
+        .prepare(
+          "INSERT INTO staff_role_assignments(user_id,role,granted_at) VALUES (?,'finance',?)",
+        )
+        .bind(actor, at - 900000),
+      db
+        .prepare(
+          "INSERT INTO auth_totp_factors(user_id,factor_id,sealed_seed,key_version,created_at,enrollment_expires_at,confirmed_at,last_accepted_step) VALUES (?,'inbox-factor',?,1,?,?,?,2)",
+        )
+        .bind(actor, "a".repeat(96), at - 950000, at - 650000, at - 925000),
+      db
+        .prepare(
+          "INSERT INTO auth_web_sessions(id,token_hash,user_id,created_at,expires_at,mfa_verified_factor_id) VALUES ('inbox-staff-session',?,?,?,?,'inbox-factor')",
+        )
+        .bind(await hashOpaqueAuthToken(token), actor, at - 1000, at + 60000),
+      db
+        .prepare(
+          "INSERT INTO auth_web_sessions(id,token_hash,user_id,created_at,expires_at) VALUES ('inbox-player-session',?,?,?,?)",
+        )
+        .bind(await hashOpaqueAuthToken(playerToken), "inbox-customer", at - 1000, at + 60000),
+    ]);
+    async function flags(enabled: number) {
+      for (const key of ["adminConsole", "adminBilling"])
+        await db
+          .prepare(
+            "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) SELECT ?,coalesce(max(revision),0)+1,?,?,'inbox fixture' FROM feature_flag_changes WHERE key=?",
+          )
+          .bind(key, enabled, actor, key)
+          .run();
+    }
+    await flags(0);
+    expect(await listExpiredSandboxInvoiceReviews(db, token, {}, now)).toBeNull();
+    await flags(1);
+    expect(await listExpiredSandboxInvoiceReviews(db, token, {}, now)).toEqual({
+      items: [],
+      nextCursor: null,
+    });
+    for (const [index, userId] of ["inbox-customer", actor, "inbox-customer"].entries()) {
+      const checkoutSessionId = "cs_test_inbox_" + index;
+      const subscriptionId = "sub_inbox_" + index;
+      await recordStripeCheckoutIntent(db, {
+        checkoutSessionId,
+        userId,
+        kind: "monthly",
+        usdCents: 999,
+        createdAt: at - 100000,
+      });
+      await recordSandboxSubscriptionOwnership(db, {
+        subscriptionId,
+        customerId: "cus_inbox_" + index,
+        checkoutSessionId,
+        userId,
+        plan: "monthly",
+        usdCents: 999,
+        createdAt: at - 100000,
+      });
+      expect(
+        await recordExpiredSandboxInvoiceReview(
+          db,
+          {
+            invoiceId: "in_inbox_" + index,
+            subscriptionId,
+            userId,
+            accountId: "acct_synthetic",
+            paymentIntentId: "pi_inbox_" + index,
+            plan: "monthly",
+            usdCents: 999,
+            periodStart: at - 100000,
+            periodEnd: at - 10000,
+            paidAt: at - 5000,
+          },
+          at - 1000,
+        ),
+      ).toEqual({ recorded: true, created: true });
+    }
+    const read = (input: unknown = {}, session = token) =>
+      listExpiredSandboxInvoiceReviews(db, session, input, now);
+    expect(await read({ limit: 101 })).toBeNull();
+    expect(await read({ after: { observedAt: -1, invoiceId: "invalid" } })).toBeNull();
+    expect(await read({}, playerToken)).toBeNull();
+    expect(await read({}, "bad")).toBeNull();
+    const page = await read({ limit: 1 });
+    expect(page?.items.map((row) => row.invoiceId)).toEqual(["in_inbox_0"]);
+    expect(page?.nextCursor).toEqual({ observedAt: at - 1000, invoiceId: "in_inbox_0" });
+    expect(await read({ limit: 1, after: page?.nextCursor })).toMatchObject({
+      items: [{ invoiceId: "in_inbox_2", usdCents: 999 }],
+      nextCursor: null,
+    });
+    expect(await read({ after: { observedAt: at, invoiceId: "in_inbox_2" } })).toEqual({
+      items: [],
+      nextCursor: null,
+    });
+    await db
+      .prepare("UPDATE auth_web_sessions SET created_at=? WHERE id='inbox-staff-session'")
+      .bind(at - 301000)
+      .run();
+    expect(await read()).toBeNull();
+    await db
+      .prepare("UPDATE auth_web_sessions SET created_at=? WHERE id='inbox-staff-session'")
+      .bind(at - 1000)
+      .run();
+    await flags(0);
+    expect(await read()).toBeNull();
+    await flags(1);
+    await db
+      .prepare("UPDATE staff_role_assignments SET revoked_at=? WHERE user_id=?")
+      .bind(at, actor)
+      .run();
+    expect(await read()).toBeNull();
+    expect(
+      await db
+        .prepare("SELECT count(*) AS total FROM stripe_sandbox_expired_invoice_reviews")
+        .first(),
+    ).toEqual({ total: 3 });
+    expect(
+      await db
+        .prepare(
+          "SELECT count(*) AS total FROM billing_wallets WHERE user_id IN ('inbox-finance','inbox-customer')",
+        )
+        .first(),
+    ).toEqual({ total: 0 });
   });
 });
