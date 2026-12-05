@@ -12,21 +12,28 @@ jobs:
     name: Check commit messages and PR title
     runs-on: [self-hosted, Linux, X64, endless-codex, ci]
     timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: _commitlint-source
     steps:
       - name: Check out proposed changes and history
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          path: _commitlint-source
           fetch-depth: 0
           persist-credentials: false
 
       - name: Install pnpm
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          package_json_file: _commitlint-source/package.json
 
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version-file: .nvmrc
+          node-version-file: _commitlint-source/.nvmrc
           cache: pnpm
+          cache-dependency-path: _commitlint-source/pnpm-lock.yaml
 
       - name: Install locked dependencies without lifecycle scripts
         run: pnpm install --frozen-lockfile --ignore-scripts
@@ -40,6 +47,11 @@ jobs:
         # The proposed squash title and all other introduced commits are checked.
         run: |
           set -euo pipefail
+          # Never lazily fetch private history after checkout removes credentials.
+          export GIT_NO_LAZY_FETCH=1
+          test "$(git rev-parse --is-shallow-repository)" = false
+          git cat-file -e "$BASE_SHA^{commit}"
+          git cat-file -e "$HEAD_SHA^{commit}"
           commits="$(git rev-list --reverse "$BASE_SHA..$HEAD_SHA")"
           for sha in $commits; do
             case "$sha" in

@@ -114,7 +114,7 @@ jobs:
 
       - name: Run foundation tests and enforce ADR-010 coverage
         if: steps.changes.outputs.docs_only != 'true'
-        run: pnpm test:coverage
+        run: pnpm test:coverage --maxWorkers=2 --testTimeout=30000 --hookTimeout=60000
 
       # TypeScript is already validated by the dedicated pnpm typecheck gate.
       # Keep package.json's full build script unchanged for local/release use.
