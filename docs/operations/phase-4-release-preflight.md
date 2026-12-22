@@ -34,3 +34,11 @@ A scratch checkout without repository credential files passed binding type regen
 - Production rollout remains explicitly approved, with planned 10%, 25%, 50%, and 100% stages. Do not enable these until minimum evidence, error and latency thresholds, asset version compatibility, and rollback behavior are validated.
 
 References: [Wrangler environments](https://developers.cloudflare.com/workers/wrangler/environments/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/), [rate-limit bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), [gradual deployments](https://developers.cloudflare.com/workers/versions-and-deployments/gradual-deployments/), [rollback](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/), and [GitHub environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
+
+## December 22 follow-up
+
+The owner directed all CI to GitHub-hosted runners. All eight workflows now use standard Ubuntu 24.04 or Windows 2022 runners; the initial Linux and Windows prerequisites passed. Android's initial run failed because `sdkmanager` was not on PATH; both Android workflows now invoke its absolute SDK path. The new CI run is pending. Fifteen release selection, rollout policy and build guard tests passed locally.
+
+A read-only GitHub preflight still returned HTTP 403 for repository rulesets, and only the unprotected `copilot` environment exists. Keep the protected-tag fail-closed gate and explicit production approval; do not publish the repository or upgrade its plan without owner approval. No production tags or environments were created.
+
+A disposable, unbound Cloudflare Worker exercised real version deployment: stable version at 100%, new candidate at 10%, then stable at 100% again. Each traffic allocation was read back from the provider. The temporary Worker was deleted. This verifies deployment API and traffic rollback mechanics, not application-specific health checks, asset compatibility or data migration safety. No development or production Worker, DNS, database or credentials changed.
