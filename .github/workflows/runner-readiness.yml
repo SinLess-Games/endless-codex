@@ -51,7 +51,9 @@ jobs:
         run: |
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0" "ndk;28.2.13676358"
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdkmanager"
+          "$sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0" "ndk;28.2.13676358"
       - name: Verify SDK, Java and ARM64 compiler
         shell: bash
         run: |
