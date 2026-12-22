@@ -53,9 +53,9 @@ For the isolated Phase 3 interface gallery, run `pnpm exec vite --config scripts
 
 ## Native packages
 
-Tauri 2 package checks target **Windows x64, Linux x64 and Android ARM64** on dedicated self-hosted runners. Windows uses NSIS/MSI, Linux uses Debian/AppImage, and Android uses a debug APK. macOS packaging is removed from active CI and iOS is deferred pending Apple-native infrastructure.
+Tauri 2 package checks target **Windows x64, Linux x64 and Android ARM64** on standard GitHub-hosted runners. Windows uses NSIS/MSI, Linux uses Debian/AppImage, and Android uses a debug APK. macOS packaging is removed from active CI and iOS is deferred pending Apple-native infrastructure.
 
-See the [current self-hosted packaging runbook](docs/operations/self-hosted-packaging.md) for prerequisites, local build commands, GitHub Actions artifacts, and release verification. The earlier [Phase 3 packaging runbook](docs/operations/tauri-packaging.md) is retained as historical reference. Packaging remains release-only; verified test assets are attached separately. Neither workflow deploys services.
+See the [current hosted packaging runbook](docs/operations/self-hosted-packaging.md) for prerequisites, local build commands, GitHub Actions artifacts, and release verification. The earlier [Phase 3 packaging runbook](docs/operations/tauri-packaging.md) is retained as historical reference. Packaging remains release-only; verified test assets are attached separately. Neither workflow deploys services.
 
 ## Checks
 

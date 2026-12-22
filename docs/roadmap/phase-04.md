@@ -39,7 +39,7 @@ Snapshot of branch `feat/phase-4-infrastructure` after the December 5 full-pack 
 
 ### Immediate implementation sequence
 
-1. Verify the corrected foundation CI and remaining browser/native gates; recover the Windows runner without discarding its persistent storage.
+1. Verify the corrected foundation CI and remaining browser/native gates; verify the replacement GitHub-hosted Linux, Android and Windows runners.
 2. Verify actual sandbox refund/dispute delivery, extend unsupported-case reconciliation and implement subscription upgrades/proration.
 3. Connect authorized AI reservation and settlement to metered execution, complete marketplace and reconciliation, then finish billing UI and legal/store release gates.
 4. Proceed through 4.9–4.20 using their approved requirements and issue acceptance criteria. Do not close the entire Phase 4 PR merely because a component passed local tests.

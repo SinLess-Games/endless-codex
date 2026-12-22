@@ -10,7 +10,7 @@ permissions:
 jobs:
   commitlint:
     name: Check commit messages and PR title
-    runs-on: [self-hosted, Linux, X64, endless-codex, ci]
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:

@@ -19,7 +19,7 @@ concurrency:
 jobs:
   verify-release:
     name: Verify release source
-    runs-on: [self-hosted, Linux, X64, endless-codex, ci]
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -45,11 +45,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: [self-hosted, Windows, X64, endless-codex, windows]
+          - runner: windows-2022
             label: windows-x64
             bundles: nsis,msi
             rust-target: x86_64-pc-windows-msvc
-          - runner: [self-hosted, Linux, X64, endless-codex, linux-package]
+          - runner: ubuntu-24.04
             label: linux-x64
             bundles: deb,appimage
             rust-target: x86_64-unknown-linux-gnu
@@ -86,7 +86,6 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri -> target
-          # Persistent runners must keep their installed Rust executables.
           cache-bin: 'false'
           key: ${{ runner.os }}-${{ matrix.rust-target }}
           shared-key: ${{ runner.os }}-${{ matrix.rust-target }}
@@ -114,7 +113,7 @@ jobs:
 
   android:
     name: Android arm64 debug APK
-    runs-on: [self-hosted, Linux, X64, endless-codex, android]
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
 
     steps:
@@ -152,15 +151,12 @@ jobs:
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
           "$JAVA_HOME_17_X64/bin/java" -version
 
-      - name: Configure preinstalled Android SDK and NDK
+      - name: Install pinned Android SDK and NDK
         shell: bash
         run: |
           set -euo pipefail
-          test -n "${ANDROID_HOME:-}"
-          test -d "$ANDROID_HOME/ndk"
-          ndk_path="$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          test -n "$ndk_path"
-          echo "NDK_HOME=$ndk_path" >> "$GITHUB_ENV"
+          sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0" "ndk;28.2.13676358"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
           java -version
 
       # shared-key replaces the job id, so key is set to the same partition.
@@ -169,7 +165,6 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri -> target
-          # Persistent runners must keep their installed Rust executables.
           cache-bin: 'false'
           key: ${{ runner.os }}-aarch64-linux-android
           shared-key: ${{ runner.os }}-aarch64-linux-android

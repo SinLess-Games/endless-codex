@@ -28,7 +28,7 @@ concurrency:
 jobs:
   attach:
     name: Attach verified test assets
-    runs-on: [self-hosted, Linux, X64, endless-codex, ci]
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       actions: read

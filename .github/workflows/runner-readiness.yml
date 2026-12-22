@@ -1,4 +1,4 @@
-name: Self-hosted runner readiness
+name: GitHub-hosted runner readiness
 
 on:
   pull_request:
@@ -14,14 +14,18 @@ concurrency:
   group: runner-readiness-${{ github.ref }}
   cancel-in-progress: true
 
-# Only trusted private-repository contributors may run code on these hosts.
+# Every job uses an ephemeral GitHub-hosted VM.
 # Smoke checks never package, publish, deploy, or use deployment secrets.
 jobs:
   linux:
     name: Linux packaging prerequisites
-    runs-on: [self-hosted, Linux, X64, endless-codex, linux-package]
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
+      - name: Install Linux packaging libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - name: Verify native build tools
         shell: bash
         run: |
@@ -39,9 +43,15 @@ jobs:
 
   android:
     name: Android packaging prerequisites
-    runs-on: [self-hosted, Linux, X64, endless-codex, android]
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
+      - name: Install pinned Android SDK and NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0" "ndk;28.2.13676358"
       - name: Verify SDK, Java and ARM64 compiler
         shell: bash
         run: |
@@ -64,8 +74,8 @@ jobs:
 
   windows:
     name: Windows packaging prerequisites
-    runs-on: [self-hosted, Windows, X64, endless-codex, windows]
-    timeout-minutes: 10
+    runs-on: windows-2022
+    timeout-minutes: 25
     steps:
       - name: Verify Git, Rust and MSVC linker
         shell: powershell

@@ -16,7 +16,7 @@ concurrency:
 # jobs are separate work pending ADR-025's credential and rollout gates.
 jobs:
   preflight:
-    runs-on: [self-hosted, Linux, X64, endless-codex, ci]
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     if: github.event.deleted == false
     steps:

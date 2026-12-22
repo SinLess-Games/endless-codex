@@ -228,7 +228,7 @@ Release stages are separate from phase numbers. Marketing can precede gameplay a
 | UI and gameplay direction        | [UI specification](../ui/phase-03-ui-specification.md), [ADR-021](../decisions/ADR-021-online-gameplay-ui.md), [ADR-022](../decisions/ADR-022-ai-experience.md)                                           |
 | Billing and cosmetics            | [ADR-024](../decisions/ADR-024-entitlements-and-cosmetics.md), [Billing readiness](../releases/phase-4.8-readiness-checklist.md)                                                                          |
 | Infrastructure and release       | [ADR-025](../decisions/ADR-025-environment-and-release-management.md), [Resource inventory](../operations/phase-4-resource-inventory.md), [Release preflight](../operations/phase-4-release-preflight.md) |
-| Native packaging and quality     | [Self-hosted packaging](../operations/self-hosted-packaging.md), [Quality gates](../operations/quality-gates.md)                                                                                          |
+| Native packaging and quality     | [GitHub-hosted packaging](../operations/self-hosted-packaging.md), [Quality gates](../operations/quality-gates.md)                                                                                          |
 | Legal, privacy and licensing     | [Legal decision register](../legal-release-decisions.md), [Attributions](../attributions.md), [Distribution licensing checklist](../licenses/distribution-release-checklist.md)                           |
 
 This master roadmap is an index and planning synthesis. Detailed phase documents, accepted ADRs, current code and verified release evidence govern implementation and activation.

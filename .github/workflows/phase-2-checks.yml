@@ -14,8 +14,8 @@ concurrency:
 jobs:
   verify:
     name: Typecheck, lint, tests and Worker dry run
-    runs-on: [self-hosted, Linux, X64, endless-codex, ci]
-    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
 
     steps:
       - name: Check out proposed changes
@@ -196,7 +196,6 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri -> target
-          # Persistent runners must keep their installed Rust executables.
           cache-bin: 'false'
           key: phase-2-native-tests
 

@@ -1,4 +1,4 @@
-# Self-hosted Tauri package build and verification
+# GitHub-hosted Tauri package build and verification
 
 This is the Phase 4 successor to the [Phase 3 packaging runbook](tauri-packaging.md). Use this document for the current runner matrix.
 
@@ -19,12 +19,12 @@ The Tauri config already has `bundle.active: true`, desktop icons, the `com.sinl
 
 The workflow runs only when a GitHub release (including a prerelease) is published, building the tagged commit. Ordinary pushes, pull requests, unpublished draft releases, and manual dispatches do not trigger it. It uses the pinned Node 22, pnpm 10.34.9, Rust 1.90 and the locked dependencies.
 
-- Routes general CI, Linux packaging and Android packaging to dedicated self-hosted Docker runner labels. Windows packaging requires a Windows guest in a Docker-managed KVM VM. The Linux image uses Ubuntu 24.04; validate AppImage compatibility on older distributions before distribution.
-- Builds a **debug Android arm64 APK** using the runner Android SDK/NDK after `tauri android init --ci`.
+- Routes general CI, Linux packaging and Android packaging to standard GitHub-hosted Ubuntu 24.04 runners. Windows packaging uses GitHub-hosted Windows 2022. All runners are ephemeral; validate AppImage compatibility on older distributions before distribution.
+- Builds a **debug Android arm64 APK** using the pinned Android SDK 37, build-tools 37.0.0 and NDK 28.2.13676358 installed on the runner after `tauri android init --ci`.
 - Uploads desktop installers and the Android test APK as workflow artifacts for **7 days**. Artifact creation fails if expected files are missing. The source checks (including coverage) run in parallel with packaging; the entire run must succeed before manual verified-asset attachment.
 - Uses only `contents: read` permissions for builds. The separate attachment job uses `actions: read` and `contents: write` only. Neither workflow creates releases, deploys to Cloudflare, uploads to stores, enables native entitlements, or uses signing credentials.
 
-Self-hosted runners consume local machine resources. Keep the release-only trigger and per-tag concurrency controls to avoid unnecessary builds. Do not enable private-repository workflows for untrusted contributors on these persistent runners. Because the workflow runs after publication, it is not a pre-release quality gate; validate locally before publishing.
+GitHub-hosted runners consume the private repository owner's included Actions minutes; avoid unnecessary builds and retain release-only triggers and per-tag concurrency controls. No dedicated local runners are required. Because the workflow runs after publication, it is not a pre-release quality gate; validate locally before publishing.
 
 ## Attach verified test assets
 
