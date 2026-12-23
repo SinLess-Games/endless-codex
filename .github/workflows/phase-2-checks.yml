@@ -3,6 +3,8 @@ name: Phase 2 foundation checks
 on:
   pull_request:
     branches: [master]
+  push:
+    branches: [master]
 
 permissions:
   contents: read
@@ -38,8 +40,15 @@ jobs:
         shell: bash
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
+          # Every master push needs a full verification and release candidate.
+          # PR checks alone do not establish the exact merged source.
+          if [[ "$EVENT_NAME" == push ]]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # Fail closed if the base commit or diff cannot be read.
           changed_paths="$(mktemp)"
           trap 'rm -f "$changed_paths"' EXIT
