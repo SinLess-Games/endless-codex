@@ -134,8 +134,11 @@ try {
   });
   for (const packaged of [false, true]) {
     const context = await browser.newContext({ serviceWorkers: "block" });
-    const pageOrigin = packaged ? desktop : local;
-    const apiOrigin = packaged ? production : local;
+    // Use the public hostname for the browser surface, not loopback: loopback
+    // deliberately enables account previews. Every request is intercepted below
+    // and dispatched to Miniflare; no request reaches the live public website.
+    const pageOrigin = packaged ? desktop : production;
+    const apiOrigin = production;
     if (packaged)
       await context.addInitScript(() => {
         globalThis.isTauri = true;
