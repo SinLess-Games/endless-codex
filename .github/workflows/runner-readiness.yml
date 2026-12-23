@@ -5,6 +5,8 @@ on:
     branches: [master]
     paths:
       - '.github/workflows/runner-readiness.yml'
+  push:
+    branches: [master]
   workflow_dispatch:
 
 permissions:

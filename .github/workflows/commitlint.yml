@@ -3,6 +3,8 @@ name: Commit conventions
 on:
   pull_request:
     types: [opened, reopened, synchronize, edited, ready_for_review]
+  push:
+    branches: [master]
 
 permissions:
   contents: read
@@ -40,8 +42,8 @@ jobs:
 
       - name: Lint commits introduced by the pull request
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         # Two already-published Phase 4 commits predate enforcement. Exempt
         # only these immutable objects, not matching subjects or future commits.
         # The proposed squash title and all other introduced commits are checked.
@@ -65,6 +67,7 @@ jobs:
           done
 
       - name: Lint the proposed squash title
+        if: github.event_name == 'pull_request'
         env:
           COMMITLINT_CHECK_PR_TITLE: 'true'
           PR_TITLE: ${{ github.event.pull_request.title }}
