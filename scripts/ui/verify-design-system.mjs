@@ -951,15 +951,15 @@ try {
   // Inventory is shared by the scoped workspace and route.
   await adventureNav.getByRole("link", { name: "Inventory", exact: true }).click();
   const exampleItem = page.getByLabel("Example item");
-  await exampleItem.selectOption("ration");
-  await exampleItem.focus();
-  await page.keyboard.press("Home");
-  await page.keyboard.press("End");
-  await page.keyboard.press("ArrowUp");
-  assert.equal(await exampleItem.inputValue(), "ration");
-  // Finish native select keyboard interaction before setting the test fixture.
-  await exampleItem.blur();
+  // Test one keyboard transition from a known selection, then wait for React
+  // to commit it. Chained Home/End events have platform-dependent popup behavior.
   await exampleItem.selectOption("lantern");
+  await exampleItem.press("ArrowDown");
+  await page.waitForFunction(() => {
+    const select = document.activeElement;
+    return select?.tagName === "SELECT" && select.value === "cloak";
+  });
+  await exampleItem.blur();
   await exampleItem.selectOption("ration");
   const quantity = page.getByLabel("Stack quantity");
   await quantity.fill("4");
