@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 const repository = "SinLess-Games/endless-codex";
 const base = "https://api.github.com/repos/" + repository;
 const shaPattern = /^[0-9a-f]{40}$/;
@@ -73,4 +74,38 @@ export function githubReader(token, request = globalThis.fetch) {
     if (!result.ok) throw new Error("GitHub verification unavailable: " + result.status);
     return result.json();
   };
+}
+
+export async function downloadCandidate(token, artifactId, request = globalThis.fetch) {
+  if (!Number.isSafeInteger(artifactId) || artifactId <= 0) throw new Error("Invalid artifact ID.");
+  const response = await request(base + "/actions/artifacts/" + artifactId + "/zip", {
+    headers: {
+      Authorization: "Bearer " + token,
+      Accept: "application/vnd.github+json",
+      "User-Agent": "endless-codex-release-controller",
+    },
+    redirect: "manual",
+  });
+  if (response.status !== 302) throw new Error("Artifact download unavailable.");
+  const url = new globalThis.URL(response.headers.get("Location") ?? "");
+  if (url.protocol !== "https:" || !url.hostname.endsWith(".blob.core.windows.net"))
+    throw new Error("Unexpected artifact download destination.");
+  // The redirect is a presigned URL; never send the GitHub token to it.
+  const file = await request(url, { redirect: "error" });
+  if (!file.ok || !file.body) throw new Error("Artifact download failed.");
+  const reader = file.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const item = await reader.read();
+      if (item.done) break;
+      size += item.value.byteLength;
+      if (size > 24 * 1024 * 1024) throw new Error("Artifact exceeds controller size limit.");
+      chunks.push(Buffer.from(item.value));
+    }
+  } finally {
+    await reader.cancel();
+  }
+  return Buffer.concat(chunks);
 }

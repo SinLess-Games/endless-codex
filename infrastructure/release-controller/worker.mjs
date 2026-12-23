@@ -1,6 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { authorizeRelease } from "../../scripts/infrastructure/release-approval.mjs";
-import { findMasterCandidate, githubReader } from "./github.mjs";
+import { findMasterCandidate, githubReader, downloadCandidate } from "./github.mjs";
+import { extractProduction } from "./artifact.mjs";
+import { verifyWorkerBuild } from "../../scripts/infrastructure/worker-build.mjs";
 
 // No public route or active release action. Only the independent observer runs.
 export class ReleaseLedger extends DurableObject {
@@ -15,6 +17,32 @@ export class ReleaseLedger extends DurableObject {
     try {
       const token = await this.env.GITHUB_READ_TOKEN.get();
       result = await findMasterCandidate(githubReader(token));
+      if (result.status === "waiting_owner_approval" && this.env.OWNER_RELEASE_APPROVAL) {
+        const approval = JSON.parse(this.env.OWNER_RELEASE_APPROVAL);
+        const claim = approval.claim;
+        const bytes = await downloadCandidate(token, result.artifactId);
+        const files = extractProduction(bytes, result);
+        const config = JSON.parse(files.get("endless_codex/wrangler.json").toString("utf8"));
+        verifyWorkerBuild("production", config);
+        // Keep the authorization bound to verified bytes. Deployment remains
+        // disabled until schema and asset compatibility can be independently
+        // established. Do not consume the nonce on a blocked release.
+        await authorizeRelease({
+          claim,
+          signature: approval.signature,
+          trustedPublicKey: this.env.OWNER_PUBLIC_KEY,
+          expected: {
+            repository: "SinLess-Games/endless-codex",
+            commit: result.commit,
+            environment: "production",
+            artifactSha256: result.digest.slice(7),
+            tag: claim.tag,
+          },
+          now: Date.now(),
+          consumeNonce: async () => true,
+        });
+        result = { ...result, status: "verified_approval_waiting_rollout_safety" };
+      }
     } catch {
       result = { status: "verification_unavailable" };
     }

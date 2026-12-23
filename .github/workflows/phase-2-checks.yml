@@ -107,7 +107,7 @@ jobs:
 
       - name: Test release routing and infrastructure credential isolation
         if: steps.changes.outputs.docs_only != 'true'
-        run: node --test scripts/infrastructure/release-target.test.mjs scripts/infrastructure/release-approval.test.mjs scripts/infrastructure/terraform.test.mjs scripts/infrastructure/drift.test.mjs infrastructure/release-controller/github.test.mjs scripts/infrastructure/rollout.test.mjs scripts/infrastructure/worker-build.test.mjs scripts/security/rate-limit-window.test.mjs
+        run: node --test scripts/infrastructure/release-target.test.mjs scripts/infrastructure/release-approval.test.mjs scripts/infrastructure/terraform.test.mjs scripts/infrastructure/drift.test.mjs infrastructure/release-controller/github.test.mjs infrastructure/release-controller/artifact.test.mjs scripts/infrastructure/rollout.test.mjs scripts/infrastructure/worker-build.test.mjs scripts/security/rate-limit-window.test.mjs
 
       - name: Check TypeScript
         if: steps.changes.outputs.docs_only != 'true'
