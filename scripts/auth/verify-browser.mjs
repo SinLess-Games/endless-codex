@@ -503,10 +503,23 @@ try {
   const mfaPassword = auth + "/mfa/password";
   const mfaVerify = auth + "/mfa/verify";
   const passwordProof = { email: registration.email, password: resetBody.password };
+  // ADR-003 makes MFA optional for verified players until they enroll.
+  const passwordOnly = await browser.newContext();
+  const passwordPage = await passwordOnly.newPage();
+  await passwordPage.goto(origin + "/", { waitUntil: "domcontentloaded" });
+  assert.equal((await postJson(mfaPassword, passwordProof, passwordPage)).status, 204);
+  assert.equal(
+    (
+      await passwordPage.evaluate(
+        async (endpoint) => (await fetch(endpoint)).json(),
+        auth + "/session",
+      )
+    ).user.id,
+    signup,
+  );
   const enrolled = await browser.newContext();
   const mfaPage = await enrolled.newPage();
   await mfaPage.goto(origin + "/", { waitUntil: "domcontentloaded" });
-  assert.equal((await postJson(mfaPassword, passwordProof, mfaPage)).status, 401);
   assert.equal(
     (
       await postJson(
@@ -544,6 +557,15 @@ try {
     )
     .run();
 
+  // The old password-only session must not remain usable once MFA is enrolled.
+  assert.equal(
+    await passwordPage.evaluate(
+      async (endpoint) => (await fetch(endpoint)).json(),
+      auth + "/session",
+    ),
+    null,
+  );
+  await passwordOnly.close();
   const beginMfa = await postJson(mfaPassword, passwordProof, mfaPage);
   assert.equal(beginMfa.status, 202, beginMfa.body);
   const { challenge: mfaChallenge } = JSON.parse(beginMfa.body);
@@ -649,7 +671,7 @@ try {
       .prepare("SELECT count(*) AS count FROM auth_web_sessions WHERE user_id=?")
       .bind(signup)
       .first("count"),
-    1,
+    2,
   );
   assert.ok(!(await enrolled.cookies()).some((item) => item.name === "ec-link-intent"));
   const additionalProviders = [
@@ -746,7 +768,7 @@ try {
       .prepare("SELECT count(*) AS count FROM auth_web_sessions WHERE user_id=?")
       .bind(signup)
       .first("count"),
-    1,
+    2,
   );
   providerCalls.length = 0;
   console.log(
@@ -798,7 +820,7 @@ try {
   assert.equal(recoveredMfa.user.id, signup);
   await recoveryContext.close();
   console.log(
-    "PASS: application Worker requires browser-bound password + authenticator or recovery code before creating a real preview session",
+    "PASS: verified player password sign-in, enrollment invalidation, and browser-bound MFA with authenticator or recovery code",
   );
 
   const csrf = await page.evaluate(

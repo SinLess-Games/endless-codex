@@ -1419,6 +1419,7 @@ try {
   }
 
   // Soft deletion and recovery use the actual workspace routes and controls.
+  // An item may occur in multiple selects; wait until no matching option remains.
   const characterRecovery = page.getByRole("region", { name: "Character recovery", exact: true });
   page.once("dialog", (dialog) => dialog.accept());
   await characterRecovery
@@ -1427,6 +1428,7 @@ try {
   await characterRecovery.getByText("Moved to recovery for 30 days.", { exact: true }).waitFor();
   await page
     .getByRole("option", { name: "Mira of the Vale", exact: true })
+    .first()
     .waitFor({ state: "detached" });
   await characterRecovery
     .getByRole("button", { name: "Recover character: Mira of the Vale", exact: true })
@@ -1445,6 +1447,7 @@ try {
   await campaignRecovery.getByText("Moved to recovery for 30 days.", { exact: true }).waitFor();
   await page
     .getByRole("option", { name: "Waters of the Vale", exact: true })
+    .first()
     .waitFor({ state: "detached" });
   await campaignRecovery
     .getByRole("button", { name: "Recover campaign: Waters of the Vale", exact: true })
