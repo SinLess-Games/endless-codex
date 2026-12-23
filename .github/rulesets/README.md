@@ -12,3 +12,10 @@ What it would enforce on `master`:
 - No force pushes, no branch deletion, linear history (squash or rebase merges only)
 
 To apply: remove the `_comment` field, then import it under Settings > Rules > Rulesets, or `POST /repos/SinLess-Games/endless-codex/rulesets`. Required checks only pass once GitHub Actions can run (billing).
+
+`release-tags.json` is a fail-closed draft only. Creation, replacement, and deletion of
+version tags are blocked until Tim reviews and configures an explicit, narrowly scoped
+release-creation bypass. Prefer separate immutable update/deletion rules with no bypass
+actors when activating tag creation. Do not apply the draft blindly or create a release
+tag to test it. This private organization repository currently returns HTTP 403 for the
+rulesets API. A repository ruleset is not a production environment approval.

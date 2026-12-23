@@ -42,3 +42,24 @@ The owner directed all CI to GitHub-hosted runners. All eight workflows now use 
 A read-only GitHub preflight still returned HTTP 403 for repository rulesets, and only the unprotected `copilot` environment exists. Keep the protected-tag fail-closed gate and explicit production approval; do not publish the repository or upgrade its plan without owner approval. No production tags or environments were created.
 
 A disposable, unbound Cloudflare Worker exercised real version deployment: stable version at 100%, new candidate at 10%, then stable at 100% again. Each traffic allocation was read back from the provider. The temporary Worker was deleted. This verifies deployment API and traffic rollback mechanics, not application-specific health checks, asset compatibility or data migration safety. No development or production Worker, DNS, database or credentials changed.
+
+## December 23 implementation closeout progress
+
+- GitHub-hosted Linux, Windows and Android readiness, housekeeping and commit checks passed.
+  The tRPC browser check and all three authentication integration scripts passed on GitHub.
+  Corrected stale player MFA and admin-preview expectations and a platform-dependent native
+  select interaction. Full hosted foundation CI is rerunning; do not infer success from local passes.
+- Added `node scripts/infrastructure/drift.mjs` to run locked refresh-only plans for dev/prod
+  Cloudflare and Grafana roots. It emits only timestamp, environment, provider and status.
+  Regression tests verify clean, drift and unverified outcomes without exporting plan data.
+  A run on the newly cloned desktop reported all four unverified because the ignored
+  infrastructure credential file is absent. This is not an active daily Discord monitor.
+- Draft release-tag ruleset is in `.github/rulesets/release-tags.json`. GitHub still returns
+  HTTP 403 despite the connected user having repository admin permission. Production
+  approval and credentials remain disabled. GitHub-hosted CI alone cannot enforce owner
+  approval on this private repository's current plan. Obtain owner approval for a
+  supported GitHub plan or a separately enforced signed-release architecture before
+  enabling production deployment. No visibility change or plan purchase was made.
+- The earlier state lock and restore rehearsal and both Cloudflare state-only imports are
+  recorded in the [resource inventory](phase-4-resource-inventory.md). The disposable Worker
+  rehearsal proves traffic rollback mechanics, not a real application release.
