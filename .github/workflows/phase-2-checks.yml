@@ -107,7 +107,7 @@ jobs:
 
       - name: Test release routing and infrastructure credential isolation
         if: steps.changes.outputs.docs_only != 'true'
-        run: node --test scripts/infrastructure/release-target.test.mjs scripts/infrastructure/release-approval.test.mjs scripts/infrastructure/terraform.test.mjs scripts/infrastructure/drift.test.mjs infrastructure/release-controller/github.test.mjs infrastructure/release-controller/artifact.test.mjs infrastructure/release-controller/cloudflare.test.mjs infrastructure/release-controller/rollout.test.mjs scripts/infrastructure/rollout.test.mjs scripts/infrastructure/worker-build.test.mjs scripts/security/rate-limit-window.test.mjs
+        run: node --test scripts/infrastructure/release-target.test.mjs scripts/infrastructure/release-approval.test.mjs scripts/infrastructure/terraform.test.mjs scripts/infrastructure/drift.test.mjs infrastructure/release-controller/github.test.mjs infrastructure/release-controller/artifact.test.mjs infrastructure/release-controller/cloudflare.test.mjs infrastructure/release-controller/rollout.test.mjs infrastructure/release-controller/health.test.mjs infrastructure/release-controller/compatibility.test.mjs scripts/infrastructure/rollout.test.mjs scripts/infrastructure/worker-build.test.mjs scripts/security/rate-limit-window.test.mjs
 
       - name: Check TypeScript
         if: steps.changes.outputs.docs_only != 'true'
@@ -234,6 +234,7 @@ jobs:
             CLOUDFLARE_ENV="$target" VITE_FARO_ENABLED=false VITE_FARO_URL= VITE_FARO_ENVIRONMENT= pnpm exec vite build
             node scripts/infrastructure/worker-build.mjs "$environment" dist/endless_codex/wrangler.json
             # Archive only the two generated build directories, never the workspace.
+            sha256sum migrations/*.sql > dist/endless_codex/release-migrations.sha256
             tar -C dist -czf "$RUNNER_TEMP/worker-candidates/$environment.tar.gz" client endless_codex
           done
           cd "$RUNNER_TEMP/worker-candidates"
