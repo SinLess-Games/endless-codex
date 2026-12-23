@@ -1257,7 +1257,9 @@ try {
     "PASS: independent account release flags, fail-closed defaults and unavailable service boundaries",
   );
   await page.goto(origin + "/?preview=admin");
-  await page.getByText("Effective permissions: none.", { exact: false }).waitFor();
+  await page
+    .getByText("This selector is a role reference only. It grants no permission.", { exact: true })
+    .waitFor();
   await page
     .getByRole("navigation", { name: "Administration sections" })
     .getByRole("button", { name: "Feature flags", exact: true })
@@ -1287,8 +1289,11 @@ try {
   await page.getByLabel("Requirement status").selectOption("Review required");
   await page.getByText("No matching requirements.", { exact: true }).waitFor();
   await adminNav.getByRole("button", { name: "Overview", exact: true }).click();
-  await page.getByLabel("Fixed role reference").selectOption("Super Administrator");
-  await page.getByText("Effective permissions: none.", { exact: false }).waitFor();
+  await page.getByLabel("Fixed role reference").selectOption("administrator");
+  assert.equal(await page.getByLabel("Fixed role reference").inputValue(), "administrator");
+  await page
+    .getByText("This selector is a role reference only. It grants no permission.", { exact: true })
+    .waitFor();
   await page.getByRole("button", { name: "Clear preview read cache" }).click();
   await page.getByText("Preview read cache cleared. New simulated session scope.").waitFor();
   await adminNav.getByRole("button", { name: "Feature flags", exact: true }).click();
