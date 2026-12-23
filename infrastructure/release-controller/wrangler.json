@@ -40,5 +40,8 @@
   ],
   "vars": {
     "OWNER_PUBLIC_KEY": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAJWwlSJ73smGwUHGvRXJjHpud58GYdJIMJD1waYpBvpg=\n-----END PUBLIC KEY-----\n"
+  },
+  "triggers": {
+    "crons": ["*/15 * * * *"]
   }
 }
