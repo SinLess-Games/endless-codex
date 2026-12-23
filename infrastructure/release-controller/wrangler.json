@@ -31,6 +31,14 @@
       "binding": "GITHUB_READ_TOKEN",
       "store_id": "ab6f1fdec6a246578177e0577e94f40b",
       "secret_name": "ENDLESS_CODEX_RELEASE_GITHUB_READ_TOKEN"
+    },
+    {
+      "binding": "CLOUDFLARE_PROD_TOKEN",
+      "store_id": "ab6f1fdec6a246578177e0577e94f40b",
+      "secret_name": "ENDLESS_CODEX_RELEASE_CLOUDFLARE_PROD_TOKEN"
     }
-  ]
+  ],
+  "vars": {
+    "OWNER_PUBLIC_KEY": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAJWwlSJ73smGwUHGvRXJjHpud58GYdJIMJD1waYpBvpg=\n-----END PUBLIC KEY-----\n"
+  }
 }

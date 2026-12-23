@@ -63,3 +63,30 @@ A disposable, unbound Cloudflare Worker exercised real version deployment: stabl
 - The earlier state lock and restore rehearsal and both Cloudflare state-only imports are
   recorded in the [resource inventory](phase-4-resource-inventory.md). The disposable Worker
   rehearsal proves traffic rollback mechanics, not a real application release.
+
+## Production baseline and application rollback rehearsal
+
+The owner approved the initial production baseline from master at `2a13b9d`
+(version 0.1.0), not the unmerged Phase 4 branch. A separate clean source archive
+passed typecheck, 368 tests, the coverage gate, bundled Worker tests, and Wrangler
+dry-run. The empty production D1 database received only the two master migrations.
+The Worker was deployed with its static assets and custom domain on December 23.
+Public HTTPS homepage, JavaScript, liveness and version returned HTTP 200; detailed
+health confirmed runtime, D1 and KV. Queue producer and consumer registration were
+verified; queue delivery remains unknown by public health design.
+
+An identical master artifact was uploaded as candidate
+`3a64d42d-f525-4274-818d-c99a804bf86a`. Cloudflare accepted a 90/10 split, all
+four public probes returned HTTP 200, and the original
+`63cfac5d-3d06-4e78-b88e-6757bc5fa4ba` returned to 100% traffic.
+Provider deployment readback and post-rollback liveness passed. This validates an
+application-level rollback rehearsal with identical code, not version-attributed
+health and latency gates for a changed artifact. No Phase 4 migrations were applied.
+
+The private release controller and its SQLite Durable Object are provisioned.
+The owner public key and the GitHub read-only PAT are enrolled; an account-owned
+Individual Workers Editor token scoped only to the production Worker was stored
+directly in Secrets Store and bound to the controller. No deployment credentials
+are in GitHub Actions. Automated use of those credentials remains disabled pending
+independent source/artifact verification, durable rollout lifecycle and signed
+request admission tests. Daily live Terraform drift monitoring is still pending.
