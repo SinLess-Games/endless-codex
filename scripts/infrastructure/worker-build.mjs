@@ -57,6 +57,7 @@ export function verifyWorkerBuild(environment, config) {
   equal(config.topLevelName, "endless-codex", "top-level Worker name");
   equal(config.workers_dev, false, "workers.dev disabled");
   equal(config.preview_urls, false, "preview URLs disabled");
+  equal(config.version_metadata, { binding: "RELEASE_VERSION" }, "release version metadata");
   equal(config.routes, [{ pattern: target.hostname, custom_domain: true }], "custom domain");
   equal(config.vars, target.vars, "public environment variables");
   equal(

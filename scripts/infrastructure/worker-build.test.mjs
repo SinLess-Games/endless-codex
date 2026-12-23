@@ -8,6 +8,7 @@ const config = {
   topLevelName: "endless-codex",
   workers_dev: false,
   preview_urls: false,
+  version_metadata: { binding: "RELEASE_VERSION" },
   routes: [{ pattern: "dev.endless-codex.com", custom_domain: true }],
   vars: {
     APP_ENV: "development",

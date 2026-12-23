@@ -365,6 +365,10 @@ export function createApp(
   app.get(API_PATHS.infrastructureHealth, (c) => c.json(createHealthResponse()));
   app.get(API_PATHS.health, (c) => c.json(createHealthResponse()));
   app.get(API_PATHS.detailedHealth, async (c) => {
+    // Provider-supplied identity; never derive it from the request override.
+    const versionId = c.env?.RELEASE_VERSION?.id;
+    if (versionId && /^[0-9a-f-]{36}$/.test(versionId))
+      c.header("X-Endless-Codex-Worker-Version", versionId);
     const result = await createDetailedHealthResponse(c.env);
     return c.json(result, result.status === "unhealthy" ? 503 : 200);
   });

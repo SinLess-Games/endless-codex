@@ -35,6 +35,18 @@ describe("Phase 2.8 public detailed health", () => {
     ]);
   });
 
+  it("reports the provider's actual version rather than a caller assertion", async () => {
+    const id = "63cfac5d-3d06-4e78-b88e-6757bc5fa4ba";
+    const response = await request({ RELEASE_VERSION: { id } });
+    expect(response.headers.get("X-Endless-Codex-Worker-Version")).toBe(id);
+    expect((await request()).headers.get("X-Endless-Codex-Worker-Version")).toBeNull();
+    expect(
+      (await request({ RELEASE_VERSION: { id: "invalid" } })).headers.get(
+        "X-Endless-Codex-Worker-Version",
+      ),
+    ).toBeNull();
+  });
+
   it("reports a working read-only D1 and existing KV marker", async () => {
     const first = vi.fn(async () => ({ ready: 1 }));
     const prepare = vi.fn(() => ({ first }));
