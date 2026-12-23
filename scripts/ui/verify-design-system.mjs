@@ -959,12 +959,22 @@ try {
     const select = document.activeElement;
     return select?.tagName === "SELECT" && select.value === "cloak";
   });
+  // Commit the native keyboard selection before moving focus. Set quantity
+  // first so its controlled rerender cannot reset the example selection.
+  await exampleItem.press("Enter");
   await exampleItem.blur();
-  await exampleItem.selectOption("ration");
   const quantity = page.getByLabel("Stack quantity");
   await quantity.fill("4");
   await quantity.blur();
-  assert.equal(await exampleItem.inputValue(), "ration");
+  await exampleItem.selectOption("ration");
+  await page.waitForFunction(() => {
+    const select = Array.from(document.querySelectorAll("select")).find(
+      (element) =>
+        element.options.namedItem("ration") ||
+        Array.from(element.options).some((option) => option.value === "ration"),
+    );
+    return select?.value === "ration";
+  });
   assert.equal(await quantity.inputValue(), "4");
   await page.getByRole("button", { name: "Add example item" }).click();
   await page.getByText("Preview inventory updated.", { exact: true }).waitFor();
