@@ -51,3 +51,26 @@ Automated deployment is an accepted target, not authorization to deploy immediat
 - [R2 remote backend](https://developers.cloudflare.com/terraform/advanced-topics/remote-backend/)
 - [R2 limits](https://developers.cloudflare.com/r2/platform/limits/)
 - [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+
+## December 23 amendment: private-repository release authorization
+
+The owner approved keeping the repository private and using an independently enforced
+owner-signed production approval rather than purchasing a plan. GitHub-hosted runners
+perform validation and build immutable artifacts, but must not possess production
+deployment credentials or the owner signing key. The independent release controller
+owns the trusted owner public key, credential store and durable replay/rollout ledger.
+It verifies the exact repository, source commit, version tag, artifact SHA-256,
+production environment, short approval expiry and one-time nonce. It independently
+checks source ancestry, successful CI and artifact identity before accepting a claim.
+A workflow-produced boolean, modified verification script or unsigned tag cannot grant
+production access. A tag no longer constitutes an approval by itself; the controller
+must retain an immutable accepted tag-to-commit mapping and reject replacement.
+
+The controller performs deployment and rollback itself; it never hands raw production
+credentials to a workflow. Preserve the existing health, schema, asset, rollback and
+explicit approval gates. This supersedes native GitHub protection as the mandatory
+production authorization mechanism only once the independently administered controller
+is deployed, its trust root is enrolled by the owner, and its bypass/replay tests pass.
+Until that point the existing protected-ref preflight remains fail-closed. Local tests
+are not evidence of an independently enforced production gate. The owner must create
+or enroll a distinct signing key and retain exclusive control of its private half.
