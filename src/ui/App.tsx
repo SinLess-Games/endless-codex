@@ -1,3 +1,4 @@
+import { SignOutButton } from "@/ui/account/SignOutButton";
 import { RecoverAccountDeletionPreview } from "@/ui/account/AccountDeletionPreview";
 import { PublicProfilePreview } from "@/ui/account/PublicProfilePreview";
 import { HostedDevPreferences } from "@/ui/account/HostedDevPreferences";
@@ -356,9 +357,12 @@ function SiteHeader({
         {!native &&
           (hostedAuth || ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)) &&
           (signedIn === true ? (
-            <Button asChild variant="outline">
-              <a href="/account">My account</a>
-            </Button>
+            <>
+              <Button asChild variant="outline">
+                <a href="/account">My account</a>
+              </Button>
+              <SignOutButton />
+            </>
           ) : signedIn === false ? (
             <>
               <SignInDialog />

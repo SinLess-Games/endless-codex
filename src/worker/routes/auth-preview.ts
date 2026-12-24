@@ -1,3 +1,4 @@
+import { playerWebSessionSeconds } from "@/worker/lib/auth/web-session-lifetime";
 import { discordOAuthFetch, discordFailureCategory } from "@/worker/lib/auth/discord-oauth-fetch";
 import { oauthCallbackFailure } from "@/worker/lib/auth/oauth-callback-failure";
 import { oauthProviderCredentials } from "@/worker/lib/auth/oauth-provider-secrets";
@@ -23,7 +24,6 @@ import type { AppEnvironment } from "@/worker/config/environment";
 import type { FeatureFlagKey } from "@/shared/schemas/feature-flags";
 
 export const AUTH_PREVIEW_PATH = "/api/v1/auth";
-const PREVIEW_SESSION_SECONDS = 900;
 type OAuthOptions = {
   clientId: string;
   clientSecret: string;
@@ -239,8 +239,8 @@ export async function handleAuthPreview(
     trustHost: true, // The incoming origin is pinned and hosted development requires a verified Access assertion.
     session: {
       strategy: "database",
-      maxAge: PREVIEW_SESSION_SECONDS,
-      updateAge: PREVIEW_SESSION_SECONDS,
+      maxAge: playerWebSessionSeconds,
+      updateAge: playerWebSessionSeconds,
       generateSessionToken: createOpaqueAuthToken,
     },
     callbacks: {

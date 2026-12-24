@@ -1,3 +1,4 @@
+import { playerWebSessionMs, staffWebSessionMs } from "@/worker/lib/auth/web-session-lifetime";
 import { digestRecoveryCode } from "@/worker/lib/auth/recovery-code";
 import {
   authTokenPattern,
@@ -8,7 +9,8 @@ import { matchTotpStep } from "@/worker/lib/auth/totp";
 import { decodeTotpEnvelope, unsealTotpSeed } from "@/worker/lib/auth/totp-seal";
 
 const challengeLifetime = 300_000;
-const browserLifetime = 900_000;
+const sessionExpirySql =
+  "CASE WHEN EXISTS (SELECT 1 FROM staff_role_assignments a WHERE a.user_id=auth_totp_challenges.user_id AND a.revoked_at IS NULL) THEN ? ELSE ? END";
 const factors =
   "auth_totp_factors f JOIN auth_password_credentials p ON p.user_id = f.user_id " +
   "JOIN auth_identities i ON i.user_id = f.user_id";
@@ -147,7 +149,6 @@ export function createAuthTotpChallengeStore(
       const sessionId = crypto.randomUUID();
       const sessionToken = createOpaqueAuthToken();
       const sessionHash = await hashOpaqueAuthToken(sessionToken);
-      const expires = at + browserLifetime;
       const db = primary();
       const claimed =
         "SELECT user_id FROM auth_totp_challenges WHERE token_hash = ? AND claim_id = ?";
@@ -189,13 +190,26 @@ export function createAuthTotpChallengeStore(
         db
           .prepare(
             "INSERT INTO auth_web_sessions (id, token_hash, user_id, created_at, expires_at, totp_factor_id,mfa_verified_factor_id) " +
-              "SELECT ?, ?, user_id, ?, ?, factor_id, factor_id FROM auth_totp_challenges WHERE token_hash = ? AND claim_id = ?",
+              "SELECT ?, ?, user_id, ?, " +
+              sessionExpirySql +
+              ", factor_id, factor_id FROM auth_totp_challenges WHERE token_hash = ? AND claim_id = ? RETURNING expires_at",
           )
-          .bind(sessionId, sessionHash, at, expires, digest, claimId),
+          .bind(
+            sessionId,
+            sessionHash,
+            at,
+            at + staffWebSessionMs,
+            at + playerWebSessionMs,
+            digest,
+            claimId,
+          ),
       ]);
 
       return claim.meta.changes === 1 && factor.meta.changes === 1 && session.meta.changes === 1
-        ? { token: sessionToken, expiresAt: new Date(expires) }
+        ? {
+            token: sessionToken,
+            expiresAt: new Date(Number((session.results[0] as { expires_at: number }).expires_at)),
+          }
         : null;
     },
 
@@ -218,7 +232,6 @@ export function createAuthTotpChallengeStore(
       const sessionId = crypto.randomUUID();
       const sessionToken = createOpaqueAuthToken();
       const sessionHash = await hashOpaqueAuthToken(sessionToken);
-      const expires = at + browserLifetime;
       const db = primary();
       const [claim, consumed, session] = await db.batch([
         db
@@ -245,12 +258,25 @@ export function createAuthTotpChallengeStore(
         db
           .prepare(
             "INSERT INTO auth_web_sessions (id, token_hash, user_id, created_at, expires_at, mfa_verified_factor_id) " +
-              "SELECT ?, ?, user_id, ?, ?, factor_id FROM auth_totp_challenges WHERE token_hash = ? AND claim_id = ?",
+              "SELECT ?, ?, user_id, ?, " +
+              sessionExpirySql +
+              ", factor_id FROM auth_totp_challenges WHERE token_hash = ? AND claim_id = ? RETURNING expires_at",
           )
-          .bind(sessionId, sessionHash, at, expires, digest, claimId),
+          .bind(
+            sessionId,
+            sessionHash,
+            at,
+            at + staffWebSessionMs,
+            at + playerWebSessionMs,
+            digest,
+            claimId,
+          ),
       ]);
       return claim.meta.changes === 1 && consumed.meta.changes === 1 && session.meta.changes === 1
-        ? { token: sessionToken, expiresAt: new Date(expires) }
+        ? {
+            token: sessionToken,
+            expiresAt: new Date(Number((session.results[0] as { expires_at: number }).expires_at)),
+          }
         : null;
     },
   };

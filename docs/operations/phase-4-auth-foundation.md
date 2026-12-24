@@ -4,7 +4,7 @@
 
 Migration `0003_auth_foundation.sql` adds identity metadata, external OAuth account identifiers, and browser session storage. All identity records reference the existing canonical application user. There is no parallel Auth.js user table. Existing gameplay users are not backfilled, modified, or merged.
 
-The private browser session store creates high-entropy tokens and saves only SHA-256 digests. Lookup enforces an absolute expiration and revocation, reads from the D1 primary, and returns no token. Single-session and account-level browser revocation are available to future trusted callers. Session storage does not by itself establish identity. The Auth.js preview on top of it uses existing verified and linked accounts only, with a 15-minute absolute browser session.
+The private browser session store creates high-entropy tokens and saves only SHA-256 digests. Lookup enforces an absolute expiration and revocation, reads from the D1 primary, and returns no token. Single-session and account-level browser revocation are available to future trusted callers. Session storage does not by itself establish identity. The Auth.js preview on top of it uses existing verified and linked accounts only, with a 24-hour absolute player browser session. Privileged staff sessions remain limited to 15 minutes.
 
 The local Worker/D1 integration tests cover migration compatibility, canonical identity, unique provider-account ownership, session digest storage, expiration, and account-isolated revocation. No hosted migrations were applied and no provider or feature flag was activated.
 

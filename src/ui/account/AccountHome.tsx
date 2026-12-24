@@ -1,3 +1,4 @@
+import { SignOutButton } from "./SignOutButton";
 import { Button } from "@/components/ui/button";
 import { CelestialFrame, CelestialDivider } from "@/components/ui/celestial-ornament";
 import { KeyRound, ShieldCheck, Smartphone, Link2 } from "lucide-react";
@@ -48,6 +49,9 @@ export function AccountHome({ signedIn }: { signedIn: boolean | null }) {
       ) : (
         <>
           <p>Manage your account security and the devices you have signed in on.</p>
+          <div>
+            <SignOutButton />
+          </div>
           <div className="grid gap-3">
             {destinations.map(({ href, label, detail, icon: Icon }) => (
               <div key={href} className="grid gap-2 rounded-xl border bg-card p-4">

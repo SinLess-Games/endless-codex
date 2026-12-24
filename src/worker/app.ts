@@ -105,7 +105,7 @@ import {
 } from "@/worker/routes/authorization-preview";
 import { AUTH_PREVIEW_PATH, handleAuthPreview } from "@/worker/routes/auth-preview";
 import { hostedAuthPreviewStatus } from "@/worker/routes/auth-hosted-dev-preview";
-import { accountNavigationStatus } from "@/worker/routes/auth-account-navigation";
+import { accountNavigationStatus, accountSignOut } from "@/worker/routes/auth-account-navigation";
 import { createHealthResponse } from "@/worker/routes/health";
 import { createDetailedHealthResponse } from "@/worker/routes/detailed-health";
 import { getPublicVersion, PUBLIC_CACHE_NAME } from "@/worker/lib/cache/public-version";
@@ -303,6 +303,9 @@ export function createApp(selectTimeout?: (path: string, method: string) => numb
       handleAuthorizationCampaignPreview(c.req.raw, "", c.env, c.get("config").environment, action),
     );
   }
+  app.all("/api/v1/auth/account-signout", (c) =>
+    accountSignOut(c.req.raw, c.env, c.get("config").environment),
+  );
   app.get("/api/v1/auth/account-navigation", (c) =>
     accountNavigationStatus(c.req.raw, c.env, c.get("config").environment),
   );

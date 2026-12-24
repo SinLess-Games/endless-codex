@@ -936,6 +936,20 @@ try {
   );
   assert.deepEqual(active.user, { id: "browser-linked", name: "Browser Player" });
   assert.ok(!("sessionToken" in active));
+  assert.ok(Date.parse(active.expires) - Date.now() > 86_300_000);
+  const signoutPath = auth + "/account-signout";
+  assert.equal(
+    await page.evaluate(
+      async (path) => (await fetch(path, { method: "POST" })).status,
+      signoutPath,
+    ),
+    403,
+  );
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).waitFor();
+  assert.ok(
+    !(await context.cookies(origin)).some((cookie) => cookie.name === "authjs.session-token"),
+  );
   await page.evaluate(
     async ({ path, csrf }) => {
       await fetch(path + "/signout", {

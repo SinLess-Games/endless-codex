@@ -1,3 +1,4 @@
+import { accountSignOut } from "@/worker/routes/auth-account-navigation";
 import { acceptCampaignLive, publishCampaignLive } from "@/worker/routes/campaign-live";
 import { campaignSocketPath } from "@/shared/schemas/campaign-live";
 import type { RequestContext } from "@/worker/lib/request/context";
@@ -1644,6 +1645,44 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
     await flag("authEmailPassword", 0);
     expect((await call("csrf")).status).toBe(404);
     await flag("authEmailPassword", 1);
+  });
+  it("revokes only the current browser with same-origin session CSRF", async () => {
+    const disposable = await user("coverage-account-signout");
+    const path = origin + "/api/v1/auth/account-signout";
+    const e = env;
+    const call = (
+      method: string,
+      session?: string,
+      csrf?: string,
+      from = origin,
+      mode: "test" | "production" = "test",
+    ) =>
+      accountSignOut(
+        new Request(path, {
+          method,
+          headers: {
+            Origin: from,
+            ...(session ? { Cookie: cookie(session) } : {}),
+            ...(csrf ? { "X-CSRF-Token": csrf } : {}),
+          },
+        }),
+        e,
+        mode,
+      );
+    expect((await call("GET", disposable.token, undefined, origin, "production")).status).toBe(404);
+    expect((await call("PUT", disposable.token)).status).toBe(405);
+    expect((await call("POST", disposable.token, undefined, "https://other.example")).status).toBe(
+      403,
+    );
+    expect((await call("POST", disposable.token)).status).toBe(403);
+    expect(await (await call("GET")).json()).toEqual({ csrfToken: null });
+    const { csrfToken } = await (await call("GET", disposable.token)).json();
+    const result = await call("POST", disposable.token, csrfToken);
+    expect(result.status).toBe(204);
+    expect(result.headers.get("Set-Cookie")).toContain("Max-Age=0");
+    expect(await createAuthWebSessionStore(db).findActive(disposable.token, new Date())).toBeNull();
+    expect(await createAuthWebSessionStore(db).findActive(owner.token, new Date())).not.toBeNull();
+    expect((await call("POST")).status).toBe(204);
   });
   it("keeps OAuth provider discovery and adapter access limited to verified existing accounts", async () => {
     const e = {

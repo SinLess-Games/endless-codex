@@ -1,3 +1,4 @@
+import { playerWebSessionMs } from "@/worker/lib/auth/web-session-lifetime";
 import { webSessionMfaScope } from "@/worker/database/auth-session-policy";
 import {
   authTokenPattern,
@@ -83,7 +84,7 @@ export function createAuthWebSessionStore(binding: D1Database) {
         proof.credentialRevision < 1
       )
         return null;
-      const expiresAt = new Date(at + 900_000);
+      const expiresAt = new Date(at + playerWebSessionMs);
       const token = createOpaqueAuthToken();
       const inserted = await primary()
         .prepare(

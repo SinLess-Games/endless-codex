@@ -628,6 +628,11 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     const first = await sessions.createVerifiedPlayerPasswordSession(proof, now);
     expect(first).not.toBeNull();
     expect((await sessions.findActive(first!.token, now))?.userId).toBe(userId);
+    expect(first!.expiresAt.getTime() - now.getTime()).toBe(86_400_000);
+    expect(
+      await sessions.findActive(first!.token, new Date(now.getTime() + 86_399_999)),
+    ).not.toBeNull();
+    expect(await sessions.findActive(first!.token, first!.expiresAt)).toBeNull();
     await binding
       .prepare(
         "INSERT INTO staff_role_assignments (user_id,role,granted_at) VALUES (?,'moderator',?)",
@@ -855,6 +860,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     const authenticated = successful[0];
     if (!authenticated) throw new Error("Expected one authenticated session");
     expect(await sessions.findActive(authenticated.token, following)).toMatchObject({ userId });
+    expect(authenticated.expiresAt.getTime() - following.getTime()).toBe(86_400_000);
     expect(await challenges.complete(a.token, browser, code, following)).toBeNull();
     expect(await challenges.complete(b.token, browser, code, following)).toBeNull();
 
@@ -886,6 +892,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     const recovered = results.find(Boolean);
     if (!recovered) throw new Error("Expected one recovery session");
     expect(await sessions.findActive(recovered.token, following)).toMatchObject({ userId });
+    expect(recovered.expiresAt.getTime() - following.getTime()).toBe(86_400_000);
     expect(await recovery.rotate(recovered.token, following)).toBeNull();
     expect(
       await recovery.rotate(authenticated.token, new Date(following.getTime() + 300_000)),
