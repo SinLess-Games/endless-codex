@@ -1,11 +1,17 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { CelestialDivider, CelestialFrame } from "@/components/ui/celestial-ornament";
+import { ArrowRight, CheckCircle2, MailCheck, ShieldCheck } from "lucide-react";
+import emblem from "@/ui/assets/brand/book-emblem.webp";
+import landscape from "@/ui/assets/brand/celestial-realm-1280.webp";
+import "./auth-email-preview.css";
 
 import { authEmailPreviewRoutes as routes } from "./auth-email-preview-routes";
 
 export function AuthEmailPreview({ path }: { path: keyof typeof routes }) {
   const registration = path === "/account/register-preview";
   const verification = path === "/account/verify-email";
+  const hosted = window.location.origin === "https://dev.endless-codex.com";
   const reset = path === "/account/reset-password";
   const resend = path === "/account/resend-verification";
   const recovery = path === "/account/recovery-preview";
@@ -66,8 +72,10 @@ export function AuthEmailPreview({ path }: { path: keyof typeof routes }) {
       if (!response.ok) {
         setNotice(
           response.status === 400
-            ? "Check the details you entered or request a fresh link."
-            : "This action is unavailable. Check the local Worker or try again.",
+            ? verification
+              ? "This verification link is invalid or expired. Request a fresh one below."
+              : "Check the details you entered or request a fresh link."
+            : "This action is unavailable. Please try again.",
         );
         return;
       }
@@ -81,17 +89,83 @@ export function AuthEmailPreview({ path }: { path: keyof typeof routes }) {
             : "If the address is eligible, check your inbox. Open the link on this same computer.",
       );
     } catch {
-      setNotice("Couldn’t reach the local Worker.");
+      setNotice("Couldn’t reach Endless Codex. Please try again.");
     } finally {
       setPending(false);
     }
   }
 
   const validLink = token !== null && /^[a-f0-9]{64}$/.test(token);
+  if (verification) {
+    return (
+      <section className="auth-verification" aria-labelledby="auth-verification-title">
+        <img className="auth-verification-art" src={landscape} alt="" />
+        <div className="auth-verification-content">
+          <a
+            href="/"
+            className="site-brand auth-verification-brand"
+            aria-label="Endless Codex home"
+          >
+            <img src={emblem} alt="" width="256" height="167" />
+            <span className="site-wordmark">
+              <span>Endless</span>
+              <span>Codex</span>
+            </span>
+          </a>
+          <CelestialFrame className="auth-verification-card">
+            <div className="auth-verification-seal" aria-hidden="true">
+              {done ? <CheckCircle2 /> : <MailCheck />}
+            </div>
+            <p className="site-eyebrow">Your journey begins</p>
+            <h1 id="auth-verification-title">
+              {done ? "Your email is verified" : "Verify your email"}
+            </h1>
+            <CelestialDivider className="w-full" />
+            <p className="auth-verification-lead">
+              {done
+                ? "Your identity is confirmed. The next chapter of your adventure awaits."
+                : "One final step before the Codex opens to you. Confirm your email to secure your account."}
+            </p>
+            {done ? (
+              <Button asChild variant="celestial" size="lg">
+                <a href="/">
+                  Continue to Endless Codex <ArrowRight aria-hidden="true" />
+                </a>
+              </Button>
+            ) : validLink ? (
+              <form className="grid gap-3 w-full" onSubmit={(event) => void submit(event)}>
+                <Button type="submit" variant="celestial" size="lg" disabled={pending}>
+                  {pending ? "Verifying…" : "Verify your email"}
+                </Button>
+              </form>
+            ) : (
+              <p className="auth-verification-notice" role="status">
+                Open the complete verification link from your email, or request a new one.
+              </p>
+            )}
+            <p className="auth-verification-notice" role="status" aria-live="polite">
+              {notice}
+            </p>
+            {!done && (
+              <a className="auth-verification-link" href="/account/resend-verification">
+                Request a new verification email
+              </a>
+            )}
+            <div className="auth-verification-security">
+              <ShieldCheck aria-hidden="true" /> <span>Private, single-use verification</span>
+            </div>
+          </CelestialFrame>
+          <footer className="auth-verification-footer">
+            Endless Codex · SinLess Games{hosted ? " · Development" : " · Local preview"}
+          </footer>
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="mx-auto grid w-full max-w-lg gap-4 p-6">
       <h1 className="font-heading text-2xl">{routes[path]}</h1>
-      <p>This is a local development preview. Use a test account and an inbox you control.</p>
+      <p>This is a development preview. Use a test account and an inbox you control.</p>
       {(verification || reset) && !validLink ? (
         <p role="status">Open the complete link from your email on this computer.</p>
       ) : (
@@ -164,7 +238,7 @@ export function AuthEmailPreview({ path }: { path: keyof typeof routes }) {
       <p role="status" aria-live="polite">
         {notice}
       </p>
-      <nav className="flex flex-wrap gap-4 underline" aria-label="Local account options">
+      <nav className="flex flex-wrap gap-4 underline" aria-label="Development account options">
         <a href="/account/register-preview">Register</a>
         <a href="/account/resend-verification">Resend verification</a>
         <a href="/account/recovery-preview">Request a reset</a>

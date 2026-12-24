@@ -402,7 +402,44 @@ try {
   assert.equal(firstRegistration.status, 202, firstRegistration.body);
   assert.deepEqual(await postJson(auth + "/register", registration), firstRegistration);
   assert.equal(syntheticMail.length, 1);
-  assert.equal((await postJson(verify, { token: syntheticMail[0] })).status, 204);
+  const verifyPage = await context.newPage();
+  try {
+    await verifyPage.setViewportSize({ width: 390, height: 844 });
+    await verifyPage.goto(origin + "/account/verify-email#token=" + syntheticMail[0], {
+      waitUntil: "domcontentloaded",
+    });
+    await verifyPage.getByRole("heading", { name: "Verify your email", exact: true }).waitFor();
+    assert.equal(await verifyPage.getByRole("link", { name: "Endless Codex home" }).count(), 1);
+    assert.equal(await verifyPage.evaluate(() => location.hash), "");
+    assert.equal(
+      await verifyPage.evaluate(
+        () => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth,
+      ),
+      true,
+    );
+    await verifyPage.getByRole("button", { name: "Verify your email", exact: true }).click();
+    await verifyPage
+      .getByRole("heading", { name: "Your email is verified", exact: true })
+      .waitFor();
+    assert.equal(
+      await verifyPage.getByRole("link", { name: "Continue to Endless Codex" }).count(),
+      1,
+    );
+    assert.equal((await postJson(verify, { token: syntheticMail[0] })).status, 400);
+    await verifyPage.goto(origin + "/account/verify-email", { waitUntil: "domcontentloaded" });
+    await verifyPage
+      .getByText("Open the complete verification link from your email, or request a new one.")
+      .waitFor();
+    assert.equal(
+      await verifyPage.getByRole("button", { name: "Verify your email", exact: true }).count(),
+      0,
+    );
+    console.info(
+      "PASS: branded verification page, mobile reflow, explicit one-time redemption, and missing-link recovery",
+    );
+  } finally {
+    await verifyPage.close();
+  }
   const signup = await db
     .prepare(
       "SELECT user_id FROM auth_identities WHERE email = 'signup-browser@example.test' AND email_verified_at IS NOT NULL",
