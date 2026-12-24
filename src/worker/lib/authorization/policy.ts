@@ -9,7 +9,6 @@ type CampaignAction =
 
 type StaffAction =
   | "manage-staff-roles"
-  | "view-operational-monitoring"
   | "review-billing-dispute"
   | "review-content-report"
   | "review-support-ticket";
@@ -26,7 +25,6 @@ type Membership = {
 
 const staffRolesByAction: Readonly<Record<StaffAction, readonly GlobalRole[]>> = {
   "manage-staff-roles": ["owner"],
-  "view-operational-monitoring": ["owner", "developer"],
   "review-billing-dispute": ["owner", "finance"],
   "review-content-report": ["moderator"],
   "review-support-ticket": ["support"],

@@ -13,13 +13,9 @@ output "worker_deployment_contract" {
       module.phase4.handoff.backup_bucket == null ? [] : [{ binding = "BACKUP", bucket_name = module.phase4.handoff.backup_bucket }]
     )
     queues = {
-      producers = concat(
-        [{ binding = "OTLP_QUEUE", queue = cloudflare_queue.otlp.queue_name }],
-        module.phase4.handoff.jobs_queue == null ? [] : [{ binding = "JOBS_QUEUE", queue = module.phase4.handoff.jobs_queue }]
-      )
+      producers = module.phase4.handoff.jobs_queue == null ? [] : [{ binding = "JOBS_QUEUE", queue = module.phase4.handoff.jobs_queue }]
       # Consumer batch/retry tuning for new jobs remains an implementation decision.
-      telemetry_dead_letter_queue = cloudflare_queue.otlp_dlq.queue_name
-      jobs_dead_letter_queue      = module.phase4.handoff.jobs_dlq
+      jobs_dead_letter_queue = module.phase4.handoff.jobs_dlq
     }
     cron_triggers = [] # Intentionally empty until scheduled handlers and UTC cadence are approved.
     ai_gateway    = module.phase4.handoff.ai_gateway

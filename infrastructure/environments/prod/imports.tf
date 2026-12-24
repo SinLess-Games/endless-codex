@@ -10,16 +10,6 @@ import {
 }
 
 import {
-  to = cloudflare_queue.otlp
-  id = "9517bf561f1f713ab87d1523193c7cc5/838092f75025430aab955adfd3ff33c1"
-}
-
-import {
-  to = cloudflare_queue.otlp_dlq
-  id = "9517bf561f1f713ab87d1523193c7cc5/a6a059c7ef434ed88cd5fbfb05b8a8a7"
-}
-
-import {
   to = cloudflare_r2_bucket.media
   id = "9517bf561f1f713ab87d1523193c7cc5/endless-codex-assets-prod/default"
 }

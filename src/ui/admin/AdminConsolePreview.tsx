@@ -63,10 +63,6 @@ const sections = {
     "Draft and publishing permissions will be enforced by the server. No live publishing action exists.",
   ],
   flags: ["Feature flags", "Local flag simulation only."],
-  health: [
-    "Health and Grafana",
-    "No production health, uptime, Grafana metrics or credentials are shown.",
-  ],
   audit: [
     "Audit history",
     "Actor identity, revision, reason and timestamp require protected audit access.",

@@ -295,18 +295,6 @@
   text-align: center;
   font-size: 0.85rem;
 }
-.site-footer .telemetry-consent {
-  max-width: 42rem;
-  width: 100%;
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--card);
-}
-.site-footer .telemetry-consent p {
-  text-align: start;
-  margin-block: 0.75rem;
-}
 .site-skip {
   position: absolute;
   inset-inline-start: 1rem;

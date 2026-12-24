@@ -40,7 +40,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { CelestialDivider, CelestialFrame } from "@/components/ui/celestial-ornament";
 import { DesignSurface } from "@/ui/design/DesignSurface";
-import { TelemetryConsent } from "@/ui/TelemetryConsent";
 import { ApiDiagnostic } from "./public/ApiDiagnostic";
 import { LegalPage } from "./public/LegalPage";
 import { PublicHighlights, PricingCards } from "./public/PublicHighlights";
@@ -565,7 +564,6 @@ function HomeUtilities({ native }: { native: boolean }) {
             </SiteLink>
           </Button>
         </nav>
-        <TelemetryConsent />
       </DialogContent>
     </Dialog>
   );
@@ -864,7 +862,6 @@ export default function App() {
               )}
             </nav>
             <p>Endless Codex · SinLess Games · Development preview</p>
-            <TelemetryConsent />
           </footer>
         )}
       </div>

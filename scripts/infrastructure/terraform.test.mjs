@@ -7,8 +7,6 @@ const names = [
   "AWS_ACCESS_KEY_ID",
   "AWS_SECRET_ACCESS_KEY",
   "AWS_SESSION_TOKEN",
-  "GRAFANA_URL",
-  "GRAFANA_AUTH",
 ];
 const fixture = ["DEV", "PROD"]
   .flatMap((prefix) => names.map((key) => prefix + "_" + key + "=" + prefix + "-synthetic-" + key))
@@ -24,7 +22,7 @@ test("selects only the requested environment and excludes inherited credentials 
       TF_LOG: "TRACE",
       TF_CLI_ARGS: "-var=secret",
       TF_WORKSPACE: "wrong",
-      VITE_FARO_URL: "public",
+      VITE_EXAMPLE: "public",
       PROD_GRAFANA_AUTH: "wrong",
     });
     for (const key of names) assert.equal(env[key], target.toUpperCase() + "-synthetic-" + key);
@@ -54,21 +52,8 @@ test("requires the requested environment's temporary R2 session token", () => {
   );
 });
 
-test("isolates provider credentials and allows Cloudflare checks before Grafana enrollment", () => {
-  const cloudflareOnly = fixture
-    .split("\n")
-    .filter((line) => !line.includes("GRAFANA_"))
-    .join("\n");
-  const env = terraformEnvironment(
-    "dev",
-    cloudflareOnly,
-    { GRAFANA_AUTH: "inherited" },
-    "cloudflare",
-  );
-  assert.equal(env.CLOUDFLARE_API_TOKEN, "DEV-synthetic-CLOUDFLARE_API_TOKEN");
+test("rejects retired providers and excludes unrelated credentials", () => {
+  assert.throws(() => terraformEnvironment("dev", fixture, {}, "grafana"), /Only Cloudflare/);
+  const env = terraformEnvironment("dev", fixture, { GRAFANA_AUTH: "inherited" });
   assert.equal(env.GRAFANA_AUTH, undefined);
-  assert.throws(() => terraformEnvironment("dev", cloudflareOnly, {}, "grafana"), /DEV_GRAFANA_/);
-  const grafana = terraformEnvironment("prod", fixture, {}, "grafana");
-  assert.equal(grafana.CLOUDFLARE_API_TOKEN, undefined);
-  assert.equal(grafana.GRAFANA_AUTH, "PROD-synthetic-GRAFANA_AUTH");
 });

@@ -66,7 +66,6 @@ function fixture() {
     }),
     delete: vi.fn(async (key: RequestInfo) => entries.delete((key as Request).url)),
   };
-  const diagnostic = vi.fn();
   const open = vi.fn(async () => cache);
   const get = async (
     request = new Request(url),
@@ -81,7 +80,6 @@ function fixture() {
         environment,
         deadline,
         open,
-        diagnostic,
         now: () => now,
       });
     } finally {
@@ -93,7 +91,6 @@ function fixture() {
     cache,
     get,
     open,
-    diagnostic,
     advance: (ms: number) => {
       now += ms;
     },
@@ -106,15 +103,15 @@ describe("public build metadata cache", () => {
     expect(await f.get()).toEqual(createVersionResponse());
     expect(await f.get()).toEqual(createVersionResponse());
     expect(f.cache.put).toHaveBeenCalledTimes(1);
-    expect(f.diagnostic.mock.calls).toEqual([["miss"], ["hit"]]);
+
     expect(publicVersionKey("test").url).not.toBe(publicVersionKey("development").url);
     await f.get(new Request(url), true, "development");
     expect(f.entries.size).toBe(2);
     f.advance(PUBLIC_VERSION_TTL_SECONDS * 1000);
     await f.get();
     expect(f.cache.put).toHaveBeenCalledTimes(3);
-    expect(await invalidatePublicVersion(f.cache, "test", f.diagnostic)).toBe(true);
-    expect(await invalidatePublicVersion(f.cache, "test", f.diagnostic)).toBe(false);
+    expect(await invalidatePublicVersion(f.cache, "test")).toBe(true);
+    expect(await invalidatePublicVersion(f.cache, "test")).toBe(false);
     expect(f.entries.size).toBe(1);
   });
   it("bypasses credentials, query variants, conditional/range headers, methods and disabled cache", async () => {
@@ -163,8 +160,7 @@ describe("public build metadata cache", () => {
     vi.mocked(f.cache.put).mockRejectedValueOnce(Error("secret"));
     expect(await f.get()).toEqual(createVersionResponse());
     vi.mocked(f.cache.delete).mockRejectedValueOnce(Error("secret"));
-    expect(await invalidatePublicVersion(f.cache, "test", f.diagnostic)).toBe(false);
-    expect(JSON.stringify(f.diagnostic.mock.calls)).not.toContain("secret");
+    expect(await invalidatePublicVersion(f.cache, "test")).toBe(false);
     const controller = new AbortController();
     controller.abort();
     const deadline = createDeadline(1000, controller.signal);
@@ -176,7 +172,6 @@ describe("public build metadata cache", () => {
           enabled: true,
           deadline,
           open: f.open,
-          diagnostic: f.diagnostic,
         }),
       ).rejects.toThrow();
     } finally {
@@ -197,14 +192,10 @@ describe("public build metadata cache", () => {
     vi.mocked(f.cache.match).mockResolvedValueOnce(new Response(stream));
     expect(await f.get()).toEqual(createVersionResponse());
     expect(cancelled).toBe(true);
-    expect(f.diagnostic).toHaveBeenCalledWith("error");
   });
 
   it("keeps HTTP metadata private and fresh, including on cache failure", async () => {
-    const records: unknown[] = [];
-    const app = createApp(undefined, (record) => {
-      records.push(record);
-    });
+    const app = createApp();
     const env = { APP_ENV: "test", CACHE_PUBLIC_VERSION_ENABLED: "true" } as unknown as Env;
     const a = await app.request(url, {}, env),
       b = await app.request(url, {}, env);
@@ -212,12 +203,5 @@ describe("public build metadata cache", () => {
     expect(await a.json()).toEqual(await b.json());
     expect(a.headers.get("cache-control")).toBe("no-store");
     expect(a.headers.get("x-request-id")).not.toBe(b.headers.get("x-request-id"));
-    expect(records).toContainEqual(
-      expect.objectContaining({
-        event: "cache.public_version",
-        outcome: "error",
-        environment: "test",
-      }),
-    );
   });
 });

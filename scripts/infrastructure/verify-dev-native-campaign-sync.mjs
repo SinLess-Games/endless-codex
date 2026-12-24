@@ -60,7 +60,6 @@ try {
       d1_databases: [{ ...built.d1_databases[0], remote: true, migrations_dir: undefined }],
       vars: {
         APP_ENV: "test",
-        LOG_LEVEL: "error",
         AUTH_OAUTH_PREVIEW_ORIGIN: origin,
         AUTH_ADMISSION_KEY: randomBytes(32).toString("base64url"),
       },

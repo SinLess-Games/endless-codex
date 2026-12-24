@@ -5,7 +5,6 @@ import {
   githubReader,
   downloadCandidate,
   verifyProtectedMaster,
-  protectedMasterAccess,
 } from "./github.mjs";
 import { extractProduction } from "./artifact.mjs";
 import { verifyWorkerBuild } from "../../scripts/infrastructure/worker-build.mjs";
@@ -77,14 +76,6 @@ export class ReleaseLedger extends DurableObject {
     try {
       const token = await this.env.GITHUB_READ_TOKEN.get();
       result = await findMasterCandidate(githubReader(token));
-      if (result.commit) {
-        globalThis.console.log(
-          JSON.stringify({
-            event: "release_protection_access",
-            verified: await protectedMasterAccess(githubReader(token), result.commit),
-          }),
-        );
-      }
 
       if (result.status === "waiting_owner_approval") {
         if (baseline?.commit === result.commit)
@@ -286,7 +277,6 @@ export class ReleaseLedger extends DurableObject {
       JSON.stringify(result),
       Date.now(),
     );
-    globalThis.console.log(JSON.stringify({ event: "release_master_observation", ...result }));
   }
 }
 

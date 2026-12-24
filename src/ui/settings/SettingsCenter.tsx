@@ -35,7 +35,7 @@ const descriptions = {
   advanced:
     "graphics performance particles glow blur dice motion preload battery resource request loading retry cancellation cache",
   account: "account subscription profile credits cosmetics",
-  privacy: "security consent training analytics data deletion devices",
+  privacy: "security consent training data deletion devices",
   notifications: "notifications events preferences",
   about: "version about help",
 } as const;
@@ -442,7 +442,7 @@ export function SettingsCenter({
           <p>
             Account security, sessions, data export/deletion and training consent require
             authenticated services. No training consent is collected here. Optional public-site
-            analytics remains a separate per-page choice.
+            analytics is not collected.
           </p>
         </>,
       )}

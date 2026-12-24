@@ -23,7 +23,6 @@ type HealthBindings = {
   DB?: D1ReadOnly;
   KV?: KvReadOnly;
   QUEUE?: unknown;
-  OTLP_QUEUE?: unknown;
 };
 
 const MAX_PROBE_MS = 750;
@@ -115,7 +114,7 @@ export async function createDetailedHealthResponse(
 
   [database, kv] = await Promise.all([databaseCheck, kvCheck]);
 
-  if (bindings.QUEUE !== undefined || bindings.OTLP_QUEUE !== undefined) {
+  if (bindings.QUEUE !== undefined) {
     // A producer binding does not tell us whether consumers are processing.
     // Never enqueue, receive, or acknowledge messages during a public check.
     queues = { status: "unknown" };

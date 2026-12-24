@@ -740,7 +740,7 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
     ).toBe(401);
   }, 30000);
   it("executes campaign persistence through real HTTP procedures with ownership, feature and revision checks", async () => {
-    const app = createApp(undefined, () => undefined);
+    const app = createApp();
     const proof = await browserSessionCsrf(owner.token, "product-authorization");
     const visitorProof = await browserSessionCsrf(visitor.token, "product-authorization");
     async function rpc(

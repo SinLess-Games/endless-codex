@@ -10,7 +10,7 @@ const input = z.strictObject({ email: normalizedAuthEmail });
  * The request-facing caller must apply edge admission, then defer this closure
  * without awaiting it before returning the same generic response for every
  * email. Delivery errors must never surface to the browser or contain contact
- * data or secrets in telemetry. Use a durable delivery policy before release.
+ * data or secrets in error responses. Use a durable delivery policy before release.
  */
 export function createPasswordRecoveryProcessor(
   binding: D1Database,

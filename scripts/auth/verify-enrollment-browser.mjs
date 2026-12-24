@@ -48,7 +48,6 @@ const mf = new Miniflare(
         bindings: {
           APP_ENV: "test",
           AUTH_CAMPAIGN_LIVE_LOCAL_ENABLED: "true",
-          LOG_LEVEL: "error",
           AUTH_OAUTH_PREVIEW_ENABLED: "true",
           AUTH_OAUTH_PREVIEW_ORIGIN: origin,
           AUTH_SECRET: "synthetic-only-app-qr-passkeys-fixture-key",

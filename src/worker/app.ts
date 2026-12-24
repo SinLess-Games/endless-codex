@@ -43,14 +43,8 @@ import { STRIPE_WEBHOOK_PATH, handleStripeWebhook } from "@/worker/routes/stripe
 import { Hono } from "hono";
 import { trpcServer } from "@hono/trpc-server";
 import { appRouter } from "@/worker/trpc/root";
-import { SERVICE_NAME } from "@/shared/constants/application";
 import { API_PATHS } from "@/shared/constants/api";
 import { MethodNotSupportedError, ResourceNotFoundError } from "@/worker/lib/errors/app-error";
-import {
-  emitSandboxBillingReviewQueued,
-  scheduleSandboxBillingReviewWarning,
-} from "@/worker/lib/observability/billing-review";
-import { consoleSink, type LogSink } from "@/worker/lib/observability/logger";
 import { renderHttpError } from "@/worker/middleware/error-handler";
 import { csrfOriginGuard } from "@/worker/middleware/csrf-origin";
 import { apiCors } from "@/worker/middleware/cors";
@@ -113,48 +107,19 @@ import { AUTH_PREVIEW_PATH, handleAuthPreview } from "@/worker/routes/auth-previ
 import { createHealthResponse } from "@/worker/routes/health";
 import { createDetailedHealthResponse } from "@/worker/routes/detailed-health";
 import { getPublicVersion, PUBLIC_CACHE_NAME } from "@/worker/lib/cache/public-version";
-import { receiveOtlp, type OtlpAdmission } from "@/worker/routes/otlp";
-import { createQueueOtlpAdmission } from "@/worker/lib/observability/otlp-queue";
 import type { WorkerAppEnv } from "@/worker/types";
 
-export function createApp(
-  selectTimeout?: (path: string, method: string) => number,
-  sink?: LogSink,
-  otlpAdmission?: OtlpAdmission,
-) {
+export function createApp(selectTimeout?: (path: string, method: string) => number) {
   const app = new Hono<WorkerAppEnv>();
 
   app.use("*", apiSecurityHeaders);
-  app.use("*", requestContextMiddleware(selectTimeout, sink));
+  app.use("*", requestContextMiddleware(selectTimeout));
   app.use("*", apiCors);
-  // Machine-only receiver routes use dedicated bearer authorization instead of
-  // ambient browser cookies. The ordinary API origin guard remains unchanged.
-  // Without an admission implementation these routes fail closed.
-  const otlpRoutes = [
-    [API_PATHS.otlpMetrics, "metrics"],
-    [API_PATHS.otlpLogs, "logs"],
-    [API_PATHS.otlpTraces, "traces"],
-  ] as const;
-  for (const [path, signal] of otlpRoutes) {
-    app.post(path, apiRateLimit, (c) =>
-      receiveOtlp(
-        c.req.raw,
-        signal,
-        c.env,
-        c.get("deadline"),
-        otlpAdmission ?? createQueueOtlpAdmission(c.env, signal),
-      ),
-    );
-  }
-
   // Stripe is a machine-to-machine sender: signature verification replaces browser CSRF.
   // Keep this route before the browser origin guard; the handler fails closed.
   app.all(STRIPE_WEBHOOK_PATH, (c) => {
     const { environment } = c.get("config");
-    return handleStripeWebhook(c.req.raw, c.env, environment, () => {
-      emitSandboxBillingReviewQueued(environment, sink);
-      scheduleSandboxBillingReviewWarning(c.env, c.get("requestContext").executionCtx, environment);
-    });
+    return handleStripeWebhook(c.req.raw, c.env, environment);
   });
 
   app.use("*", csrfOriginGuard);
@@ -382,28 +347,6 @@ export function createApp(
       enabled,
       deadline: context.deadline,
       open: () => caches.open(PUBLIC_CACHE_NAME),
-      diagnostic: (outcome) => {
-        // A fixed bounded event, no request identity, key or payload.
-        if (enabled) {
-          const emit = sink ?? consoleSink;
-          try {
-            void Promise.resolve(
-              emit({
-                event: "cache.public_version",
-                service: SERVICE_NAME,
-                "service.name": SERVICE_NAME,
-                "deployment.environment.name": context.config.environment,
-                level: outcome === "error" ? "warn" : "info",
-                timestamp: new Date().toISOString(),
-                outcome,
-                environment: context.config.environment,
-              }),
-            ).catch(() => undefined);
-          } catch {
-            /* non-blocking diagnostics */
-          }
-        }
-      },
     });
     return c.json(data);
   });

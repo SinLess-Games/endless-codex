@@ -33,7 +33,7 @@ const mf = new Miniflare(
       {
         ...base,
         name: "security-local",
-        bindings: { APP_ENV: "production", LOG_LEVEL: "error" },
+        bindings: { APP_ENV: "production" },
         ratelimits: {
           ANONYMOUS_RATE_LIMITER: rate("security-anon", 10),
           HEALTH_RATE_LIMITER: rate("security-health", 60),

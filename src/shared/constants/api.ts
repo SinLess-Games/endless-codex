@@ -9,9 +9,6 @@ export const API_PATHS = {
   detailedHealth: `${VERSIONED_API_ROOT}/health/detailed`,
   version: `${VERSIONED_API_ROOT}/version`,
   trpc: `${VERSIONED_API_ROOT}/trpc`,
-  otlpMetrics: `${VERSIONED_API_ROOT}/otlp/v1/metrics`,
-  otlpLogs: `${VERSIONED_API_ROOT}/otlp/v1/logs`,
-  otlpTraces: `${VERSIONED_API_ROOT}/otlp/v1/traces`,
 } as const;
 
 export const MAX_PING_MESSAGE_LENGTH = 256;

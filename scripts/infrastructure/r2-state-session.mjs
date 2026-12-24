@@ -61,7 +61,7 @@ function main() {
   const values = {};
   for (const target of ["dev", "prod"]) {
     const prefix = target.toUpperCase() + "_";
-    for (const key of ["CLOUDFLARE_API_TOKEN", "GRAFANA_URL", "GRAFANA_AUTH"]) {
+    for (const key of ["CLOUDFLARE_API_TOKEN"]) {
       values[prefix + key] = original[prefix + key] ?? "";
     }
     for (const [key, value] of Object.entries(mintStateSession(target, parent)))

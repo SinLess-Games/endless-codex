@@ -18,13 +18,10 @@ These rules apply to `src/worker/**`. Also follow the repository-level [AGENTS.m
 4. For Node imports, check [Workers Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) and the actual configured compatibility date and flags. A passing Node test is not Worker runtime proof.
 5. Inspect `wrangler.json` and generated `worker-configuration.d.ts` before changing bindings. After any actual Wrangler binding change, run `pnpm cf:typegen`, inspect and commit the generated changes. Do not hand-edit generated Worker types.
 
-## Rate limiting, security, and observability
+## Rate limiting and security
 
 - Native rate-limit `namespace_id` values are account-unique identifiers specified in Wrangler config, not separately provisioned KV-like namespaces. Before activation check they do not collide with another application's namespace. Cloudflare counters are location-local and approximate; never use them as billing-grade totals.
 - Production/staging missing rate-limit bindings must fail closed. Do not trust `X-Forwarded-For` or unauthenticated user-supplied identity as a limiter key. Preserve safe preflight, CORS, origin enforcement, and input limits.
-- Logs and traces accept only reviewed, bounded fields. Do not log request bodies, credentials, cookies, full URLs, query strings, IP addresses, user identifiers, or raw exceptions. Cloudflare-generated metadata may still need privacy review.
-- Cloudflare-native logs/metrics and Grafana Cloud Loki/Tempo/Prometheus/Faro are distinct pipelines. No external export or tracing should be assumed active without verified destination configuration. Keep backend secrets in Cloudflare secrets or ignored `.dev.vars`, never in `VITE_*`, committed files, or ordinary public Wrangler vars.
-- Review sampling, retention, cardinality, consent, failure handling, and ingestion cost before enabling external telemetry. Read `docs/architecture/observability.md` and `docs/operations/grafana-cloud.md`.
 
 ## Verification and deployment safety
 

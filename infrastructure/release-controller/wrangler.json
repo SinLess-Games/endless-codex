@@ -20,12 +20,7 @@
       "new_sqlite_classes": ["ReleaseLedger"]
     }
   ],
-  "observability": {
-    "enabled": true,
-    "traces": {
-      "enabled": true
-    }
-  },
+  "observability": { "enabled": false },
   "secrets_store_secrets": [
     {
       "binding": "GITHUB_READ_TOKEN",

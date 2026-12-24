@@ -35,10 +35,9 @@ const mf = new Miniflare(
       {
         ...base,
         name: "health-local",
-        bindings: { APP_ENV: "production", LOG_LEVEL: "error" },
+        bindings: { APP_ENV: "production" },
         d1Databases: { DB: "health-local-d1" },
         kvNamespaces: { KV: "health-local-kv" },
-        queueProducers: { OTLP_QUEUE: "health-local-queue" },
         ratelimits: {
           HEALTH_RATE_LIMITER: limit("health-local-limit", 3),
           ANONYMOUS_RATE_LIMITER: limit("health-local-anon", 60),
@@ -47,14 +46,13 @@ const mf = new Miniflare(
       {
         ...base,
         name: "health-unbound",
-        bindings: { APP_ENV: "test", LOG_LEVEL: "error" },
+        bindings: { APP_ENV: "test" },
       },
       {
         ...base,
         name: "health-failed",
         bindings: {
           APP_ENV: "test",
-          LOG_LEVEL: "error",
           DB: "private-test-db",
           KV: "private-test-kv",
         },
@@ -62,7 +60,7 @@ const mf = new Miniflare(
       {
         ...base,
         name: "health-no-limiter",
-        bindings: { APP_ENV: "production", LOG_LEVEL: "error" },
+        bindings: { APP_ENV: "production" },
       },
     ],
   }),
@@ -103,7 +101,7 @@ try {
         );
     }
     const encoded = JSON.stringify(body);
-    for (const forbidden of [key, "private-test-", "health-local-", "SELECT 1", "OTLP_QUEUE"])
+    for (const forbidden of [key, "private-test-", "health-local-", "SELECT 1"])
       assert.ok(!encoded.includes(forbidden));
     return body;
   };
@@ -113,18 +111,18 @@ try {
     runtime: "ok",
     database: "ok",
     kv: "unknown",
-    queues: "unknown",
+    queues: "not_configured",
   });
   assert.equal(await kv.get(key), null);
   await kv.put(key, "ok");
   const present = await request(health, "192.0.2.2", { headers: { Origin: origin } });
   assert.equal(present.headers.get("Access-Control-Allow-Origin"), origin);
   await check(present, {
-    overall: "degraded",
+    overall: "healthy",
     runtime: "ok",
     database: "ok",
     kv: "ok",
-    queues: "unknown",
+    queues: "not_configured",
   });
   assert.equal(await kv.get(key), "ok");
   const preflight = await request(health, "192.0.2.2", {

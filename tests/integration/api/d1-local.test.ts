@@ -413,7 +413,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       AUTH_EMAIL_VERIFICATION_PREVIEW_ENABLED: "true",
       AUTH_OAUTH_PREVIEW_ORIGIN: origin,
     } as unknown as Env;
-    const app = createApp(undefined, () => undefined);
+    const app = createApp();
     await binding
       .prepare("INSERT INTO users (id, display_name) VALUES ('verify-route', 'Verify')")
       .run();
@@ -3805,7 +3805,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       AUTH_GITHUB_ID: "synthetic-id",
       AUTH_GITHUB_SECRET: "synthetic-secret",
     } as unknown as Env;
-    const app = createApp(undefined, () => undefined);
+    const app = createApp();
     expect((await app.request(base + "/providers", {}, env)).status).toBe(404);
     await binding
       .prepare("INSERT INTO users (id, display_name) VALUES (?, ?)")
@@ -4118,7 +4118,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     const response = await createApp().request(
       "https://endless-codex.com/api/v1/health/detailed",
       {},
-      { APP_ENV: "test", LOG_LEVEL: "error", DB: binding } as never,
+      { APP_ENV: "test", DB: binding } as never,
     );
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
@@ -4164,7 +4164,6 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     ).toBe(false);
     expect(await store.allowsStaff(fresh.token, "review-billing-dispute", now)).toBe(true);
     expect(await store.allowsStaff(fresh.token, "refund", now)).toBe(false);
-    expect(await store.allowsStaff(fresh.token, "view-operational-monitoring", now)).toBe(false);
     await binding
       .prepare("UPDATE staff_role_assignments SET revoked_at = ? WHERE user_id = ?")
       .bind(at, user)
@@ -4267,7 +4266,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     const [allowed, denied] = await Promise.all([make(owner), make(outsider)]);
     const origin = "http://localhost:8787";
     const url = origin + "/api/v1/auth/authorization/campaign/" + id;
-    const app = createApp(undefined, () => undefined);
+    const app = createApp();
     const env = {
       DB: binding,
       APP_ENV: "test",
@@ -4386,7 +4385,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(await actions.ownHistory(wrong, campaign, now)).toEqual([]);
 
     // The app requires pinned origin, session-bound CSRF, and explicit confirmation.
-    const app = createApp(undefined, () => undefined);
+    const app = createApp();
     const origin = "http://localhost:8787";
     const base = origin + "/api/v1/auth/authorization/campaign/" + campaign;
     const env = {
@@ -4704,7 +4703,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     for (const key of ["campaigns", "characters", "inventory", "adminConsole", "adminUsers"])
       await feature(key, 1);
     const origin = "http://localhost:8787";
-    const app = createApp(undefined, () => undefined);
+    const app = createApp();
     const env = {
       DB: binding,
       APP_ENV: "test",

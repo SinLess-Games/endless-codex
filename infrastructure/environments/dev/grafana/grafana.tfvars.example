@@ -1,8 +1,0 @@
-dashboard_enabled = false
-dashboard_uid = ""
-folder_uid = ""
-prometheus_uid = ""
-extra_panels = {}
-alerts_enabled = false
-alert_rules = {}
-discord_contact_point = ""

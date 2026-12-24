@@ -86,10 +86,6 @@
       matchPackageNames: ["wrangler", "@cloudflare/**"],
     },
     {
-      groupName: "observability",
-      matchPackageNames: ["@grafana/**", "@opentelemetry/**"],
-    },
-    {
       groupName: "ui",
       matchPackageNames: [
         "radix-ui",

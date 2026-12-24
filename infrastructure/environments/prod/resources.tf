@@ -18,32 +18,6 @@ resource "cloudflare_workers_kv_namespace" "app" {
   }
 }
 
-resource "cloudflare_queue" "otlp" {
-  account_id = local.account_id
-  queue_name = "endless-codex-otlp"
-  settings = {
-    delivery_delay           = 0
-    message_retention_period = 86400
-  }
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}
-
-resource "cloudflare_queue" "otlp_dlq" {
-  account_id = local.account_id
-  queue_name = "endless-codex-otlp-dlq"
-  settings = {
-    delivery_delay           = 0
-    message_retention_period = 86400
-  }
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}
-
 resource "cloudflare_r2_bucket" "media" {
   account_id   = local.account_id
   name         = "endless-codex-assets-prod"
@@ -61,5 +35,19 @@ resource "cloudflare_r2_bucket" "state" {
 
   lifecycle {
     prevent_destroy = true
+  }
+}
+
+# Existing monitoring queues are retired from application ownership, not destroyed.
+removed {
+  from = cloudflare_queue.otlp
+  lifecycle {
+    destroy = false
+  }
+}
+removed {
+  from = cloudflare_queue.otlp_dlq
+  lifecycle {
+    destroy = false
   }
 }

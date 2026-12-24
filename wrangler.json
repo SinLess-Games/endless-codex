@@ -8,19 +8,7 @@
   "main": "./src/worker/index.ts",
   "compatibility_date": "2025-10-08",
   "compatibility_flags": ["nodejs_compat", "enable_request_signal"],
-  "observability": {
-    "enabled": true,
-    "logs": {
-      "enabled": true,
-      "invocation_logs": false,
-      "persist": true
-    },
-    "traces": {
-      "enabled": false,
-      "persist": true
-    }
-  },
-  "upload_source_maps": true,
+  "observability": { "enabled": false },
   "ratelimits": [
     {
       "name": "ANONYMOUS_RATE_LIMITER",
@@ -43,19 +31,6 @@
     }
   ],
   "kv_namespaces": [{ "binding": "KV", "id": "96793619c5bc405aaed064809a928735", "remote": false }],
-  "queues": {
-    "producers": [{ "binding": "OTLP_QUEUE", "queue": "endless-codex-otlp" }],
-    "consumers": [
-      {
-        "queue": "endless-codex-otlp",
-        "max_batch_size": 10,
-        "max_batch_timeout": 5,
-        "max_concurrency": 2,
-        "max_retries": 4,
-        "dead_letter_queue": "endless-codex-otlp-dlq"
-      }
-    ]
-  },
   "routes": [{ "pattern": "endless-codex.com", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
@@ -103,20 +78,7 @@
       ],
       "kv_namespaces": [
         { "binding": "KV", "id": "1a8c0aa853cf497191b826587b704113", "remote": false }
-      ],
-      "queues": {
-        "producers": [{ "binding": "OTLP_QUEUE", "queue": "endless-codex-otlp-dev" }],
-        "consumers": [
-          {
-            "queue": "endless-codex-otlp-dev",
-            "max_batch_size": 10,
-            "max_batch_timeout": 5,
-            "max_concurrency": 2,
-            "max_retries": 4,
-            "dead_letter_queue": "endless-codex-otlp-dev-dlq"
-          }
-        ]
-      }
+      ]
     }
   },
   "assets": {

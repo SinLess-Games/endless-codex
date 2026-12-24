@@ -20,7 +20,6 @@ export default defineConfig({
       include: [
         "src/worker/**/*.ts",
         "src/shared/**/*.ts",
-        "src/lib/observability/**/*.ts",
         "src/ui/lib/trpc.ts",
         "src/ui/public/routes.ts",
       ],

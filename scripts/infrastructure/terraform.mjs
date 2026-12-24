@@ -10,22 +10,14 @@ const credentialNames = [
   "AWS_ACCESS_KEY_ID",
   "AWS_SECRET_ACCESS_KEY",
   "AWS_SESSION_TOKEN",
-  "GRAFANA_URL",
-  "GRAFANA_AUTH",
 ];
 
-export function terraformEnvironment(target, contents, inherited, provider = "all") {
+export function terraformEnvironment(target, contents, inherited, provider = "cloudflare") {
   if (target !== "dev" && target !== "prod") {
     throw new Error("Choose dev or prod explicitly.");
   }
-  if (!["all", "cloudflare", "grafana"].includes(provider))
-    throw new Error("Invalid provider selection.");
-  const required = credentialNames.filter(
-    (key) =>
-      provider === "all" ||
-      key.startsWith("AWS_") ||
-      (provider === "cloudflare" ? key === "CLOUDFLARE_API_TOKEN" : key.startsWith("GRAFANA_")),
-  );
+  if (provider !== "cloudflare") throw new Error("Only Cloudflare infrastructure is supported.");
+  const required = credentialNames;
   const values = parseEnv(contents);
   const prefix = target.toUpperCase() + "_";
   const missing = required.filter((key) => !values[prefix + key]?.trim());
@@ -50,11 +42,11 @@ export function terraformEnvironment(target, contents, inherited, provider = "al
 
 function main() {
   const [target, ...requestedArgs] = process.argv.slice(2);
-  const grafana = requestedArgs[0] === "grafana";
-  const args = grafana ? requestedArgs.slice(1) : requestedArgs;
+  const args = requestedArgs;
+  if (args[0] === "grafana") throw new Error("Grafana management has been retired.");
   if (!["dev", "prod"].includes(target) || args.length === 0) {
     throw new Error(
-      "Usage: node scripts/infrastructure/terraform.mjs dev|prod [grafana] check|<terraform command>",
+      "Usage: node scripts/infrastructure/terraform.mjs dev|prod check|<terraform command>",
     );
   }
   if (args.some((arg) => arg.startsWith("-chdir"))) {
@@ -69,7 +61,7 @@ function main() {
     target,
     readFileSync(credentials, "utf8"),
     process.env,
-    grafana ? "grafana" : "cloudflare",
+    "cloudflare",
   );
   if (args.length === 1 && args[0] === "check") {
     process.stdout.write(
@@ -77,7 +69,7 @@ function main() {
     );
     return;
   }
-  const directory = resolve(root, "environments", target, ...(grafana ? ["grafana"] : []));
+  const directory = resolve(root, "environments", target);
   const result = spawnSync("terraform", ["-chdir=" + directory, ...args], {
     env,
     stdio: "inherit",

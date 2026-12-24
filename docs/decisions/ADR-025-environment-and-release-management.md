@@ -1,5 +1,7 @@
 # ADR-025: Isolated environments and automated release management
 
+> **December 24 amendment:** Retire application monitoring, external telemetry and Grafana management. Preserve R2 state safety, deployment readiness probes, rollback verification, and business/security audit records. No live resources are deleted by the code retirement.
+
 **Status:** Accepted direction, November 30, 2026; implementation and operational verification pending.
 
 ## Context

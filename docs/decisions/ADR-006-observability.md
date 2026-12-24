@@ -1,5 +1,7 @@
 # ADR-006: Structured observability
 
+> **Retired:** The owner removed application observability and monitoring from the project on December 24, 2026. This file is historical only. Do not enable its integrations or restore old resources. Deployment readiness checks and security/business audit records remain.
+
 **Status:** Accepted architecture; implementation tracked separately.
 
 ## Context

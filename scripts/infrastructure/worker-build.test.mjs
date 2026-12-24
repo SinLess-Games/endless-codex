@@ -25,19 +25,7 @@ const config = {
     },
   ],
   kv_namespaces: [{ binding: "KV", id: "1a8c0aa853cf497191b826587b704113", remote: false }],
-  queues: {
-    producers: [{ binding: "OTLP_QUEUE", queue: "endless-codex-otlp-dev" }],
-    consumers: [
-      {
-        queue: "endless-codex-otlp-dev",
-        max_batch_size: 10,
-        max_batch_timeout: 5,
-        max_concurrency: 2,
-        max_retries: 4,
-        dead_letter_queue: "endless-codex-otlp-dev-dlq",
-      },
-    ],
-  },
+  queues: { producers: [], consumers: [] },
   ratelimits: [
     { name: "ANONYMOUS_RATE_LIMITER", namespace_id: "2001", simple: { limit: 60, period: 60 } },
     { name: "HEALTH_RATE_LIMITER", namespace_id: "2002", simple: { limit: 120, period: 60 } },
@@ -73,7 +61,7 @@ test("rejects mixed production resources and remote local-dev bindings", () => {
       c.kv_namespaces[0].remote = true;
     },
     (c) => {
-      c.queues.consumers[0].dead_letter_queue = "endless-codex-otlp-dlq";
+      c.queues.consumers.push({ queue: "unexpected-queue" });
     },
     (c) => {
       c.ratelimits[0].namespace_id = "1001";
@@ -145,9 +133,6 @@ test("production denies hosted-development flags, routes and media bindings", ()
     r2_buckets: [{ binding: "PROFILE_MEDIA", bucket_name: "endless-codex-assets-prod" }],
     assets: { run_worker_first: ["/api", "/api/*"], not_found_handling: "single-page-application" },
   });
-  prod.queues.producers[0].queue = "endless-codex-otlp";
-  prod.queues.consumers[0].queue = "endless-codex-otlp";
-  prod.queues.consumers[0].dead_letter_queue = "endless-codex-otlp-dlq";
   prod.ratelimits[0].namespace_id = "1001";
   prod.ratelimits[1].namespace_id = "1002";
   assert.equal(verifyWorkerBuild("production", prod), "endless-codex");

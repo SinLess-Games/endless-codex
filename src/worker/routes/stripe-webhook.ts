@@ -13,12 +13,7 @@ export const STRIPE_WEBHOOK_PATH = "/api/v1/billing/stripe/webhook";
 const headers = { "Cache-Control": "no-store" };
 
 /** Sandbox-only ingress. Never acknowledge events without durable processing. */
-export async function handleStripeWebhook(
-  request: Request,
-  env: Env,
-  environment: string,
-  onReviewQueued?: () => void,
-) {
+export async function handleStripeWebhook(request: Request, env: Env, environment: string) {
   if (environment !== "development" && environment !== "test")
     return new Response(null, { status: 404, headers });
   if (request.method !== "POST")
@@ -108,19 +103,7 @@ export async function handleStripeWebhook(
         invoiceId: event.data.object.id,
         eventType: event.type,
       });
-      const outcome = await applySandboxInvoiceEntitlement(
-        env.DB,
-        invoice,
-        event.type,
-        event.created * 1000,
-      );
-      if (outcome === "expired_invoice_review_queued") {
-        try {
-          onReviewQueued?.();
-        } catch {
-          /* The durable review still succeeds. */
-        }
-      }
+      await applySandboxInvoiceEntitlement(env.DB, invoice, event.type, event.created * 1000);
       return new Response(null, { status: 200, headers });
     }
     if (event.data.object.mode === "subscription") {

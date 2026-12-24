@@ -1,5 +1,7 @@
 # Observability
 
+> **Retired:** The owner removed application observability and monitoring from the project on December 24, 2026. This file is historical only. Do not enable its integrations or restore old resources. Deployment readiness checks and security/business audit records remain.
+
 Phase 2.4 implements structured, provider-independent request telemetry. The original foundation did not activate external exports; the subsequent Phase 2.9 work provisioned Queue resources and verified synthetic development OTLP ingestion. Development automatic request logs and scalar duration measurements have now been independently verified in Grafana; production deployment remains pending. See [Grafana setup](../operations/grafana-cloud.md).
 
 ## Signal flow

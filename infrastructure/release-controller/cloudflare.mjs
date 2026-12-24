@@ -124,7 +124,7 @@ export async function uploadCandidate(api, files, config, commit) {
       name: x.binding,
       namespace_id: x.id,
     })),
-    ...config.queues.producers.map((x) => ({
+    ...(config.queues?.producers ?? []).map((x) => ({
       type: "queue",
       name: x.binding,
       queue_name: x.queue,

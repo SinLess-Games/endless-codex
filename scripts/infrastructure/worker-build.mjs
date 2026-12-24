@@ -13,7 +13,6 @@ const targets = Object.freeze({
     hostname: "endless-codex.com",
     database: "5aff6aca-1fd1-4697-bd02-fce806e6bd10",
     kv: "96793619c5bc405aaed064809a928735",
-    queue: "endless-codex-otlp",
     rateLimits: ["1001", "1002"],
     vars: {},
     mediaBucket: "endless-codex-assets-prod",
@@ -25,7 +24,6 @@ const targets = Object.freeze({
     hostname: "dev.endless-codex.com",
     database: "6e61d5e3-a4b6-44da-8db0-e3bc963ee595",
     kv: "1a8c0aa853cf497191b826587b704113",
-    queue: "endless-codex-otlp-dev",
     rateLimits: ["2001", "2002"],
     vars: {
       APP_ENV: "development",
@@ -78,25 +76,8 @@ export function verifyWorkerBuild(environment, config) {
     "D1 bindings",
   );
   equal(config.kv_namespaces, [{ binding: "KV", id: target.kv, remote: false }], "KV bindings");
-  equal(
-    config.queues?.producers,
-    [{ binding: "OTLP_QUEUE", queue: target.queue }],
-    "queue producers",
-  );
-  equal(
-    config.queues?.consumers,
-    [
-      {
-        queue: target.queue,
-        max_batch_size: 10,
-        max_batch_timeout: 5,
-        max_concurrency: 2,
-        max_retries: 4,
-        dead_letter_queue: target.queue + "-dlq",
-      },
-    ],
-    "queue consumers",
-  );
+  equal(config.queues?.producers ?? [], [], "no monitoring queue producers");
+  equal(config.queues?.consumers ?? [], [], "no monitoring queue consumers");
   equal(
     config.ratelimits,
     [

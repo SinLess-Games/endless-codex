@@ -54,7 +54,7 @@ const mf = new Miniflare(
         script,
         compatibilityDate: config.compatibility_date,
         compatibilityFlags: config.compatibility_flags,
-        bindings: { APP_ENV: "test", LOG_LEVEL: "error" },
+        bindings: { APP_ENV: "test" },
         ratelimits: {
           ANONYMOUS_RATE_LIMITER: { namespace_id: "trpc-anon", simple: { limit: 60, period: 60 } },
           HEALTH_RATE_LIMITER: { namespace_id: "trpc-health", simple: { limit: 120, period: 60 } },

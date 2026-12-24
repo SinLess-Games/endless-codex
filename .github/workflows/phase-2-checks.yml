@@ -107,7 +107,7 @@ jobs:
 
       - name: Test release routing and infrastructure credential isolation
         if: steps.changes.outputs.docs_only != 'true'
-        run: node --test scripts/infrastructure/release-target.test.mjs scripts/infrastructure/release-approval.test.mjs scripts/infrastructure/terraform.test.mjs scripts/infrastructure/r2-state-session.test.mjs scripts/infrastructure/drift.test.mjs infrastructure/release-controller/github.test.mjs infrastructure/release-controller/artifact.test.mjs infrastructure/release-controller/cloudflare.test.mjs infrastructure/release-controller/rollout.test.mjs infrastructure/release-controller/health.test.mjs infrastructure/release-controller/compatibility.test.mjs infrastructure/release-controller/execution.test.mjs scripts/infrastructure/rollout.test.mjs scripts/infrastructure/worker-build.test.mjs scripts/security/rate-limit-window.test.mjs
+        run: node --test scripts/infrastructure/release-target.test.mjs scripts/infrastructure/release-approval.test.mjs scripts/infrastructure/terraform.test.mjs scripts/infrastructure/r2-state-session.test.mjs infrastructure/release-controller/github.test.mjs infrastructure/release-controller/artifact.test.mjs infrastructure/release-controller/cloudflare.test.mjs infrastructure/release-controller/rollout.test.mjs infrastructure/release-controller/health.test.mjs infrastructure/release-controller/compatibility.test.mjs infrastructure/release-controller/execution.test.mjs scripts/infrastructure/rollout.test.mjs scripts/infrastructure/worker-build.test.mjs scripts/security/rate-limit-window.test.mjs
 
       - name: Check TypeScript
         if: steps.changes.outputs.docs_only != 'true'
@@ -139,14 +139,6 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         run: node scripts/health/verify-local.mjs
 
-      - name: Verify OTLP ingestion and Queue delivery in local Worker
-        if: steps.changes.outputs.docs_only != 'true'
-        run: node scripts/observability/verify-otlp-local.mjs
-
-      - name: Verify optional request telemetry in local Worker
-        if: steps.changes.outputs.docs_only != 'true'
-        run: node scripts/observability/verify-request-measurements-local.mjs
-
       - name: Verify API security in local Worker runtime
         if: steps.changes.outputs.docs_only != 'true'
         run: node scripts/security/verify-local.mjs
@@ -174,18 +166,6 @@ jobs:
       - name: Verify Wrangler configuration without deployment
         if: steps.changes.outputs.docs_only != 'true'
         run: pnpm exec wrangler deploy --dry-run
-
-      # This build is a synthetic privacy fixture, never a deployable artifact.
-      - name: Verify Faro browser consent and withdrawal
-        if: steps.changes.outputs.docs_only != 'true'
-        env:
-          VITE_FARO_ENABLED: 'true'
-          VITE_FARO_URL: https://faro-collector-example.grafana.net/collect/local-smoke
-          VITE_FARO_ENVIRONMENT: test
-        run: |
-          pnpm exec vite build
-          node scripts/observability/verify-faro-browser.mjs
-          VITE_FARO_ENABLED=false VITE_FARO_URL= VITE_FARO_ENVIRONMENT= pnpm exec vite build
 
       # Tests only; all installer packaging remains release-triggered.
       - name: Install Linux native test prerequisites
@@ -222,7 +202,7 @@ jobs:
           node scripts/infrastructure/worker-build.mjs production dist/endless_codex/wrangler.json
 
       # Candidate bundles have no deployment credentials and cannot authorize a release.
-      # Build again after synthetic telemetry tests; keep each environment isolated.
+      # Keep each environment isolated.
       - name: Package verified Worker candidates
         if: steps.changes.outputs.docs_only != 'true'
         shell: bash
@@ -231,7 +211,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/worker-candidates"
           for environment in development production; do
             if [[ "$environment" == development ]]; then target=dev; else target=; fi
-            CLOUDFLARE_ENV="$target" VITE_FARO_ENABLED=false VITE_FARO_URL= VITE_FARO_ENVIRONMENT= pnpm exec vite build
+            CLOUDFLARE_ENV="$target" pnpm exec vite build
             node scripts/infrastructure/worker-build.mjs "$environment" dist/endless_codex/wrangler.json
             # Archive only the two generated build directories, never the workspace.
             sha256sum migrations/*.sql > dist/endless_codex/release-migrations.sha256

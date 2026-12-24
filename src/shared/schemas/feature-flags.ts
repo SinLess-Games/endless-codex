@@ -48,6 +48,7 @@ export const featureFlagKeys = [
   "adminSupport",
   "adminFeedback",
   "adminAnnouncements",
+  // Retired persisted flag key; retained only for decoding existing records.
   "adminMonitoring",
   "adminConfiguration",
   "supportTickets",
@@ -118,7 +119,7 @@ export const featureFlagLabels: Readonly<Record<FeatureFlagKey, string>> = {
   adminSupport: "Admin support",
   adminFeedback: "Admin feedback",
   adminAnnouncements: "Admin announcements",
-  adminMonitoring: "Admin monitoring",
+  adminMonitoring: "Retired monitoring (legacy record)",
   adminConfiguration: "Admin configuration",
   supportTickets: "Support tickets",
   bugReports: "Bug reports",

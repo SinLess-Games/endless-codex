@@ -108,17 +108,6 @@ Android:
           - src/shared/dto/error.dto.ts
           - tests/unit/foundation/errors.test.ts
 
-'area: observability':
-  - changed-files:
-      - any-glob-to-any-file:
-          - src/worker/lib/observability/**
-          - src/lib/observability/**
-          - config/observability/**
-          - tests/unit/foundation/observability*.test.ts
-          - tests/unit/foundation/faro-*.test.ts
-          - tests/unit/foundation/prometheus-remote-write.test.ts
-          - tests/integration/api/observability.test.ts
-
 'area: shared':
   - changed-files:
       - any-glob-to-any-file:

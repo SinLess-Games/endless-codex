@@ -1,5 +1,7 @@
 # Phase 4: Infrastructure, identity and core service integration
 
+> **December 24 owner direction:** Application observability and monitoring are retired. Supersedes earlier monitoring, telemetry, and Grafana integration requirements below. Health-gated releases and business/security audit records remain. Historical evidence is retained.
+
 Owner discussion, November 30, 2026. Phase 3 has since been merged into master; release gates remain outstanding. The owner approved the sequence 4.1–4.20 on November 30. Track the [Phase 4 draft PR #30](https://github.com/SinLess-Games/endless-codex/pull/30) and its twenty milestone issues. The 4.1 decisions are accepted in [ADR-025](../decisions/ADR-025-environment-and-release-management.md). No provisioning, deployment or financial mutation is authorized by this roadmap alone.
 
 ## Current implementation status (December 5, 2026)

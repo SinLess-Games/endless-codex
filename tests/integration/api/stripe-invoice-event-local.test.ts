@@ -2,9 +2,6 @@ import { entitlementAccess, type Entitlement } from "@/shared/billing/subscripti
 import { createHmac } from "node:crypto";
 import { STRIPE_WEBHOOK_PATH } from "@/worker/routes/stripe-webhook";
 import { createApp } from "@/worker/app";
-import { BILLING_REVIEW_QUEUED_EVENT } from "@/worker/lib/observability/billing-review";
-import { consumeOtlpBatch, DEV_OTLP_QUEUE_NAME } from "@/worker/lib/observability/otlp-queue";
-import type { LogRecord } from "@/worker/lib/observability/logger";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -282,34 +279,9 @@ describe("sandbox invoice event ownership verification", () => {
       return Response.json(url.endsWith("/account") ? { id: "acct_expected" } : provider);
     });
     const secret = "whsec_invoice_local_test";
-    const observed: LogRecord[] = [];
-    const billingSignals = () =>
-      observed.filter((record) => record.event === BILLING_REVIEW_QUEUED_EVENT);
-    const app = createApp(undefined, (record) => {
-      observed.push(record);
-      if (record.event === BILLING_REVIEW_QUEUED_EVENT)
-        return Promise.reject(new Error("simulated telemetry exporter failure"));
-    });
-    const messages: unknown[] = [];
-    const waits: Promise<unknown>[] = [];
-    const ctx = {
-      waitUntil: (promise: Promise<unknown>) => {
-        waits.push(promise);
-      },
-    };
+    const app = createApp();
     const env = {
       APP_ENV: "test",
-      OTLP_QUEUE_ENABLED: "true",
-      OTLP_LOGS_ENABLED: "true",
-      GRAFANA_OTLP_ENDPOINT: "https://otlp-gateway-test.grafana.net/otlp",
-      GRAFANA_OTLP_INSTANCE_ID: "12345",
-      GRAFANA_OTLP_TOKEN: "fake-only-token",
-      OTLP_QUEUE: {
-        send: async (body: unknown) => {
-          messages.push(body);
-        },
-      },
-      LOG_LEVEL: "error",
       DB: db,
       STRIPE_SANDBOX_SECRET_KEY: "rk_test_example",
       STRIPE_SANDBOX_ACCOUNT_ID: "acct_expected",
@@ -340,7 +312,6 @@ describe("sandbox invoice event ownership verification", () => {
             headers: { "Stripe-Signature": "t=" + stamp + ",v1=" + sig },
           }),
           env,
-          ctx as ExecutionContext,
         )
       ).status;
     };
@@ -508,8 +479,6 @@ describe("sandbox invoice event ownership verification", () => {
           .all()
           .then((x) => x.results);
       expect(await queue()).toEqual([]);
-      expect(billingSignals()).toEqual([]);
-      expect(messages).toHaveLength(0);
       await db.prepare("DROP TRIGGER test_expired_review_unavailable").run();
       expect(
         await Promise.all(
@@ -542,37 +511,6 @@ describe("sandbox invoice event ownership verification", () => {
       setInvoice("in_webhooklatepayment", next, afterNext, paidLate);
       expect(await deliver("evt_late_pmt", "invoice.paid", paidLate)).toBe(200);
       expect(await queue().then((rows) => rows.length)).toBe(1);
-      expect(billingSignals()).toEqual([
-        {
-          service: "endless-codex",
-          "service.name": "endless-codex",
-          environment: "test",
-          event: BILLING_REVIEW_QUEUED_EVENT,
-          level: "warn",
-          severityNumber: 13,
-          timestamp: expect.any(String),
-        },
-      ]);
-      await Promise.all(waits);
-      expect(messages).toHaveLength(1);
-      const exported = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }));
-      const message = { body: messages[0], attempts: 1, ack: vi.fn(), retry: vi.fn() };
-      await consumeOtlpBatch({ queue: DEV_OTLP_QUEUE_NAME, messages: [message] }, env, exported);
-      expect(message.ack).toHaveBeenCalledOnce();
-      expect(message.retry).not.toHaveBeenCalled();
-      expect(exported).toHaveBeenCalledOnce();
-      const [target, options] = exported.mock.calls[0];
-      expect(target).toBe("https://otlp-gateway-test.grafana.net/otlp/v1/logs");
-      const body = Buffer.from(options?.body as Uint8Array).toString();
-      expect(body).toContain(BILLING_REVIEW_QUEUED_EVENT);
-      for (const forbidden of [
-        user,
-        sub,
-        "in_webhookexpiredperiod",
-        "acct_expected",
-        "pi_sandbox123",
-      ])
-        expect(body).not.toContain(forbidden);
       expect(await read()).toEqual(previous);
       expect(await balance()).toEqual(beforeLatePayment);
       expect(

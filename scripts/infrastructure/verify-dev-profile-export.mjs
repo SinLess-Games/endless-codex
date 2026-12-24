@@ -70,7 +70,6 @@ try {
       r2_buckets: [{ ...built.r2_buckets[0], remote: true }],
       vars: {
         APP_ENV: "test",
-        LOG_LEVEL: "error",
         AUTH_OAUTH_PREVIEW_ORIGIN: origin,
         AUTH_ADMISSION_KEY: randomBytes(32).toString("base64url"),
         AUTH_ACCOUNT_PROFILE_PREVIEW_ENABLED: "true",

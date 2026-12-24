@@ -96,7 +96,6 @@ const mf = new Miniflare(
         compatibilityFlags: config.compatibility_flags,
         bindings: {
           APP_ENV: "test",
-          LOG_LEVEL: "error",
           AUTH_OAUTH_PREVIEW_ENABLED: "true",
           AUTH_ACCOUNT_LINKING_PREVIEW_ENABLED: "true",
           AUTH_EMAIL_VERIFICATION_PREVIEW_ENABLED: "true",

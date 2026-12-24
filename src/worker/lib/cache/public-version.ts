@@ -9,8 +9,6 @@ export const PUBLIC_CACHE_NAME = "endless-codex-public-data-v1";
 export const PUBLIC_VERSION_TTL_SECONDS = 300;
 export const MAX_CACHE_BYTES = 1024;
 const CACHE_BUDGET_MS = 100;
-export type CacheOutcome = "hit" | "miss" | "bypass" | "error" | "invalidation";
-export type CacheDiagnostic = (outcome: CacheOutcome) => void;
 export type DataCache = Pick<Cache, "match" | "put" | "delete">;
 
 export function publicVersionKey(environment: AppEnvironment): Request {
@@ -60,14 +58,6 @@ async function bounded<T>(operation: (signal: AbortSignal) => Promise<T>, ms: nu
     ]);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
-  }
-}
-
-function report(diagnostic: CacheDiagnostic, outcome: CacheOutcome) {
-  try {
-    diagnostic(outcome);
-  } catch {
-    /* diagnostic failure cannot affect API */
   }
 }
 
@@ -128,17 +118,15 @@ interface Options {
   enabled: boolean;
   deadline: RequestDeadline;
   open: () => Promise<DataCache>;
-  diagnostic: CacheDiagnostic;
   now?: () => number;
 }
 
 /** Named, data-only cache, behind all ordinary API middleware. No request headers are stored. */
 export async function getPublicVersion(options: Options): Promise<VersionResponse> {
-  const { request, environment, enabled, deadline, open, diagnostic, now = Date.now } = options;
+  const { request, environment, enabled, deadline, open, now = Date.now } = options;
   deadline.throwIfAborted();
   const current = createVersionResponse();
   if (!enabled || !isPublicVersionEligible(request) || deadline.remainingMs() < CACHE_BUDGET_MS) {
-    report(diagnostic, "bypass");
     return current;
   }
   const key = publicVersionKey(environment);
@@ -151,10 +139,9 @@ export async function getPublicVersion(options: Options): Promise<VersionRespons
     );
     deadline.throwIfAborted();
     if (hit) {
-      report(diagnostic, "hit");
       return hit;
     }
-    report(diagnostic, "miss");
+
     if (deadline.remainingMs() >= CACHE_BUDGET_MS) {
       const body = JSON.stringify({
         expiresAt: now() + PUBLIC_VERSION_TTL_SECONDS * 1000,
@@ -176,7 +163,6 @@ export async function getPublicVersion(options: Options): Promise<VersionRespons
     }
   } catch {
     deadline.throwIfAborted();
-    report(diagnostic, "error");
   }
   return current;
 }
@@ -185,17 +171,15 @@ export async function getPublicVersion(options: Options): Promise<VersionRespons
 export async function invalidatePublicVersion(
   cache: DataCache,
   environment: AppEnvironment,
-  diagnostic: CacheDiagnostic,
 ): Promise<boolean> {
   try {
     const deleted = await bounded(
       () => cache.delete(publicVersionKey(environment)),
       CACHE_BUDGET_MS,
     );
-    report(diagnostic, "invalidation");
+
     return deleted;
   } catch {
-    report(diagnostic, "error");
     return false;
   }
 }

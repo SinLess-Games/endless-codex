@@ -1,5 +1,7 @@
 # Grafana Cloud activation runbook
 
+> **Retired:** The owner removed application observability and monitoring from the project on December 24, 2026. This file is historical only. Do not enable its integrations or restore old resources. Deployment readiness checks and security/business audit records remain.
+
 No live configuration or deployment is authorized by this PR. Use a non-production stack/environment first and verify data exposure, cost and retention before approval.
 
 ## Configuration ownership
