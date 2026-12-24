@@ -275,7 +275,7 @@ export async function handleAuthPreview(
       error(error) {
         // Classify a failed linking callback without logging provider responses,
         // tokens, URLs, account data, messages or stack traces.
-        if (linking && linkRoute?.[1] === "callback") callbackFailure = oauthCallbackFailure(error);
+        if (linkRoute?.[1] === "callback") callbackFailure = oauthCallbackFailure(error);
       },
       warn() {},
       debug() {},
@@ -316,15 +316,15 @@ export async function handleAuthPreview(
   }
   if (linkPresent && linkRoute?.[1] === "callback") {
     safeHeaders.append("Set-Cookie", authConnectionCookie("", 0, target.protocol === "https:"));
-    if (callbackFailure) {
-      safeHeaders.set(
-        "Location",
-        new URL("/account/connections-preview?connection=" + callbackFailure, origin).href,
-      );
-      safeHeaders.set("Cache-Control", "no-store");
-      safeHeaders.set("Referrer-Policy", "no-referrer");
-      return new Response(null, { status: 302, headers: safeHeaders });
-    }
+  }
+  if (linkRoute?.[1] === "callback" && callbackFailure) {
+    safeHeaders.set(
+      "Location",
+      new URL("/account/connections-preview?connection=" + callbackFailure, origin).href,
+    );
+    safeHeaders.set("Cache-Control", "no-store");
+    safeHeaders.set("Referrer-Policy", "no-referrer");
+    return new Response(null, { status: 302, headers: safeHeaders });
   }
 
   safeHeaders.set("Cache-Control", "no-store");

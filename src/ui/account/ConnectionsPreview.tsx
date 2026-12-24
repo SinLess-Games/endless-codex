@@ -100,6 +100,10 @@ export function ConnectionsPreview() {
         return;
       }
 
+      if (response.status === 409) {
+        setNotice("Your session is nearly expired. Sign in again before connecting a provider.");
+        return;
+      }
       if (response.status !== 202) throw new Error("Linking was not approved");
       const get = await fetch(auth + "/csrf", { credentials: "same-origin", cache: "no-store" });
       if (!get.ok) throw new Error("OAuth form not ready");

@@ -107,6 +107,9 @@ export async function handleAuthConnectionsPreview(
   if (!isConnectionProvider(provider)) return response(400);
   if (origin === "https://dev.endless-codex.com" && provider === "github") return response(404);
   if (action === "begin") {
+    // A linking intent may take up to five minutes at the provider. Require
+    // a session with that much time remaining instead of extending it.
+    if (session.expiresAt.getTime() - now.getTime() < 300_000) return response(409);
     const credentials = await oauthProviderCredentials(vars, provider);
     const configured = await env.DB.withSession("first-primary")
       .prepare(
