@@ -1403,6 +1403,69 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
         });
       const auth = (r: Request, binding = e, mode: "development" | "test" = "development") =>
         handleHostedDevAndroid("authorize", r, binding, mode);
+      const authEnv = {
+        ...e,
+        AUTH_OAUTH_PREVIEW_ORIGIN: host,
+        AUTH_HOSTED_DEV_PREVIEW_ENABLED: "true",
+        AUTH_PRODUCT_ROUTES_ENABLED: "true",
+      } as Env;
+      const authApp = createApp();
+      const rpc = (
+        procedure: string,
+        assertion: string | null,
+        session: string | null,
+        binding = authEnv,
+        from = host,
+      ) =>
+        authApp.request(
+          host +
+            "/api/v1/trpc/" +
+            procedure +
+            (procedure === "campaigns.list" ? "?input=%7B%7D" : ""),
+          {
+            headers: {
+              Origin: from,
+              "CF-Connecting-IP": "192.0.2.98",
+              ...(assertion ? { "Cf-Access-Jwt-Assertion": assertion } : {}),
+              ...(session ? { Cookie: "__Secure-" + cookie(session) } : {}),
+            },
+          },
+          binding,
+        );
+      const player = await user("hosted-role-player");
+      expect((await rpc("campaigns.list", null, player.token)).status).toBe(404);
+      expect((await rpc("campaigns.list", "bad", player.token)).status).toBe(404);
+      expect((await rpc("campaigns.list", token, null)).status).toBe(401);
+      expect(
+        (
+          await rpc("campaigns.list", token, player.token, {
+            ...authEnv,
+            AUTH_PRODUCT_ROUTES_ENABLED: "false",
+          } as Env)
+        ).status,
+      ).toBe(404);
+      expect(
+        (
+          await rpc("campaigns.list", token, player.token, {
+            ...authEnv,
+            APP_ENV: "production",
+          } as Env)
+        ).status,
+      ).toBe(404);
+      const visible = await rpc("campaigns.list", token, player.token);
+      expect(visible.status).toBe(200);
+      expect(await visible.json()).toMatchObject({ result: { data: { items: [] } } });
+      const staff = await rpc("authorization.canManageStaff", token, player.token);
+      expect(staff.status).toBe(200);
+      expect(await staff.json()).toMatchObject({ result: { data: false } });
+      expect((await rpc("campaigns.persistencePreview", token, player.token)).status).toBe(404);
+      await db
+        .prepare("UPDATE auth_web_sessions SET revoked_at=? WHERE user_id=?")
+        .bind(Date.now(), player.id)
+        .run();
+      expect((await rpc("campaigns.list", token, player.token)).status).toBe(404);
+      expect((await rpc("authorization.canManageStaff", token, player.token)).status).toBe(401);
+
       expect((await auth(make(url), e, "test")).status).toBe(404);
       expect((await auth(make("https://else.test/native"))).status).toBe(404);
       expect(

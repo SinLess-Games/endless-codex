@@ -35,6 +35,7 @@ import {
   createStaffAuthorizationActions,
 } from "@/worker/database/staff-authorization-actions";
 import { readLoopbackAuthOrigin } from "@/worker/lib/auth/preview-origin";
+import { readAuthPreviewOrigin } from "@/worker/lib/auth/hosted-preview-origin";
 import {
   browserSessionCsrf,
   readWebAuthCookie,
@@ -47,10 +48,15 @@ const scope = z.strictObject({ campaignId: id });
 const page = scope.extend({ after: id.optional() });
 const purpose = "product-authorization";
 
-function productContext(ctx: RequestContext) {
+async function productContext(ctx: RequestContext) {
   ctx.deadline.throwIfAborted();
   const vars = ctx.env as Record<string, unknown>;
-  const origin = readLoopbackAuthOrigin(vars.AUTH_OAUTH_PREVIEW_ORIGIN);
+  const origin = await readAuthPreviewOrigin(
+    ctx.request,
+    vars.AUTH_OAUTH_PREVIEW_ORIGIN,
+    ctx.config.environment,
+    vars.AUTH_HOSTED_DEV_PREVIEW_ENABLED,
+  );
   if (
     (ctx.config.environment !== "development" && ctx.config.environment !== "test") ||
     vars.AUTH_PRODUCT_ROUTES_ENABLED !== "true" ||
@@ -79,7 +85,7 @@ function result<T>(row: T | null): T {
   return row;
 }
 async function mutationContext(ctx: RequestContext, bootstrap = false) {
-  const access = productContext(ctx);
+  const access = await productContext(ctx);
   if (
     ctx.request.method !== "POST" ||
     ctx.request.headers.get("Origin") !== access.origin ||
@@ -97,7 +103,10 @@ async function mutationContext(ctx: RequestContext, bootstrap = false) {
 
 function requirePersistencePreview(ctx: RequestContext) {
   const flags = ctx.env as unknown as Record<string, unknown>;
-  if (flags.AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED !== "true") {
+  if (
+    flags.AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED !== "true" ||
+    !readLoopbackAuthOrigin(flags.AUTH_OAUTH_PREVIEW_ORIGIN)
+  ) {
     throw new TRPCError({ code: "NOT_FOUND" });
   }
 }
@@ -110,7 +119,7 @@ export const campaignProductRouter = router({
     .output(campaignSyncStateSchema)
     .query(async ({ ctx, input }) => {
       requirePersistencePreview(ctx);
-      const { db, token } = productContext(ctx);
+      const { db, token } = await productContext(ctx);
       return result(
         await createCampaignPersistenceStore(db).readSyncMarker(token, input, new Date()),
       );
@@ -120,7 +129,7 @@ export const campaignProductRouter = router({
     .input(page.extend({ query: z.string().trim().max(80).default("") }))
     .query(async ({ ctx, input }) => {
       requirePersistencePreview(ctx);
-      const { db, token } = productContext(ctx);
+      const { db, token } = await productContext(ctx);
       return result(
         await createCampaignEquipmentCatalog(db).list(
           token,
@@ -135,7 +144,7 @@ export const campaignProductRouter = router({
     .input(z.strictObject({ after: id.optional() }))
     .query(async ({ ctx, input }) => {
       requirePersistencePreview(ctx);
-      const { db, token } = productContext(ctx);
+      const { db, token } = await productContext(ctx);
       return result(
         await createCampaignLifecycleStore(db).list(
           { kind: "campaign" },
@@ -162,7 +171,7 @@ export const campaignProductRouter = router({
     }),
   characterRecoveryBin: publicProcedure.input(page).query(async ({ ctx, input }) => {
     requirePersistencePreview(ctx);
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return result(
       await createCampaignLifecycleStore(db).list(
         { kind: "character", campaignId: input.campaignId },
@@ -218,7 +227,7 @@ export const campaignProductRouter = router({
 
   restoreQueue: publicProcedure.input(scope).query(async ({ ctx, input }) => {
     requirePersistencePreview(ctx);
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return result(
       await createCampaignCheckpointStore(db).queue(token, input.campaignId, new Date()),
     );
@@ -351,7 +360,7 @@ export const campaignProductRouter = router({
     .input(scope.extend({ checkpointId: z.uuid() }))
     .query(async ({ ctx, input }) => {
       requirePersistencePreview(ctx);
-      const { db, token } = productContext(ctx);
+      const { db, token } = await productContext(ctx);
       return result(
         await createCampaignCheckpointStore(db).preview(
           token,
@@ -363,7 +372,7 @@ export const campaignProductRouter = router({
     }),
   checkpoints: publicProcedure.input(scope).query(async ({ ctx, input }) => {
     requirePersistencePreview(ctx);
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return result(
       await createCampaignCheckpointStore(db).list(token, input.campaignId, new Date()),
     );
@@ -371,7 +380,7 @@ export const campaignProductRouter = router({
 
   progress: publicProcedure.input(scope).query(async ({ ctx, input }) => {
     requirePersistencePreview(ctx);
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return result(
       await createCampaignCheckpointStore(db).readProgress(token, input.campaignId, new Date()),
     );
@@ -393,7 +402,7 @@ export const campaignProductRouter = router({
     }),
   playSession: publicProcedure.input(scope).query(async ({ ctx, input }) => {
     requirePersistencePreview(ctx);
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return result(
       await createCampaignCheckpointStore(db).playSession(token, input.campaignId, new Date()),
     );
@@ -481,7 +490,7 @@ export const campaignProductRouter = router({
     }),
   rewardTargets: publicProcedure.input(page).query(async ({ ctx, input }) => {
     requirePersistencePreview(ctx);
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return result(
       await createCampaignGameplayStore(db).rewardTargets(
         token,
@@ -495,7 +504,7 @@ export const campaignProductRouter = router({
     .input(scope.extend({ beforeSequence: z.number().int().positive().optional() }))
     .query(async ({ ctx, input }) => {
       requirePersistencePreview(ctx);
-      const { db, token } = productContext(ctx);
+      const { db, token } = await productContext(ctx);
       return result(
         await createCampaignGameplayStore(db).journal(
           token,
@@ -510,7 +519,7 @@ export const campaignProductRouter = router({
     .input(scope.extend({ afterSequence: z.number().int().min(0).default(0) }))
     .query(async ({ ctx, input }) => {
       requirePersistencePreview(ctx);
-      const { db, token } = productContext(ctx);
+      const { db, token } = await productContext(ctx);
       return result(
         await createCampaignGameplayStore(db).journal(
           token,
@@ -522,14 +531,14 @@ export const campaignProductRouter = router({
     }),
   persistencePreview: publicProcedure.query(async ({ ctx }) => {
     requirePersistencePreview(ctx);
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     if (!(await createCampaignMembershipActions(db).hasSession(token, new Date())))
       throw new TRPCError({ code: "UNAUTHORIZED" });
     return true;
   }),
   world: publicProcedure.input(scope).query(async ({ ctx, input }) => {
     requirePersistencePreview(ctx);
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return result(
       await createCampaignPersistenceStore(db).readWorld(token, input.campaignId, new Date()),
     );
@@ -569,7 +578,7 @@ export const campaignProductRouter = router({
   }),
   ruleset: publicProcedure.input(scope).query(async ({ ctx, input }) => {
     requirePersistencePreview(ctx);
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return result(
       await createCampaignPersistenceStore(db).ruleset(token, input.campaignId, new Date()),
     );
@@ -577,19 +586,19 @@ export const campaignProductRouter = router({
   list: publicProcedure
     .input(z.strictObject({ after: id.optional() }))
     .query(async ({ ctx, input }) => {
-      const { db, token } = productContext(ctx);
+      const { db, token } = await productContext(ctx);
       return result(
         await createProductAuthorization(db).listCampaigns(token, input.after ?? "", new Date()),
       );
     }),
   get: publicProcedure.input(scope).query(async ({ ctx, input }) => {
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return result(
       await createProductAuthorization(db).campaign(token, input.campaignId, new Date()),
     );
   }),
   access: publicProcedure.input(scope).query(async ({ ctx, input }) => {
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return result(
       await createAuthorizationStore(db).readOwnCampaignAccess(
         token,
@@ -600,7 +609,7 @@ export const campaignProductRouter = router({
     );
   }),
   offer: publicProcedure.input(scope).query(async ({ ctx, input }) => {
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return result(
       await createCampaignAuthorizationActions(db).pendingOffer(
         token,
@@ -611,7 +620,7 @@ export const campaignProductRouter = router({
     );
   }),
   history: publicProcedure.input(scope).query(async ({ ctx, input }) => {
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return createCampaignAuthorizationActions(db).ownHistory(
       token,
       input.campaignId,
@@ -620,7 +629,7 @@ export const campaignProductRouter = router({
     );
   }),
   disputes: publicProcedure.input(scope).query(async ({ ctx, input }) => {
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return createCampaignMembershipActions(db).disputes(
       token,
       input.campaignId,
@@ -629,7 +638,7 @@ export const campaignProductRouter = router({
     );
   }),
   inbox: publicProcedure.query(async ({ ctx }) => {
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return createCampaignMembershipActions(db).inbox(token, new Date(), campaignRelease);
   }),
   changeRole: publicProcedure
@@ -679,7 +688,7 @@ export const characterProductRouter = router({
     }),
   sheet: publicProcedure.input(scope.extend({ characterId: id })).query(async ({ ctx, input }) => {
     requirePersistencePreview(ctx);
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return result(
       await createCampaignPersistenceStore(db).readSheet(
         token,
@@ -723,7 +732,7 @@ export const characterProductRouter = router({
       return saved;
     }),
   listOwn: publicProcedure.input(page).query(async ({ ctx, input }) => {
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return result(
       await createProductAuthorization(db).ownCharacters(
         token,
@@ -738,7 +747,7 @@ export const characterProductRouter = router({
 export const inventoryProductRouter = router({
   coins: publicProcedure.input(scope.extend({ characterId: id })).query(async ({ ctx, input }) => {
     requirePersistencePreview(ctx);
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return result(
       await createCampaignGameplayStore(db).coins(
         token,
@@ -750,7 +759,7 @@ export const inventoryProductRouter = router({
   }),
 
   list: publicProcedure.input(page.extend({ characterId: id })).query(async ({ ctx, input }) => {
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
     return result(
       await createProductAuthorization(db).inventory(
         token,
@@ -771,7 +780,9 @@ export const authorityProductRouter = router({
     return { csrfToken: await browserSessionCsrf(token, purpose) };
   }),
   canManageStaff: publicProcedure.query(async ({ ctx }) => {
-    const { db, token } = productContext(ctx);
+    const { db, token } = await productContext(ctx);
+    if (!(await createCampaignMembershipActions(db).hasSession(token, new Date())))
+      throw new TRPCError({ code: "UNAUTHORIZED" });
     return await createAuthorizationStore(db).allowsStaff(
       token,
       "manage-staff-roles",

@@ -27,5 +27,11 @@ export async function hostedAuthPreviewStatus(
     ))
   )
     return new Response(null, { status: 404, headers });
-  return Response.json({ enabled: true }, { headers });
+  return Response.json(
+    {
+      enabled: true,
+      ...(vars?.AUTH_PRODUCT_ROUTES_ENABLED === "true" ? { authorization: true } : {}),
+    },
+    { headers },
+  );
 }

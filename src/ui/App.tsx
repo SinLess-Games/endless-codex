@@ -710,6 +710,7 @@ export default function App() {
   const localAccountPreview =
     !native && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
   const [hostedAuth, setHostedAuth] = useState(false);
+  const [hostedAuthorization, setHostedAuthorization] = useState(false);
   useEffect(() => {
     if (native || window.location.origin !== "https://dev.endless-codex.com") return;
     const controller = new AbortController();
@@ -722,8 +723,10 @@ export default function App() {
           typeof value === "object" &&
           "enabled" in value &&
           value.enabled === true
-        )
+        ) {
           setHostedAuth(true);
+          setHostedAuthorization("authorization" in value && value.authorization === true);
+        }
       })
       .catch(() => undefined);
     return () => controller.abort();
@@ -864,7 +867,8 @@ export default function App() {
             <HostedDevPreferences />
           ) : accountHome ? (
             <AccountHome signedIn={signedIn} />
-          ) : localAccountPreview && (route === "/app" || route === "/admin") ? (
+          ) : (localAccountPreview || (hostedAuthorization && signedIn)) &&
+            (route === "/app" || route === "/admin") ? (
             <AuthorizationPreview
               key={route}
               surface={route === "/admin" ? "staff" : "campaigns"}

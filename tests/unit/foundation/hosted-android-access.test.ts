@@ -136,6 +136,15 @@ describe("hosted account preview availability", () => {
       expect(response.status).toBe(200);
       expect(response.headers.get("Cache-Control")).toBe("no-store");
       expect(await response.json()).toEqual({ enabled: true });
+      expect(
+        await (
+          await hostedAuthPreviewStatus(
+            signed,
+            { ...env, AUTH_PRODUCT_ROUTES_ENABLED: "true" } as Env,
+            "development",
+          )
+        ).json(),
+      ).toEqual({ enabled: true, authorization: true });
       expect((await hostedAuthPreviewStatus(new Request(url), env, "development")).status).toBe(
         404,
       );

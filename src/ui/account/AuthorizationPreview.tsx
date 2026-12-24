@@ -158,7 +158,7 @@ export function AuthorizationPreview({
   const [persistencePreview, setPersistencePreview] = useState(false);
   const [command, setCommand] = useState("set-assistant");
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("Checking your local account…");
+  const [status, setStatus] = useState("Checking your account…");
   const operation = useRef(false);
   const patch = useRef<AbortController | null>(null);
 
@@ -365,13 +365,13 @@ export function AuthorizationPreview({
               : copy("Campaign access and roles", "Acceso y roles de campaña")}
         </h1>
         <p>
-          Local preview only. Sensitive changes require a sign-in with MFA within the last five
-          minutes.
+          Protected development preview only. Sensitive changes require a sign-in with MFA within
+          the last five minutes.
         </p>
         <p role="status">
           {status ||
             (!hasAccount
-              ? "Sign in to an eligible local account to continue."
+              ? "Sign in to an eligible account to continue."
               : surface === "staff" && !staff
                 ? "Staff assignment is unavailable for this session."
                 : "")}
