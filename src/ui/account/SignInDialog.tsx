@@ -1,3 +1,5 @@
+import { TurnstileChallenge } from "./TurnstileChallenge";
+import { hostedTurnstile } from "./turnstile-host";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
@@ -16,6 +18,9 @@ function SignInForm() {
   const [challenge, setChallenge] = useState<string | null>(null);
   const [method, setMethod] = useState<"authenticator" | "recoveryCode">("authenticator");
   const [pending, setPending] = useState(false);
+  const [botToken, setBotToken] = useState<string | null>(null);
+  const [botAttempt, setBotAttempt] = useState(0);
+  const protect = hostedTurnstile() && !challenge;
   const [notice, setNotice] = useState("");
   const active = useRef<AbortController | null>(null);
 
@@ -63,6 +68,10 @@ function SignInForm() {
 
   function credentials(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (protect && !botToken) {
+      setNotice("Please complete bot verification first.");
+      return;
+    }
     const form = event.currentTarget;
     const fields = new FormData(form);
     const body = challenge
@@ -75,10 +84,18 @@ function SignInForm() {
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
-        body: JSON.stringify(body),
+        body: JSON.stringify(protect ? { ...body, turnstileToken: botToken } : body),
         signal,
       });
+      if (protect) {
+        setBotToken(null);
+        setBotAttempt((v) => v + 1);
+      }
       if (signal.aborted) return;
+      if (response.status === 403 && protect) {
+        setNotice("Bot verification failed. Please try again.");
+        return;
+      }
       if (response.status === 204) {
         window.location.assign(
           window.location.origin === "https://dev.endless-codex.com"
@@ -206,7 +223,16 @@ function SignInForm() {
                   className="block w-full rounded border p-2"
                 />
               </label>
-              <Button type="submit">Sign in with email</Button>
+              {protect && (
+                <TurnstileChallenge
+                  action="password-signin"
+                  onToken={setBotToken}
+                  attempt={botAttempt}
+                />
+              )}
+              <Button type="submit" disabled={protect && !botToken}>
+                Sign in with email
+              </Button>
             </>
           )}
         </fieldset>

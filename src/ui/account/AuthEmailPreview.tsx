@@ -1,3 +1,5 @@
+import { TurnstileChallenge } from "./TurnstileChallenge";
+import { hostedTurnstile } from "./turnstile-host";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { CelestialDivider, CelestialFrame } from "@/components/ui/celestial-ornament";
@@ -17,6 +19,9 @@ export function AuthEmailPreview({ path }: { path: keyof typeof routes }) {
   const recovery = path === "/account/recovery-preview";
   const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("token"));
   const [pending, setPending] = useState(false);
+  const [botToken, setBotToken] = useState<string | null>(null);
+  const [botAttempt, setBotAttempt] = useState(0);
+  const protect = hostedTurnstile() && (registration || recovery);
   const [done, setDone] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -29,6 +34,10 @@ export function AuthEmailPreview({ path }: { path: keyof typeof routes }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || done) return;
+    if (protect && !botToken) {
+      setNotice("Please complete bot verification first.");
+      return;
+    }
     const form = event.currentTarget;
     const values = new FormData(form);
     if (reset && values.get("password") !== values.get("confirm-password")) {
@@ -71,17 +80,19 @@ export function AuthEmailPreview({ path }: { path: keyof typeof routes }) {
         credentials: "same-origin",
         referrerPolicy: "no-referrer",
         cache: "no-store",
-        body: JSON.stringify(body),
+        body: JSON.stringify(protect ? { ...body, turnstileToken: botToken } : body),
       });
       if (!response.ok) {
         setNotice(
-          response.status === 400
-            ? verification
-              ? "This verification link is invalid or expired. Request a fresh one below."
-              : reset
-                ? "This reset link is invalid or expired, or the password does not meet the requirements. Request a fresh link if needed."
-                : "Check the details you entered or request a fresh link."
-            : "This action is unavailable. Please try again.",
+          response.status === 403 && protect
+            ? "Bot verification failed. Please try again."
+            : response.status === 400
+              ? verification
+                ? "This verification link is invalid or expired. Request a fresh one below."
+                : reset
+                  ? "This reset link is invalid or expired, or the password does not meet the requirements. Request a fresh link if needed."
+                  : "Check the details you entered or request a fresh link."
+              : "This action is unavailable. Please try again.",
         );
         return;
       }
@@ -97,6 +108,10 @@ export function AuthEmailPreview({ path }: { path: keyof typeof routes }) {
     } catch {
       setNotice("Couldn’t reach Endless Codex. Please try again.");
     } finally {
+      if (protect) {
+        setBotToken(null);
+        setBotAttempt((v) => v + 1);
+      }
       setPending(false);
     }
   }
@@ -214,7 +229,19 @@ export function AuthEmailPreview({ path }: { path: keyof typeof routes }) {
                     </label>
                   </>
                 )}
-                <Button type="submit" variant="celestial" size="lg" disabled={pending}>
+                {recovery && protect && (
+                  <TurnstileChallenge
+                    action="password-recovery"
+                    onToken={setBotToken}
+                    attempt={botAttempt}
+                  />
+                )}
+                <Button
+                  type="submit"
+                  variant="celestial"
+                  size="lg"
+                  disabled={pending || (protect && !botToken)}
+                >
                   {pending
                     ? verification
                       ? "Verifying…"
@@ -329,7 +356,12 @@ export function AuthEmailPreview({ path }: { path: keyof typeof routes }) {
                 </label>
               </>
             )}
-            <Button type="submit">{pending ? "Working…" : routes[path]}</Button>
+            {registration && protect && (
+              <TurnstileChallenge action="signup" onToken={setBotToken} attempt={botAttempt} />
+            )}
+            <Button type="submit" disabled={protect && !botToken}>
+              {pending ? "Working…" : routes[path]}
+            </Button>
           </fieldset>
         </form>
       )}

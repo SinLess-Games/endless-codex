@@ -1,3 +1,4 @@
+import { verifyTurnstile } from "@/worker/lib/auth/turnstile";
 import type { AppEnvironment } from "@/worker/config/environment";
 import { createAuthAdmissionStore } from "@/worker/database/auth-admission";
 import { createAuthEmailDelivery } from "@/worker/lib/auth/action-email";
@@ -59,7 +60,10 @@ export async function requestPasswordRecoveryPreview(
   )
     return new Response(null, { status: 503, headers });
 
-  const body: unknown = await request.json().catch(() => null);
+  const rawBody: unknown = await request.json().catch(() => null);
+  const verified = await verifyTurnstile(vars, origin, "password-recovery", rawBody);
+  if (!verified.ok) return new Response(null, { status: 403, headers });
+  const body = verified.body;
   const started = new Date();
   // Defer all per-contact work, including admission and D1 lookup, so browser
   // timing/status does not reveal whether there is an eligible account.

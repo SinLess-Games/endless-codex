@@ -1,3 +1,4 @@
+import { verifyTurnstile } from "@/worker/lib/auth/turnstile";
 import { z } from "zod";
 import { createAuthAdmissionStore } from "@/worker/database/auth-admission";
 import { normalizedAuthEmail } from "@/worker/lib/auth/email-identity";
@@ -68,7 +69,12 @@ export async function handleCredentialPreview(
   if (enabled !== 1) return new Response(null, { status: 404, headers });
 
   const store = createAuthCredentialStore(env.DB);
-  const data: unknown = await request.json().catch(() => null);
+  let data: unknown = await request.json().catch(() => null);
+  if (kind === "register") {
+    const verified = await verifyTurnstile(vars, origin, "signup", data);
+    if (!verified.ok) return problem(403, "Bot verification required. Please try again.");
+    data = verified.body;
+  }
   if (kind === "reset") {
     const reset = resetInput.safeParse(data);
     if (!reset.success) return problem(400, "Invalid password reset");

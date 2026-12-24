@@ -1,3 +1,4 @@
+import { verifyTurnstile } from "@/worker/lib/auth/turnstile";
 import { z } from "zod";
 import { createAuthWebSessionStore } from "@/worker/database/auth-web-sessions";
 import type { AppEnvironment } from "@/worker/config/environment";
@@ -124,7 +125,9 @@ export async function handleMfaPreview(
         : Promise.resolve(null),
     );
     if (action === "password") {
-      const body = passwordForm.safeParse(raw);
+      const verified = await verifyTurnstile(vars, origin, "password-signin", raw);
+      if (!verified.ok) return response(403);
+      const body = passwordForm.safeParse(verified.body);
       if (!body.success) return response(401);
       if (!(await limiter.consume("password", body.data.email, now))) return response(401);
       const proof = await createAuthCredentialStore(env.DB).verifyFirstFactor(
