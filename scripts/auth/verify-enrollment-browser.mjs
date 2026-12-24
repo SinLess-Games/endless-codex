@@ -1768,7 +1768,7 @@ try {
     "Chronicler",
   );
   await foreign.goto(origin + "/app", { waitUntil: "domcontentloaded" });
-  await foreign.getByText(/Sign in to an eligible local account/).waitFor();
+  await foreign.getByText(/Sign in to an eligible account/).waitFor();
   assert.equal(await foreign.getByRole("heading", { name: "Browser fixture campaign" }).count(), 0);
   await wrongBrowser.addCookies([
     { name: "authjs.session-token", value: memberToken, url: origin, httpOnly: true },
@@ -1820,6 +1820,12 @@ try {
     .prepare("INSERT INTO staff_role_assignments(user_id,role,granted_at) VALUES (?,'owner',?)")
     .bind(userId, start - 1)
     .run();
+  await page.goto(origin + "/account", { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: "Account role" }).waitFor();
+  await page.getByText("Owner", { exact: true }).waitFor();
+  await foreign.goto(origin + "/account", { waitUntil: "domcontentloaded" });
+  await foreign.getByText("Player", { exact: true }).waitFor();
+  assert.equal(await foreign.getByText("Owner", { exact: true }).count(), 0);
   await page.goto(origin + "/admin", { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "Staff assignment" }).waitFor();
   await db
@@ -1828,6 +1834,8 @@ try {
     .run();
   await page.getByRole("button", { name: "Refresh access" }).click();
   await page.getByRole("heading", { name: "Staff assignment" }).waitFor({ state: "detached" });
+  await page.goto(origin + "/account", { waitUntil: "domcontentloaded" });
+  await page.getByText("Player", { exact: true }).waitFor();
   console.log(
     "PASS: app and admin show server-authorized controls and clear campaign and staff access on revocation",
   );

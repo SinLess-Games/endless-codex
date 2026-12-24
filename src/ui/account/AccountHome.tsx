@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { SecurityHistory } from "./SecurityHistory";
 import { SignOutButton } from "./SignOutButton";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,56 @@ const destinations = [
 ] as const;
 
 export function AccountHome({ signedIn }: { signedIn: boolean | null }) {
+  const [role, setRole] = useState<string | null>(null);
+  useEffect(() => {
+    if (!signedIn) return;
+    let pending: AbortController | undefined;
+    const allowed = [
+      "owner",
+      "administrator",
+      "developer",
+      "finance",
+      "moderator",
+      "support",
+      "player",
+    ];
+    function refresh() {
+      pending?.abort();
+      const controller = new AbortController();
+      pending = controller;
+      void fetch("/api/v1/auth/account-navigation", {
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: controller.signal,
+      })
+        .then(async (r) => (r.ok ? await r.json() : null))
+        .then((data: unknown) => {
+          if (!controller.signal.aborted)
+            setRole(
+              data !== null &&
+                typeof data === "object" &&
+                "signedIn" in data &&
+                data.signedIn === true &&
+                "accountRole" in data &&
+                typeof data.accountRole === "string" &&
+                allowed.includes(data.accountRole)
+                ? data.accountRole
+                : null,
+            );
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setRole(null);
+        });
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    const timer = window.setInterval(refresh, 30000);
+    return () => {
+      pending?.abort();
+      window.removeEventListener("focus", refresh);
+      window.clearInterval(timer);
+    };
+  }, [signedIn]);
   return (
     <CelestialFrame className="mx-auto grid w-full max-w-3xl gap-5">
       <p className="site-eyebrow">Endless Codex account</p>
@@ -53,6 +104,17 @@ export function AccountHome({ signedIn }: { signedIn: boolean | null }) {
           <div>
             <SignOutButton />
           </div>
+          <section className="rounded-xl border bg-card p-4">
+            <h2 className="font-heading text-lg">Account role</h2>
+            <p role="status">
+              {role ? role.charAt(0).toUpperCase() + role.slice(1) : "Checking current role…"}
+            </p>
+            {role === "owner" && (
+              <p className="text-muted-foreground">
+                Platform Owner. Sensitive actions still require recent MFA.
+              </p>
+            )}
+          </section>
           <SecurityHistory />
           <div className="grid gap-3">
             {destinations.map(({ href, label, detail, icon: Icon }) => (

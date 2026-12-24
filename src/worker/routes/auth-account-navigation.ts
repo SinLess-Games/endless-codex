@@ -1,5 +1,6 @@
 import type { AppEnvironment } from "@/worker/config/environment";
 import { createAuthWebSessionStore } from "@/worker/database/auth-web-sessions";
+import { authenticated, eligible, sessionArgs } from "@/worker/database/authorization";
 import { readAuthPreviewOrigin } from "@/worker/lib/auth/hosted-preview-origin";
 import {
   browserSessionCsrf,
@@ -31,11 +32,24 @@ export async function accountNavigationStatus(
     return new Response(null, { status: 404, headers });
 
   const token = readWebAuthCookie(request);
-  const session = token
-    ? await createAuthWebSessionStore(env.DB).findActive(token, new Date())
+  const args = token ? await sessionArgs(token, new Date()) : null;
+  const account = args
+    ? await env.DB.withSession("first-primary")
+        .prepare(
+          "SELECT s.expires_at,coalesce(a.role,'player') AS role" +
+            authenticated +
+            " LEFT JOIN staff_role_assignments a ON a.user_id=s.user_id AND a.revoked_at IS NULL AND a.granted_at<s.created_at" +
+            eligible,
+        )
+        .bind(...args)
+        .first<{ expires_at: number; role: string }>()
     : null;
   return Response.json(
-    { signedIn: !!session, expiresAt: session?.expiresAt.getTime() ?? null },
+    {
+      signedIn: !!account,
+      expiresAt: account?.expires_at ?? null,
+      ...(account ? { accountRole: account.role } : {}),
+    },
     { headers },
   );
 }
