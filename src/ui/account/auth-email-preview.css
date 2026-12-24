@@ -131,3 +131,43 @@
     color: LinkText;
   }
 }
+
+.auth-recovery-form {
+  text-align: left;
+}
+.auth-recovery-form label {
+  display: grid;
+  gap: 0.5rem;
+  font-weight: 600;
+  color: #fff4e3;
+}
+.auth-recovery-form input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0.8rem;
+  background: #121528;
+  color: #f8f2ff;
+  border: 1px solid #b3a1d7;
+  border-radius: 0.5rem;
+  font: inherit;
+}
+.auth-recovery-form input:focus-visible {
+  outline: 2px solid #ffd394;
+  outline-offset: 2px;
+}
+.auth-recovery-form p {
+  font-size: 0.85rem;
+  color: #e1d9ee;
+}
+@media (forced-colors: active) {
+  .auth-recovery-form label,
+  .auth-recovery-form p {
+    color: CanvasText;
+  }
+  .auth-recovery-form input {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+}

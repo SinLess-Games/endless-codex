@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { CelestialDivider, CelestialFrame } from "@/components/ui/celestial-ornament";
-import { ArrowRight, CheckCircle2, MailCheck, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, MailCheck, ShieldCheck, KeyRound, Mail } from "lucide-react";
 import emblem from "@/ui/assets/brand/book-emblem.webp";
 import landscape from "@/ui/assets/brand/celestial-realm-1280.webp";
 import "./auth-email-preview.css";
@@ -31,6 +31,10 @@ export function AuthEmailPreview({ path }: { path: keyof typeof routes }) {
     if (pending || done) return;
     const form = event.currentTarget;
     const values = new FormData(form);
+    if (reset && values.get("password") !== values.get("confirm-password")) {
+      setNotice("The passwords do not match. Please enter them again.");
+      return;
+    }
     const route = registration
       ? "register"
       : verification
@@ -74,7 +78,9 @@ export function AuthEmailPreview({ path }: { path: keyof typeof routes }) {
           response.status === 400
             ? verification
               ? "This verification link is invalid or expired. Request a fresh one below."
-              : "Check the details you entered or request a fresh link."
+              : reset
+                ? "This reset link is invalid or expired, or the password does not meet the requirements. Request a fresh link if needed."
+                : "Check the details you entered or request a fresh link."
             : "This action is unavailable. Please try again.",
         );
         return;
@@ -96,7 +102,7 @@ export function AuthEmailPreview({ path }: { path: keyof typeof routes }) {
   }
 
   const validLink = token !== null && /^[a-f0-9]{64}$/.test(token);
-  if (verification) {
+  if (verification || reset || recovery) {
     return (
       <section className="auth-verification" aria-labelledby="auth-verification-title">
         <img className="auth-verification-art" src={landscape} alt="" />
@@ -114,45 +120,137 @@ export function AuthEmailPreview({ path }: { path: keyof typeof routes }) {
           </a>
           <CelestialFrame className="auth-verification-card">
             <div className="auth-verification-seal" aria-hidden="true">
-              {done ? <CheckCircle2 /> : <MailCheck />}
+              {done ? (
+                <CheckCircle2 />
+              ) : verification ? (
+                <MailCheck />
+              ) : reset ? (
+                <KeyRound />
+              ) : (
+                <Mail />
+              )}
             </div>
-            <p className="site-eyebrow">Your journey begins</p>
+            <p className="site-eyebrow">
+              {verification ? "Your journey begins" : "Secure your journey"}
+            </p>
             <h1 id="auth-verification-title">
-              {done ? "Your email is verified" : "Verify your email"}
+              {verification
+                ? done
+                  ? "Your email is verified"
+                  : "Verify your email"
+                : reset
+                  ? done
+                    ? "Your password is reset"
+                    : "Reset your password"
+                  : done
+                    ? "Check your inbox"
+                    : "Request a password reset"}
             </h1>
             <CelestialDivider className="w-full" />
             <p className="auth-verification-lead">
-              {done
-                ? "Your identity is confirmed. The next chapter of your adventure awaits."
-                : "One final step before the Codex opens to you. Confirm your email to secure your account."}
+              {verification
+                ? done
+                  ? "Your identity is confirmed. The next chapter of your adventure awaits."
+                  : "One final step before the Codex opens to you. Confirm your email to secure your account."
+                : reset
+                  ? done
+                    ? "Your password has been changed and previous sessions have been signed out. Return to your account to continue."
+                    : "Choose a new password to restore access to your Endless Codex account."
+                  : done
+                    ? "If your address is eligible, we’ve sent a secure reset link. Open it on this computer."
+                    : "Enter your account email. We’ll send you a private, single-use link to choose a new password."}
             </p>
             {done ? (
               <Button asChild variant="celestial" size="lg">
-                <a href="/">
-                  Continue to Endless Codex <ArrowRight aria-hidden="true" />
+                <a href={reset ? "/account" : "/"}>
+                  {reset ? "Return to sign in" : "Continue to Endless Codex"}{" "}
+                  <ArrowRight aria-hidden="true" />
                 </a>
               </Button>
-            ) : validLink ? (
-              <form className="grid gap-3 w-full" onSubmit={(event) => void submit(event)}>
+            ) : recovery || validLink ? (
+              <form
+                className="auth-recovery-form grid gap-3 w-full"
+                onSubmit={(event) => void submit(event)}
+              >
+                {recovery && (
+                  <label>
+                    Email address
+                    <input
+                      name="email"
+                      type="email"
+                      required
+                      maxLength={254}
+                      autoComplete="email"
+                    />
+                  </label>
+                )}
+                {reset && (
+                  <>
+                    <label>
+                      New password
+                      <input
+                        name="password"
+                        type="password"
+                        required
+                        minLength={15}
+                        maxLength={1024}
+                        autoComplete="new-password"
+                        aria-describedby="reset-password-help"
+                      />
+                    </label>
+                    <p id="reset-password-help">
+                      Use at least 15 characters. A long, unique passphrase is best.
+                    </p>
+                    <label>
+                      Confirm new password
+                      <input
+                        name="confirm-password"
+                        type="password"
+                        required
+                        minLength={15}
+                        maxLength={1024}
+                        autoComplete="new-password"
+                      />
+                    </label>
+                  </>
+                )}
                 <Button type="submit" variant="celestial" size="lg" disabled={pending}>
-                  {pending ? "Verifying…" : "Verify your email"}
+                  {pending
+                    ? verification
+                      ? "Verifying…"
+                      : "Working…"
+                    : verification
+                      ? "Verify your email"
+                      : reset
+                        ? "Reset your password"
+                        : "Send reset link"}
                 </Button>
               </form>
             ) : (
               <p className="auth-verification-notice" role="status">
-                Open the complete verification link from your email, or request a new one.
+                {verification
+                  ? "Open the complete verification link from your email, or request a new one."
+                  : "Open the complete password reset link from your email, or request a new one."}
               </p>
             )}
             <p className="auth-verification-notice" role="status" aria-live="polite">
               {notice}
             </p>
-            {!done && (
-              <a className="auth-verification-link" href="/account/resend-verification">
-                Request a new verification email
+            {!done && !recovery && (
+              <a
+                className="auth-verification-link"
+                href={verification ? "/account/resend-verification" : "/account/recovery-preview"}
+              >
+                {verification ? "Request a new verification email" : "Request a new reset link"}
               </a>
             )}
             <div className="auth-verification-security">
-              <ShieldCheck aria-hidden="true" /> <span>Private, single-use verification</span>
+              <ShieldCheck aria-hidden="true" />{" "}
+              <span>
+                {verification
+                  ? "Private, single-use verification"
+                  : "Private reset link · expires in 15 minutes"}
+              </span>
             </div>
           </CelestialFrame>
           <footer className="auth-verification-footer">

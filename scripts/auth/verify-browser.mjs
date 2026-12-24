@@ -470,8 +470,45 @@ try {
   );
   const resetToken = syntheticRecoveryMail[0];
   const resetBody = { token: resetToken, password: "synthetic browser replacement password" };
-  const reset = await postJson(auth + "/reset-password", resetBody);
-  assert.equal(reset.status, 204, reset.body);
+  const resetPage = await context.newPage();
+  try {
+    await resetPage.setViewportSize({ width: 390, height: 844 });
+    await resetPage.goto(origin + "/account/reset-password#token=" + resetToken, {
+      waitUntil: "domcontentloaded",
+    });
+    await resetPage.getByRole("heading", { name: "Reset your password", exact: true }).waitFor();
+    assert.equal(await resetPage.getByRole("link", { name: "Endless Codex home" }).count(), 1);
+    assert.equal(await resetPage.evaluate(() => location.hash), "");
+    assert.equal(
+      await resetPage.evaluate(
+        () => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth,
+      ),
+      true,
+    );
+    await resetPage.getByLabel("New password", { exact: true }).fill(resetBody.password);
+    await resetPage
+      .getByLabel("Confirm new password", { exact: true })
+      .fill("synthetic mismatched password");
+    await resetPage.getByRole("button", { name: "Reset your password", exact: true }).click();
+    await resetPage.getByText("The passwords do not match. Please enter them again.").waitFor();
+    await resetPage.getByLabel("Confirm new password", { exact: true }).fill(resetBody.password);
+    await resetPage.getByRole("button", { name: "Reset your password", exact: true }).click();
+    await resetPage.getByRole("heading", { name: "Your password is reset", exact: true }).waitFor();
+    await resetPage.getByRole("link", { name: "Return to sign in" }).waitFor();
+    await resetPage.goto(origin + "/account/reset-password", { waitUntil: "domcontentloaded" });
+    await resetPage
+      .getByText("Open the complete password reset link from your email, or request a new one.")
+      .waitFor();
+    await resetPage.getByRole("link", { name: "Request a new reset link" }).click();
+    await resetPage
+      .getByRole("heading", { name: "Request a password reset", exact: true })
+      .waitFor();
+  } finally {
+    await resetPage.close();
+  }
+  console.info(
+    "PASS: branded responsive password reset, confirmation, missing-link recovery and one-time redemption",
+  );
   assert.equal((await postJson(auth + "/reset-password", resetBody)).status, 400);
   assert.equal(
     await db
