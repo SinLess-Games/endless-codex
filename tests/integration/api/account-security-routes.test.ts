@@ -1409,6 +1409,7 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
         AUTH_OAUTH_PREVIEW_ORIGIN: host,
         AUTH_HOSTED_DEV_PREVIEW_ENABLED: "true",
         AUTH_PRODUCT_ROUTES_ENABLED: "true",
+        AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED: "false",
       } as Env;
       const authApp = createApp();
       const rpc = (
@@ -1613,6 +1614,33 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
       expect(staff.status).toBe(200);
       expect(await staff.json()).toMatchObject({ result: { data: false } });
       expect((await rpc("campaigns.persistencePreview", token, player.token)).status).toBe(404);
+      const persistenceEnv = {
+        ...authEnv,
+        AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED: "true",
+      } as Env;
+      expect(
+        (await rpc("campaigns.persistencePreview", null, player.token, persistenceEnv)).status,
+      ).toBe(404);
+      expect(
+        (await rpc("campaigns.persistencePreview", "bad", player.token, persistenceEnv)).status,
+      ).toBe(404);
+      expect((await rpc("campaigns.persistencePreview", token, null, persistenceEnv)).status).toBe(
+        401,
+      );
+      expect(
+        (
+          await rpc("campaigns.persistencePreview", token, player.token, {
+            ...persistenceEnv,
+            APP_ENV: "production",
+          } as Env)
+        ).status,
+      ).toBe(404);
+      expect(
+        await (
+          await rpc("campaigns.persistencePreview", token, player.token, persistenceEnv)
+        ).json(),
+      ).toMatchObject({ result: { data: true } });
+
       await db
         .prepare("UPDATE auth_web_sessions SET revoked_at=? WHERE user_id=?")
         .bind(Date.now(), player.id)

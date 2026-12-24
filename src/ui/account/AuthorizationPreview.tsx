@@ -1,9 +1,27 @@
+import "./campaign-workspace.css";
+import {
+  BookOpen,
+  ScrollText,
+  Users,
+  Backpack,
+  Map,
+  Layers,
+  Swords,
+  Shield,
+  Home,
+  ChevronsLeft,
+  ChevronsRight,
+} from "lucide-react";
+import {
+  builtInRulesets,
+  campaignSystemSchema,
+  campaignCoinSchema,
+} from "@/shared/schemas/campaign-persistence";
 import { CampaignRewards } from "./CampaignRewards";
 import { CampaignEquipmentCatalog } from "./CampaignEquipmentCatalog";
 import { GameplayRecoveryBin } from "./GameplayRecoveryBin";
 import { CampaignProgress } from "./CampaignProgress";
 import { CampaignCheckpointsPreview } from "./CampaignCheckpointsPreview";
-import { campaignCoinSchema } from "@/shared/schemas/campaign-persistence";
 import { CampaignSheetPreview } from "./CampaignSheetPreview";
 import { CampaignWorldPreview, CreateCampaignPreview } from "./CampaignWorldPreview";
 import { type AccountPreferences } from "@/shared/schemas/account-profile";
@@ -356,6 +374,38 @@ export function AuthorizationPreview({
   const [restoreVersion, setRestoreVersion] = useState(0);
   const [rewardTargetsVersion, setRewardTargetsVersion] = useState(0);
   const owner = access?.role === "dungeon-master";
+  const designedWorkspace = surface === "campaigns";
+  const [railCollapsed, setRailCollapsed] = useState(false);
+  const [rulesetLabel, setRulesetLabel] = useState<{ campaignId: string; label: string }>();
+  useEffect(() => {
+    if (!campaign || !persistencePreview || !access) return;
+    const controller = new AbortController();
+    void call("campaigns.ruleset", { campaignId: campaign }, { signal: controller.signal })
+      .then((raw) => {
+        const pin = z.object({ system: campaignSystemSchema }).safeParse(raw);
+        if (!controller.signal.aborted && pin.success)
+          setRulesetLabel({ campaignId: campaign, label: builtInRulesets[pin.data.system].label });
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [campaign, persistencePreview, access]);
+  const workspaceLinks = [
+    { label: "Overview", href: "#campaign-overview", icon: Home },
+    ...(persistencePreview && access
+      ? [
+          { label: "Story", href: "#campaign-story", icon: BookOpen },
+          { label: "Characters", href: "#your-characters", icon: Users },
+          { label: "Inventory", href: "#campaign-inventory", icon: Backpack },
+          ...(owner
+            ? [{ label: "Quests & encounters", href: "#campaign-progress", icon: Swords }]
+            : []),
+          { label: "Journal", href: "#campaign-story", icon: ScrollText },
+          { label: "World", href: "#campaign-world", icon: Map },
+          { label: "Checkpoints", href: "#campaign-sidebar", icon: Layers },
+          { label: "Access & roles", href: "#campaign-access", icon: Shield },
+        ]
+      : []),
+  ];
   const permitted = (permission: (typeof campaignDelegations)[number]) =>
     access?.grants.includes(permission);
   const ownerCommand = ownerCommands.find(({ kind }) => kind === command);
@@ -385,10 +435,15 @@ export function AuthorizationPreview({
       surface={theme ? "refined" : undefined}
       scheme={theme?.scheme}
       personalVariables={theme && themeVariables(theme, appearance)}
-      className="account-workspace-theme"
+      className={
+        designedWorkspace ? "account-workspace-theme campaign-workspace" : "account-workspace-theme"
+      }
       data-account-theme={appearance?.themePreset}
     >
       <section className="site-detail-card grid gap-4" aria-labelledby="authorization-title">
+        {designedWorkspace && (
+          <div className="campaign-workspace-kicker">Endless Codex · Campaign archive</div>
+        )}
         <h1 className="font-heading text-2xl" id="authorization-title" lang={spanish ? "es" : "en"}>
           {surface === "staff"
             ? "Administration"
@@ -400,7 +455,7 @@ export function AuthorizationPreview({
           Protected development preview only. Sensitive changes require a sign-in with MFA within
           the last five minutes.
         </p>
-        <p role="status">
+        <p className={designedWorkspace ? "campaign-workspace-status" : undefined} role="status">
           {status ||
             (!hasAccount
               ? "Sign in to an eligible account to continue."
@@ -433,466 +488,594 @@ export function AuthorizationPreview({
             </Button>
           )}
         </nav>
-        {hasAccount && campaignView && (
-          <>
-            {persistencePreview && (
-              <CreateCampaignPreview
-                call={call}
-                proof={csrf}
-                onCreated={(id) => {
-                  setSelected(id);
-                  openCampaign(id);
-                }}
-              />
-            )}
-            {persistencePreview && (
-              <GameplayRecoveryBin
-                target={
-                  owner && campaign && access ? { id: campaign, name: access.name } : undefined
+        <div
+          className={designedWorkspace ? "campaign-workspace-layout" : "grid gap-4"}
+          data-rail-collapsed={designedWorkspace && railCollapsed ? "true" : undefined}
+        >
+          {designedWorkspace && (
+            <aside className="campaign-workspace-rail">
+              <nav aria-label="Campaign workspace sections">
+                {workspaceLinks.map(({ label, href, icon: Icon }) => (
+                  <a key={label} href={href} title={label} aria-label={label}>
+                    <Icon aria-hidden="true" size={19} />
+                    <span>{label}</span>
+                  </a>
+                ))}
+              </nav>
+              <button
+                className="campaign-rail-toggle"
+                type="button"
+                aria-label={
+                  railCollapsed ? "Expand campaign navigation" : "Collapse campaign navigation"
                 }
-                call={call}
-                proof={csrf}
-                appearance={appearance}
-                onChanged={(action) => {
-                  if (action === "delete") {
-                    setSelected("");
-                    openCampaign("");
-                  }
-                  void refresh(
-                    action === "delete" ? "" : campaign,
-                    action === "delete" ? "" : character,
-                  );
-                }}
-              />
-            )}
-            {campaigns === null ? (
-              <p>Campaigns are unavailable in this session.</p>
-            ) : campaigns.items.length === 0 ? (
-              <p>You are not a member of any active campaigns.</p>
-            ) : (
-              <form
-                className="grid gap-2"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (selected) openCampaign(selected);
-                }}
+                aria-expanded={!railCollapsed}
+                onClick={() => setRailCollapsed((value) => !value)}
               >
-                <label>
-                  <span lang={spanish ? "es" : "en"}>
-                    {copy("Choose a campaign", "Elegir una campaña")}
-                  </span>{" "}
-                  <select
-                    className="shell-select"
-                    value={selected}
-                    onChange={(event) => setSelected(event.target.value)}
-                    required
+                {railCollapsed ? (
+                  <ChevronsRight aria-hidden="true" size={20} />
+                ) : (
+                  <ChevronsLeft aria-hidden="true" size={20} />
+                )}
+              </button>
+            </aside>
+          )}
+          <div className="campaign-workspace-body" id="campaign-overview">
+            {hasAccount && campaignView && (
+              <>
+                {persistencePreview && (
+                  <CreateCampaignPreview
+                    call={call}
+                    proof={csrf}
+                    onCreated={(id) => {
+                      setSelected(id);
+                      openCampaign(id);
+                    }}
+                  />
+                )}
+                {persistencePreview && (
+                  <GameplayRecoveryBin
+                    target={
+                      owner && campaign && access ? { id: campaign, name: access.name } : undefined
+                    }
+                    call={call}
+                    proof={csrf}
+                    appearance={appearance}
+                    onChanged={(action) => {
+                      if (action === "delete") {
+                        setSelected("");
+                        openCampaign("");
+                      }
+                      void refresh(
+                        action === "delete" ? "" : campaign,
+                        action === "delete" ? "" : character,
+                      );
+                    }}
+                  />
+                )}
+                {campaigns === null ? (
+                  <p>Campaigns are unavailable in this session.</p>
+                ) : campaigns.items.length === 0 ? (
+                  <p>You are not a member of any active campaigns.</p>
+                ) : (
+                  <form
+                    className="grid gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      if (selected) openCampaign(selected);
+                    }}
                   >
-                    <option value="">{copy("Select a campaign", "Seleccionar una campaña")}</option>
-                    {campaigns.items.map((item) => (
-                      <option value={item.id} key={item.id}>
-                        {item.name}
-                      </option>
+                    <label>
+                      <span lang={spanish ? "es" : "en"}>
+                        {copy("Choose a campaign", "Elegir una campaña")}
+                      </span>{" "}
+                      <select
+                        className="shell-select"
+                        value={selected}
+                        onChange={(event) => setSelected(event.target.value)}
+                        required
+                      >
+                        <option value="">
+                          {copy("Select a campaign", "Seleccionar una campaña")}
+                        </option>
+                        {campaigns.items.map((item) => (
+                          <option value={item.id} key={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <Button type="submit" className="w-fit" disabled={busy || !selected}>
+                      <span lang={spanish ? "es" : "en"}>
+                        {copy("Open campaign", "Abrir campaña")}
+                      </span>
+                    </Button>
+                  </form>
+                )}
+                {campaigns?.next && <p>Showing the first 50 active campaigns.</p>}
+                {campaign && !access && <p>Campaign details are not available.</p>}
+                <h2 className="font-heading text-xl" lang={spanish ? "es" : "en"}>
+                  {copy("Membership notices", "Avisos de membresía")}
+                </h2>
+                {notices.length === 0 ? (
+                  <p>No notices.</p>
+                ) : (
+                  <ul className="grid gap-2" {...accountReaderAttributes(appearance)}>
+                    {notices.map((notice, index) => (
+                      <li key={notice.kind + notice.recordedAt + index}>
+                        {eventLabels[notice.kind] ?? "Membership changed"} · {notice.campaignId}
+                        {notice.invitationId && (
+                          <Button
+                            type="button"
+                            disabled={busy}
+                            variant="outline"
+                            onClick={() => {
+                              if (confirm("Join this campaign?"))
+                                void perform(() =>
+                                  change(notice.campaignId, "/membership", {
+                                    kind: "accept-invite",
+                                    invitation: notice.invitationId,
+                                    confirm: true,
+                                  }),
+                                );
+                            }}
+                          >
+                            Accept invitation
+                          </Button>
+                        )}
+                      </li>
                     ))}
-                  </select>
-                </label>
-                <Button type="submit" className="w-fit" disabled={busy || !selected}>
-                  <span lang={spanish ? "es" : "en"}>{copy("Open campaign", "Abrir campaña")}</span>
-                </Button>
-              </form>
+                  </ul>
+                )}
+              </>
             )}
-            {campaigns?.next && <p>Showing the first 50 active campaigns.</p>}
-            {campaign && !access && <p>Campaign details are not available.</p>}
-            <h2 className="font-heading text-xl" lang={spanish ? "es" : "en"}>
-              {copy("Membership notices", "Avisos de membresía")}
-            </h2>
-            {notices.length === 0 ? (
-              <p>No notices.</p>
-            ) : (
-              <ul className="grid gap-2" {...accountReaderAttributes(appearance)}>
-                {notices.map((notice, index) => (
-                  <li key={notice.kind + notice.recordedAt + index}>
-                    {eventLabels[notice.kind] ?? "Membership changed"} · {notice.campaignId}
-                    {notice.invitationId && (
+            {access && (
+              <section
+                aria-label="Current campaign"
+                className={designedWorkspace ? "campaign-current" : "grid gap-3 rounded border p-3"}
+              >
+                <div className={designedWorkspace ? "campaign-hero" : undefined}>
+                  <div className="campaign-workspace-kicker">Campaign overview</div>
+                  <h2 className="font-heading text-xl">{access.name}</h2>
+                  {rulesetLabel?.campaignId === campaign && (
+                    <span className="campaign-ruleset">{rulesetLabel.label}</span>
+                  )}
+                </div>
+                {persistencePreview && !designedWorkspace && (
+                  <nav aria-label="Campaign sections" className="flex flex-wrap gap-2">
+                    <Button asChild variant="outline">
+                      <a href="#campaign-world">World</a>
+                    </Button>
+                    <Button asChild variant="outline">
+                      <a href="#your-characters">Characters</a>
+                    </Button>
+                    {owner && (
+                      <Button asChild variant="outline">
+                        <a href="#campaign-checkpoints">Checkpoints</a>
+                      </Button>
+                    )}
+                  </nav>
+                )}
+                <div className={designedWorkspace ? "campaign-content-grid" : "grid gap-3"}>
+                  <div className="campaign-main-column">
+                    {persistencePreview && (
+                      <section
+                        id="campaign-story"
+                        className={designedWorkspace ? "campaign-story-panel" : "grid gap-2"}
+                      >
+                        <div className="campaign-workspace-kicker">Active campaign</div>
+                        <h3 className="font-heading text-xl">Story and gameplay journal</h3>
+                        <p>
+                          Confirmed gameplay changes are saved to this campaign. AI narration is not
+                          enabled in this phase.
+                        </p>
+                        {persistencePreview && campaign && (
+                          <CampaignRewards
+                            key={campaign + "-rewards"}
+                            campaignId={campaign}
+                            call={call}
+                            proof={csrf}
+                            appearance={appearance}
+                            reloadKey={restoreVersion + rewardTargetsVersion}
+                            canGrant={owner || permitted("rewards") === true}
+                            onGranted={() => void refresh(campaign, character)}
+                          />
+                        )}
+                      </section>
+                    )}
+                    {persistencePreview && (
+                      <CampaignWorldPreview
+                        key={campaign}
+                        campaignId={campaign}
+                        owner={owner}
+                        call={call}
+                        proof={csrf}
+                        appearance={appearance}
+                      />
+                    )}
+                    {persistencePreview && campaign && owner && (
+                      <div id="campaign-progress">
+                        <CampaignProgress
+                          key={campaign + "-progress-" + restoreVersion}
+                          campaignId={campaign}
+                          call={call}
+                          proof={csrf}
+                        />
+                      </div>
+                    )}
+                    <div id="campaign-access" className="grid gap-2">
+                      <p {...accountReaderAttributes(appearance)}>
+                        <span lang={spanish ? "es" : "en"}>{copy("Your role:", "Tu rol:")}</span>{" "}
+                        {access.nameOfCustomRole ?? roleLabels[access.role]}.
+                      </p>
+                      {access.grants.length !== 0 && (
+                        <p>
+                          Permissions:{" "}
+                          {access.grants.map((grant) => grant.replaceAll("-", " ")).join(", ")}.
+                        </p>
+                      )}
+                    </div>
+                    <section
+                      id="your-characters"
+                      aria-label="Your characters"
+                      className="grid gap-2 rounded border p-3"
+                    >
+                      <h3 className="font-heading text-lg">Your characters</h3>
+                      {characters === null ? (
+                        <p>Character access is unavailable.</p>
+                      ) : characters.items.length === 0 ? (
+                        <p>You have no active characters in this campaign.</p>
+                      ) : (
+                        <label>
+                          Choose a character{" "}
+                          <select
+                            className="shell-select"
+                            value={character}
+                            onChange={(event) => {
+                              patch.current?.abort();
+                              setInventory(null);
+                              setMoney(null);
+                              setCharacter(event.target.value);
+                            }}
+                            disabled={busy}
+                          >
+                            <option value="">Select a character</option>
+                            {characters.items.map((entry) => (
+                              <option key={entry.id} value={entry.id}>
+                                {entry.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      {characters?.next && <p>Showing the first 50 active characters.</p>}
+                      {persistencePreview && campaign && (
+                        <CampaignSheetPreview
+                          key={campaign + ":" + restoreVersion}
+                          campaignId={campaign}
+                          characterId={character}
+                          call={call}
+                          proof={csrf}
+                          onCreated={(id) => {
+                            setRewardTargetsVersion((value) => value + 1);
+                            patch.current?.abort();
+                            setInventory(null);
+                            setMoney(null);
+                            setCharacter(id);
+                          }}
+                        />
+                      )}
+                      {persistencePreview && campaign && (
+                        <GameplayRecoveryBin
+                          key={campaign + "-recovery"}
+                          characterCampaignId={campaign}
+                          target={characters?.items.find((entry) => entry.id === character)}
+                          call={call}
+                          proof={csrf}
+                          appearance={appearance}
+                          onChanged={(action) => {
+                            setRewardTargetsVersion((value) => value + 1);
+                            if (action === "delete") {
+                              setCharacter("");
+                              setInventory(null);
+                              setMoney(null);
+                              setRestoreVersion((value) => value + 1);
+                            }
+                            void refresh(campaign, action === "delete" ? "" : character);
+                          }}
+                        />
+                      )}
+                      {persistencePreview && campaign && (
+                        <CampaignEquipmentCatalog
+                          key={campaign + "-equipment"}
+                          campaignId={campaign}
+                          call={call}
+                        />
+                      )}
+                      <div id="campaign-inventory">
+                        {character && (
+                          <section aria-label="Character inventory">
+                            <h4 className="font-semibold">Inventory</h4>
+                            {money && (
+                              <section aria-label="Coin purse" className="my-2">
+                                <h5 className="font-semibold">Coin purse</h5>
+                                {money.coins.length ? (
+                                  <ul className="flex flex-wrap gap-3">
+                                    {money.coins.map(({ denomination, balance }) => (
+                                      <li key={denomination}>
+                                        {readerNumber(balance, appearance)} {denomination}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <p>No coins recorded.</p>
+                                )}
+                              </section>
+                            )}
+                            {inventory === null ? (
+                              <p>Inventory is unavailable.</p>
+                            ) : inventory.items.length === 0 ? (
+                              <p>Inventory is empty.</p>
+                            ) : (
+                              <ul {...accountReaderAttributes(appearance)}>
+                                {inventory.items.map((entry) => (
+                                  <li key={entry.id}>
+                                    {entry.name} × {readerNumber(entry.quantity, appearance)}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                            {inventory?.next && <p>Showing the first 50 inventory entries.</p>}
+                          </section>
+                        )}
+                      </div>
+                    </section>
+                    {offer && (
                       <Button
+                        className="w-fit"
                         type="button"
                         disabled={busy}
-                        variant="outline"
                         onClick={() => {
-                          if (confirm("Join this campaign?"))
+                          const kind = owner ? "cancel-transfer" : "accept-transfer";
+                          if (
+                            confirm(
+                              owner
+                                ? "Cancel the pending transfer?"
+                                : "Accept ownership of this campaign?",
+                            )
+                          )
                             void perform(() =>
-                              change(notice.campaignId, "/membership", {
-                                kind: "accept-invite",
-                                invitation: notice.invitationId,
-                                confirm: true,
+                              change(campaign, "/command", {
+                                kind,
+                                offer,
+                                ...(owner ? {} : { confirm: true }),
                               }),
                             );
                         }}
                       >
-                        Accept invitation
+                        {owner ? "Cancel ownership offer" : "Accept ownership"}
                       </Button>
                     )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-        {access && (
-          <section aria-label="Current campaign" className="grid gap-3 rounded border p-3">
-            <h2 className="font-heading text-xl">{access.name}</h2>
-            {persistencePreview && (
-              <nav aria-label="Campaign sections" className="flex flex-wrap gap-2">
-                <Button asChild variant="outline">
-                  <a href="#campaign-world">World</a>
-                </Button>
-                <Button asChild variant="outline">
-                  <a href="#your-characters">Characters</a>
-                </Button>
-                {owner && (
-                  <Button asChild variant="outline">
-                    <a href="#campaign-checkpoints">Checkpoints</a>
-                  </Button>
-                )}
-              </nav>
-            )}
-            {persistencePreview && (
-              <CampaignWorldPreview
-                key={campaign}
-                campaignId={campaign}
-                owner={owner}
-                call={call}
-                proof={csrf}
-                appearance={appearance}
-              />
-            )}
-            {persistencePreview && campaign && owner && (
-              <CampaignProgress
-                key={campaign + "-progress-" + restoreVersion}
-                campaignId={campaign}
-                call={call}
-                proof={csrf}
-              />
-            )}
-            {persistencePreview && campaign && (
-              <CampaignCheckpointsPreview
-                key={campaign + "-checkpoints"}
-                campaignId={campaign}
-                owner={owner}
-                call={call}
-                proof={csrf}
-                onRestored={() => {
-                  setRestoreVersion((value) => value + 1);
-                  void refresh(campaign, character);
-                }}
-                appearance={appearance}
-              />
-            )}
-            <p {...accountReaderAttributes(appearance)}>
-              <span lang={spanish ? "es" : "en"}>{copy("Your role:", "Tu rol:")}</span>{" "}
-              {access.nameOfCustomRole ?? roleLabels[access.role]}.
-            </p>
-            {access.grants.length !== 0 && (
-              <p>
-                Permissions: {access.grants.map((grant) => grant.replaceAll("-", " ")).join(", ")}.
-              </p>
-            )}
-            <section
-              id="your-characters"
-              aria-label="Your characters"
-              className="grid gap-2 rounded border p-3"
-            >
-              <h3 className="font-heading text-lg">Your characters</h3>
-              {characters === null ? (
-                <p>Character access is unavailable.</p>
-              ) : characters.items.length === 0 ? (
-                <p>You have no active characters in this campaign.</p>
-              ) : (
-                <label>
-                  Choose a character{" "}
-                  <select
-                    className="shell-select"
-                    value={character}
-                    onChange={(event) => {
-                      patch.current?.abort();
-                      setInventory(null);
-                      setMoney(null);
-                      setCharacter(event.target.value);
-                    }}
-                    disabled={busy}
-                  >
-                    <option value="">Select a character</option>
-                    {characters.items.map((entry) => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {characters?.next && <p>Showing the first 50 active characters.</p>}
-              {persistencePreview && campaign && (
-                <CampaignSheetPreview
-                  key={campaign + ":" + restoreVersion}
-                  campaignId={campaign}
-                  characterId={character}
-                  call={call}
-                  proof={csrf}
-                  onCreated={(id) => {
-                    setRewardTargetsVersion((value) => value + 1);
-                    patch.current?.abort();
-                    setInventory(null);
-                    setMoney(null);
-                    setCharacter(id);
-                  }}
-                />
-              )}
-              {persistencePreview && campaign && (
-                <GameplayRecoveryBin
-                  key={campaign + "-recovery"}
-                  characterCampaignId={campaign}
-                  target={characters?.items.find((entry) => entry.id === character)}
-                  call={call}
-                  proof={csrf}
-                  appearance={appearance}
-                  onChanged={(action) => {
-                    setRewardTargetsVersion((value) => value + 1);
-                    if (action === "delete") {
-                      setCharacter("");
-                      setInventory(null);
-                      setMoney(null);
-                      setRestoreVersion((value) => value + 1);
-                    }
-                    void refresh(campaign, action === "delete" ? "" : character);
-                  }}
-                />
-              )}
-              {persistencePreview && campaign && (
-                <CampaignEquipmentCatalog
-                  key={campaign + "-equipment"}
-                  campaignId={campaign}
-                  call={call}
-                />
-              )}
-              {persistencePreview && campaign && (
-                <CampaignRewards
-                  key={campaign + "-rewards"}
-                  campaignId={campaign}
-                  call={call}
-                  proof={csrf}
-                  appearance={appearance}
-                  reloadKey={restoreVersion + rewardTargetsVersion}
-                  canGrant={owner || permitted("rewards") === true}
-                  onGranted={() => void refresh(campaign, character)}
-                />
-              )}
-              {character && (
-                <section aria-label="Character inventory">
-                  <h4 className="font-semibold">Inventory</h4>
-                  {money && (
-                    <section aria-label="Coin purse" className="my-2">
-                      <h5 className="font-semibold">Coin purse</h5>
-                      {money.coins.length ? (
-                        <ul className="flex flex-wrap gap-3">
-                          {money.coins.map(({ denomination, balance }) => (
-                            <li key={denomination}>
-                              {readerNumber(balance, appearance)} {denomination}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p>No coins recorded.</p>
-                      )}
-                    </section>
-                  )}
-                  {inventory === null ? (
-                    <p>Inventory is unavailable.</p>
-                  ) : inventory.items.length === 0 ? (
-                    <p>Inventory is empty.</p>
-                  ) : (
-                    <ul {...accountReaderAttributes(appearance)}>
-                      {inventory.items.map((entry) => (
-                        <li key={entry.id}>
-                          {entry.name} × {readerNumber(entry.quantity, appearance)}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {inventory?.next && <p>Showing the first 50 inventory entries.</p>}
-                </section>
-              )}
-            </section>
-            {offer && (
-              <Button
-                className="w-fit"
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  const kind = owner ? "cancel-transfer" : "accept-transfer";
-                  if (
-                    confirm(
-                      owner ? "Cancel the pending transfer?" : "Accept ownership of this campaign?",
-                    )
-                  )
-                    void perform(() =>
-                      change(campaign, "/command", {
-                        kind,
-                        offer,
-                        ...(owner ? {} : { confirm: true }),
-                      }),
-                    );
-                }}
-              >
-                {owner ? "Cancel ownership offer" : "Accept ownership"}
-              </Button>
-            )}
-            {owner && (
-              <form onSubmit={submitRole} className="grid gap-2">
-                <label>
-                  Role action{" "}
-                  <select value={command} onChange={(event) => setCommand(event.target.value)}>
-                    {ownerCommands.map(({ kind, title }) => (
-                      <option key={kind} value={kind}>
-                        {title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {ownerCommand?.fields.map((field) =>
-                  field === "permissions" ? (
-                    <fieldset key={command + field} className="grid gap-1">
-                      <legend>Delegated permissions</legend>
-                      {campaignDelegations.map((permission) => (
-                        <label key={permission}>
-                          <input type="checkbox" name="permissions" value={permission} />{" "}
-                          {permission.replaceAll("-", " ")}
+                    {owner && (
+                      <form onSubmit={submitRole} className="grid gap-2">
+                        <label>
+                          Role action{" "}
+                          <select
+                            value={command}
+                            onChange={(event) => setCommand(event.target.value)}
+                          >
+                            {ownerCommands.map(({ kind, title }) => (
+                              <option key={kind} value={kind}>
+                                {title}
+                              </option>
+                            ))}
+                          </select>
                         </label>
-                      ))}
-                    </fieldset>
-                  ) : (
-                    <label key={command + field}>
-                      {field === "target"
-                        ? "Member account ID"
-                        : field === "role"
-                          ? "Custom role ID"
-                          : "Role name"}
-                      <Input name={field} maxLength={field === "name" ? 64 : 128} required />
-                    </label>
-                  ),
-                )}
-                <label>
-                  <input type="checkbox" required /> Confirm this change
-                </label>
-                <Button type="submit" className="w-fit" disabled={busy}>
-                  Save role change
-                </Button>
-              </form>
-            )}
-            {(permitted("invite-members") || permitted("remove-members")) && (
-              <form
-                className="grid gap-2"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const form = new FormData(event.currentTarget);
-                  const kind = form.get("kind");
-                  const target = form.get("target");
-                  if (
-                    kind === "invite" ||
-                    (kind === "remove-member" && confirm("Remove this member?"))
-                  )
-                    void perform(() =>
-                      change(campaign, "/membership", {
-                        kind,
-                        target,
-                        ...(kind === "remove-member" ? { confirm: true } : {}),
-                      }),
-                    );
-                }}
-              >
-                <label>
-                  Membership action{" "}
-                  <select name="kind">
-                    {permitted("invite-members") && <option value="invite">Invite a player</option>}
-                    {permitted("remove-members") && (
-                      <option value="remove-member">Remove a member</option>
+                        {ownerCommand?.fields.map((field) =>
+                          field === "permissions" ? (
+                            <fieldset key={command + field} className="grid gap-1">
+                              <legend>Delegated permissions</legend>
+                              {campaignDelegations.map((permission) => (
+                                <label key={permission}>
+                                  <input type="checkbox" name="permissions" value={permission} />{" "}
+                                  {permission.replaceAll("-", " ")}
+                                </label>
+                              ))}
+                            </fieldset>
+                          ) : (
+                            <label key={command + field}>
+                              {field === "target"
+                                ? "Member account ID"
+                                : field === "role"
+                                  ? "Custom role ID"
+                                  : "Role name"}
+                              <Input
+                                name={field}
+                                maxLength={field === "name" ? 64 : 128}
+                                required
+                              />
+                            </label>
+                          ),
+                        )}
+                        <label>
+                          <input type="checkbox" required /> Confirm this change
+                        </label>
+                        <Button type="submit" className="w-fit" disabled={busy}>
+                          Save role change
+                        </Button>
+                      </form>
                     )}
-                  </select>
-                </label>
-                <label>
-                  Player account ID <Input name="target" required maxLength={128} />
-                </label>
-                <Button type="submit" className="w-fit" disabled={busy}>
-                  Apply membership action
-                </Button>
-              </form>
-            )}
-            <form
-              className="grid gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const summary = new FormData(event.currentTarget).get("summary");
-                void perform(() =>
-                  change(campaign, "/membership", { kind: "open-dispute", summary }),
-                );
-              }}
-            >
-              <label>
-                Ordinary gameplay dispute <Input name="summary" required maxLength={500} />
-              </label>
-              <Button type="submit" className="w-fit" disabled={busy}>
-                Send to dungeon master
-              </Button>
-            </form>
-            <ul aria-label="Visible disputes" className="grid gap-2">
-              {disputes.map((dispute) => (
-                <li key={dispute.id}>
-                  <p {...accountReaderAttributes(appearance)}>
-                    {dispute.summary} · {dispute.resolution ?? copy("Open", "Abierta")}
-                  </p>
-                  {owner && dispute.resolution === null && (
+                    {(permitted("invite-members") || permitted("remove-members")) && (
+                      <form
+                        className="grid gap-2"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          const form = new FormData(event.currentTarget);
+                          const kind = form.get("kind");
+                          const target = form.get("target");
+                          if (
+                            kind === "invite" ||
+                            (kind === "remove-member" && confirm("Remove this member?"))
+                          )
+                            void perform(() =>
+                              change(campaign, "/membership", {
+                                kind,
+                                target,
+                                ...(kind === "remove-member" ? { confirm: true } : {}),
+                              }),
+                            );
+                        }}
+                      >
+                        <label>
+                          Membership action{" "}
+                          <select name="kind">
+                            {permitted("invite-members") && (
+                              <option value="invite">Invite a player</option>
+                            )}
+                            {permitted("remove-members") && (
+                              <option value="remove-member">Remove a member</option>
+                            )}
+                          </select>
+                        </label>
+                        <label>
+                          Player account ID <Input name="target" required maxLength={128} />
+                        </label>
+                        <Button type="submit" className="w-fit" disabled={busy}>
+                          Apply membership action
+                        </Button>
+                      </form>
+                    )}
                     <form
+                      className="grid gap-2"
                       onSubmit={(event) => {
                         event.preventDefault();
-                        const resolution = new FormData(event.currentTarget).get("resolution");
+                        const summary = new FormData(event.currentTarget).get("summary");
                         void perform(() =>
-                          change(campaign, "/membership", {
-                            kind: "resolve-dispute",
-                            dispute: dispute.id,
-                            resolution,
-                          }),
+                          change(campaign, "/membership", { kind: "open-dispute", summary }),
                         );
                       }}
                     >
                       <label>
-                        Resolution <Input name="resolution" required maxLength={500} />
+                        Ordinary gameplay dispute <Input name="summary" required maxLength={500} />
                       </label>
-                      <Button type="submit" disabled={busy}>
-                        Resolve dispute
+                      <Button type="submit" className="w-fit" disabled={busy}>
+                        Send to dungeon master
                       </Button>
                     </form>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {history.length !== 0 && (
-              <ul
-                aria-label={copy("Your role history", "Historial de tus roles")}
-                {...accountReaderAttributes(appearance)}
-              >
-                {history.map((event, index) => (
-                  <li key={event.kind + event.recordedAt + index}>
-                    {eventLabels[event.kind] ?? "Role changed"} ·{" "}
-                    <time
-                      lang={appearance?.regionalFormat}
-                      dateTime={new Date(event.recordedAt).toISOString()}
-                    >
-                      {readerDate(new Date(event.recordedAt), appearance)}
-                    </time>
-                  </li>
-                ))}
-              </ul>
+                    <ul aria-label="Visible disputes" className="grid gap-2">
+                      {disputes.map((dispute) => (
+                        <li key={dispute.id}>
+                          <p {...accountReaderAttributes(appearance)}>
+                            {dispute.summary} · {dispute.resolution ?? copy("Open", "Abierta")}
+                          </p>
+                          {owner && dispute.resolution === null && (
+                            <form
+                              onSubmit={(event) => {
+                                event.preventDefault();
+                                const resolution = new FormData(event.currentTarget).get(
+                                  "resolution",
+                                );
+                                void perform(() =>
+                                  change(campaign, "/membership", {
+                                    kind: "resolve-dispute",
+                                    dispute: dispute.id,
+                                    resolution,
+                                  }),
+                                );
+                              }}
+                            >
+                              <label>
+                                Resolution <Input name="resolution" required maxLength={500} />
+                              </label>
+                              <Button type="submit" disabled={busy}>
+                                Resolve dispute
+                              </Button>
+                            </form>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    {history.length !== 0 && (
+                      <ul
+                        aria-label={copy("Your role history", "Historial de tus roles")}
+                        {...accountReaderAttributes(appearance)}
+                      >
+                        {history.map((event, index) => (
+                          <li key={event.kind + event.recordedAt + index}>
+                            {eventLabels[event.kind] ?? "Role changed"} ·{" "}
+                            <time
+                              lang={appearance?.regionalFormat}
+                              dateTime={new Date(event.recordedAt).toISOString()}
+                            >
+                              {readerDate(new Date(event.recordedAt), appearance)}
+                            </time>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <aside
+                    id="campaign-sidebar"
+                    className="campaign-side-column"
+                    aria-label="Campaign sidebar"
+                  >
+                    {designedWorkspace && (
+                      <section className="campaign-party-panel" aria-label="Your party characters">
+                        <h3 className="font-heading text-lg">
+                          <Users size={20} aria-hidden="true" /> Party overview
+                        </h3>
+                        {characters?.items.length ? (
+                          <ul>
+                            {characters.items.map((entry) => (
+                              <li key={entry.id}>
+                                <a
+                                  href="#your-characters"
+                                  onClick={() => {
+                                    patch.current?.abort();
+                                    setInventory(null);
+                                    setMoney(null);
+                                    setCharacter(entry.id);
+                                  }}
+                                >
+                                  <span className="campaign-character-monogram" aria-hidden="true">
+                                    {entry.name.slice(0, 1).toUpperCase()}
+                                  </span>
+                                  <span>{entry.name}</span>
+                                </a>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p>No active characters yet.</p>
+                        )}
+                      </section>
+                    )}
+                    {persistencePreview && campaign && (
+                      <CampaignCheckpointsPreview
+                        key={campaign + "-checkpoints"}
+                        campaignId={campaign}
+                        owner={owner}
+                        call={call}
+                        proof={csrf}
+                        onRestored={() => {
+                          setRestoreVersion((value) => value + 1);
+                          void refresh(campaign, character);
+                        }}
+                        appearance={appearance}
+                      />
+                    )}
+                  </aside>
+                </div>
+                {designedWorkspace && persistencePreview && (
+                  <div className="campaign-save-footer">
+                    <ScrollText aria-hidden="true" size={18} />{" "}
+                    <span>Campaign records are saved on the server after confirmed actions.</span>
+                    <a href="#campaign-story">Latest gameplay history</a>
+                  </div>
+                )}
+              </section>
             )}
-          </section>
-        )}
+          </div>
+        </div>
         {staff && surface !== "campaigns" && (
           <form
             className="grid gap-2 rounded border p-3"

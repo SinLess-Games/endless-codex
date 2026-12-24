@@ -831,6 +831,11 @@ export default function App() {
       className="site-root min-h-screen"
       data-home={route === "/"}
       data-account-art={accountHome || localProfilePreview || undefined}
+      data-campaign-workspace={
+        route === "/app" && (localAccountPreview || (hostedAuthorization && signedIn))
+          ? true
+          : undefined
+      }
       highContrast={appearance?.highContrast}
       reducedMotion={appearance && (appearance.reducedMotion || appearance.lowStimulation)}
       data-account-low-stimulation={appearance?.lowStimulation || undefined}

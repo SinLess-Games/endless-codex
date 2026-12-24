@@ -105,7 +105,13 @@ function requirePersistencePreview(ctx: RequestContext) {
   const flags = ctx.env as unknown as Record<string, unknown>;
   if (
     flags.AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED !== "true" ||
-    !readLoopbackAuthOrigin(flags.AUTH_OAUTH_PREVIEW_ORIGIN)
+    (!readLoopbackAuthOrigin(flags.AUTH_OAUTH_PREVIEW_ORIGIN) &&
+      !(
+        ctx.config.environment === "development" &&
+        flags.AUTH_HOSTED_DEV_PREVIEW_ENABLED === "true" &&
+        flags.AUTH_OAUTH_PREVIEW_ORIGIN === "https://dev.endless-codex.com" &&
+        new URL(ctx.request.url).origin === "https://dev.endless-codex.com"
+      ))
   ) {
     throw new TRPCError({ code: "NOT_FOUND" });
   }
