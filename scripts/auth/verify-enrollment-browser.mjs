@@ -1120,6 +1120,26 @@ try {
   ]);
   await page.goto(origin + "/app", { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "Campaign workspace" }).waitFor();
+  await page.getByRole("heading", { name: "Your next adventure awaits" }).waitFor();
+  await page
+    .getByRole("navigation", { name: "Campaign workspace sections" })
+    .getByRole("link", { name: "Characters", exact: true })
+    .waitFor();
+  await page.getByRole("region", { name: "Campaign story empty state" }).waitFor();
+  await page.getByRole("complementary", { name: "Campaign overview sidebar" }).waitFor();
+  assert.equal(await page.locator(".site-header").count(), 0);
+  assert.equal(await page.locator(".site-footer").count(), 0);
+  assert.equal(
+    await page.getByRole("button", { name: "Create checkpoint", exact: true }).isDisabled(),
+    true,
+  );
+  await page.getByRole("button", { name: "Collapse campaign navigation" }).click();
+  await page.getByRole("button", { name: "Expand campaign navigation" }).click();
+  await page.screenshot({ path: "/tmp/ec-workspace-empty-verified.png", fullPage: true });
+  console.log(
+    "PASS: campaign landing has full navigation, banner, safe empty panels and no marketing chrome",
+  );
+
   await page.getByText("Create a campaign", { exact: true }).click();
   await page.getByLabel("Campaign name", { exact: true }).fill("Waters of the Vale");
   await page.getByLabel("Campaign system", { exact: true }).selectOption("pathfinder-2e-remaster");

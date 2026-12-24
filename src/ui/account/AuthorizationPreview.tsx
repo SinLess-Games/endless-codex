@@ -1,3 +1,5 @@
+import { SignOutButton } from "./SignOutButton";
+import campaignEmblem from "@/ui/assets/brand/book-emblem.webp";
 import "./campaign-workspace.css";
 import {
   BookOpen,
@@ -391,14 +393,13 @@ export function AuthorizationPreview({
   }, [campaign, persistencePreview, access]);
   const workspaceLinks = [
     { label: "Overview", href: "#campaign-overview", icon: Home },
-    ...(persistencePreview && access
+    ...(persistencePreview
       ? [
           { label: "Story", href: "#campaign-story", icon: BookOpen },
           { label: "Characters", href: "#your-characters", icon: Users },
           { label: "Inventory", href: "#campaign-inventory", icon: Backpack },
-          ...(owner
-            ? [{ label: "Quests & encounters", href: "#campaign-progress", icon: Swords }]
-            : []),
+          { label: "Quests", href: "#campaign-progress", icon: Swords },
+          { label: "Encounters", href: "#campaign-progress", icon: Swords },
           { label: "Journal", href: "#campaign-story", icon: ScrollText },
           { label: "World", href: "#campaign-world", icon: Map },
           { label: "Checkpoints", href: "#campaign-sidebar", icon: Layers },
@@ -442,19 +443,44 @@ export function AuthorizationPreview({
     >
       <section className="site-detail-card grid gap-4" aria-labelledby="authorization-title">
         {designedWorkspace && (
-          <div className="campaign-workspace-kicker">Endless Codex · Campaign archive</div>
+          <header className="campaign-topbar">
+            <a className="campaign-brand" href="/">
+              <img src={campaignEmblem} alt="" />
+              <span>Endless Codex</span>
+            </a>
+            <div className="campaign-topbar-current">
+              <span>Campaign</span>
+              <strong>{access?.name ?? "Select a campaign"}</strong>
+            </div>
+            {access && rulesetLabel?.campaignId === campaign && (
+              <span className="campaign-ruleset">{rulesetLabel.label}</span>
+            )}
+            <span className="campaign-topbar-save">
+              {access ? "Server-authoritative saves" : "Protected workspace"}
+            </span>
+            <a href="/account" className="campaign-account-link">
+              My account
+            </a>
+            <SignOutButton />
+          </header>
         )}
-        <h1 className="font-heading text-2xl" id="authorization-title" lang={spanish ? "es" : "en"}>
+        <h1
+          className={designedWorkspace ? "sr-only" : "font-heading text-2xl"}
+          id="authorization-title"
+          lang={spanish ? "es" : "en"}
+        >
           {surface === "staff"
             ? "Administration"
             : surface === "campaigns"
               ? copy("Campaign workspace", "Espacio de campaña")
               : copy("Campaign access and roles", "Acceso y roles de campaña")}
         </h1>
-        <p>
-          Protected development preview only. Sensitive changes require a sign-in with MFA within
-          the last five minutes.
-        </p>
+        {!designedWorkspace && (
+          <p>
+            Protected development preview only. Sensitive changes require a sign-in with MFA within
+            the last five minutes.
+          </p>
+        )}
         <p className={designedWorkspace ? "campaign-workspace-status" : undefined} role="status">
           {status ||
             (!hasAccount
@@ -463,7 +489,10 @@ export function AuthorizationPreview({
                 ? "Staff assignment is unavailable for this session."
                 : "")}
         </p>
-        <nav aria-label="Workspace navigation" className="flex flex-wrap items-center gap-2">
+        <nav
+          aria-label="Workspace navigation"
+          className={designedWorkspace ? "campaign-utility" : "flex flex-wrap items-center gap-2"}
+        >
           <Button
             variant="outline"
             disabled={busy}
@@ -496,7 +525,18 @@ export function AuthorizationPreview({
             <aside className="campaign-workspace-rail">
               <nav aria-label="Campaign workspace sections">
                 {workspaceLinks.map(({ label, href, icon: Icon }) => (
-                  <a key={label} href={href} title={label} aria-label={label}>
+                  <a
+                    key={label}
+                    href={label === "Overview" || access ? href : "#campaign-overview"}
+                    title={
+                      label === "Overview" || access ? label : "Select a campaign to open " + label
+                    }
+                    aria-label={label}
+                    aria-disabled={label !== "Overview" && !access ? true : undefined}
+                    onClick={(event) => {
+                      if (label !== "Overview" && !access) event.preventDefault();
+                    }}
+                  >
                     <Icon aria-hidden="true" size={19} />
                     <span>{label}</span>
                   </a>
@@ -520,114 +560,162 @@ export function AuthorizationPreview({
             </aside>
           )}
           <div className="campaign-workspace-body" id="campaign-overview">
-            {hasAccount && campaignView && (
-              <>
-                {persistencePreview && (
-                  <CreateCampaignPreview
-                    call={call}
-                    proof={csrf}
-                    onCreated={(id) => {
-                      setSelected(id);
-                      openCampaign(id);
-                    }}
-                  />
-                )}
-                {persistencePreview && (
-                  <GameplayRecoveryBin
-                    target={
-                      owner && campaign && access ? { id: campaign, name: access.name } : undefined
-                    }
-                    call={call}
-                    proof={csrf}
-                    appearance={appearance}
-                    onChanged={(action) => {
-                      if (action === "delete") {
-                        setSelected("");
-                        openCampaign("");
-                      }
-                      void refresh(
-                        action === "delete" ? "" : campaign,
-                        action === "delete" ? "" : character,
-                      );
-                    }}
-                  />
-                )}
-                {campaigns === null ? (
-                  <p>Campaigns are unavailable in this session.</p>
-                ) : campaigns.items.length === 0 ? (
-                  <p>You are not a member of any active campaigns.</p>
-                ) : (
-                  <form
-                    className="grid gap-2"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      if (selected) openCampaign(selected);
-                    }}
-                  >
-                    <label>
-                      <span lang={spanish ? "es" : "en"}>
-                        {copy("Choose a campaign", "Elegir una campaña")}
-                      </span>{" "}
-                      <select
-                        className="shell-select"
-                        value={selected}
-                        onChange={(event) => setSelected(event.target.value)}
-                        required
-                      >
-                        <option value="">
-                          {copy("Select a campaign", "Seleccionar una campaña")}
-                        </option>
-                        {campaigns.items.map((item) => (
-                          <option value={item.id} key={item.id}>
-                            {item.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <Button type="submit" className="w-fit" disabled={busy || !selected}>
-                      <span lang={spanish ? "es" : "en"}>
-                        {copy("Open campaign", "Abrir campaña")}
-                      </span>
+            {designedWorkspace && !access && (
+              <div className="campaign-empty-layout">
+                <div className="campaign-main-column">
+                  <div className="campaign-hero campaign-welcome-hero">
+                    <div className="campaign-workspace-kicker">Campaign overview</div>
+                    <h2 className="font-heading">Your next adventure awaits</h2>
+                    <p>Open an existing campaign or create a new world.</p>
+                  </div>
+                  <section className="campaign-story-panel" aria-label="Campaign story empty state">
+                    <div className="campaign-workspace-kicker">Active session</div>
+                    <h3 className="font-heading text-xl">Your story starts here</h3>
+                    <p>
+                      Choose a campaign below to open its story, characters, and saved gameplay
+                      history.
+                    </p>
+                    <div className="campaign-empty-journal">
+                      <ScrollText size={23} aria-hidden="true" />
+                      <div>
+                        <strong>Gameplay journal</strong>
+                        <p>No campaign selected. Your recorded actions will appear here.</p>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+                <aside className="campaign-side-column" aria-label="Campaign overview sidebar">
+                  <section className="campaign-party-panel">
+                    <h3 className="font-heading text-lg">
+                      <Users size={20} aria-hidden="true" /> Party
+                    </h3>
+                    <p>Select a campaign to see your characters.</p>
+                  </section>
+                  <section className="campaign-party-panel">
+                    <h3 className="font-heading text-lg">
+                      <Layers size={20} aria-hidden="true" /> Campaign checkpoints
+                    </h3>
+                    <p>No campaign selected. Saved checkpoints will appear here.</p>
+                    <Button disabled>Create checkpoint</Button>
+                    <Button variant="outline" disabled>
+                      Restore to checkpoint
                     </Button>
-                  </form>
-                )}
-                {campaigns?.next && <p>Showing the first 50 active campaigns.</p>}
-                {campaign && !access && <p>Campaign details are not available.</p>}
-                <h2 className="font-heading text-xl" lang={spanish ? "es" : "en"}>
-                  {copy("Membership notices", "Avisos de membresía")}
-                </h2>
-                {notices.length === 0 ? (
-                  <p>No notices.</p>
-                ) : (
-                  <ul className="grid gap-2" {...accountReaderAttributes(appearance)}>
-                    {notices.map((notice, index) => (
-                      <li key={notice.kind + notice.recordedAt + index}>
-                        {eventLabels[notice.kind] ?? "Membership changed"} · {notice.campaignId}
-                        {notice.invitationId && (
-                          <Button
-                            type="button"
-                            disabled={busy}
-                            variant="outline"
-                            onClick={() => {
-                              if (confirm("Join this campaign?"))
-                                void perform(() =>
-                                  change(notice.campaignId, "/membership", {
-                                    kind: "accept-invite",
-                                    invitation: notice.invitationId,
-                                    confirm: true,
-                                  }),
-                                );
-                            }}
-                          >
-                            Accept invitation
-                          </Button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
+                  </section>
+                </aside>
+              </div>
             )}
+            <div className={designedWorkspace ? "campaign-picker-panel" : "grid gap-3"}>
+              {hasAccount && campaignView && (
+                <>
+                  {persistencePreview && (
+                    <CreateCampaignPreview
+                      call={call}
+                      proof={csrf}
+                      onCreated={(id) => {
+                        setSelected(id);
+                        openCampaign(id);
+                      }}
+                    />
+                  )}
+                  {persistencePreview && (
+                    <GameplayRecoveryBin
+                      target={
+                        owner && campaign && access
+                          ? { id: campaign, name: access.name }
+                          : undefined
+                      }
+                      call={call}
+                      proof={csrf}
+                      appearance={appearance}
+                      onChanged={(action) => {
+                        if (action === "delete") {
+                          setSelected("");
+                          openCampaign("");
+                        }
+                        void refresh(
+                          action === "delete" ? "" : campaign,
+                          action === "delete" ? "" : character,
+                        );
+                      }}
+                    />
+                  )}
+                  {campaigns === null ? (
+                    <p>Campaigns are unavailable in this session.</p>
+                  ) : campaigns.items.length === 0 ? (
+                    <p>You are not a member of any active campaigns.</p>
+                  ) : (
+                    <form
+                      className="grid gap-2"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        if (selected) openCampaign(selected);
+                      }}
+                    >
+                      <label>
+                        <span lang={spanish ? "es" : "en"}>
+                          {copy("Choose a campaign", "Elegir una campaña")}
+                        </span>{" "}
+                        <select
+                          className="shell-select"
+                          value={selected}
+                          onChange={(event) => setSelected(event.target.value)}
+                          required
+                        >
+                          <option value="">
+                            {copy("Select a campaign", "Seleccionar una campaña")}
+                          </option>
+                          {campaigns.items.map((item) => (
+                            <option value={item.id} key={item.id}>
+                              {item.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <Button type="submit" className="w-fit" disabled={busy || !selected}>
+                        <span lang={spanish ? "es" : "en"}>
+                          {copy("Open campaign", "Abrir campaña")}
+                        </span>
+                      </Button>
+                    </form>
+                  )}
+                  {campaigns?.next && <p>Showing the first 50 active campaigns.</p>}
+                  {campaign && !access && <p>Campaign details are not available.</p>}
+                  <h2 className="font-heading text-xl" lang={spanish ? "es" : "en"}>
+                    {copy("Membership notices", "Avisos de membresía")}
+                  </h2>
+                  {notices.length === 0 ? (
+                    <p>No notices.</p>
+                  ) : (
+                    <ul className="grid gap-2" {...accountReaderAttributes(appearance)}>
+                      {notices.map((notice, index) => (
+                        <li key={notice.kind + notice.recordedAt + index}>
+                          {eventLabels[notice.kind] ?? "Membership changed"} · {notice.campaignId}
+                          {notice.invitationId && (
+                            <Button
+                              type="button"
+                              disabled={busy}
+                              variant="outline"
+                              onClick={() => {
+                                if (confirm("Join this campaign?"))
+                                  void perform(() =>
+                                    change(notice.campaignId, "/membership", {
+                                      kind: "accept-invite",
+                                      invitation: notice.invitationId,
+                                      confirm: true,
+                                    }),
+                                  );
+                              }}
+                            >
+                              Accept invitation
+                            </Button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+            </div>
             {access && (
               <section
                 aria-label="Current campaign"

@@ -853,13 +853,15 @@ export default function App() {
         Skip to main content
       </a>
       <div className="site-container">
-        <SiteHeader
-          key={route ?? "missing"}
-          route={route}
-          native={native}
-          hostedAuth={hostedAuth}
-          signedIn={signedIn}
-        />
+        {!(route === "/app" && (localAccountPreview || (hostedAuthorization && signedIn))) && (
+          <SiteHeader
+            key={route ?? "missing"}
+            route={route}
+            native={native}
+            hostedAuth={hostedAuth}
+            signedIn={signedIn}
+          />
+        )}
         <main ref={main} id="site-main" tabIndex={-1} className="site-main">
           {native &&
             import.meta.env.VITE_DESKTOP_DEV_HOSTED === "true" &&
@@ -917,28 +919,29 @@ export default function App() {
             </div>
           )}
         </main>
-        {route !== "/" && (
-          <footer className="site-footer">
-            <nav aria-label="Footer navigation">
-              {footerLinks.map((path) => (
-                <SiteLink key={path} path={path} native={native} current={route === path}>
-                  {publicRoutes[path]}
-                </SiteLink>
-              ))}
-              {native ? (
-                <SiteLink path="/community" native={native} current={route === "/community"}>
-                  Community
-                </SiteLink>
-              ) : (
-                <>
-                  <CommunityLink href={discordInvite}>Discord</CommunityLink>
-                  <CommunityLink href={githubRepository}>GitHub (access required)</CommunityLink>
-                </>
-              )}
-            </nav>
-            <p>Endless Codex · SinLess Games · Development preview</p>
-          </footer>
-        )}
+        {route !== "/" &&
+          !(route === "/app" && (localAccountPreview || (hostedAuthorization && signedIn))) && (
+            <footer className="site-footer">
+              <nav aria-label="Footer navigation">
+                {footerLinks.map((path) => (
+                  <SiteLink key={path} path={path} native={native} current={route === path}>
+                    {publicRoutes[path]}
+                  </SiteLink>
+                ))}
+                {native ? (
+                  <SiteLink path="/community" native={native} current={route === "/community"}>
+                    Community
+                  </SiteLink>
+                ) : (
+                  <>
+                    <CommunityLink href={discordInvite}>Discord</CommunityLink>
+                    <CommunityLink href={githubRepository}>GitHub (access required)</CommunityLink>
+                  </>
+                )}
+              </nav>
+              <p>Endless Codex · SinLess Games · Development preview</p>
+            </footer>
+          )}
       </div>
     </DesignSurface>
   );
