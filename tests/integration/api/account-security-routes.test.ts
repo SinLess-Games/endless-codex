@@ -1434,6 +1434,120 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
           binding,
         );
       const player = await user("hosted-role-player");
+      const profileEnv = {
+        ...authEnv,
+        AUTH_ACCOUNT_PROFILE_PREVIEW_ENABLED: "true",
+        AUTH_PUBLIC_PROFILE_PREVIEW_ENABLED: "true",
+        AUTH_PROFILE_COSMETIC_PREVIEW_ENABLED: "true",
+        AUTH_PROFILE_COSMETIC_TEST_PURCHASES_ENABLED: "true",
+      } as Env;
+      const viewer = await user("hosted-profile-viewer");
+      const profileReq = (
+        path: string,
+        who: string | null,
+        assertion: string | null,
+        body: unknown = {},
+        csrf = "",
+        method = "POST",
+      ) =>
+        new Request(host + path, {
+          method,
+          headers: {
+            Origin: host,
+            "Content-Type": "application/json",
+            ...(who ? { Cookie: "__Secure-" + cookie(who) } : {}),
+            ...(assertion ? { "Cf-Access-Jwt-Assertion": assertion } : {}),
+            ...(csrf ? { "X-CSRF-Token": csrf } : {}),
+          },
+          ...(method === "POST" ? { body: JSON.stringify(body) } : {}),
+        });
+      const edit = (
+        action: "read" | "update" | "preferences",
+        who: string | null,
+        assertion: string | null,
+        body: unknown = {},
+        csrf = "",
+      ) =>
+        handleAccountProfilePreview(
+          action,
+          profileReq("/profile", who, assertion, body, csrf),
+          profileEnv,
+          "development",
+        );
+      expect((await edit("read", player.token, null)).status).toBe(404);
+      expect((await edit("read", null, token)).status).toBe(401);
+      const own = await edit("read", player.token, token);
+      expect(own.status).toBe(200);
+      const profile = (await own.json()) as { csrfToken: string; publicProfile: boolean };
+      expect(profile.publicProfile).toBe(false);
+      expect(
+        (await edit("update", player.token, token, { preferences: { highContrast: true } })).status,
+      ).toBe(403);
+      expect(
+        (
+          await edit(
+            "update",
+            player.token,
+            token,
+            {
+              username: "hostedfixture",
+              profile: { displayName: "Visible name", biography: "Private biography" },
+              visibility: { displayName: "public", biography: "private" },
+              preferences: { highContrast: true },
+            },
+            profile.csrfToken,
+          )
+        ).status,
+      ).toBe(200);
+      const view = () =>
+        handlePublicProfile(
+          profileReq("/players/hostedfixture", viewer.token, token, {}, "", "GET"),
+          profileEnv,
+          "development",
+          "hostedfixture",
+        );
+      expect((await view()).status).toBe(404);
+      expect(
+        (await edit("update", player.token, token, { publicProfile: true }, profile.csrfToken))
+          .status,
+      ).toBe(200);
+      const shared = await view();
+      expect(shared.status).toBe(200);
+      expect(await shared.json()).toMatchObject({ fields: { displayName: "Visible name" } });
+      expect(await (await view()).text()).not.toContain("Private biography");
+      expect(await (await edit("preferences", viewer.token, token)).json()).toMatchObject({
+        highContrast: false,
+      });
+      expect(await (await edit("preferences", player.token, token)).json()).toMatchObject({
+        highContrast: true,
+      });
+      const blockView = await handleProfileBlocking(
+        "read",
+        profileReq("/block", viewer.token, token),
+        profileEnv,
+        "development",
+      );
+      const blockProof = ((await blockView.json()) as { csrfToken: string }).csrfToken;
+      expect(
+        (
+          await handleProfileBlocking(
+            "block",
+            profileReq("/block", viewer.token, token, { username: "hostedfixture" }, blockProof),
+            profileEnv,
+            "development",
+          )
+        ).status,
+      ).toBe(200);
+      expect((await view()).status).toBe(404);
+      const cosmetic = await handleProfileCosmeticsPreview(
+        "read",
+        profileReq("/cosmetics", player.token, token),
+        profileEnv,
+        "development",
+      );
+      expect(cosmetic.status).toBe(200);
+      expect(await cosmetic.json()).toMatchObject({ purchasesEnabled: false });
+
       expect((await rpc("campaigns.list", null, player.token)).status).toBe(404);
       expect((await rpc("campaigns.list", "bad", player.token)).status).toBe(404);
       expect((await rpc("campaigns.list", token, null)).status).toBe(401);

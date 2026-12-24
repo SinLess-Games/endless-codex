@@ -31,6 +31,7 @@ export async function hostedAuthPreviewStatus(
     {
       enabled: true,
       ...(vars?.AUTH_PRODUCT_ROUTES_ENABLED === "true" ? { authorization: true } : {}),
+      ...(vars?.AUTH_ACCOUNT_PROFILE_PREVIEW_ENABLED === "true" ? { profile: true } : {}),
     },
     { headers },
   );

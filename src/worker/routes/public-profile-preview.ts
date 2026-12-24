@@ -9,7 +9,7 @@ import { cosmeticSlotSchema, findProfileCosmetic } from "@/shared/schemas/profil
 import type { AppEnvironment } from "@/worker/config/environment";
 import { createAuthWebSessionStore } from "@/worker/database/auth-web-sessions";
 import { createProfileCosmeticStore } from "@/worker/database/profile-cosmetics";
-import { readLoopbackAuthOrigin } from "@/worker/lib/auth/preview-origin";
+import { readAuthPreviewOrigin } from "@/worker/lib/auth/hosted-preview-origin";
 import {
   browserSessionCsrf,
   readWebAuthCookie,
@@ -33,10 +33,15 @@ const noBlocks = `NOT EXISTS(SELECT 1 FROM profile_blocks b WHERE
   (b.blocker_id=? AND b.blocked_id=p.user_id) OR
   (b.blocker_id=p.user_id AND b.blocked_id=?))`;
 
-function previewOrigin(request: Request, env: Env, environment: AppEnvironment) {
+async function previewOrigin(request: Request, env: Env, environment: AppEnvironment) {
   if (environment !== "development" && environment !== "test") return null;
   const vars = env as unknown as Record<string, unknown>;
-  const expected = readLoopbackAuthOrigin(vars.AUTH_OAUTH_PREVIEW_ORIGIN);
+  const expected = await readAuthPreviewOrigin(
+    request,
+    vars.AUTH_OAUTH_PREVIEW_ORIGIN,
+    environment,
+    vars.AUTH_HOSTED_DEV_PREVIEW_ENABLED,
+  );
   const url = new URL(request.url);
   return vars.AUTH_PUBLIC_PROFILE_PREVIEW_ENABLED === "true" &&
     expected &&
@@ -53,7 +58,7 @@ export async function handleProfileBlocking(
   env: Env,
   environment: AppEnvironment,
 ) {
-  const origin = previewOrigin(request, env, environment);
+  const origin = await previewOrigin(request, env, environment);
   if (!origin) return empty(404);
   if (request.method !== "POST") return empty(405);
   if (request.headers.get("Origin") !== origin) return empty(403);
@@ -128,7 +133,7 @@ export async function handlePublicProfile(
   rawUsername: string,
   rawSlot?: string,
 ) {
-  if (!previewOrigin(request, env, environment)) return empty(404);
+  if (!(await previewOrigin(request, env, environment))) return empty(404);
   if (request.method !== "GET") return empty(405);
   const username = accountUsernameSchema.safeParse(rawUsername);
   const slot = rawSlot === undefined ? null : cosmeticSlotSchema.safeParse(rawSlot);

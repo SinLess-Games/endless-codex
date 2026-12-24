@@ -850,3 +850,33 @@
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
 }
+
+/* Dedicated celestial archive backdrop, shared by private account surfaces. */
+.site-root[data-account-art="true"] {
+  background:
+    linear-gradient(180deg, rgba(7, 10, 23, 0.38), rgba(7, 10, 23, 0.72)),
+    url("../assets/brand/account-celestial-archive.webp") center top / cover no-repeat fixed,
+    #0a0e20;
+}
+.site-root[data-account-art="true"] .site-main {
+  padding-block: clamp(1rem, 4vw, 3rem);
+}
+.site-root[data-account-art="true"] .account-archive-panel {
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 1.5rem;
+  box-shadow: 0 18px 70px #0007;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+.site-root[data-account-low-stimulation="true"][data-account-art="true"] {
+  background: var(--background);
+}
+@media (forced-colors: active) {
+  .site-root[data-account-art="true"] {
+    background: Canvas;
+  }
+  .site-root[data-account-art="true"] .account-archive-panel {
+    box-shadow: none;
+    background: Canvas;
+  }
+}

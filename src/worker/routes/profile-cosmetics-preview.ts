@@ -12,6 +12,7 @@ import type { AppEnvironment } from "@/worker/config/environment";
 import { createAuthWebSessionStore } from "@/worker/database/auth-web-sessions";
 import { createProfileCosmeticStore } from "@/worker/database/profile-cosmetics";
 import { readLoopbackAuthOrigin } from "@/worker/lib/auth/preview-origin";
+import { readAuthPreviewOrigin } from "@/worker/lib/auth/hosted-preview-origin";
 import {
   browserSessionCsrf,
   readWebAuthCookie,
@@ -37,7 +38,12 @@ export async function handleProfileCosmeticsPreview(
   assetId?: string,
 ) {
   const vars = env as unknown as Record<string, unknown>;
-  const origin = readLoopbackAuthOrigin(vars.AUTH_OAUTH_PREVIEW_ORIGIN);
+  const origin = await readAuthPreviewOrigin(
+    request,
+    vars.AUTH_OAUTH_PREVIEW_ORIGIN,
+    environment,
+    vars.AUTH_HOSTED_DEV_PREVIEW_ENABLED,
+  );
   const target = new URL(request.url);
   if (
     (environment !== "development" && environment !== "test") ||
@@ -82,7 +88,9 @@ export async function handleProfileCosmeticsPreview(
           })
         : empty(404);
     }
-    const sandbox = vars.AUTH_PROFILE_COSMETIC_TEST_PURCHASES_ENABLED === "true";
+    const sandbox =
+      !!readLoopbackAuthOrigin(origin) &&
+      vars.AUTH_PROFILE_COSMETIC_TEST_PURCHASES_ENABLED === "true";
     if (action === "read") {
       if (sandbox) await store.openPreviewWallet(session.userId);
     } else {

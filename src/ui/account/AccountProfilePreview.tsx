@@ -50,7 +50,7 @@ function diff<T extends object>(base: T, next: T) {
   );
 }
 
-export function AccountProfilePreview() {
+export function AccountProfilePreview({ hosted = false }: { hosted?: boolean }) {
   const [saved, setSaved] = useState<Page | null>(null);
   const [draft, setDraft] = useState<Page | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,7 +70,7 @@ export function AccountProfilePreview() {
         setNotice(
           error instanceof Error && error.message === "401"
             ? "Sign in to a verified account to edit your profile."
-            : "The local profile editor is unavailable.",
+            : "The profile editor is unavailable.",
         );
       });
     return () => controller.abort();
@@ -127,7 +127,10 @@ export function AccountProfilePreview() {
   }
 
   return (
-    <section className="site-detail-card grid gap-4" aria-labelledby="profile-settings-title">
+    <section
+      className="account-archive-panel site-detail-card mx-auto w-full max-w-4xl grid gap-4"
+      aria-labelledby="profile-settings-title"
+    >
       <h1 id="profile-settings-title" className="font-heading text-2xl">
         Profile and preferences
       </h1>
@@ -135,7 +138,7 @@ export function AccountProfilePreview() {
         Profiles start private. In this preview, only signed-in players can see a shared profile.
         Uploaded pictures stay private.
       </p>
-      {draft && <a href="#account-data">Go to account data</a>}
+      {draft && !hosted && <a href="#account-data">Go to account data</a>}
       {notice && <p role="status">{notice}</p>}
       {draft && (
         <form onSubmit={save} className="grid gap-4">
@@ -292,16 +295,18 @@ export function AccountProfilePreview() {
       )}
       {draft && <ProfileCosmeticsPreview />}
       {draft && <ProfileBlockingPreview />}
-      <AccountDataPreview
-        signedIn={Boolean(draft)}
-        onDeletionScheduled={() => {
-          setSaved(null);
-          setDraft(null);
-          setNotice("");
-          window.dispatchEvent(new Event(accountAppearanceChanged));
-        }}
-      />
-      <a href="/account/connections-preview">Back to account</a>
+      {!hosted && (
+        <AccountDataPreview
+          signedIn={Boolean(draft)}
+          onDeletionScheduled={() => {
+            setSaved(null);
+            setDraft(null);
+            setNotice("");
+            window.dispatchEvent(new Event(accountAppearanceChanged));
+          }}
+        />
+      )}
+      <a href={hosted ? "/account" : "/account/connections-preview"}>Back to account</a>
     </section>
   );
 }

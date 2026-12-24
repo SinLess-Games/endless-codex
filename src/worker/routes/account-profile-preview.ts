@@ -9,7 +9,7 @@ import {
 import type { AppEnvironment } from "@/worker/config/environment";
 import { webSessionMfaScope } from "@/worker/database/auth-session-policy";
 import { authTokenPattern, hashOpaqueAuthToken } from "@/worker/lib/auth/opaque-token";
-import { readLoopbackAuthOrigin } from "@/worker/lib/auth/preview-origin";
+import { readAuthPreviewOrigin } from "@/worker/lib/auth/hosted-preview-origin";
 import {
   browserSessionCsrf,
   readWebAuthCookie,
@@ -66,7 +66,12 @@ export async function handleAccountProfilePreview(
 ) {
   if (environment !== "development" && environment !== "test") return empty(404);
   const vars = env as unknown as Record<string, unknown> | undefined;
-  const origin = readLoopbackAuthOrigin(vars?.AUTH_OAUTH_PREVIEW_ORIGIN);
+  const origin = await readAuthPreviewOrigin(
+    request,
+    vars?.AUTH_OAUTH_PREVIEW_ORIGIN,
+    environment,
+    vars?.AUTH_HOSTED_DEV_PREVIEW_ENABLED,
+  );
   const target = new URL(request.url);
   if (
     vars?.AUTH_ACCOUNT_PROFILE_PREVIEW_ENABLED !== "true" ||

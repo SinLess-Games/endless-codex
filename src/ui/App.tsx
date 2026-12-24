@@ -711,6 +711,7 @@ export default function App() {
     !native && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
   const [hostedAuth, setHostedAuth] = useState(false);
   const [hostedAuthorization, setHostedAuthorization] = useState(false);
+  const [hostedProfile, setHostedProfile] = useState(false);
   useEffect(() => {
     if (native || window.location.origin !== "https://dev.endless-codex.com") return;
     const controller = new AbortController();
@@ -726,6 +727,7 @@ export default function App() {
         ) {
           setHostedAuth(true);
           setHostedAuthorization("authorization" in value && value.authorization === true);
+          setHostedProfile("profile" in value && value.profile === true);
         }
       })
       .catch(() => undefined);
@@ -745,10 +747,13 @@ export default function App() {
     authPreview && window.location.pathname === "/account/passkey-preview";
   const localSessionsPreview =
     authPreview && window.location.pathname === "/account/sessions-preview";
-  const localProfilePreview = localAccountPreview && path === "/account/profile-preview";
-  const sharedUsername = localAccountPreview
-    ? /^\/players\/([A-Za-z][A-Za-z0-9_]{2,23})$/.exec(path)?.[1]
-    : undefined;
+  const localProfilePreview =
+    (localAccountPreview || (hostedProfile && signedIn === true)) &&
+    path === "/account/profile-preview";
+  const sharedUsername =
+    localAccountPreview || (hostedProfile && signedIn === true)
+      ? /^\/players\/([A-Za-z][A-Za-z0-9_]{2,23})$/.exec(path)?.[1]
+      : undefined;
 
   const localConnectionsPreview =
     authPreview && window.location.pathname === "/account/connections-preview";
@@ -766,7 +771,7 @@ export default function App() {
     };
   }, [native]);
   const appearance = useAccountAppearance(
-    localAccountPreview &&
+    (localAccountPreview || (hostedProfile && signedIn === true)) &&
       ((path.startsWith("/account/") && !emailPreviewTitle) ||
         route === "/app" ||
         route === "/admin"),
@@ -823,6 +828,7 @@ export default function App() {
       surface="cinematic"
       className="site-root min-h-screen"
       data-home={route === "/"}
+      data-account-art={accountHome || localProfilePreview || undefined}
       highContrast={appearance?.highContrast}
       reducedMotion={appearance && (appearance.reducedMotion || appearance.lowStimulation)}
       data-account-low-stimulation={appearance?.lowStimulation || undefined}
@@ -866,7 +872,10 @@ export default function App() {
           path === "/account/dev-preferences" ? (
             <HostedDevPreferences />
           ) : accountHome ? (
-            <AccountHome signedIn={signedIn} />
+            <AccountHome
+              signedIn={signedIn}
+              profileEnabled={localAccountPreview || hostedProfile}
+            />
           ) : (localAccountPreview || (hostedAuthorization && signedIn)) &&
             (route === "/app" || route === "/admin") ? (
             <AuthorizationPreview
@@ -887,7 +896,7 @@ export default function App() {
           ) : sharedUsername ? (
             <PublicProfilePreview key={sharedUsername} username={sharedUsername} />
           ) : localProfilePreview ? (
-            <AccountProfilePreview />
+            <AccountProfilePreview hosted={!localAccountPreview} />
           ) : localConnectionsPreview ? (
             <ConnectionsPreview />
           ) : route === "/" ? (

@@ -33,7 +33,13 @@ const destinations = [
   },
 ] as const;
 
-export function AccountHome({ signedIn }: { signedIn: boolean | null }) {
+export function AccountHome({
+  signedIn,
+  profileEnabled = false,
+}: {
+  signedIn: boolean | null;
+  profileEnabled?: boolean;
+}) {
   const [role, setRole] = useState<string | null>(null);
   useEffect(() => {
     if (!signedIn) return;
@@ -85,7 +91,7 @@ export function AccountHome({ signedIn }: { signedIn: boolean | null }) {
     };
   }, [signedIn]);
   return (
-    <CelestialFrame className="mx-auto grid w-full max-w-3xl gap-5">
+    <CelestialFrame className="account-archive-panel mx-auto grid w-full max-w-3xl gap-5">
       <p className="site-eyebrow">Endless Codex account</p>
       <h1 className="font-heading text-3xl font-semibold">My account</h1>
       <CelestialDivider />
@@ -118,6 +124,11 @@ export function AccountHome({ signedIn }: { signedIn: boolean | null }) {
           {role === "owner" && (
             <Button asChild variant="outline">
               <a href="/admin">Manage user roles</a>
+            </Button>
+          )}
+          {profileEnabled && (
+            <Button asChild variant="outline">
+              <a href="/account/profile-preview">Edit profile and preferences</a>
             </Button>
           )}
           <SecurityHistory />
