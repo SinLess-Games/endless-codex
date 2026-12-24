@@ -49,16 +49,27 @@ export function ConnectionsPreview() {
         setLinked(current);
         setCsrf(csrfToken);
         const result = new URL(window.location.href).searchParams.get("connection");
+        const discordFailure = result?.match(
+          /^discord-(token|profile)-(invalid|network|400|401|403|429|unexpected)$/,
+        );
         setNotice(
-          result === "provider-credentials"
-            ? "The provider rejected the application credentials. Contact the site administrator."
-            : result === "provider-grant" || result === "provider-session"
-              ? "The provider authorization expired or could not be verified. Start a new connection."
-              : result === "provider-denied"
-                ? "The provider did not authorize this connection."
-                : result === "provider-error" || result === "unavailable"
-                  ? "The provider could not be linked. Review the current connections below and try again."
-                  : "",
+          discordFailure
+            ? "Discord " +
+                discordFailure[1] +
+                " exchange failed (" +
+                discordFailure[2] +
+                "). Contact the site administrator."
+            : result === "discord-pre-exchange"
+              ? "Discord authorization could not be verified before the token exchange."
+              : result === "provider-credentials"
+                ? "The provider rejected the application credentials. Contact the site administrator."
+                : result === "provider-grant" || result === "provider-session"
+                  ? "The provider authorization expired or could not be verified. Start a new connection."
+                  : result === "provider-denied"
+                    ? "The provider did not authorize this connection."
+                    : result === "provider-error" || result === "unavailable"
+                      ? "The provider could not be linked. Review the current connections below and try again."
+                      : "",
         );
       } catch {
         if (!controller.signal.aborted) setNotice("The connection list is unavailable.");
