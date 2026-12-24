@@ -1669,6 +1669,36 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
     expect(await hostedAuthAdmission(secret, origin, req, db)).toBe(true);
     expect(await hostedAuthAdmission(secret, origin, req, db)).toBe(true);
     expect(await hostedAuthAdmission(secret, origin, req, db)).toBe(false);
+    expect(await hostedAuthAdmission(secret, "https://untrusted.example.test", req, db)).toBe(
+      false,
+    );
+    const otherIp = new Request(origin, { headers: { "CF-Connecting-IP": "192.0.2.100" } });
+    for (let i = 0; i < 5; i++)
+      expect(
+        await hostedAuthAdmission(secret, origin, otherIp, db, `registration-${i}@example.test`),
+      ).toBe(true);
+    expect(
+      await hostedAuthAdmission(secret, origin, otherIp, db, "registration-six@example.test"),
+    ).toBe(false);
+    const future = new Date(Date.now() + 1_800_001);
+    const retained = "a".repeat(64);
+    await db
+      .prepare(
+        "INSERT INTO auth_admission_buckets(scope_hash,window_started_at,expires_at,hits) VALUES(?,?,?,1)",
+      )
+      .bind(retained, future.getTime(), future.getTime() + 60000)
+      .run();
+    await createAuthSecurityHistory(db).cleanup(future);
+    const expired = await db
+      .prepare("SELECT count(*) AS n FROM auth_admission_buckets WHERE expires_at<=?")
+      .bind(future.getTime())
+      .first<number>("n");
+    expect(expired).toBe(0);
+    const active = await db
+      .prepare("SELECT count(*) AS n FROM auth_admission_buckets WHERE scope_hash=?")
+      .bind(retained)
+      .first<number>("n");
+    expect(active).toBe(1);
   });
   it("keeps durable security history private and retries notices with bounded retention", async () => {
     const disposable = await user("coverage-security-history");

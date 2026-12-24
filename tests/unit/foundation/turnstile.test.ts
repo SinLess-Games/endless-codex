@@ -21,6 +21,12 @@ describe("Turnstile server verification", () => {
     ])
       expect((await verifyTurnstile(secret, origin, "signup", value, fetcher)).ok).toBe(false);
     expect((await verifyTurnstile({}, origin, "signup", data, fetcher)).ok).toBe(false);
+    expect(
+      (await verifyTurnstile(secret, "https://untrusted.example.test", "signup", data, fetcher)).ok,
+    ).toBe(false);
+    expect(
+      (await verifyTurnstile({}, "https://endless-codex.com", "signup", data, fetcher)).ok,
+    ).toBe(false);
     expect(fetcher).not.toHaveBeenCalled();
   });
   it("requires success and exact action/hostname; strips token before business handler", async () => {
@@ -65,6 +71,15 @@ describe("Turnstile server verification", () => {
         })
       ).ok,
     ).toBe(false);
+  });
+  it("requires server verification on the production origin too", async () => {
+    const send = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ ...valid, hostname: "endless-codex.com" }));
+    expect(
+      (await verifyTurnstile(secret, "https://endless-codex.com", "signup", data, send)).ok,
+    ).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
   });
   it("accepts distinct approved action and rejects a replayed challenge", async () => {
     const send = vi

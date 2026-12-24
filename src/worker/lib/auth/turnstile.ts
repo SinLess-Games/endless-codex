@@ -1,6 +1,9 @@
 import { createAuthAdmissionStore } from "@/worker/database/auth-admission";
 export type TurnstileAction = "signup" | "password-signin" | "password-recovery";
-const hostedOrigin = "https://dev.endless-codex.com";
+import { DEVELOPMENT_ORIGIN, PRODUCTION_ORIGIN } from "@/shared/constants/application";
+import { readLoopbackAuthOrigin } from "./preview-origin";
+const hostedOrigin = (origin: string) =>
+  origin === DEVELOPMENT_ORIGIN || origin === PRODUCTION_ORIGIN;
 
 /** Protected hosted previews must verify a fresh token before any account work.
  * Loopback fixtures stay isolated; no public deployment may opt out. */
@@ -11,8 +14,9 @@ export async function verifyTurnstile(
   data: unknown,
   send: typeof fetch = fetch,
 ): Promise<{ ok: boolean; body: unknown }> {
-  if (origin !== hostedOrigin) return { ok: true, body: data };
+  if (readLoopbackAuthOrigin(origin)) return { ok: true, body: data };
   const reject = { ok: false, body: null };
+  if (!hostedOrigin(origin)) return reject;
   if (!data || typeof data !== "object" || Array.isArray(data)) return reject;
   const { turnstileToken, ...body } = data as Record<string, unknown>;
   const secret = vars.TURNSTILE_SECRET;
@@ -57,7 +61,8 @@ export async function hostedAuthAdmission(
   db: D1Database,
   email?: string,
 ) {
-  if (origin !== hostedOrigin) return true;
+  if (readLoopbackAuthOrigin(origin)) return true;
+  if (!hostedOrigin(origin)) return false;
   const secret = vars.AUTH_ADMISSION_KEY;
   const ip = request.headers.get("CF-Connecting-IP");
   if (typeof secret !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(secret) || !ip) return false;
@@ -70,5 +75,9 @@ export async function hostedAuthAdmission(
   const store = createAuthAdmissionStore(db, key);
   const now = new Date();
   if (!(await store.consume("authIp", ip, now))) return false;
-  return !email || (await store.consume("registration", email, now));
+  return (
+    !email ||
+    ((await store.consume("registrationIp", ip, now)) &&
+      (await store.consume("registration", email, now)))
+  );
 }
