@@ -53,3 +53,85 @@ test("rejects PR runs, failed or newer pending runs, missing checks, expired and
     assert.equal((await findMasterCandidate(reader({ artifacts }))).status, "waiting_artifact");
   await assert.rejects(findMasterCandidate(reader({ artifacts: [{ ...artifact, digest: null }] })));
 });
+
+test("automatic authorization requires current effective rules and historical non-bypassed protected merge", async () => {
+  const { verifyProtectedMaster } = await import("./github.mjs");
+  const ruleset_id = 30284256;
+  const types = [
+    "creation",
+    "deletion",
+    "non_fast_forward",
+    "required_linear_history",
+    "pull_request",
+    "required_status_checks",
+  ];
+  const contexts = [
+    "Typecheck, lint, tests and Worker dry run",
+    "security-scan",
+    "require-linked-issue",
+    "Check commit messages and PR title",
+  ];
+  const pr = {
+    required_approving_review_count: 1,
+    dismiss_stale_reviews_on_push: true,
+    require_last_push_approval: true,
+    required_review_thread_resolution: true,
+    allowed_merge_methods: ["squash"],
+  };
+  const statuses = {
+    strict_required_status_checks_policy: true,
+    do_not_enforce_on_create: false,
+    required_status_checks: contexts.map((context) => ({ context, integration_id: 15368 })),
+  };
+  const replies = {
+    "/": { private: false, default_branch: "master" },
+    "/rulesets/30284256": {
+      enforcement: "active",
+      bypass_actors: [],
+      conditions: { ref_name: { include: ["~DEFAULT_BRANCH"], exclude: [] } },
+    },
+    "/rules/branches/master": types.map((type) => ({
+      type,
+      ruleset_id,
+      parameters:
+        type === "pull_request" ? pr : type === "required_status_checks" ? statuses : null,
+    })),
+    "/rulesets/rule-suites?ref=refs%2Fheads%2Fmaster&per_page=100": [
+      { id: 1, after_sha: commit, ref: "refs/heads/master", result: "pass" },
+    ],
+    "/rulesets/rule-suites/1": {
+      after_sha: commit,
+      ref: "refs/heads/master",
+      result: "pass",
+      evaluation_result: "pass",
+      rule_evaluations: types.map((rule_type) => ({
+        rule_type,
+        rule_source: { id: ruleset_id },
+        result: "pass",
+        enforcement: "active",
+      })),
+    },
+    ["/commits/" + commit + "/pulls"]: [
+      {
+        merge_commit_sha: commit,
+        merged_at: "now",
+        base: { ref: "master", repo: { full_name: "SinLess-Games/endless-codex" } },
+      },
+    ],
+  };
+  assert.equal(await verifyProtectedMaster(async (path) => replies[path], commit), true);
+  for (const [path, replacement] of [
+    ["/rulesets/30284256", { ...replies["/rulesets/30284256"], bypass_actors: null }],
+    ["/rulesets/30284256", { ...replies["/rulesets/30284256"], bypass_actors: [{ id: 2 }] }],
+    ["/rulesets/rule-suites?ref=refs%2Fheads%2Fmaster&per_page=100", []],
+    ["/rulesets/rule-suites/1", { ...replies["/rulesets/rule-suites/1"], result: "bypass" }],
+    ["/commits/" + commit + "/pulls", []],
+  ])
+    assert.equal(
+      await verifyProtectedMaster(
+        async (key) => (key === path ? replacement : replies[key]),
+        commit,
+      ),
+      false,
+    );
+});

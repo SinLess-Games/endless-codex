@@ -2,6 +2,13 @@ import { Buffer } from "node:buffer";
 const repository = "SinLess-Games/endless-codex";
 const base = "https://api.github.com/repos/" + repository;
 const shaPattern = /^[0-9a-f]{40}$/;
+const rulesetId = 30284256;
+const requiredContexts = [
+  "Typecheck, lint, tests and Worker dry run",
+  "security-scan",
+  "require-linked-issue",
+  "Check commit messages and PR title",
+];
 const checks = [
   "Phase 2 foundation checks",
   "GitHub-hosted runner readiness",
@@ -53,16 +60,122 @@ export async function findMasterCandidate(read) {
   };
 }
 
+// Read-only credential health evidence. No token, repository response or
+// rule contents are logged; the owner can see whether the independent gate
+// is reachable even while master has no releasable candidate.
+export async function protectedMasterAccess(read, commit) {
+  try {
+    const rule = await read("/rulesets/" + rulesetId);
+    if (!Array.isArray(rule.bypass_actors)) return false;
+    const effective = await read("/rules/branches/master");
+    const suites = await read("/rulesets/rule-suites?ref=refs%2Fheads%2Fmaster&per_page=100");
+    const pulls = await read("/commits/" + commit + "/pulls");
+    return Array.isArray(effective) && Array.isArray(suites) && Array.isArray(pulls);
+  } catch {
+    return false;
+  }
+}
+// A current ruleset is insufficient on its own: only a protected update
+// evaluated by GitHub and a merged PR for the exact commit can authorize
+// unattended production. The provider must explicitly expose bypass actors.
+export async function verifyProtectedMaster(read, commit) {
+  if (!shaPattern.test(commit ?? "")) return false;
+  try {
+    const repo = await read("/");
+    if (repo.private !== false || repo.default_branch !== "master") return false;
+    const effective = await read("/rules/branches/master");
+    const rule = await read("/rulesets/" + rulesetId);
+    if (
+      rule.enforcement !== "active" ||
+      !Array.isArray(rule.bypass_actors) ||
+      rule.bypass_actors.length !== 0 ||
+      JSON.stringify(rule.conditions?.ref_name?.include) !== '["~DEFAULT_BRANCH"]' ||
+      JSON.stringify(rule.conditions?.ref_name?.exclude) !== "[]" ||
+      !Array.isArray(effective)
+    )
+      return false;
+    const required = [
+      "creation",
+      "deletion",
+      "non_fast_forward",
+      "required_linear_history",
+      "pull_request",
+      "required_status_checks",
+    ];
+    for (const type of required) {
+      if (!effective.some((x) => x.type === type && x.ruleset_id === rulesetId)) return false;
+    }
+    const pr = effective.find(
+      (x) => x.type === "pull_request" && x.ruleset_id === rulesetId,
+    )?.parameters;
+    const statuses = effective.find(
+      (x) => x.type === "required_status_checks" && x.ruleset_id === rulesetId,
+    )?.parameters;
+    if (
+      !(pr?.required_approving_review_count >= 1) ||
+      pr.dismiss_stale_reviews_on_push !== true ||
+      pr.require_last_push_approval !== true ||
+      pr.required_review_thread_resolution !== true ||
+      JSON.stringify(pr.allowed_merge_methods) !== '["squash"]' ||
+      statuses?.strict_required_status_checks_policy !== true ||
+      statuses.do_not_enforce_on_create !== false ||
+      !requiredContexts.every((context) =>
+        statuses.required_status_checks?.some(
+          (x) => x.context === context && x.integration_id === 15368,
+        ),
+      )
+    )
+      return false;
+    // The rule suites endpoint requires Administration: read and confirms
+    // the historical update, not just today's policy. Missing evidence is
+    // intentionally not interpreted as authorization.
+    const suites = await read("/rulesets/rule-suites?ref=refs%2Fheads%2Fmaster&per_page=100");
+    const suite = suites.find(
+      (x) => x.after_sha === commit && x.ref === "refs/heads/master" && x.result === "pass",
+    );
+    if (!Number.isSafeInteger(suite?.id)) return false;
+    const detail = await read("/rulesets/rule-suites/" + suite.id);
+    if (
+      detail.after_sha !== commit ||
+      detail.ref !== "refs/heads/master" ||
+      detail.result !== "pass" ||
+      detail.evaluation_result !== "pass" ||
+      !required.every((type) =>
+        detail.rule_evaluations?.some(
+          (x) =>
+            x.rule_type === type &&
+            x.result === "pass" &&
+            x.enforcement === "active" &&
+            x.rule_source?.id === rulesetId,
+        ),
+      )
+    )
+      return false;
+    const pulls = await read("/commits/" + commit + "/pulls");
+    return pulls.some(
+      (x) =>
+        x.merge_commit_sha === commit &&
+        x.merged_at &&
+        x.base?.ref === "master" &&
+        x.base?.repo?.full_name?.toLowerCase() === repository.toLowerCase(),
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function githubReader(token, request = globalThis.fetch) {
   if (typeof token !== "string" || !token) throw new Error("GitHub credential unavailable.");
   return async (path) => {
     // Requests stay on the fixed GitHub repository API; never forward PATs
     // to a redirect or a caller-supplied URL.
     if (
-      !/^\/(git\/ref\/heads\/master|actions\/runs\?|actions\/runs\/[0-9]+\/artifacts\?)/.test(path)
+      !/^(?:\/|\/git\/ref\/heads\/master|\/actions\/runs\?[^#]+|\/actions\/runs\/[0-9]+\/artifacts\?per_page=100|\/rules\/branches\/master|\/rulesets\/30284256|\/rulesets\/rule-suites\?ref=refs%2Fheads%2Fmaster&per_page=100|\/rulesets\/rule-suites\/[0-9]+|\/commits\/[0-9a-f]{40}\/pulls)$/.test(
+        path,
+      )
     )
       throw new Error("Unexpected GitHub request.");
-    const result = await request(base + path, {
+    const result = await request(base + (path === "/" ? "" : path), {
       headers: {
         Authorization: "Bearer " + token,
         Accept: "application/vnd.github+json",

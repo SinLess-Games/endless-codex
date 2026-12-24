@@ -56,3 +56,24 @@ test("refuses incompatible schema and assets before any traffic mutation", async
   );
   assert.equal(f.traffic.length, 0);
 });
+
+test("interrupted rollout rolls back only known versions and never overwrites external deployment", async () => {
+  const { rollbackOwned } = await import("./rollout.mjs");
+  const f = fixture();
+  const args = { ...f, previous, candidate };
+  await f.api("", "POST", {
+    versions: [
+      { version_id: previous, percentage: 50 },
+      { version_id: candidate, percentage: 50 },
+    ],
+  });
+  await rollbackOwned(args);
+  assert.equal(f.records.at(-1).phase, "rolled_back");
+  assert.deepEqual(f.traffic.at(-1), [{ version_id: previous, percentage: 100 }]);
+  await f.api("", "POST", {
+    versions: [{ version_id: "aaaaaaa1-aaaa-aaaa-aaaa-aaaaaaaaaaaa", percentage: 100 }],
+  });
+  const before = f.traffic.length;
+  await assert.rejects(rollbackOwned(args), /manual recovery/);
+  assert.equal(f.traffic.length, before);
+});

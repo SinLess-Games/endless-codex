@@ -39,3 +39,37 @@ test("rejects unhealthy dependencies, failed status and network errors", async (
   ])
     assert.equal((await probeVersion(version, mock)).verified, false);
 });
+
+test("rejects SPA fallbacks, wrong version, and nonmatching asset bytes", async () => {
+  const { probeRelease } = await import("./health.mjs");
+  const { sha256 } = await import("./artifact.mjs");
+  const manifest = {
+    assets: {
+      "client/index.html": sha256("homepage"),
+      "client/assets/chunk.js": sha256("export default 1"),
+    },
+  };
+  const mock = async (url) => {
+    if (url.endsWith("/detailed")) return response();
+    if (url.endsWith("/chunk.js"))
+      return new Response("export default 1", {
+        headers: { "Content-Type": "application/javascript" },
+      });
+    return new Response("homepage");
+  };
+  assert.equal((await probeRelease(version, manifest, mock)).verified, true);
+  for (const bad of [
+    async (url) =>
+      url.endsWith("/chunk.js")
+        ? new Response("homepage", { headers: { "Content-Type": "text/html" } })
+        : mock(url),
+    async (url) =>
+      url.endsWith("/chunk.js")
+        ? new Response("export default 2", {
+            headers: { "Content-Type": "application/javascript" },
+          })
+        : mock(url),
+    async (url) => (url.endsWith("/detailed") ? response("wrong") : mock(url)),
+  ])
+    assert.equal((await probeRelease(version, manifest, bad)).verified, false);
+});
