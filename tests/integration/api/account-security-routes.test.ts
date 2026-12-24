@@ -1720,6 +1720,13 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
       .bind(now.getTime() - securityRetentionMs - 1, disposable.id)
       .run();
     await store.cleanup(now);
+    const persisted = await db
+      .prepare(
+        "SELECT kind FROM auth_security_events WHERE user_id=? AND kind IN ('locked-out','signin-failed') ORDER BY kind",
+      )
+      .bind(disposable.id)
+      .all<{ kind: string }>();
+    expect(persisted.results).toEqual([{ kind: "locked-out" }]);
     expect((await store.list(disposable.id, now)).map((e) => e.kind)).toContain("locked-out");
     expect((await store.list(disposable.id, now)).map((e) => e.kind)).not.toContain(
       "signin-failed",
