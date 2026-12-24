@@ -62,9 +62,7 @@ function main() {
   for (const target of ["dev", "prod"]) {
     const prefix = target.toUpperCase() + "_";
     for (const key of ["CLOUDFLARE_API_TOKEN", "GRAFANA_URL", "GRAFANA_AUTH"]) {
-      if (typeof original[prefix + key] !== "string" || !original[prefix + key].trim())
-        throw new Error("Provider credentials missing.");
-      values[prefix + key] = original[prefix + key];
+      values[prefix + key] = original[prefix + key] ?? "";
     }
     for (const [key, value] of Object.entries(mintStateSession(target, parent)))
       values[prefix + key] = value;

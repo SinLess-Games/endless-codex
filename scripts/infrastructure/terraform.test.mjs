@@ -53,3 +53,22 @@ test("requires the requested environment's temporary R2 session token", () => {
     /DEV_AWS_SESSION_TOKEN/,
   );
 });
+
+test("isolates provider credentials and allows Cloudflare checks before Grafana enrollment", () => {
+  const cloudflareOnly = fixture
+    .split("\n")
+    .filter((line) => !line.includes("GRAFANA_"))
+    .join("\n");
+  const env = terraformEnvironment(
+    "dev",
+    cloudflareOnly,
+    { GRAFANA_AUTH: "inherited" },
+    "cloudflare",
+  );
+  assert.equal(env.CLOUDFLARE_API_TOKEN, "DEV-synthetic-CLOUDFLARE_API_TOKEN");
+  assert.equal(env.GRAFANA_AUTH, undefined);
+  assert.throws(() => terraformEnvironment("dev", cloudflareOnly, {}, "grafana"), /DEV_GRAFANA_/);
+  const grafana = terraformEnvironment("prod", fixture, {}, "grafana");
+  assert.equal(grafana.CLOUDFLARE_API_TOKEN, undefined);
+  assert.equal(grafana.GRAFANA_AUTH, "PROD-synthetic-GRAFANA_AUTH");
+});

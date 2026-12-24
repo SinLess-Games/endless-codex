@@ -14,13 +14,21 @@ const credentialNames = [
   "GRAFANA_AUTH",
 ];
 
-export function terraformEnvironment(target, contents, inherited) {
+export function terraformEnvironment(target, contents, inherited, provider = "all") {
   if (target !== "dev" && target !== "prod") {
     throw new Error("Choose dev or prod explicitly.");
   }
+  if (!["all", "cloudflare", "grafana"].includes(provider))
+    throw new Error("Invalid provider selection.");
+  const required = credentialNames.filter(
+    (key) =>
+      provider === "all" ||
+      key.startsWith("AWS_") ||
+      (provider === "cloudflare" ? key === "CLOUDFLARE_API_TOKEN" : key.startsWith("GRAFANA_")),
+  );
   const values = parseEnv(contents);
   const prefix = target.toUpperCase() + "_";
-  const missing = credentialNames.filter((key) => !values[prefix + key]?.trim());
+  const missing = required.filter((key) => !values[prefix + key]?.trim());
   if (missing.length) {
     throw new Error(
       "Missing infrastructure credentials: " + missing.map((key) => prefix + key).join(", "),
@@ -35,7 +43,7 @@ export function terraformEnvironment(target, contents, inherited) {
         ),
     ),
   );
-  for (const key of credentialNames) env[key] = values[prefix + key];
+  for (const key of required) env[key] = values[prefix + key];
   env.TF_IN_AUTOMATION = "1";
   return env;
 }
@@ -57,7 +65,12 @@ function main() {
   if ((statSync(credentials).mode & 0o077) !== 0) {
     throw new Error("Restrict infrastructure/.env permissions to its owner (chmod 600).");
   }
-  const env = terraformEnvironment(target, readFileSync(credentials, "utf8"), process.env);
+  const env = terraformEnvironment(
+    target,
+    readFileSync(credentials, "utf8"),
+    process.env,
+    grafana ? "grafana" : "cloudflare",
+  );
   if (args.length === 1 && args[0] === "check") {
     process.stdout.write(
       "Required credential names are populated for " + target + "; authentication not tested.\n",
