@@ -32,6 +32,9 @@ export async function hostedAuthPreviewStatus(
       enabled: true,
       ...(vars?.AUTH_PRODUCT_ROUTES_ENABLED === "true" ? { authorization: true } : {}),
       ...(vars?.AUTH_ACCOUNT_PROFILE_PREVIEW_ENABLED === "true" ? { profile: true } : {}),
+      ...(vars?.AUTH_ACCOUNT_EXPORT_PREVIEW_ENABLED === "true" && env.PROFILE_MEDIA
+        ? { accountExport: true }
+        : {}),
     },
     { headers },
   );

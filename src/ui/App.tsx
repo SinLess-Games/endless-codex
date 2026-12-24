@@ -712,6 +712,7 @@ export default function App() {
   const [hostedAuth, setHostedAuth] = useState(false);
   const [hostedAuthorization, setHostedAuthorization] = useState(false);
   const [hostedProfile, setHostedProfile] = useState(false);
+  const [hostedExport, setHostedExport] = useState(false);
   useEffect(() => {
     if (native || window.location.origin !== "https://dev.endless-codex.com") return;
     const controller = new AbortController();
@@ -728,6 +729,7 @@ export default function App() {
           setHostedAuth(true);
           setHostedAuthorization("authorization" in value && value.authorization === true);
           setHostedProfile("profile" in value && value.profile === true);
+          setHostedExport("accountExport" in value && value.accountExport === true);
         }
       })
       .catch(() => undefined);
@@ -896,7 +898,7 @@ export default function App() {
           ) : sharedUsername ? (
             <PublicProfilePreview key={sharedUsername} username={sharedUsername} />
           ) : localProfilePreview ? (
-            <AccountProfilePreview hosted={!localAccountPreview} />
+            <AccountProfilePreview hosted={!localAccountPreview} hostedExport={hostedExport} />
           ) : localConnectionsPreview ? (
             <ConnectionsPreview />
           ) : route === "/" ? (

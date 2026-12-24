@@ -1,5 +1,6 @@
 import { AccountPresentationFields } from "./AccountPresentationFields";
 import { AccountDataPreview } from "./AccountDataPreview";
+import { AccountExportPreview } from "./AccountExportPreview";
 import { ProfileBlockingPreview } from "./PublicProfilePreview";
 import { ProfileCosmeticsPreview } from "./ProfileCosmeticsPreview";
 import { accountAppearanceChanged } from "./use-account-appearance";
@@ -50,7 +51,13 @@ function diff<T extends object>(base: T, next: T) {
   );
 }
 
-export function AccountProfilePreview({ hosted = false }: { hosted?: boolean }) {
+export function AccountProfilePreview({
+  hosted = false,
+  hostedExport = false,
+}: {
+  hosted?: boolean;
+  hostedExport?: boolean;
+}) {
   const [saved, setSaved] = useState<Page | null>(null);
   const [draft, setDraft] = useState<Page | null>(null);
   const [busy, setBusy] = useState(false);
@@ -138,7 +145,7 @@ export function AccountProfilePreview({ hosted = false }: { hosted?: boolean }) 
         Profiles start private. In this preview, only signed-in players can see a shared profile.
         Uploaded pictures stay private.
       </p>
-      {draft && !hosted && <a href="#account-data">Go to account data</a>}
+      {draft && (!hosted || hostedExport) && <a href="#account-data">Go to account data</a>}
       {notice && <p role="status">{notice}</p>}
       {draft && (
         <form onSubmit={save} className="grid gap-4">
@@ -295,6 +302,11 @@ export function AccountProfilePreview({ hosted = false }: { hosted?: boolean }) 
       )}
       {draft && <ProfileCosmeticsPreview />}
       {draft && <ProfileBlockingPreview />}
+      {hosted && hostedExport && draft && (
+        <div id="account-data" className="scroll-mt-8">
+          <AccountExportPreview />
+        </div>
+      )}
       {!hosted && (
         <AccountDataPreview
           signedIn={Boolean(draft)}

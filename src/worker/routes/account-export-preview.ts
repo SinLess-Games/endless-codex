@@ -4,7 +4,7 @@ import { createAccountExportStore } from "@/worker/database/account-export";
 import { createAuthAdmissionStore } from "@/worker/database/auth-admission";
 import { createAuthCredentialStore } from "@/worker/database/auth-credentials";
 import { createAuthWebSessionStore } from "@/worker/database/auth-web-sessions";
-import { readLoopbackAuthOrigin } from "@/worker/lib/auth/preview-origin";
+import { readAuthPreviewOrigin } from "@/worker/lib/auth/hosted-preview-origin";
 import {
   browserSessionCsrf,
   readWebAuthCookie,
@@ -31,7 +31,12 @@ export async function handleAccountExportPreview(
   background?: (task: () => Promise<unknown>) => void,
 ) {
   const vars = env as unknown as Record<string, unknown>;
-  const origin = readLoopbackAuthOrigin(vars.AUTH_OAUTH_PREVIEW_ORIGIN);
+  const origin = await readAuthPreviewOrigin(
+    request,
+    vars.AUTH_OAUTH_PREVIEW_ORIGIN,
+    environment,
+    vars.AUTH_HOSTED_DEV_PREVIEW_ENABLED,
+  );
   const url = new URL(request.url);
   if (
     (environment !== "development" && environment !== "test") ||

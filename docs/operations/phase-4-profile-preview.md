@@ -200,3 +200,24 @@ production resources are involved.
 The test does not change Cloudflare Access or enable interactive profile,
 export or permanent deletion routes on the hosted hostname. A direct
 authenticated browser test on that hostname is a separate release check.
+
+## December 24 protected development verification
+
+The signed Access gate now permits explicitly opted-in, exact development-origin
+profile editing and selected-field sharing with an active application session.
+Defaults remain private; production and hosted sandbox purchases remain disabled.
+An isolated remote D1 rehearsal with the deployed web bundle and live Android
+and desktop preference endpoints confirmed partial updates merge across clients,
+wrong-client and revoked tokens fail, and other accounts stay isolated. Temporary
+accounts and sessions were removed. Installed native-client UI verification is
+separate; the legacy native response exposes only its original seven fields.
+
+The private export route uses the same signed development Access gate plus its
+existing session, CSRF and fresh password/sign-in requirements. The account
+editor advertises export only when explicitly enabled; hosted deletion remains
+hidden. An isolated candidate-bundle rehearsal with real development D1 and R2
+verified a 1,200-row export, cross-account denial, exactly 24-hour availability,
+expired download denial and idle status, and removal of all synthetic accounts
+and private files. The actual R2 lifecycle rule remains scoped to
+\`profiles/exports/v1/\` with a 24-hour age limit. No production activation, real
+purchases, permanent deletion or backup/processor reconciliation is implied.

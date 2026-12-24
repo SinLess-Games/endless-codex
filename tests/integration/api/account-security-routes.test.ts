@@ -1476,6 +1476,45 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
         );
       expect((await edit("read", player.token, null)).status).toBe(404);
       expect((await edit("read", null, token)).status).toBe(401);
+      const exportEnv = { ...profileEnv, AUTH_ACCOUNT_EXPORT_PREVIEW_ENABLED: "true" } as Env;
+      const exportCall = (
+        action: "csrf" | "status" | "request" | "download",
+        who: string | null,
+        assertion: string | null,
+        csrf = "",
+        binding = exportEnv,
+        mode: "development" | "production" = "development",
+      ) =>
+        handleAccountExportPreview(
+          action,
+          profileReq("/api/v1/account/data-export/" + action, who, assertion, {}, csrf),
+          binding,
+          mode,
+        );
+      expect((await exportCall("csrf", player.token, null)).status).toBe(404);
+      expect((await exportCall("csrf", player.token, "bad")).status).toBe(404);
+      expect((await exportCall("csrf", null, token)).status).toBe(401);
+      expect(
+        (
+          await exportCall("csrf", player.token, token, "", {
+            ...exportEnv,
+            AUTH_ACCOUNT_EXPORT_PREVIEW_ENABLED: "false",
+          } as Env)
+        ).status,
+      ).toBe(404);
+      expect(
+        (await exportCall("csrf", player.token, token, "", exportEnv, "production")).status,
+      ).toBe(404);
+      const exportProof = (await (await exportCall("csrf", player.token, token)).json()) as {
+        csrfToken: string;
+      };
+      expect(exportProof.csrfToken).toMatch(/^[0-9a-f]{64}$/);
+      expect((await exportCall("status", viewer.token, token, exportProof.csrfToken)).status).toBe(
+        403,
+      );
+      expect((await exportCall("status", player.token, token, exportProof.csrfToken)).status).toBe(
+        200,
+      );
       const own = await edit("read", player.token, token);
       expect(own.status).toBe(200);
       const profile = (await own.json()) as { csrfToken: string; publicProfile: boolean };
