@@ -4539,6 +4539,48 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(await grants.issue(owner.token, client, pair.challenge, now)).toBeNull();
     const store = createStaffAuthorizationActions(binding);
     const needsOwner = { kind: "assign", target: helper.id, role: "finance", confirm: true };
+    expect(await store.listTargets(other.token, now)).toBeNull();
+    expect(await store.listTargets("invalid", now)).toBeNull();
+    const empty = await store.listTargets(owner.token, now, "zzzzzzzzzzzzzzzzzzzzzz");
+    expect(empty).toEqual({ items: [], next: null });
+    const app = createApp();
+    const roleOrigin = "http://localhost:8787";
+    const roleEnv = {
+      DB: binding,
+      APP_ENV: "test",
+      AUTH_PRODUCT_ROUTES_ENABLED: "true",
+      AUTH_OAUTH_PREVIEW_ORIGIN: roleOrigin,
+      ANONYMOUS_RATE_LIMITER: { limit: async () => ({ success: true }) },
+    } as unknown as Env;
+    for (const key of ["adminConsole", "adminUsers"])
+      await binding
+        .prepare(
+          "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) SELECT ?,coalesce(max(revision),0)+1,1,?,'Role directory fixture' FROM feature_flag_changes WHERE key=?",
+        )
+        .bind(key, owner.id, key)
+        .run();
+    const directory = (token: string, input: object) =>
+      app.request(
+        roleOrigin +
+          "/api/v1/trpc/authorization.staffTargets?input=" +
+          encodeURIComponent(JSON.stringify(input)),
+        { headers: { Cookie: "authjs.session-token=" + token, "CF-Connecting-IP": "192.0.2.7" } },
+        roleEnv,
+      );
+    expect((await directory(other.token, {})).status).toBe(404);
+    expect((await directory(owner.token, { after: "zzzzzzzzzzzzzzzzzzzzzz" })).status).toBe(200);
+    expect((await directory(owner.token, {})).status).toBe(200);
+    const targets = await store.listTargets(owner.token, now);
+    expect(targets?.items.some((item) => item.id === owner.id)).toBe(false);
+    expect(targets?.items.find((item) => item.id === helper.id)).toMatchObject({
+      role: "player",
+      mfaReady: 1,
+    });
+    expect(targets?.items.find((item) => item.id === player.id)).toMatchObject({
+      role: "player",
+      mfaReady: 0,
+    });
+
     expect(await store.execute(other.token, needsOwner, now)).toBeNull();
     expect(await store.execute(owner.token, { ...needsOwner, target: owner.id }, now)).toBeNull();
     expect(await store.execute(owner.token, { ...needsOwner, target: player.id }, now)).toBeNull();

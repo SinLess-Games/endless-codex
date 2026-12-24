@@ -52,6 +52,18 @@ const inventoryPage = z.object({
     .max(50),
   next: campaignIdShape.nullable(),
 });
+const staffTargetShape = z.object({
+  items: z.array(
+    z.object({
+      id: campaignIdShape,
+      name: z.string(),
+      email: z.string(),
+      role: z.string(),
+      mfaReady: z.number(),
+    }),
+  ),
+  next: campaignIdShape.nullable(),
+});
 const moneyShape = z.strictObject({
   coins: z
     .array(
@@ -149,6 +161,25 @@ export function AuthorizationPreview({
   const [disputes, setDisputes] = useState<z.infer<typeof disputeShape>[]>([]);
   const [offer, setOffer] = useState<string | null>(null);
   const [staff, setStaff] = useState(false);
+  const [staffTargets, setStaffTargets] = useState<z.infer<typeof staffTargetShape> | null>(null);
+  const [staffAfter, setStaffAfter] = useState("");
+  const [staffRevision, setStaffRevision] = useState(0);
+  useEffect(() => {
+    if (!staff || surface === "campaigns") return;
+    const controller = new AbortController();
+    void call("authorization.staffTargets", staffAfter ? { after: staffAfter } : {}, {
+      signal: controller.signal,
+    })
+      .then((data) => {
+        if (!controller.signal.aborted)
+          setStaffTargets(data === null ? null : staffTargetShape.parse(data));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStaffTargets(null);
+      });
+    return () => controller.abort();
+  }, [staff, surface, staffAfter, staffRevision]);
+
   const [campaigns, setCampaigns] = useState<z.infer<typeof namedPage> | null>(null);
   const [characters, setCharacters] = useState<z.infer<typeof namedPage> | null>(null);
   const [character, setCharacter] = useState("");
@@ -310,6 +341,7 @@ export function AuthorizationPreview({
     const input = id ? { campaignId: id, command: body } : body;
     const saved = token && (await call(procedure, input, { write: true, csrf: token })) !== null;
     // Re-read even for a denial so revoked controls never stay on screen.
+    if (endpoint === "/staff-command") setStaffRevision((x) => x + 1);
     await refresh(id || campaign, id === campaign ? character : "");
     if (!saved)
       return "Change not applied. Check your access and sign in again with MFA for sensitive changes.";
@@ -880,8 +912,39 @@ export function AuthorizationPreview({
           >
             <h2 className="font-heading text-xl">Staff assignment</h2>
             <label>
-              Staff account ID <Input name="target" required maxLength={128} />
+              User account
+              <select name="target" required defaultValue="">
+                <option value="" disabled>
+                  Select a verified account
+                </option>
+                {staffTargets?.items.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name} ({u.email}) —{" "}
+                    {globalRoleLabels[u.role as keyof typeof globalRoleLabels] ?? u.role}
+                    {u.mfaReady ? "" : " (MFA required for assignment)"}
+                  </option>
+                ))}
+              </select>
             </label>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!staffAfter}
+                onClick={() => setStaffAfter("")}
+              >
+                First page
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!staffTargets?.next}
+                onClick={() => setStaffAfter(staffTargets?.next ?? "")}
+              >
+                Next page
+              </Button>
+            </div>
+
             <label>
               New role{" "}
               <select name="role">

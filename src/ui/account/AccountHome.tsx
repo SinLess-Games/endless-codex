@@ -115,6 +115,11 @@ export function AccountHome({ signedIn }: { signedIn: boolean | null }) {
               </p>
             )}
           </section>
+          {role === "owner" && (
+            <Button asChild variant="outline">
+              <a href="/admin">Manage user roles</a>
+            </Button>
+          )}
           <SecurityHistory />
           <div className="grid gap-3">
             {destinations.map(({ href, label, detail, icon: Icon }) => (

@@ -790,6 +790,19 @@ export const authorityProductRouter = router({
       staffRelease,
     );
   }),
+  staffTargets: publicProcedure
+    .input(z.strictObject({ after: id.optional() }))
+    .query(async ({ ctx, input }) => {
+      const { db, token } = await productContext(ctx);
+      return result(
+        await createStaffAuthorizationActions(db).listTargets(
+          token,
+          new Date(),
+          input.after ?? "",
+          staffRelease,
+        ),
+      );
+    }),
   changeStaffRole: publicProcedure
     .input(staffAuthorizationCommand)
     .mutation(async ({ ctx, input }) => {

@@ -19,6 +19,41 @@ export const staffAuthorizationCommand = z.discriminatedUnion("kind", [
  * owner transfer, or multiple-role composition through this interface. */
 export function createStaffAuthorizationActions(binding: D1Database) {
   return {
+    async listTargets(
+      token: string,
+      now: Date,
+      after: string = "",
+      flags: readonly FeatureFlagKey[] = [],
+    ) {
+      const args = await sessionArgs(token, now);
+      if (!args) return null;
+      const db = binding.withSession("first-primary");
+      const { results } = await db
+        .prepare(
+          "SELECT u.id, u.display_name AS name, i2.email, coalesce(prior.role,'player') AS role, CASE WHEN f2.confirmed_at IS NOT NULL THEN 1 ELSE 0 END AS mfaReady" +
+            authenticated +
+            " JOIN staff_role_assignments a ON a.user_id=s.user_id AND a.role='owner' AND a.revoked_at IS NULL AND a.granted_at<s.created_at" +
+            " LEFT JOIN users u ON u.id>? AND u.id<>s.user_id AND EXISTS(SELECT 1 FROM auth_identities verified WHERE verified.user_id=u.id AND verified.email_verified_at IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM staff_role_assignments o WHERE o.user_id=u.id AND o.role='owner')" +
+            " LEFT JOIN auth_identities i2 ON i2.user_id=u.id AND i2.email_verified_at IS NOT NULL" +
+            " LEFT JOIN auth_totp_factors f2 ON f2.user_id=u.id AND f2.confirmed_at IS NOT NULL" +
+            " LEFT JOIN staff_role_assignments prior ON prior.user_id=u.id AND prior.revoked_at IS NULL" +
+            eligible +
+            " AND f.factor_id=s.mfa_verified_factor_id" +
+            requireReleaseFlags(flags) +
+            " ORDER BY u.id LIMIT 51",
+        )
+        .bind(after, ...args, ...flags)
+        .all<{
+          id: string | null;
+          name: string | null;
+          email: string | null;
+          role: string;
+          mfaReady: number;
+        }>();
+      if (!results.length) return null;
+      const items = results.filter((row) => row.id !== null && row.email !== null).slice(0, 50);
+      return { items, next: results.length > 50 ? (results[49]?.id ?? null) : null };
+    },
     async execute(token: string, input: unknown, now: Date, flags: readonly FeatureFlagKey[] = []) {
       const parsed = staffAuthorizationCommand.safeParse(input);
       const args = await sessionArgs(token, now);
