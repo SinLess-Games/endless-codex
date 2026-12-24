@@ -74,3 +74,7 @@ is deployed, its trust root is enrolled by the owner, and its bypass/replay test
 Until that point the existing protected-ref preflight remains fail-closed. Local tests
 are not evidence of an independently enforced production gate. The owner must create
 or enroll a distinct signing key and retain exclusive control of its private half.
+
+## December 24 amendment: central R2 state
+
+The owner directed Terraform state to the existing private `sinless-industries` R2 bucket under the `endless-codex/terraform/` prefix. Separate `dev/` and `prod/` prefixes and provider-specific keys preserve logical isolation. This supersedes the dedicated backend buckets in the original decision, not the requirement for isolated credentials. Use R2 temporary S3 credentials scoped to the exact environment prefix, including a session token; never give the Terraform launcher the parent bucket credential. Verify cross-prefix denial, lock contention, and state recovery before activating the new backend. Preserve the original state objects and buckets as recovery copies; do not operate both backends or remove the old managed bucket resources. No infrastructure apply is authorized by this decision.

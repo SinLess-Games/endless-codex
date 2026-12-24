@@ -9,6 +9,7 @@ const credentialNames = [
   "CLOUDFLARE_API_TOKEN",
   "AWS_ACCESS_KEY_ID",
   "AWS_SECRET_ACCESS_KEY",
+  "AWS_SESSION_TOKEN",
   "GRAFANA_URL",
   "GRAFANA_AUTH",
 ];

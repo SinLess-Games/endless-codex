@@ -6,6 +6,7 @@ const names = [
   "CLOUDFLARE_API_TOKEN",
   "AWS_ACCESS_KEY_ID",
   "AWS_SECRET_ACCESS_KEY",
+  "AWS_SESSION_TOKEN",
   "GRAFANA_URL",
   "GRAFANA_AUTH",
 ];
@@ -39,5 +40,16 @@ test("fails closed if credentials are absent or target is invalid", () => {
   assert.throws(
     () => terraformEnvironment("staging", fixture, {}),
     /Choose dev or prod explicitly/,
+  );
+});
+
+test("requires the requested environment's temporary R2 session token", () => {
+  const incomplete = fixture
+    .split("\n")
+    .filter((line) => !line.startsWith("DEV_AWS_SESSION_TOKEN="))
+    .join("\n");
+  assert.throws(
+    () => terraformEnvironment("dev", incomplete, { AWS_SESSION_TOKEN: "inherited" }),
+    /DEV_AWS_SESSION_TOKEN/,
   );
 });
