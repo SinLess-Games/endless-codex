@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createAuthAdmissionStore } from "@/worker/database/auth-admission";
 import { createAuthConnectionStore } from "@/worker/database/auth-connections";
 import { createAuthCredentialStore } from "@/worker/database/auth-credentials";
 import { createAuthWebSessionStore } from "@/worker/database/auth-web-sessions";
@@ -264,6 +265,61 @@ describe("local D1 account unlink", () => {
     const mac = createHmac("sha1", seed).update(counter).digest();
     const offset = mac.at(-1)! & 15;
     const code = String((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+    const wrongCode = code === "000000" ? "111111" : "000000";
+    expect(
+      (
+        await handleMfaPreview(
+          "verify",
+          mfaRequest(
+            AUTH_MFA_VERIFY_PATH,
+            { challenge, method: "authenticator", code: wrongCode },
+            mfaCookie,
+          ),
+          env,
+          "test",
+        )
+      ).status,
+    ).toBe(401);
+    expect(
+      await db
+        .prepare(
+          "SELECT count(*) AS n FROM auth_security_events WHERE user_id=? AND kind='signin-failed'",
+        )
+        .bind(userId)
+        .first<number>("n"),
+    ).toBe(1);
+    const attemptKey = await crypto.subtle.importKey(
+      "raw",
+      Buffer.alloc(32, 8),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const admission = createAuthAdmissionStore(db, attemptKey);
+    for (let i = 0; i < 5; i++)
+      expect(await admission.consume("recoveryCode", userId, new Date())).toBe(true);
+    expect(
+      (
+        await handleMfaPreview(
+          "verify",
+          mfaRequest(
+            AUTH_MFA_VERIFY_PATH,
+            { challenge, method: "recoveryCode", code: "ABCD-EFGH-IJKL-MNOP" },
+            mfaCookie,
+          ),
+          env,
+          "test",
+        )
+      ).status,
+    ).toBe(401);
+    expect(
+      await db
+        .prepare(
+          "SELECT count(*) AS n FROM auth_security_events WHERE user_id=? AND kind='locked-out'",
+        )
+        .bind(userId)
+        .first<number>("n"),
+    ).toBe(1);
     const fallback = await handleMfaPreview(
       "verify",
       mfaRequest(AUTH_MFA_VERIFY_PATH, { challenge, method: "authenticator", code }, mfaCookie),
@@ -272,6 +328,15 @@ describe("local D1 account unlink", () => {
     );
     expect(fallback.status).toBe(204);
     expect(fallback.headers.get("Set-Cookie")).toContain("authjs.session-token=");
+
+    expect(
+      await db
+        .prepare(
+          "SELECT count(*) AS n FROM auth_security_events WHERE user_id=? AND kind='locked-out'",
+        )
+        .bind(userId)
+        .first<number>("n"),
+    ).toBe(1);
 
     expect(
       await db

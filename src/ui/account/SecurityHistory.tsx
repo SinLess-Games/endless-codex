@@ -44,7 +44,8 @@ export function SecurityHistory() {
     <section className="grid gap-3 rounded-xl border bg-card p-4">
       <h2 className="font-heading text-lg">Recent security activity</h2>
       <p className="text-muted-foreground">
-        Up to 100 recent account events. Ordinary history is retained for 90 days.
+        Up to 100 recent events for your own account. Ordinary security history is retained for 90
+        days; records subject to a legal hold may be kept longer.
       </p>
       {failed ? (
         <p role="status">Security history is unavailable.</p>

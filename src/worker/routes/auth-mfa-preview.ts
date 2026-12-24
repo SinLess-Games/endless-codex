@@ -174,11 +174,16 @@ export async function handleMfaPreview(
     if (!body.success || !authTokenPattern.test(browser)) return response(401);
     const { challenge, method, code } = body.data;
     const account = await challenges.admissionSubject(challenge, browser, now);
-    if (!account || !(await limiter.consume(method, account, now))) return response(401);
+    if (!account) return response(401);
+    if (!(await limiter.consume(method, account, now))) {
+      await createAuthSecurityHistory(env.DB).record(account, "locked-out", now);
+      return response(401);
+    }
     const next =
       method === "authenticator"
         ? await challenges.complete(challenge, browser, code, now)
         : await challenges.completeWithRecovery(challenge, browser, code, now);
+    if (!next) await createAuthSecurityHistory(env.DB).record(account, "signin-failed", now);
     return next ? signedIn(next, secure) : response(401);
   } catch {
     return response(503);

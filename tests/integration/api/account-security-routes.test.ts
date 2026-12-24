@@ -1726,6 +1726,16 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
     expect(events.every((e: object) => Object.keys(e).sort().join(",") === "created_at,kind")).toBe(
       true,
     );
+    const unrelated = await user("coverage-security-history-unrelated");
+    await store.record(unrelated.id, "locked-out", new Date(now.getTime() + 1));
+    const own = await securityHistory(
+      new Request(path, { headers: { Cookie: cookie(disposable.token) } }),
+      env,
+      "test",
+    );
+    const ownEvents = (await own.json()).events as { kind: string; created_at: number }[];
+    expect(ownEvents.some((e) => e.created_at === now.getTime() + 1)).toBe(false);
+    expect(own.headers.get("Cache-Control")).toBe("no-store");
     await db
       .prepare("UPDATE auth_security_events SET notice_state='sent' WHERE user_id<>?")
       .bind(disposable.id)
