@@ -543,7 +543,19 @@ try {
   const passwordOnly = await browser.newContext();
   const passwordPage = await passwordOnly.newPage();
   await passwordPage.goto(origin + "/", { waitUntil: "domcontentloaded" });
+  await passwordPage.getByRole("button", { name: "Sign in", exact: true }).waitFor();
+  await passwordPage.getByRole("link", { name: "Sign up", exact: true }).waitFor();
   assert.equal((await postJson(mfaPassword, passwordProof, passwordPage)).status, 204);
+  await passwordPage.reload({ waitUntil: "domcontentloaded" });
+  const accountLink = passwordPage.getByRole("link", { name: "My account", exact: true });
+  await accountLink.waitFor();
+  assert.equal(await passwordPage.getByRole("button", { name: "Sign in", exact: true }).count(), 0);
+  assert.equal(await passwordPage.getByRole("link", { name: "Sign up", exact: true }).count(), 0);
+  await accountLink.click();
+  await passwordPage.getByRole("heading", { name: "My account", exact: true }).waitFor();
+  await passwordPage.getByRole("link", { name: "Open Sessions and sign-out" }).waitFor();
+  console.info("PASS: authenticated account navigation replaces sign-in and sign-up");
+
   assert.equal(
     (
       await passwordPage.evaluate(

@@ -8,6 +8,7 @@ import {
 } from "@/worker/routes/auth-android-hosted-dev";
 import { verifyDevAccessAssertion } from "@/worker/lib/auth/access-assertion";
 import { hostedAuthPreviewStatus } from "@/worker/routes/auth-hosted-dev-preview";
+import { accountNavigationStatus } from "@/worker/routes/auth-account-navigation";
 import { nativeAuthorizeRequest } from "@/worker/lib/auth/native-authorization";
 import { nativeDevAndroidReceiver } from "@/shared/auth/native-client-registry";
 
@@ -160,5 +161,33 @@ describe("hosted account preview availability", () => {
     } finally {
       fetch.mockRestore();
     }
+  });
+});
+
+describe("account navigation status", () => {
+  it("fails closed without the correct development origin, Access proof, or environment", async () => {
+    const url = "https://dev.endless-codex.com/api/v1/auth/account-navigation";
+    const env = {
+      DB: {},
+      AUTH_OAUTH_PREVIEW_ORIGIN: "https://dev.endless-codex.com",
+      AUTH_HOSTED_DEV_PREVIEW_ENABLED: "true",
+    } as unknown as Env;
+    expect((await accountNavigationStatus(new Request(url), env, "development")).status).toBe(404);
+    expect((await accountNavigationStatus(new Request(url), env, "production")).status).toBe(404);
+    expect(
+      (await accountNavigationStatus(new Request(url, { method: "POST" }), env, "development"))
+        .status,
+    ).toBe(404);
+  });
+  it("reports an anonymous browser without exposing account information", async () => {
+    const env = { DB: {}, AUTH_OAUTH_PREVIEW_ORIGIN: "http://localhost:5173" } as unknown as Env;
+    const result = await accountNavigationStatus(
+      new Request("http://localhost:5173/api/v1/auth/account-navigation"),
+      env,
+      "test",
+    );
+    expect(result.status).toBe(200);
+    expect(result.headers.get("Cache-Control")).toBe("no-store");
+    expect(await result.json()).toEqual({ signedIn: false, expiresAt: null });
   });
 });

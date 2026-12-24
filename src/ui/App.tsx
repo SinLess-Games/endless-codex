@@ -6,6 +6,8 @@ import { NativeDesktopSignIn } from "@/ui/account/NativeDesktopSignIn";
 import { useAccountAppearance } from "@/ui/account/use-account-appearance";
 import { AccountProfilePreview } from "@/ui/account/AccountProfilePreview";
 import { SignInDialog } from "@/ui/account/SignInDialog";
+import { AccountHome } from "@/ui/account/AccountHome";
+import { useAccountNavigation } from "@/ui/account/use-account-navigation";
 import { AuthEmailPreview } from "@/ui/account/AuthEmailPreview";
 import {
   authEmailPreviewRoutes,
@@ -301,10 +303,12 @@ function SiteHeader({
   route,
   native,
   hostedAuth,
+  signedIn,
 }: {
   route: PublicRoute | null;
   native: boolean;
   hostedAuth: boolean;
+  signedIn: boolean | null;
 }) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
@@ -350,13 +354,17 @@ function SiteHeader({
           </SiteLink>
         ))}
         {!native &&
-          (hostedAuth ||
-            ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)) && (
+          (hostedAuth || ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)) &&
+          (signedIn === true ? (
+            <Button asChild variant="outline">
+              <a href="/account">My account</a>
+            </Button>
+          ) : signedIn === false ? (
             <>
               <SignInDialog />
               <a href="/account/register-preview">Sign up</a>
             </>
-          )}
+          ) : null)}
         <Button
           asChild
           variant="celestial"
@@ -717,7 +725,9 @@ export default function App() {
     return () => controller.abort();
   }, [native]);
   const authPreview = localAccountPreview || hostedAuth;
+  const signedIn = useAccountNavigation(authPreview);
   const path = window.location.pathname;
+  const accountHome = authPreview && path === "/account";
   const emailPreviewTitle =
     authPreview && isAuthEmailPreviewPath(path) ? authEmailPreviewRoutes[path] : null;
   const localAuthorizationPreview =
@@ -762,25 +772,28 @@ export default function App() {
       window.scrollTo(0, 0);
       previous.current = route;
     }
-    document.title = localProfilePreview
-      ? "Profile and preferences | Endless Codex"
-      : emailPreviewTitle
-        ? emailPreviewTitle + " | Endless Codex"
-        : localAuthorizationPreview
-          ? "Campaign access | Endless Codex"
-          : localAuthenticatorPreview
-            ? "Authenticator setup | Endless Codex"
-            : localPasskeyPreview
-              ? "Passkey setup | Endless Codex"
-              : localSessionsPreview
-                ? "Active sessions | Endless Codex"
-                : localConnectionsPreview
-                  ? "Connected accounts | Endless Codex"
-                  : route === "/"
-                    ? "Endless Codex | Forge Infinite Adventures"
-                    : (route ? publicRoutes[route] : "Page not found") + " | Endless Codex";
+    document.title = accountHome
+      ? "My account | Endless Codex"
+      : localProfilePreview
+        ? "Profile and preferences | Endless Codex"
+        : emailPreviewTitle
+          ? emailPreviewTitle + " | Endless Codex"
+          : localAuthorizationPreview
+            ? "Campaign access | Endless Codex"
+            : localAuthenticatorPreview
+              ? "Authenticator setup | Endless Codex"
+              : localPasskeyPreview
+                ? "Passkey setup | Endless Codex"
+                : localSessionsPreview
+                  ? "Active sessions | Endless Codex"
+                  : localConnectionsPreview
+                    ? "Connected accounts | Endless Codex"
+                    : route === "/"
+                      ? "Endless Codex | Forge Infinite Adventures"
+                      : (route ? publicRoutes[route] : "Page not found") + " | Endless Codex";
   }, [
     route,
+    accountHome,
     emailPreviewTitle,
     localAuthorizationPreview,
     localAuthenticatorPreview,
@@ -825,6 +838,7 @@ export default function App() {
           route={route}
           native={native}
           hostedAuth={hostedAuth}
+          signedIn={signedIn}
         />
         <main ref={main} id="site-main" tabIndex={-1} className="site-main">
           {native &&
@@ -844,6 +858,8 @@ export default function App() {
           {window.location.origin === "https://dev.endless-codex.com" &&
           path === "/account/dev-preferences" ? (
             <HostedDevPreferences />
+          ) : accountHome ? (
+            <AccountHome signedIn={signedIn} />
           ) : localAccountPreview && (route === "/app" || route === "/admin") ? (
             <AuthorizationPreview
               key={route}

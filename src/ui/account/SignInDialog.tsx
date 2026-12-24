@@ -76,7 +76,11 @@ function SignInForm() {
       });
       if (signal.aborted) return;
       if (response.status === 204) {
-        window.location.assign("/account/connections-preview");
+        window.location.assign(
+          window.location.origin === "https://dev.endless-codex.com"
+            ? "/account"
+            : "/account/connections-preview",
+        );
       } else if (response.status === 202 && !challenge) {
         const data = (await response.json()) as { challenge?: unknown };
         if (typeof data.challenge !== "string" || !/^[a-f0-9]{64}$/.test(data.challenge))
@@ -107,7 +111,11 @@ function SignInForm() {
         headers: { "X-Auth-Return-Redirect": "1" },
         body: new URLSearchParams({
           csrfToken,
-          callbackUrl: window.location.origin + "/account/connections-preview",
+          callbackUrl:
+            window.location.origin +
+            (window.location.origin === "https://dev.endless-codex.com"
+              ? "/account"
+              : "/account/connections-preview"),
         }),
         signal,
       });
