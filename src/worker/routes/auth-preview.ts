@@ -1,3 +1,4 @@
+import { discordOAuthFetch, discordFailureCategory } from "@/worker/lib/auth/discord-oauth-fetch";
 import { oauthCallbackFailure } from "@/worker/lib/auth/oauth-callback-failure";
 import { oauthProviderCredentials } from "@/worker/lib/auth/oauth-provider-secrets";
 import {
@@ -182,17 +183,10 @@ export async function handleAuthPreview(
   // provider credentials are logged or retained.
   let discordStage: "token" | "profile" | null = null;
   let discordStatus = 0;
-  const discordFetch: typeof fetch = async (input, init) => {
-    const url = new URL(input instanceof Request ? input.url : String(input));
-    if (url.origin !== "https://discord.com") throw new Error("Unexpected Discord OAuth origin");
-    if (url.pathname === "/api/oauth2/token") discordStage = "token";
-    else if (url.pathname === "/api/users/@me") discordStage = "profile";
-    else throw new Error("Unexpected Discord OAuth endpoint");
-    discordStatus = 0;
-    const result = await fetch(input, { ...init, redirect: "manual" });
-    discordStatus = result.status;
-    return result;
-  };
+  const discordFetch = discordOAuthFetch((stage, status) => {
+    discordStage = stage;
+    discordStatus = status;
+  });
   for (const spec of providers) {
     if (origin === "https://dev.endless-codex.com" && spec.id === "github") continue;
     const credentials = await oauthProviderCredentials(vars, spec.id);
@@ -297,24 +291,10 @@ export async function handleAuthPreview(
       error(error) {
         // Classify a failed linking callback without logging provider responses,
         // tokens, URLs, account data, messages or stack traces.
-        if (linkRoute?.[1] === "callback") {
+        if (linkRoute?.[1] === "callback" && linkProvider === "discord") {
           callbackFailure = oauthCallbackFailure(error);
           if (linkProvider === "discord" && callbackFailure === "provider-error") {
-            callbackFailure = discordStage
-              ? "discord-" +
-                discordStage +
-                "-" +
-                (discordStatus === 200
-                  ? "invalid"
-                  : discordStatus === 0
-                    ? "network"
-                    : discordStatus === 401 ||
-                        discordStatus === 403 ||
-                        discordStatus === 429 ||
-                        discordStatus === 400
-                      ? String(discordStatus)
-                      : "unexpected")
-              : "discord-pre-exchange";
+            callbackFailure = discordFailureCategory(discordStage, discordStatus);
           }
         }
       },
