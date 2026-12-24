@@ -81,3 +81,30 @@
    scope, and permission revocation across clients. Run hosted migrations and
    release gates only after review; keep public sign-in and role mutations off
    until those checks pass.
+
+## December 24: operator recovery rehearsal and staff directory
+
+The platform Owner confirmed a single fixed role per account, Owner-only
+staff assignments, and separately approved operator transfer/recovery.
+No public or administrative Owner transfer endpoint exists.
+
+Run the **synthetic-only** rehearsal with
+`node --experimental-sqlite scripts/infrastructure/verify-owner-recovery.mjs`.
+It uses an in-memory database and migrated schema: uniqueness, ordinary audit
+refusal, missing approval/MFA, rollback, atomic sole-owner transition and
+session revocation are checked. The rehearsal audit table is intentionally
+not a live operator audit implementation. A real operation still requires
+independent identity verification, an approved exact environment and target,
+a verified backup, durable operator audit storage and a reviewed transaction;
+do not execute the rehearsal against a remote database.
+
+Sensitive billing adjustment approval is independently tested in the
+billing reservation integration suite. The approved single/daily/monthly
+limits in ADR-004 require a second distinct current authorized MFA-backed
+administrator above any threshold. Refund and production activation remain
+under their own release gates.
+
+The private staff directory exposes verified target accounts only to the
+current platform Owner. Assignment still requires fresh MFA, explicit
+confirmation, server-side authorization, and a transactional audit; a
+directory read grants no privileges.
