@@ -28,11 +28,12 @@ async function load(csrf: string, signal?: AbortSignal) {
 }
 
 export function ConnectionsPreview() {
+  const hosted = window.location.origin === "https://dev.endless-codex.com";
   const [csrf, setCsrf] = useState<string | null>(null);
   const [linked, setLinked] = useState<Provider[]>([]);
   const [select, setSelect] = useState<Selection | null>(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("Loading your local connections…");
+  const [notice, setNotice] = useState("Loading your connected accounts…");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -40,7 +41,7 @@ export function ConnectionsPreview() {
       try {
         const get = await request("/csrf", {}, undefined, controller.signal);
         if (!get.ok) {
-          setNotice("Sign in to an eligible local account to manage connections.");
+          setNotice("Sign in to your account to manage connections.");
           return;
         }
         const { csrfToken } = csrfShape.parse(await get.json());
@@ -115,30 +116,32 @@ export function ConnectionsPreview() {
       <h1 id="connections-preview-title" className="font-heading text-2xl">
         Connected accounts
       </h1>
-      <p>Local preview. Linking a provider never merges accounts based on email.</p>
+      <p>Linking Google or Discord never merges accounts based on email.</p>
       {notice && <p role="status">{notice}</p>}
       {csrf && (
         <ul className="grid gap-3" aria-label="Sign-in providers">
-          {providerSchema.options.map((provider) => {
-            const active = linked.includes(provider);
-            return (
-              <li key={provider} className="grid gap-2 rounded border p-3">
-                <p>
-                  {providers[provider]}: {active ? "Connected" : "Not connected"}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-fit"
-                  disabled={busy}
-                  onClick={() => setSelect({ provider, action: active ? "unlink" : "link" })}
-                >
-                  {active ? "Disconnect " : "Connect "}
-                  {providers[provider]}
-                </Button>
-              </li>
-            );
-          })}
+          {providerSchema.options
+            .filter((provider) => !hosted || provider !== "github")
+            .map((provider) => {
+              const active = linked.includes(provider);
+              return (
+                <li key={provider} className="grid gap-2 rounded border p-3">
+                  <p>
+                    {providers[provider]}: {active ? "Connected" : "Not connected"}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-fit"
+                    disabled={busy}
+                    onClick={() => setSelect({ provider, action: active ? "unlink" : "link" })}
+                  >
+                    {active ? "Disconnect " : "Connect "}
+                    {providers[provider]}
+                  </Button>
+                </li>
+              );
+            })}
         </ul>
       )}
       {select && (
@@ -160,7 +163,11 @@ export function ConnectionsPreview() {
           </Button>
         </form>
       )}
-      <a href="/account/profile-preview">Edit profile and preferences</a>
+      {hosted ? (
+        <a href="/account">Back to My account</a>
+      ) : (
+        <a href="/account/profile-preview">Edit profile and preferences</a>
+      )}
       <a href="/account/sessions-preview">View active sessions</a>
     </section>
   );

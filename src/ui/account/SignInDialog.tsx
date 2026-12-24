@@ -26,7 +26,11 @@ function SignInForm() {
         if (!response.ok) return [];
         const data: unknown = await response.json();
         return data && typeof data === "object"
-          ? providerIds.filter((id) => Object.hasOwn(data, id))
+          ? providerIds.filter(
+              (id) =>
+                Object.hasOwn(data, id) &&
+                (window.location.origin !== "https://dev.endless-codex.com" || id !== "github"),
+            )
           : [];
       })
       .then((value) => {

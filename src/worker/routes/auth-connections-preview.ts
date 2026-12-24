@@ -1,3 +1,4 @@
+import { oauthProviderCredentials } from "@/worker/lib/auth/oauth-provider-secrets";
 import { z } from "zod";
 import type { AppEnvironment } from "@/worker/config/environment";
 import { createAuthAdmissionStore } from "@/worker/database/auth-admission";
@@ -104,24 +105,16 @@ export async function handleAuthConnectionsPreview(
   if (!parsed.success) return response(400);
   const { provider, password } = parsed.data;
   if (!isConnectionProvider(provider)) return response(400);
+  if (origin === "https://dev.endless-codex.com" && provider === "github") return response(404);
   if (action === "begin") {
-    const stem = "AUTH_" + provider.toUpperCase();
-    const id = vars[stem + "_ID"],
-      secret = vars[stem + "_SECRET"];
+    const credentials = await oauthProviderCredentials(vars, provider);
     const configured = await env.DB.withSession("first-primary")
       .prepare(
         "SELECT enabled FROM feature_flag_changes WHERE key=? ORDER BY revision DESC LIMIT 1",
       )
       .bind(connectionProviderFlags[provider])
       .first<number>("enabled");
-    if (
-      configured !== 1 ||
-      typeof id !== "string" ||
-      !id.trim() ||
-      typeof secret !== "string" ||
-      !secret.trim()
-    )
-      return response(404);
+    if (configured !== 1 || !credentials) return response(404);
   }
 
   const email = await env.DB.withSession("first-primary")

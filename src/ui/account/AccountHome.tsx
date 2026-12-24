@@ -1,9 +1,15 @@
 import { Button } from "@/components/ui/button";
 import { CelestialFrame, CelestialDivider } from "@/components/ui/celestial-ornament";
-import { KeyRound, ShieldCheck, Smartphone } from "lucide-react";
+import { KeyRound, ShieldCheck, Smartphone, Link2 } from "lucide-react";
 import { SignInDialog } from "./SignInDialog";
 
 const destinations = [
+  {
+    href: "/account/connections-preview",
+    label: "Connected accounts",
+    detail: "Connect Google or Discord to your existing Endless Codex account.",
+    icon: Link2,
+  },
   {
     href: "/account/sessions-preview",
     label: "Sessions and sign-out",

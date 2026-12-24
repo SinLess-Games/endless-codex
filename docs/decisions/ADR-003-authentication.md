@@ -22,7 +22,7 @@ References: [Auth.js core](https://authjs.dev/reference/core), [Hono integration
 
 ### Approved Phase 4.3 requirements (November 30, 2026)
 
-- **Identity and linking:** One canonical account can link or unlink Google, Discord, GitHub and native email/password credentials from account settings. Require an authenticated existing account and recent verification for changes; never merge accounts automatically based on matching email addresses. Always retain at least one usable sign-in method.
+- **Identity and linking:** One canonical account can link or unlink Google, Discord and native email/password credentials from account settings. Require an authenticated existing account and recent verification for changes; never merge accounts automatically based on matching email addresses. Always retain at least one usable sign-in method.
 - **MFA and passwordless:** Support authenticator apps, passkeys and single-use recovery codes. MFA is optional for players and mandatory for administrators and privileged staff. Support passwordless passkey sign-in and single-use email magic links expiring after 15 minutes. Passwordless sign-in does not bypass privileged MFA requirements.
 - **Verification and recovery:** Require a verified email before full account access. Use single-use password reset links expiring after 15 minutes; revoke existing sessions after a reset and clear associated private caches. Send security notifications on password, linked-provider and MFA changes.
 - **Transactional email:** Use Resend with professional Endless Codex branded, responsive and accessible HTML and plain-text templates for verification, resets, welcome and security notifications, with subscription and support notifications later. Separate environment configurations, keep keys server-side and prevent duplicate delivery on retries. Essential security mail is not optional. `mail.endless-codex.com` is the proposed sending subdomain; actual DNS and sender configuration remain unverified.
@@ -46,3 +46,7 @@ Cookie and bearer credentials need distinct transport safeguards; never trust cl
 ## Implementation scope
 
 Phase 2.7 has been reassigned to database foundation. Phase 6: authentication interfaces, fail-closed protected procedures, trusted identity/session implementation and CSRF defense. Phase 8: secure desktop integration. The accepted hybrid cookie/bearer decision is unchanged.
+
+## December 24 provider scope update
+
+The owner removed GitHub from the planned hosted sign-in providers. Google and Discord remain in scope together with email and password. Existing isolated GitHub fixtures remain regression evidence, not release authorization.

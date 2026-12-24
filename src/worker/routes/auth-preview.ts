@@ -1,3 +1,4 @@
+import { oauthProviderCredentials } from "@/worker/lib/auth/oauth-provider-secrets";
 import {
   createAuthConnectionStore,
   isConnectionProvider,
@@ -171,16 +172,9 @@ export async function handleAuthPreview(
   const primary = env.DB.withSession("first-primary");
   const enabled: AuthConfig["providers"] = [];
   for (const spec of providers) {
-    const stem = "AUTH_" + spec.id.toUpperCase();
-    const clientId = vars[stem + "_ID"];
-    const clientSecret = vars[stem + "_SECRET"];
-    if (
-      typeof clientId !== "string" ||
-      !clientId.trim() ||
-      typeof clientSecret !== "string" ||
-      !clientSecret.trim()
-    )
-      continue;
+    if (origin === "https://dev.endless-codex.com" && spec.id === "github") continue;
+    const credentials = await oauthProviderCredentials(vars, spec.id);
+    if (!credentials) continue;
 
     const flag = await primary
       .prepare(
@@ -189,7 +183,7 @@ export async function handleAuthPreview(
       .bind(spec.flag)
       .first<number>("enabled");
     if (flag === 1)
-      enabled.push(spec.load({ clientId, clientSecret, allowDangerousEmailAccountLinking: false }));
+      enabled.push(spec.load({ ...credentials, allowDangerousEmailAccountLinking: false }));
   }
   if (enabled.length === 0) return unavailable();
 
