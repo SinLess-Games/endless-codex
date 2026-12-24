@@ -231,3 +231,6 @@ crash.*.log
 *~
 *.swp
 *.swo
+
+# Drift metric credentials (never commit).
+/infrastructure/.drift-metrics.json
