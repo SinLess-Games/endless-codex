@@ -6,7 +6,7 @@ import { createAuthPasskeyStore } from "@/worker/database/auth-passkeys";
 import { createAuthTotpChallengeStore } from "@/worker/database/auth-totp-challenges";
 import { createAuthWebSessionStore } from "@/worker/database/auth-web-sessions";
 import { createOpaqueAuthToken } from "@/worker/lib/auth/opaque-token";
-import { readLoopbackAuthOrigin } from "@/worker/lib/auth/preview-origin";
+import { readAuthPreviewOrigin } from "@/worker/lib/auth/hosted-preview-origin";
 import {
   browserSessionCsrf,
   readUniqueAuthCookie,
@@ -56,7 +56,12 @@ export async function handlePasskeyPreview(
   if (vars?.AUTH_PASSKEY_PREVIEW_ENABLED !== "true" || vars.AUTH_MFA_PREVIEW_ENABLED !== "true")
     return response(404);
   const url = new URL(request.url);
-  const origin = readLoopbackAuthOrigin(vars.AUTH_OAUTH_PREVIEW_ORIGIN);
+  const origin = await readAuthPreviewOrigin(
+    request,
+    vars.AUTH_OAUTH_PREVIEW_ORIGIN,
+    environment,
+    vars.AUTH_HOSTED_DEV_PREVIEW_ENABLED,
+  );
   if (!origin || url.origin !== origin || !env.DB) return response(404);
   if (request.method !== "POST")
     return new Response(null, { status: 405, headers: { ...headers, Allow: "POST" } });

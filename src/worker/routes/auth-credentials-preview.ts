@@ -6,7 +6,7 @@ import { createAuthCredentialStore } from "@/worker/database/auth-credentials";
 import { createAccountEmailService } from "@/worker/lib/auth/account-email-service";
 import { createAuthEmailDelivery } from "@/worker/lib/auth/action-email";
 import { authTokenPattern } from "@/worker/lib/auth/opaque-token";
-import { readLoopbackAuthOrigin } from "@/worker/lib/auth/preview-origin";
+import { readAuthPreviewOrigin } from "@/worker/lib/auth/hosted-preview-origin";
 
 export const AUTH_REGISTRATION_PREVIEW_PATH = "/api/v1/auth/register";
 export const AUTH_VERIFICATION_RESEND_PREVIEW_PATH = "/api/v1/auth/resend-verification";
@@ -39,7 +39,12 @@ export async function handleCredentialPreview(
   ) {
     return new Response(null, { status: 404, headers });
   }
-  const origin = readLoopbackAuthOrigin(vars.AUTH_OAUTH_PREVIEW_ORIGIN);
+  const origin = await readAuthPreviewOrigin(
+    request,
+    vars.AUTH_OAUTH_PREVIEW_ORIGIN,
+    environment,
+    vars.AUTH_HOSTED_DEV_PREVIEW_ENABLED,
+  );
   const url = new URL(request.url);
   if (!origin || url.origin !== origin || !env.DB)
     return new Response(null, { status: 404, headers });

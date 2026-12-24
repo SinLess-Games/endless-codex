@@ -46,8 +46,7 @@ const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
  *   it. Referer is often dropped on the http→https hop, so Origin is the
  *   desktop signal; an allowlisted Referer is only a fallback. There is no
  *   native Rust HTTP client.
- * - This Worker never calls its own API. Prometheus remote write is outbound
- *   and does not pass through this middleware. A blanket non-browser bypass
+ * - This Worker never calls its own API. A blanket non-browser bypass
  *   would reopen the hole, so curl and the Hono test harness must send one
  *   of the signals above. Non-browsers can forge Origin and Sec-Fetch-Site;
  *   that is outside browser CSRF. Phase 6 tokens, plus SameSite cookies,

@@ -7,6 +7,7 @@ import {
   handleHostedDevAndroid,
 } from "@/worker/routes/auth-android-hosted-dev";
 import { verifyDevAccessAssertion } from "@/worker/lib/auth/access-assertion";
+import { hostedAuthPreviewStatus } from "@/worker/routes/auth-hosted-dev-preview";
 import { nativeAuthorizeRequest } from "@/worker/lib/auth/native-authorization";
 import { nativeDevAndroidReceiver } from "@/shared/auth/native-client-registry";
 
@@ -104,5 +105,50 @@ it("preserves the hosted preference shape expected by installed native builds", 
     readingWidth: "standard",
     readingSpacing: "standard",
     preferCaptions: true,
+  });
+});
+
+describe("hosted account preview availability", () => {
+  it("requires a verified development Access assertion before advertising the UI", async () => {
+    const current = Math.floor(Date.now() / 1000);
+    const token = makeJwt({ exp: current + 60, iat: current - 5 });
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(getKeys);
+    try {
+      const env = {
+        DB: {},
+        AUTH_OAUTH_PREVIEW_ORIGIN: "https://dev.endless-codex.com",
+        AUTH_HOSTED_DEV_PREVIEW_ENABLED: "true",
+      } as unknown as Env;
+      const url = "https://dev.endless-codex.com/api/v1/auth/hosted-preview";
+      const signed = new Request(url, { headers: { "Cf-Access-Jwt-Assertion": token } });
+      const response = await hostedAuthPreviewStatus(signed, env, "development");
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(await response.json()).toEqual({ enabled: true });
+      expect((await hostedAuthPreviewStatus(new Request(url), env, "development")).status).toBe(
+        404,
+      );
+      expect((await hostedAuthPreviewStatus(signed, env, "production")).status).toBe(404);
+      expect(
+        (
+          await hostedAuthPreviewStatus(
+            signed,
+            { ...env, AUTH_HOSTED_DEV_PREVIEW_ENABLED: "false" } as Env,
+            "development",
+          )
+        ).status,
+      ).toBe(404);
+      expect(
+        (
+          await hostedAuthPreviewStatus(
+            new Request(url, { headers: { "Cf-Access-Jwt-Assertion": "invalid" } }),
+            env,
+            "development",
+          )
+        ).status,
+      ).toBe(404);
+    } finally {
+      fetch.mockRestore();
+    }
   });
 });

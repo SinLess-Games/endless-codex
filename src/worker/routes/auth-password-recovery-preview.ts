@@ -2,7 +2,7 @@ import type { AppEnvironment } from "@/worker/config/environment";
 import { createAuthAdmissionStore } from "@/worker/database/auth-admission";
 import { createAuthEmailDelivery } from "@/worker/lib/auth/action-email";
 import { createPasswordRecoveryProcessor } from "@/worker/lib/auth/password-recovery";
-import { readLoopbackAuthOrigin } from "@/worker/lib/auth/preview-origin";
+import { readAuthPreviewOrigin } from "@/worker/lib/auth/hosted-preview-origin";
 
 export const AUTH_PASSWORD_RECOVERY_PREVIEW_PATH = "/api/v1/auth/request-password-reset";
 const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
@@ -20,7 +20,12 @@ export async function requestPasswordRecoveryPreview(
   )
     return new Response(null, { status: 404, headers });
 
-  const origin = readLoopbackAuthOrigin(vars.AUTH_OAUTH_PREVIEW_ORIGIN);
+  const origin = await readAuthPreviewOrigin(
+    request,
+    vars.AUTH_OAUTH_PREVIEW_ORIGIN,
+    environment,
+    vars.AUTH_HOSTED_DEV_PREVIEW_ENABLED,
+  );
   const url = new URL(request.url);
   if (!origin || url.origin !== origin || !env.DB)
     return new Response(null, { status: 404, headers });

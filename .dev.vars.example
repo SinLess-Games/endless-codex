@@ -16,6 +16,8 @@ AUTH_GITHUB_SECRET=
 AUTH_SECRET=
 AUTH_OAUTH_PREVIEW_ORIGIN=
 AUTH_OAUTH_PREVIEW_ENABLED=false
+# Hosted dev additionally requires the pinned HTTPS origin and a valid Access JWT.
+AUTH_HOSTED_DEV_PREVIEW_ENABLED=false
 AUTH_ACCOUNT_LINKING_PREVIEW_ENABLED=false
 
 # Loopback auth previews. Keep disabled until the matching D1 flags and secrets are configured.

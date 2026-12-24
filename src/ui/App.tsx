@@ -297,7 +297,15 @@ function SiteLink({
   );
 }
 
-function SiteHeader({ route, native }: { route: PublicRoute | null; native: boolean }) {
+function SiteHeader({
+  route,
+  native,
+  hostedAuth,
+}: {
+  route: PublicRoute | null;
+  native: boolean;
+  hostedAuth: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
   return (
@@ -341,12 +349,14 @@ function SiteHeader({ route, native }: { route: PublicRoute | null; native: bool
             {publicRoutes[path]}
           </SiteLink>
         ))}
-        {!native && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname) && (
-          <>
-            <SignInDialog />
-            <a href="/account/register-preview">Sign up</a>
-          </>
-        )}
+        {!native &&
+          (hostedAuth ||
+            ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)) && (
+            <>
+              <SignInDialog />
+              <a href="/account/register-preview">Sign up</a>
+            </>
+          )}
         <Button
           asChild
           variant="celestial"
@@ -687,24 +697,44 @@ export default function App() {
   const native = isTauri();
   const localAccountPreview =
     !native && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+  const [hostedAuth, setHostedAuth] = useState(false);
+  useEffect(() => {
+    if (native || window.location.origin !== "https://dev.endless-codex.com") return;
+    const controller = new AbortController();
+    void fetch("/api/v1/auth/hosted-preview", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => (response.ok ? await response.json() : null))
+      .then((value: unknown) => {
+        if (
+          !controller.signal.aborted &&
+          value &&
+          typeof value === "object" &&
+          "enabled" in value &&
+          value.enabled === true
+        )
+          setHostedAuth(true);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [native]);
+  const authPreview = localAccountPreview || hostedAuth;
   const path = window.location.pathname;
   const emailPreviewTitle =
-    localAccountPreview && isAuthEmailPreviewPath(path) ? authEmailPreviewRoutes[path] : null;
+    authPreview && isAuthEmailPreviewPath(path) ? authEmailPreviewRoutes[path] : null;
   const localAuthorizationPreview =
     localAccountPreview && window.location.pathname === "/account/authorization-preview";
   const localAuthenticatorPreview =
-    localAccountPreview && window.location.pathname === "/account/authenticator-preview";
+    authPreview && window.location.pathname === "/account/authenticator-preview";
   const localPasskeyPreview =
-    localAccountPreview && window.location.pathname === "/account/passkey-preview";
+    authPreview && window.location.pathname === "/account/passkey-preview";
   const localSessionsPreview =
-    localAccountPreview && window.location.pathname === "/account/sessions-preview";
+    authPreview && window.location.pathname === "/account/sessions-preview";
   const localProfilePreview = localAccountPreview && path === "/account/profile-preview";
   const sharedUsername = localAccountPreview
     ? /^\/players\/([A-Za-z][A-Za-z0-9_]{2,23})$/.exec(path)?.[1]
     : undefined;
 
   const localConnectionsPreview =
-    localAccountPreview && window.location.pathname === "/account/connections-preview";
+    authPreview && window.location.pathname === "/account/connections-preview";
   const [route, setRoute] = useState(() =>
     resolvePublicRoute(window.location.pathname, window.location.hash, native),
   );
@@ -759,7 +789,7 @@ export default function App() {
     localConnectionsPreview,
     localProfilePreview,
   ]);
-  if (localAccountPreview && isAuthEmailPreviewPath(path)) {
+  if (authPreview && isAuthEmailPreviewPath(path)) {
     return (
       <DesignSurface surface="cinematic" className="site-root min-h-screen">
         <main>
@@ -790,7 +820,12 @@ export default function App() {
         Skip to main content
       </a>
       <div className="site-container">
-        <SiteHeader key={route ?? "missing"} route={route} native={native} />
+        <SiteHeader
+          key={route ?? "missing"}
+          route={route}
+          native={native}
+          hostedAuth={hostedAuth}
+        />
         <main ref={main} id="site-main" tabIndex={-1} className="site-main">
           {native &&
             import.meta.env.VITE_DESKTOP_DEV_HOSTED === "true" &&

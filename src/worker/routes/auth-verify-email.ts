@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { AppEnvironment } from "@/worker/config/environment";
 import { createAuthActionTokenStore } from "@/worker/database/auth-action-tokens";
 import { authTokenPattern } from "@/worker/lib/auth/opaque-token";
-import { readLoopbackAuthOrigin } from "@/worker/lib/auth/preview-origin";
+import { readAuthPreviewOrigin } from "@/worker/lib/auth/hosted-preview-origin";
 
 export const AUTH_VERIFY_EMAIL_PATH = "/api/v1/auth/verify-email";
 const requestSchema = z.strictObject({ token: z.string().regex(authTokenPattern) });
@@ -26,7 +26,12 @@ export async function verifyEmailPreview(
     return new Response(null, { status: 404, headers });
   }
 
-  const origin = readLoopbackAuthOrigin(bindingsRecord.AUTH_OAUTH_PREVIEW_ORIGIN);
+  const origin = await readAuthPreviewOrigin(
+    request,
+    bindingsRecord.AUTH_OAUTH_PREVIEW_ORIGIN,
+    environment,
+    bindingsRecord.AUTH_HOSTED_DEV_PREVIEW_ENABLED,
+  );
   const url = new URL(request.url);
   if (!origin || url.origin !== origin || !bindings.DB) {
     return new Response(null, { status: 404, headers });

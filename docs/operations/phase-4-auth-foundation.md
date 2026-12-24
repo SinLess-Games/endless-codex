@@ -132,3 +132,9 @@ fixture, a synthetic web session and an explicit Android callback intent. It
 opened the system browser, ignored mismatched state, redeemed the valid code
 once, and showed a signed-in session in the app. This does not verify the
 public HTTPS App Link or hosted authentication.
+
+## Hosted development preview boundary
+
+The authentication-only preview routes now support a separate, disabled-by-default hosted development mode. Enablement requires the exact development HTTPS origin, an explicit Worker-only opt-in, a valid signed Cloudflare Access assertion scoped to the development application, and the existing route-specific feature flags and secrets. The UI advertises the authentication preview only after an authorized, no-store capability response. Production, staging and arbitrary hosts cannot activate it. This Access assertion does not mint an application session, and staff MFA, application session revocation, CSRF, and account-level admission remain independent.
+
+Other application and administrative previews remain loopback-only. Before enabling the hosted flow, verify an isolated development account, secure environment-specific credentials, the provider's exact callback registration, email delivery configuration, and the reviewed feature flags. Do not activate production or reuse production credentials. The email-code preview still proves possession only; it does not grant a session. Monitoring and external telemetry remain retired.

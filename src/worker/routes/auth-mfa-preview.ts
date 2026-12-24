@@ -6,7 +6,7 @@ import { createAuthCredentialStore } from "@/worker/database/auth-credentials";
 import { createAuthTotpChallengeStore } from "@/worker/database/auth-totp-challenges";
 import { normalizedAuthEmail } from "@/worker/lib/auth/email-identity";
 import { authTokenPattern, createOpaqueAuthToken } from "@/worker/lib/auth/opaque-token";
-import { readLoopbackAuthOrigin } from "@/worker/lib/auth/preview-origin";
+import { readAuthPreviewOrigin } from "@/worker/lib/auth/hosted-preview-origin";
 
 const path = "/api/v1/auth/mfa";
 export const AUTH_MFA_PASSWORD_PATH = path + "/password";
@@ -71,7 +71,12 @@ export async function handleMfaPreview(
     vars?.AUTH_MFA_PREVIEW_ENABLED !== "true"
   )
     return response(404);
-  const origin = readLoopbackAuthOrigin(vars.AUTH_OAUTH_PREVIEW_ORIGIN);
+  const origin = await readAuthPreviewOrigin(
+    request,
+    vars.AUTH_OAUTH_PREVIEW_ORIGIN,
+    environment,
+    vars.AUTH_HOSTED_DEV_PREVIEW_ENABLED,
+  );
   const target = new URL(request.url);
   if (!origin || target.origin !== origin || !env.DB) return response(404);
   if (request.method !== "POST")

@@ -6,7 +6,7 @@ import { createAuthEmailCodeDelivery } from "@/worker/lib/auth/action-email";
 import { emailCodeLifetimeMs, emailCodePattern } from "@/worker/lib/auth/email-code";
 import { normalizedAuthEmail } from "@/worker/lib/auth/email-identity";
 import { authTokenPattern, createOpaqueAuthToken } from "@/worker/lib/auth/opaque-token";
-import { readLoopbackAuthOrigin } from "@/worker/lib/auth/preview-origin";
+import { readAuthPreviewOrigin } from "@/worker/lib/auth/hosted-preview-origin";
 
 const base = "/api/v1/auth/email-code";
 export const AUTH_EMAIL_CODE_START_PATH = base + "/request";
@@ -52,7 +52,12 @@ export async function handleEmailCodePreview(
     vars?.AUTH_EMAIL_CODE_PREVIEW_ENABLED !== "true"
   )
     return new Response(null, { status: 404, headers });
-  const origin = readLoopbackAuthOrigin(vars.AUTH_OAUTH_PREVIEW_ORIGIN);
+  const origin = await readAuthPreviewOrigin(
+    request,
+    vars.AUTH_OAUTH_PREVIEW_ORIGIN,
+    environment,
+    vars.AUTH_HOSTED_DEV_PREVIEW_ENABLED,
+  );
   const target = new URL(request.url);
   if (!origin || target.origin !== origin || !env.DB)
     return new Response(null, { status: 404, headers });

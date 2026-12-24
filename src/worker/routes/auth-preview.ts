@@ -14,7 +14,7 @@ import Discord from "@auth/core/providers/discord";
 import GitHub from "@auth/core/providers/github";
 import Google from "@auth/core/providers/google";
 import { createAuthWebSessionStore } from "@/worker/database/auth-web-sessions";
-import { readLoopbackAuthOrigin } from "@/worker/lib/auth/preview-origin";
+import { readAuthPreviewOrigin } from "@/worker/lib/auth/hosted-preview-origin";
 import { createOpaqueAuthToken } from "@/worker/lib/auth/opaque-token";
 import type { AppEnvironment } from "@/worker/config/environment";
 import type { FeatureFlagKey } from "@/shared/schemas/feature-flags";
@@ -145,7 +145,12 @@ export async function handleAuthPreview(
     return unavailable();
   }
 
-  const origin = readLoopbackAuthOrigin(vars.AUTH_OAUTH_PREVIEW_ORIGIN);
+  const origin = await readAuthPreviewOrigin(
+    incoming,
+    vars.AUTH_OAUTH_PREVIEW_ORIGIN,
+    environment,
+    vars.AUTH_HOSTED_DEV_PREVIEW_ENABLED,
+  );
   const secret = vars.AUTH_SECRET;
   const target = new URL(incoming.url);
   if (
@@ -212,7 +217,7 @@ export async function handleAuthPreview(
     adapter,
     providers: enabled,
     secret,
-    trustHost: true, // The incoming origin is pinned and loopback-only above.
+    trustHost: true, // The incoming origin is pinned and hosted development requires a verified Access assertion.
     session: {
       strategy: "database",
       maxAge: PREVIEW_SESSION_SECONDS,
@@ -306,7 +311,7 @@ export async function handleAuthPreview(
   safeHeaders.set("Cache-Control", "no-store");
   // Chrome serializes the Origin of a same-origin form navigation as null
   // under no-referrer, which correctly fails the app's CSRF origin guard.
-  // This exact loopback-only HTML page can disclose only its origin, never
+  // This exact-origin HTML page can disclose only its origin, never
   // its path or query. Keep no-referrer on callbacks and all other responses.
   const signInPage =
     incoming.method === "GET" &&

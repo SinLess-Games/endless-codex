@@ -4,7 +4,7 @@ import { createAuthAdmissionStore } from "@/worker/database/auth-admission";
 import { createAuthCredentialStore } from "@/worker/database/auth-credentials";
 import { createAuthSessionManagementStore } from "@/worker/database/auth-session-management";
 import { createAuthWebSessionStore } from "@/worker/database/auth-web-sessions";
-import { readLoopbackAuthOrigin } from "@/worker/lib/auth/preview-origin";
+import { readAuthPreviewOrigin } from "@/worker/lib/auth/hosted-preview-origin";
 import {
   browserSessionCsrf,
   readWebAuthCookie,
@@ -34,7 +34,12 @@ export async function handleSessionManagementPreview(
   const vars = env as unknown as Record<string, unknown> | undefined;
   if (vars?.AUTH_SESSION_MANAGEMENT_PREVIEW_ENABLED !== "true") return empty(404);
   const target = new URL(request.url);
-  const origin = readLoopbackAuthOrigin(vars.AUTH_OAUTH_PREVIEW_ORIGIN);
+  const origin = await readAuthPreviewOrigin(
+    request,
+    vars.AUTH_OAUTH_PREVIEW_ORIGIN,
+    environment,
+    vars.AUTH_HOSTED_DEV_PREVIEW_ENABLED,
+  );
   if (!origin || target.origin !== origin || !env.DB) return empty(404);
   if (request.method !== "POST")
     return new Response(null, { status: 405, headers: { ...headers, Allow: "POST" } });

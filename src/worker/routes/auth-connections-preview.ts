@@ -13,7 +13,7 @@ import {
   readWebAuthCookie,
   verifyBrowserSessionCsrf,
 } from "@/worker/lib/auth/session-csrf";
-import { readLoopbackAuthOrigin } from "@/worker/lib/auth/preview-origin";
+import { readAuthPreviewOrigin } from "@/worker/lib/auth/hosted-preview-origin";
 
 export const AUTH_CONNECTIONS_CSRF = "/api/v1/auth/connections/csrf";
 export const AUTH_CONNECTIONS_LIST = "/api/v1/auth/connections/list";
@@ -58,7 +58,12 @@ export async function handleAuthConnectionsPreview(
 ) {
   if (environment !== "test" && environment !== "development") return response(404);
   const vars = env as unknown as Record<string, unknown> | undefined;
-  const origin = readLoopbackAuthOrigin(vars?.AUTH_OAUTH_PREVIEW_ORIGIN);
+  const origin = await readAuthPreviewOrigin(
+    request,
+    vars?.AUTH_OAUTH_PREVIEW_ORIGIN,
+    environment,
+    vars?.AUTH_HOSTED_DEV_PREVIEW_ENABLED,
+  );
   const target = new URL(request.url);
   if (
     !origin ||
