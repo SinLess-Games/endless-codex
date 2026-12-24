@@ -59,11 +59,12 @@
 
 ## Remaining before release
 
-1. Approve whether to retain one active staff role per account or allow
-   composition. If composition is wanted, specify conflict handling. Approve
-   the Administrator's exact delegation and approval limits, platform Owner
-   provisioning/transfer and recovery, and any sensitive financial authority.
-   These paths stay disabled rather than guessing.
+1. Owner approved one fixed active staff role per account and Owner-only staff
+   assignment/revocation. Platform Owner transfer/recovery is a separate,
+   manually approved operator security procedure (ADR-004); no in-app path.
+   The guarded single development Owner bootstrap is complete. A real transfer
+   or recovery still requires its own authorization and verified atomic/audit
+   procedure. Sensitive financial approval limits remain separate.
 2. Approve audit/dispute retention and disclosure, especially for removed
    members and account deletion. The preview implements limited self-history,
    not export, permanent retention or administrator-wide browsing.
