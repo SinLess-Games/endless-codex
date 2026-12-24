@@ -52,20 +52,20 @@ test("rejects SPA fallbacks, wrong version, and nonmatching asset bytes", async 
   const mock = async (url) => {
     if (url.endsWith("/detailed")) return response();
     if (url.endsWith("/chunk.js"))
-      return new Response("export default 1", {
+      return new globalThis.Response("export default 1", {
         headers: { "Content-Type": "application/javascript" },
       });
-    return new Response("homepage");
+    return new globalThis.Response("homepage");
   };
   assert.equal((await probeRelease(version, manifest, mock)).verified, true);
   for (const bad of [
     async (url) =>
       url.endsWith("/chunk.js")
-        ? new Response("homepage", { headers: { "Content-Type": "text/html" } })
+        ? new globalThis.Response("homepage", { headers: { "Content-Type": "text/html" } })
         : mock(url),
     async (url) =>
       url.endsWith("/chunk.js")
-        ? new Response("export default 2", {
+        ? new globalThis.Response("export default 2", {
             headers: { "Content-Type": "application/javascript" },
           })
         : mock(url),

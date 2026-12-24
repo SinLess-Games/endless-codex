@@ -1,4 +1,3 @@
-import { Buffer } from "node:buffer";
 import { sha256 } from "./artifact.mjs";
 
 const account = "9517bf561f1f713ab87d1523193c7cc5";
