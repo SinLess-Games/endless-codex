@@ -1157,8 +1157,8 @@ try {
   await world.getByText("Starting location: Stillwater", { exact: true }).waitFor();
   await page.reload();
   await page.getByLabel("Choose a campaign").selectOption({ label: "Waters of the Vale" });
-  await page.getByRole("button", { name: "Open campaign" }).click();
   await world.getByText("Starting location: Stillwater", { exact: true }).waitFor();
+  console.log("PASS: selecting a campaign in the header opens it without a second click");
   console.log(
     "PASS: campaign creator selects an enum system and creates, edits, and reloads the private campaign world",
   );

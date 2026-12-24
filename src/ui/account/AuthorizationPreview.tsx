@@ -450,7 +450,39 @@ export function AuthorizationPreview({
             </a>
             <div className="campaign-topbar-current">
               <span>Campaign</span>
-              <strong>{access?.name ?? "Select a campaign"}</strong>
+              {hasAccount && campaigns !== null ? (
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (selected) openCampaign(selected);
+                  }}
+                  className="campaign-header-picker"
+                >
+                  <select
+                    className="shell-select"
+                    aria-label={copy("Choose a campaign", "Elegir una campaña")}
+                    value={selected}
+                    onChange={(event) => {
+                      const id = event.target.value;
+                      setSelected(id);
+                      openCampaign(id);
+                    }}
+                    disabled={busy}
+                  >
+                    <option value="">{copy("Select a campaign", "Seleccionar una campaña")}</option>
+                    {campaigns.items.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                  <Button type="submit" variant="outline" disabled={busy || !selected}>
+                    {copy("Open campaign", "Abrir campaña")}
+                  </Button>
+                </form>
+              ) : (
+                <strong>{access?.name ?? "Select a campaign"}</strong>
+              )}
             </div>
             {access && rulesetLabel?.campaignId === campaign && (
               <span className="campaign-ruleset">{rulesetLabel.label}</span>
@@ -567,6 +599,19 @@ export function AuthorizationPreview({
                     <div className="campaign-workspace-kicker">Campaign overview</div>
                     <h2 className="font-heading">Your next adventure awaits</h2>
                     <p>Open an existing campaign or create a new world.</p>
+                    {persistencePreview && (
+                      <a
+                        className="campaign-new-link"
+                        href="#campaign-tools"
+                        onClick={() => {
+                          const details =
+                            document.querySelector<HTMLDetailsElement>("#campaign-tools details");
+                          if (details) details.open = true;
+                        }}
+                      >
+                        Begin a new campaign
+                      </a>
+                    )}
                   </div>
                   <section className="campaign-story-panel" aria-label="Campaign story empty state">
                     <div className="campaign-workspace-kicker">Active session</div>
@@ -604,7 +649,10 @@ export function AuthorizationPreview({
                 </aside>
               </div>
             )}
-            <div className={designedWorkspace ? "campaign-picker-panel" : "grid gap-3"}>
+            <div
+              id="campaign-tools"
+              className={designedWorkspace ? "campaign-picker-panel" : "grid gap-3"}
+            >
               {hasAccount && campaignView && (
                 <>
                   {persistencePreview && (
@@ -639,45 +687,46 @@ export function AuthorizationPreview({
                       }}
                     />
                   )}
-                  {campaigns === null ? (
-                    <p>Campaigns are unavailable in this session.</p>
-                  ) : campaigns.items.length === 0 ? (
-                    <p>You are not a member of any active campaigns.</p>
-                  ) : (
-                    <form
-                      className="grid gap-2"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        if (selected) openCampaign(selected);
-                      }}
-                    >
-                      <label>
-                        <span lang={spanish ? "es" : "en"}>
-                          {copy("Choose a campaign", "Elegir una campaña")}
-                        </span>{" "}
-                        <select
-                          className="shell-select"
-                          value={selected}
-                          onChange={(event) => setSelected(event.target.value)}
-                          required
-                        >
-                          <option value="">
-                            {copy("Select a campaign", "Seleccionar una campaña")}
-                          </option>
-                          {campaigns.items.map((item) => (
-                            <option value={item.id} key={item.id}>
-                              {item.name}
+                  {!designedWorkspace &&
+                    (campaigns === null ? (
+                      <p>Campaigns are unavailable in this session.</p>
+                    ) : campaigns.items.length === 0 ? (
+                      <p>You are not a member of any active campaigns.</p>
+                    ) : (
+                      <form
+                        className="grid gap-2"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          if (selected) openCampaign(selected);
+                        }}
+                      >
+                        <label>
+                          <span lang={spanish ? "es" : "en"}>
+                            {copy("Choose a campaign", "Elegir una campaña")}
+                          </span>{" "}
+                          <select
+                            className="shell-select"
+                            value={selected}
+                            onChange={(event) => setSelected(event.target.value)}
+                            required
+                          >
+                            <option value="">
+                              {copy("Select a campaign", "Seleccionar una campaña")}
                             </option>
-                          ))}
-                        </select>
-                      </label>
-                      <Button type="submit" className="w-fit" disabled={busy || !selected}>
-                        <span lang={spanish ? "es" : "en"}>
-                          {copy("Open campaign", "Abrir campaña")}
-                        </span>
-                      </Button>
-                    </form>
-                  )}
+                            {campaigns.items.map((item) => (
+                              <option value={item.id} key={item.id}>
+                                {item.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <Button type="submit" className="w-fit" disabled={busy || !selected}>
+                          <span lang={spanish ? "es" : "en"}>
+                            {copy("Open campaign", "Abrir campaña")}
+                          </span>
+                        </Button>
+                      </form>
+                    ))}
                   {campaigns?.next && <p>Showing the first 50 active campaigns.</p>}
                   {campaign && !access && <p>Campaign details are not available.</p>}
                   <h2 className="font-heading text-xl" lang={spanish ? "es" : "en"}>

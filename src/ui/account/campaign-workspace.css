@@ -419,3 +419,68 @@
     color: CanvasText;
   }
 }
+.campaign-header-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.campaign-header-picker select {
+  max-width: 19rem;
+  min-width: 9rem;
+  min-height: 44px;
+  border: 1px solid var(--campaign-gold);
+  border-radius: 0.45rem;
+  background: var(--card);
+  color: var(--foreground);
+  padding: 0.45rem 0.65rem;
+}
+.campaign-new-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #d8b16f;
+  color: #161824;
+  border-radius: 0.4rem;
+  min-height: 44px;
+  padding: 0.45rem 0.85rem;
+  max-width: fit-content;
+  font-weight: 700;
+  text-decoration: none;
+}
+.campaign-workspace > section {
+  gap: 0.65rem;
+}
+.campaign-utility {
+  font-size: 0.85rem;
+}
+.campaign-welcome-hero {
+  min-height: 11.5rem;
+}
+.campaign-empty-layout .campaign-story-panel {
+  min-height: 15rem;
+}
+.campaign-empty-layout .campaign-party-panel {
+  min-height: 10.5rem;
+}
+.campaign-picker-panel {
+  padding: 0.7rem;
+}
+.campaign-picker-panel > h2 {
+  font-size: 1rem;
+}
+.campaign-workspace-rail {
+  min-height: min(65vh, 40rem);
+}
+@media (max-width: 760px) {
+  .campaign-header-picker {
+    flex-wrap: wrap;
+  }
+  .campaign-header-picker select {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .campaign-topbar-current {
+    flex-wrap: wrap;
+  }
+}
