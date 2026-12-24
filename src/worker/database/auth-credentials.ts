@@ -155,6 +155,13 @@ export function createAuthCredentialStore(binding: D1Database) {
           .bind(passwordHash, at, digest, claim),
         session
           .prepare(
+            "INSERT INTO auth_security_events(id,user_id,kind,created_at,notice_state,next_attempt_at) SELECT 'password-reset:'||user_id||':'||revision,user_id,'password-reset',?,'pending',? FROM auth_password_credentials WHERE user_id=(" +
+              claimedUser +
+              ")",
+          )
+          .bind(at, at, digest, claim),
+        session
+          .prepare(
             "UPDATE auth_web_sessions SET revoked_at = max(?, created_at) WHERE revoked_at IS NULL AND user_id = (" +
               claimedUser +
               ")",

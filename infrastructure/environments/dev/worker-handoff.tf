@@ -17,7 +17,7 @@ output "worker_deployment_contract" {
       # Consumer batch/retry tuning for new jobs remains an implementation decision.
       jobs_dead_letter_queue = module.phase4.handoff.jobs_dlq
     }
-    cron_triggers = [] # Intentionally empty until scheduled handlers and UTC cadence are approved.
+    cron_triggers = ["*/10 * * * *"] # Development security notifications and retention only.
     ai_gateway    = module.phase4.handoff.ai_gateway
     # Rate-limit bindings are defined by Wrangler, not separately provisioned Cloudflare resources.
     # Verify account-wide uniqueness before selecting development namespace IDs.

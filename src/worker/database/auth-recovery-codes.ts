@@ -1,3 +1,4 @@
+import { createAuthSecurityHistory } from "@/worker/database/auth-security-history";
 import { authTokenPattern, hashOpaqueAuthToken } from "@/worker/lib/auth/opaque-token";
 import { createRecoveryCode, digestRecoveryCode } from "@/worker/lib/auth/recovery-code";
 
@@ -46,7 +47,14 @@ export function createAuthRecoveryCodeStore(binding: D1Database) {
           )
           .bind(...hashes, at, ...args),
       ]);
-      return insert.meta.changes === recoveryCount ? codes : null;
+      if (insert.meta.changes !== recoveryCount) return null;
+      const userId = await db
+        .prepare("SELECT user_id FROM auth_web_sessions WHERE token_hash=?")
+        .bind(digest)
+        .first<string>("user_id");
+      if (userId)
+        await createAuthSecurityHistory(binding).record(userId, "recovery-codes-changed", now);
+      return codes;
     },
   };
 }

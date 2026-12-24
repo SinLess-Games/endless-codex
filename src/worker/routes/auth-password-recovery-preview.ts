@@ -1,4 +1,4 @@
-import { verifyTurnstile } from "@/worker/lib/auth/turnstile";
+import { verifyTurnstile, hostedAuthAdmission } from "@/worker/lib/auth/turnstile";
 import type { AppEnvironment } from "@/worker/config/environment";
 import { createAuthAdmissionStore } from "@/worker/database/auth-admission";
 import { createAuthEmailDelivery } from "@/worker/lib/auth/action-email";
@@ -63,6 +63,8 @@ export async function requestPasswordRecoveryPreview(
   const rawBody: unknown = await request.json().catch(() => null);
   const verified = await verifyTurnstile(vars, origin, "password-recovery", rawBody);
   if (!verified.ok) return new Response(null, { status: 403, headers });
+  if (!(await hostedAuthAdmission(vars, origin, request, env.DB)))
+    return Response.json({ status: "accepted" }, { status: 202, headers });
   const body = verified.body;
   const started = new Date();
   // Defer all per-contact work, including admission and D1 lookup, so browser

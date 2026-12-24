@@ -1,3 +1,5 @@
+import { createAuthSecurityHistory } from "@/worker/database/auth-security-history";
+import { createSecurityNoticeDelivery } from "@/worker/lib/auth/action-email";
 import { acceptCampaignLive } from "@/worker/routes/campaign-live";
 export { CampaignLiveRoom } from "@/worker/lib/campaign-live-room";
 import { createAccountExportStore } from "@/worker/database/account-export";
@@ -11,6 +13,28 @@ export default {
   },
   scheduled: async (controller, env) => {
     const vars = env as unknown as Record<string, unknown>;
+    if (controller.cron === "*/10 * * * *" && vars.APP_ENV === "development" && env.DB) {
+      const history = createAuthSecurityHistory(env.DB);
+      const now = new Date();
+      const start = Number(vars.AUTH_SECURITY_NOTICES_START_AT);
+      await history.reconcile(
+        now,
+        Number.isSafeInteger(start) && start > 0 ? start : now.getTime(),
+      );
+      await history.cleanup(now);
+      if (
+        typeof vars.AUTH_RESEND_API_KEY === "string" &&
+        typeof vars.AUTH_EMAIL_SENDER === "string" &&
+        vars.AUTH_EMAIL_PUBLIC_ORIGIN === "https://dev.endless-codex.com"
+      ) {
+        const send = createSecurityNoticeDelivery({
+          apiKey: vars.AUTH_RESEND_API_KEY,
+          senderAddress: vars.AUTH_EMAIL_SENDER,
+          appOrigin: vars.AUTH_EMAIL_PUBLIC_ORIGIN,
+        });
+        for (let i = 0; i < 5; i++) if (!(await history.process(send, now))) break;
+      }
+    }
     if (
       controller.cron === "*/10 * * * *" &&
       (vars.APP_ENV === "development" || vars.APP_ENV === "test") &&

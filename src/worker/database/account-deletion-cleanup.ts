@@ -57,6 +57,7 @@ const statements = [
     "auth_passkey_handles",
     "auth_connection_intents",
     "auth_connection_events",
+    "auth_security_events",
     "auth_email_codes",
     "auth_native_grants",
     "auth_native_session_families",
@@ -107,6 +108,7 @@ export function createAccountDeletionCleanup(binding: D1Database, media: R2Bucke
           SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM account_deletion_requests d
             WHERE d.id=? AND d.user_id=? AND d.cancelled_at IS NULL AND d.recover_until<=?
             AND NOT EXISTS(SELECT 1 FROM staff_role_assignments s WHERE s.user_id=d.user_id AND s.revoked_at IS NULL)
+            AND NOT EXISTS(SELECT 1 FROM auth_security_events e WHERE e.user_id=d.user_id AND e.legal_hold=1)
             AND NOT EXISTS(SELECT 1 FROM campaigns c WHERE c.owner_id=d.user_id AND ${sharedDeletionCampaign})
           )`,
           )

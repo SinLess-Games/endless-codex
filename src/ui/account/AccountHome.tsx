@@ -1,3 +1,4 @@
+import { SecurityHistory } from "./SecurityHistory";
 import { SignOutButton } from "./SignOutButton";
 import { Button } from "@/components/ui/button";
 import { CelestialFrame, CelestialDivider } from "@/components/ui/celestial-ornament";
@@ -52,6 +53,7 @@ export function AccountHome({ signedIn }: { signedIn: boolean | null }) {
           <div>
             <SignOutButton />
           </div>
+          <SecurityHistory />
           <div className="grid gap-3">
             {destinations.map(({ href, label, detail, icon: Icon }) => (
               <div key={href} className="grid gap-2 rounded-xl border bg-card p-4">

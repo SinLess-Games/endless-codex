@@ -35,6 +35,8 @@ const datasets = {
     "SELECT terms_version,privacy_version,age_attested,accepted_at FROM auth_registration_acceptances WHERE user_id=?1",
   providerConnections:
     "SELECT provider,linked_at FROM auth_provider_accounts WHERE user_id=?1 ORDER BY provider",
+  securityHistory:
+    "SELECT kind,created_at FROM auth_security_events WHERE user_id=?1 ORDER BY created_at",
   connectionHistory:
     "SELECT provider,action,created_at FROM auth_connection_events WHERE user_id=?1 ORDER BY created_at",
   browserSessions:

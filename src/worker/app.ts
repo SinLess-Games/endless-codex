@@ -1,3 +1,4 @@
+import { securityHistory } from "@/worker/routes/auth-security-history";
 import {
   STRIPE_CHECKOUT_PREVIEW_PATH,
   handleStripeCheckoutPreview,
@@ -305,6 +306,9 @@ export function createApp(selectTimeout?: (path: string, method: string) => numb
   }
   app.all("/api/v1/auth/account-signout", (c) =>
     accountSignOut(c.req.raw, c.env, c.get("config").environment),
+  );
+  app.get("/api/v1/auth/security-history", (c) =>
+    securityHistory(c.req.raw, c.env, c.get("config").environment),
   );
   app.get("/api/v1/auth/account-navigation", (c) =>
     accountNavigationStatus(c.req.raw, c.env, c.get("config").environment),

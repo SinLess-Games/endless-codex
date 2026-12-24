@@ -3,6 +3,7 @@ import {
   accountEmailArtwork,
   createAuthEmailCodeDelivery,
   createAuthEmailDelivery,
+  createSecurityNoticeDelivery,
   renderAuthWelcomeEmail,
 } from "@/worker/lib/auth/action-email";
 
@@ -156,6 +157,32 @@ describe("Auth email delivery", () => {
     await expect(send("player@example.test", " 42100", challenge)).rejects.toThrow();
   });
 
+  it("uses a stable opaque idempotency key and branded security notices without secrets", async () => {
+    const post = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => Response.json({ id: "synthetic-notice" }));
+    const send = createSecurityNoticeDelivery(config, post);
+    await send("password-reset", "player@example.test", "password-reset:private-user:2");
+    await send("password-reset", "player@example.test", "password-reset:private-user:2");
+    const [, init] = post.mock.calls[0];
+    const body = JSON.parse(String(init?.body));
+    expect(body.subject).toContain("password was changed");
+    expect(body.text).toContain("review your account");
+    expect(body.html).toContain("Review your account");
+    expect(body.text).not.toContain("private-user");
+    expect(body.html).not.toContain("private-user");
+    expect(new Headers(init?.headers).get("Idempotency-Key")).toMatch(
+      /^endless-codex\/auth\/security\/[a-f0-9]{64}$/,
+    );
+    expect(new Headers(init?.headers).get("Idempotency-Key")).toEqual(
+      new Headers(post.mock.calls[1][1]?.headers).get("Idempotency-Key"),
+    );
+    await expect(send("unknown", "player@example.test", "event")).rejects.toThrow();
+    await expect(send("password-reset", "player@example.test", "")).rejects.toThrow();
+    await expect(send("password-reset", "player@example.test", "x".repeat(4097))).rejects.toThrow();
+    await expect(send("password-reset", "invalid", "event")).rejects.toThrow();
+    expect(post).toHaveBeenCalledTimes(2);
+  });
   it("rejects untrusted links and invalid addresses, and does not disclose provider error bodies", async () => {
     const post = vi
       .fn<typeof fetch>()

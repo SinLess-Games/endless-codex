@@ -1,4 +1,5 @@
-import { verifyTurnstile } from "@/worker/lib/auth/turnstile";
+import { createAuthSecurityHistory } from "@/worker/database/auth-security-history";
+import { verifyTurnstile, hostedAuthAdmission } from "@/worker/lib/auth/turnstile";
 import { z } from "zod";
 import { createAuthWebSessionStore } from "@/worker/database/auth-web-sessions";
 import type { AppEnvironment } from "@/worker/config/environment";
@@ -127,14 +128,29 @@ export async function handleMfaPreview(
     if (action === "password") {
       const verified = await verifyTurnstile(vars, origin, "password-signin", raw);
       if (!verified.ok) return response(403);
+      if (!(await hostedAuthAdmission(vars, origin, request, env.DB))) return response(401);
       const body = passwordForm.safeParse(verified.body);
       if (!body.success) return response(401);
-      if (!(await limiter.consume("password", body.data.email, now))) return response(401);
+      if (!(await limiter.consume("password", body.data.email, now))) {
+        const id = await env.DB.withSession("first-primary")
+          .prepare("SELECT user_id FROM auth_identities WHERE email=?")
+          .bind(body.data.email)
+          .first<string>("user_id");
+        if (id) await createAuthSecurityHistory(env.DB).record(id, "locked-out", now);
+        return response(401);
+      }
       const proof = await createAuthCredentialStore(env.DB).verifyFirstFactor(
         body.data.email,
         body.data.password,
       );
-      if (!proof) return response(401);
+      if (!proof) {
+        const id = await env.DB.withSession("first-primary")
+          .prepare("SELECT user_id FROM auth_identities WHERE email=?")
+          .bind(body.data.email)
+          .first<string>("user_id");
+        if (id) await createAuthSecurityHistory(env.DB).record(id, "signin-failed", now);
+        return response(401);
+      }
       const binding = createOpaqueAuthToken();
       const challenge = await challenges.begin(proof, binding, now);
       if (!challenge) {

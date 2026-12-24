@@ -379,6 +379,13 @@
       "when": 1796493551312,
       "tag": "0054_stripe_sandbox_pack_disputes",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "6",
+      "when": 1798112450201,
+      "tag": "0055_auth_security_history",
+      "breakpoints": true
     }
   ]
 }

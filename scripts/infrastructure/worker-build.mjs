@@ -59,6 +59,11 @@ export function verifyWorkerBuild(environment, config) {
   equal(config.routes, [{ pattern: target.hostname, custom_domain: true }], "custom domain");
   equal(config.vars, target.vars, "public environment variables");
   equal(
+    config.triggers?.crons ?? [],
+    environment === "development" ? ["*/10 * * * *"] : [],
+    "scheduled maintenance",
+  );
+  equal(
     config.d1_databases?.map(({ binding, database_name, database_id, remote }) => ({
       binding,
       database_name,

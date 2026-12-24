@@ -4,6 +4,7 @@ import { verifyWorkerBuild } from "./worker-build.mjs";
 
 const config = {
   name: "endless-codex-dev",
+  triggers: { crons: ["*/10 * * * *"] },
   targetEnvironment: "dev",
   topLevelName: "endless-codex",
   workers_dev: false,
@@ -118,6 +119,7 @@ test("production denies hosted-development flags, routes and media bindings", ()
   const prod = structuredClone(config);
   Object.assign(prod, {
     name: "endless-codex",
+    triggers: { crons: [] },
     targetEnvironment: "",
     vars: {},
     routes: [{ pattern: "endless-codex.com", custom_domain: true }],

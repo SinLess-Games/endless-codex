@@ -229,3 +229,38 @@ export function createAuthEmailCodeDelivery(config: Config, post?: typeof fetch)
     return send(to, subject, html, text, "email-sign-in-code/" + challengeHash);
   };
 }
+
+/** Security notification contains no password, key, recovery code or session identifier. */
+export function createSecurityNoticeDelivery(config: Config, post?: typeof fetch) {
+  const send = createResendTransport(config, post);
+  return async (kind: string, to: string, eventId: string) => {
+    const subjects: Record<string, string> = {
+      "password-reset": "Your Endless Codex password was changed",
+      "browser-signin": "New Endless Codex browser sign-in",
+      "native-signin": "New Endless Codex device sign-in",
+      "provider-linked": "A sign-in provider was connected",
+      "provider-unlinked": "A sign-in provider was disconnected",
+      "mfa-enrolled": "An authenticator was enabled",
+      "passkey-enrolled": "A passkey was added",
+      "passkey-revoked": "A passkey was removed",
+      "recovery-codes-changed": "Your recovery codes were replaced",
+    };
+    if (!Object.hasOwn(subjects, kind) || !eventId || eventId.length > 4096)
+      throw Error("Invalid security notification");
+    const subject = subjects[kind];
+    const reason =
+      "An account security change occurred. If this was not you, review your account and change your password.";
+    const account = new URL("/account", config.appOrigin).href;
+    return send(
+      to,
+      subject,
+      renderAccountMessage(subject, reason, actionButton(account, "Review your account")),
+      [subject, reason, account].join("\n\n"),
+      "security/" +
+        Array.from(
+          new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(eventId))),
+          (b) => b.toString(16).padStart(2, "0"),
+        ).join(""),
+    );
+  };
+}

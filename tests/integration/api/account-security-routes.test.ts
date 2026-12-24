@@ -1,3 +1,9 @@
+import { hostedAuthAdmission } from "@/worker/lib/auth/turnstile";
+import {
+  createAuthSecurityHistory,
+  securityRetentionMs,
+} from "@/worker/database/auth-security-history";
+import { securityHistory } from "@/worker/routes/auth-security-history";
 import { accountSignOut } from "@/worker/routes/auth-account-navigation";
 import { acceptCampaignLive, publishCampaignLive } from "@/worker/routes/campaign-live";
 import { campaignSocketPath } from "@/shared/schemas/campaign-live";
@@ -1645,6 +1651,79 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
     await flag("authEmailPassword", 0);
     expect((await call("csrf")).status).toBe(404);
     await flag("authEmailPassword", 1);
+  });
+  it("enforces dedicated hashed registration and IP admission on hosted forms", async () => {
+    const origin = "https://dev.endless-codex.com";
+    const req = new Request(origin, { headers: { "CF-Connecting-IP": "192.0.2.99" } });
+    const secret = { AUTH_ADMISSION_KEY: "A".repeat(43) };
+    expect(await hostedAuthAdmission({}, "http://localhost:8787", req, db)).toBe(true);
+    expect(await hostedAuthAdmission({}, origin, req, db)).toBe(false);
+    expect(await hostedAuthAdmission(secret, origin, new Request(origin), db)).toBe(false);
+    for (let i = 0; i < 3; i++)
+      expect(await hostedAuthAdmission(secret, origin, req, db, "registration@example.test")).toBe(
+        true,
+      );
+    expect(await hostedAuthAdmission(secret, origin, req, db, "registration@example.test")).toBe(
+      false,
+    );
+    expect(await hostedAuthAdmission(secret, origin, req, db)).toBe(true);
+    expect(await hostedAuthAdmission(secret, origin, req, db)).toBe(true);
+    expect(await hostedAuthAdmission(secret, origin, req, db)).toBe(false);
+  });
+  it("keeps durable security history private and retries notices with bounded retention", async () => {
+    const disposable = await user("coverage-security-history");
+    const now = new Date();
+    const store = createAuthSecurityHistory(db);
+    await store.reconcile(now);
+    await store.reconcile(now);
+    expect(
+      (await store.list(disposable.id, now)).filter((e) => e.kind === "browser-signin"),
+    ).toHaveLength(1);
+    await store.record(disposable.id, "signin-failed", now);
+    await store.record(disposable.id, "locked-out", now);
+    await store.record(disposable.id, "recovery-codes-changed", now);
+    const path = origin + "/api/v1/auth/security-history";
+    expect((await securityHistory(new Request(path), env, "production")).status).toBe(404);
+    expect((await securityHistory(new Request(path), env, "test")).status).toBe(401);
+    const res = await securityHistory(
+      new Request(path, { headers: { Cookie: cookie(disposable.token) } }),
+      env,
+      "test",
+    );
+    expect(res.status).toBe(200);
+    const { events } = await res.json();
+    expect(events.map((e: { kind: string }) => e.kind)).toContain("recovery-codes-changed");
+    expect(events.every((e: object) => Object.keys(e).sort().join(",") === "created_at,kind")).toBe(
+      true,
+    );
+    await db
+      .prepare("UPDATE auth_security_events SET notice_state='sent' WHERE user_id<>?")
+      .bind(disposable.id)
+      .run();
+    const send = vi.fn(async () => {
+      throw Error("synthetic failed delivery");
+    });
+    expect(await store.process(send, now)).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+    await store.process(async () => {}, new Date(now.getTime() + 600_000));
+    await store.process(async () => {}, new Date(now.getTime() + 600_000));
+    await db
+      .prepare(
+        "UPDATE auth_security_events SET created_at=?, legal_hold=1 WHERE user_id=? AND kind='locked-out'",
+      )
+      .bind(now.getTime() - securityRetentionMs - 1, disposable.id)
+      .run();
+    await db
+      .prepare(
+        "UPDATE auth_security_events SET created_at=? WHERE user_id=? AND kind='signin-failed'",
+      )
+      .bind(now.getTime() - securityRetentionMs - 1, disposable.id)
+      .run();
+    await store.cleanup(now);
+    expect((await store.list(disposable.id, now)).map((e) => e.kind)).toContain("locked-out");
+    expect((await store.list(disposable.id, now)).map((e) => e.kind)).not.toContain(
+      "signin-failed",
+    );
   });
   it("revokes only the current browser with same-origin session CSRF", async () => {
     const disposable = await user("coverage-account-signout");

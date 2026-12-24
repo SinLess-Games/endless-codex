@@ -39,6 +39,7 @@
   "env": {
     "dev": {
       "name": "endless-codex-dev",
+      "triggers": { "crons": ["*/10 * * * *"] },
       "vars": {
         "APP_ENV": "development",
         "AUTH_ANDROID_HOSTED_DEV_ENABLED": "true",

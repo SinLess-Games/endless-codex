@@ -1879,3 +1879,36 @@ export const stripeSandboxPackDisputes = sqliteTable(
     ),
   ],
 );
+
+/** Minimal account-owned security history; no raw IP, email, token or provider subject. */
+export const authSecurityEvents = sqliteTable(
+  "auth_security_events",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authIdentities.userId, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    createdAt: timestamp("created_at"),
+    legalHold: integer("legal_hold", { mode: "boolean" }).notNull().default(false),
+    noticeState: text("notice_state").notNull().default("none"),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: integer("next_attempt_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`0`),
+    lease: text("lease"),
+  },
+  (t) => [
+    index("auth_security_events_account_idx").on(t.userId, t.createdAt),
+    index("auth_security_events_pending_idx").on(t.noticeState, t.nextAttemptAt),
+    check(
+      "auth_security_events_kind",
+      sql`${t.kind} IN ('registered','email-verified','password-reset','browser-signin','native-signin','session-revoked','native-revoked','provider-linked','provider-unlinked','mfa-enrolled','passkey-enrolled','passkey-revoked','recovery-codes-changed','signin-failed','locked-out')`,
+    ),
+    check(
+      "auth_security_events_notice_state",
+      sql`${t.noticeState} IN ('none','pending','sending','sent','failed')`,
+    ),
+    check("auth_security_events_attempts", sql`${t.attempts} BETWEEN 0 AND 5`),
+  ],
+);

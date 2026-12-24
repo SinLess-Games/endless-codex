@@ -1,3 +1,4 @@
+import { createAuthAdmissionStore } from "@/worker/database/auth-admission";
 export type TurnstileAction = "signup" | "password-signin" | "password-recovery";
 const hostedOrigin = "https://dev.endless-codex.com";
 
@@ -47,4 +48,27 @@ export async function verifyTurnstile(
   } catch {
     return reject;
   }
+}
+
+export async function hostedAuthAdmission(
+  vars: Record<string, unknown>,
+  origin: string,
+  request: Request,
+  db: D1Database,
+  email?: string,
+) {
+  if (origin !== hostedOrigin) return true;
+  const secret = vars.AUTH_ADMISSION_KEY;
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (typeof secret !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(secret) || !ip) return false;
+  const raw = Uint8Array.from(atob(secret.replace(/-/g, "+").replace(/_/g, "/") + "="), (c) =>
+    c.charCodeAt(0),
+  );
+  const key = await crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, [
+    "sign",
+  ]);
+  const store = createAuthAdmissionStore(db, key);
+  const now = new Date();
+  if (!(await store.consume("authIp", ip, now))) return false;
+  return !email || (await store.consume("registration", email, now));
 }

@@ -1,4 +1,4 @@
-import { verifyTurnstile } from "@/worker/lib/auth/turnstile";
+import { verifyTurnstile, hostedAuthAdmission } from "@/worker/lib/auth/turnstile";
 import { z } from "zod";
 import { createAuthAdmissionStore } from "@/worker/database/auth-admission";
 import { normalizedAuthEmail } from "@/worker/lib/auth/email-identity";
@@ -74,6 +74,9 @@ export async function handleCredentialPreview(
     const verified = await verifyTurnstile(vars, origin, "signup", data);
     if (!verified.ok) return problem(403, "Bot verification required. Please try again.");
     data = verified.body;
+    const email = normalizedAuthEmail.safeParse((data as Record<string, unknown> | null)?.email);
+    if (!email.success) return problem(400, "Invalid registration");
+    if (!(await hostedAuthAdmission(vars, origin, request, env.DB, email.data))) return accepted();
   }
   if (kind === "reset") {
     const reset = resetInput.safeParse(data);
