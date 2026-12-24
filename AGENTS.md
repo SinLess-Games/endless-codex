@@ -58,7 +58,7 @@ Before **any** Workers, KV, R2, D1, Durable Objects, Queues, Vectorize, Workers 
 - Humans merge. Bots, contributors and reviewers never merge. PRs are squash-merged by Tim only.
 - Link an issue with `Closes #N` or `Related to #N`, or a maintainer may add `no-issue`. Do not bump dependencies by hand in a feature PR unless the change needs it.
 
-A draft `master` ruleset at `.github/rulesets/master-protection.json` would block force-pushes and require linear history (squash or rebase). It is not applied.
+The verified default-branch ruleset is recorded in `.github/rulesets/master-protection.json`. It requires squash pull requests, one approving review, resolved conversations, current required checks, and no force-pushes or bypass actors. Tim controls rule changes.
 
 ## CI and security
 

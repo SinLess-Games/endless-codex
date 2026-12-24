@@ -1,28 +1,55 @@
 {
-  "_comment": "DRAFT ONLY. NOT APPLIED. Branch protection is a repository setting that only Tim changes. Review, then import under Settings > Rules > Rulesets > New ruleset > Import a ruleset, or POST it to /repos/SinLess-Games/endless-codex/rulesets after removing this _comment field.",
-  "name": "master-protection",
+  "_comment": "Verified live default-branch policy on December 24, 2026. This file is documentation, not an automatic ruleset mutation. Owner controls changes.",
+  "name": "Master Production Protection",
   "target": "branch",
   "enforcement": "active",
   "conditions": {
     "ref_name": {
-      "include": ["refs/heads/master"],
-      "exclude": []
+      "exclude": [],
+      "include": ["~DEFAULT_BRANCH"]
     }
   },
   "bypass_actors": [],
   "rules": [
-    { "type": "deletion" },
-    { "type": "non_fast_forward" },
-    { "type": "required_linear_history" },
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    },
+    {
+      "type": "creation"
+    },
+    {
+      "type": "required_linear_history"
+    },
     {
       "type": "pull_request",
       "parameters": {
-        "required_approving_review_count": 0,
-        "dismiss_stale_reviews_on_push": false,
+        "required_approving_review_count": 1,
+        "dismiss_stale_reviews_on_push": true,
+        "required_reviewers": [],
         "require_code_owner_review": false,
-        "require_last_push_approval": false,
+        "dismissal_restriction": {
+          "enabled": true,
+          "allowed_actors": [
+            {
+              "id": 56801143,
+              "type": "User"
+            }
+          ]
+        },
+        "require_last_push_approval": true,
         "required_review_thread_resolution": true,
-        "allowed_merge_methods": ["squash", "rebase"]
+        "require_extra_approval_for_unattributed_changes": true,
+        "allowed_merge_methods": ["squash"]
+      }
+    },
+    {
+      "type": "copilot_code_review",
+      "parameters": {
+        "review_on_push": true,
+        "review_draft_pull_requests": false
       }
     },
     {
@@ -31,9 +58,22 @@
         "strict_required_status_checks_policy": true,
         "do_not_enforce_on_create": false,
         "required_status_checks": [
-          { "context": "Typecheck, lint, tests and Worker dry run" },
-          { "context": "security-scan" },
-          { "context": "require-linked-issue" }
+          {
+            "context": "Typecheck, lint, tests and Worker dry run",
+            "integration_id": 15368
+          },
+          {
+            "context": "security-scan",
+            "integration_id": 15368
+          },
+          {
+            "context": "require-linked-issue",
+            "integration_id": 15368
+          },
+          {
+            "context": "Check commit messages and PR title",
+            "integration_id": 15368
+          }
         ]
       }
     }

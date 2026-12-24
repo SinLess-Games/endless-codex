@@ -26,8 +26,8 @@ on:
 #   link-issues            auto-linked issue block in the PR body
 #   require-linked-issue   fails unless the PR links an issue or has no-issue
 #
-# Forking is disabled on this private repository, so pull_request is used
-# and pull_request_target is never used. No step checks out and executes
+# The repository is public. Use pull_request, never pull_request_target.
+# No step checks out and executes
 # pull request code with write permissions. Event data is read inside
 # github-script through the context object and is never interpolated into
 # scripts. Only GITHUB_TOKEN is used.
