@@ -161,6 +161,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       "0037_campaign_play_sessions.sql",
       "0038_campaign_progress.sql",
       "0055_auth_security_history.sql",
+      "0056_authorization_retention.sql",
     ]) {
       if (name === "0030_campaign_material_rewards.sql") {
         // Simulate an existing local campaign that already earned XP before the

@@ -109,6 +109,10 @@ export function createAccountDeletionCleanup(binding: D1Database, media: R2Bucke
             WHERE d.id=? AND d.user_id=? AND d.cancelled_at IS NULL AND d.recover_until<=?
             AND NOT EXISTS(SELECT 1 FROM staff_role_assignments s WHERE s.user_id=d.user_id AND s.revoked_at IS NULL)
             AND NOT EXISTS(SELECT 1 FROM auth_security_events e WHERE e.user_id=d.user_id AND e.legal_hold=1)
+            AND NOT EXISTS(SELECT 1 FROM campaign_authorization_audit a WHERE a.legal_hold=1 AND (a.actor_id=d.user_id OR a.subject_id=d.user_id OR a.campaign_id IN (SELECT id FROM campaigns WHERE owner_id=d.user_id)))
+            AND NOT EXISTS(SELECT 1 FROM campaign_membership_events a WHERE a.legal_hold=1 AND (a.actor_id=d.user_id OR a.subject_id=d.user_id OR a.campaign_id IN (SELECT id FROM campaigns WHERE owner_id=d.user_id)))
+            AND NOT EXISTS(SELECT 1 FROM campaign_disputes a WHERE (a.legal_hold=1 OR a.resolved_at IS NULL) AND (a.reporter_id=d.user_id OR a.resolved_by=d.user_id OR a.campaign_id IN (SELECT id FROM campaigns WHERE owner_id=d.user_id)))
+            AND NOT EXISTS(SELECT 1 FROM staff_authorization_audit a WHERE a.legal_hold=1 AND (a.actor_id=d.user_id OR a.subject_id=d.user_id))
             AND NOT EXISTS(SELECT 1 FROM campaigns c WHERE c.owner_id=d.user_id AND ${sharedDeletionCampaign})
           )`,
           )

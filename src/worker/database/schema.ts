@@ -774,6 +774,7 @@ export const campaignAuthorizationAudit = sqliteTable(
     kind: text("kind").notNull(),
     detail: text("detail"),
     recordedAt: timestamp("recorded_at"),
+    legalHold: integer("legal_hold", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [
     index("campaign_authorization_audit_scope_idx").on(t.campaignId, t.recordedAt),
@@ -819,6 +820,7 @@ export const staffAuthorizationAudit = sqliteTable(
     previousRole: text("previous_role"),
     nextRole: text("next_role"),
     recordedAt: timestamp("recorded_at"),
+    legalHold: integer("legal_hold", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [
     index("staff_authorization_audit_recorded_idx").on(t.recordedAt),
@@ -865,6 +867,7 @@ export const campaignMembershipEvents = sqliteTable(
     subjectId: text("subject_id").notNull(),
     kind: text("kind").notNull(),
     recordedAt: timestamp("recorded_at"),
+    legalHold: integer("legal_hold", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [
     index("campaign_membership_events_inbox_idx").on(t.subjectId, t.recordedAt),
@@ -888,6 +891,7 @@ export const campaignDisputes = sqliteTable(
     resolvedBy: text("resolved_by"),
     resolvedAt: integer("resolved_at", { mode: "timestamp_ms" }),
     openedAt: timestamp("opened_at"),
+    legalHold: integer("legal_hold", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [
     index("campaign_disputes_scope_idx").on(t.campaignId, t.openedAt),

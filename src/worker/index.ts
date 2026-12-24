@@ -1,3 +1,4 @@
+import { cleanupAuthorizationRetention } from "@/worker/database/authorization-retention";
 import { createAuthSecurityHistory } from "@/worker/database/auth-security-history";
 import { createSecurityNoticeDelivery } from "@/worker/lib/auth/action-email";
 import { acceptCampaignLive } from "@/worker/routes/campaign-live";
@@ -22,6 +23,8 @@ export default {
         Number.isSafeInteger(start) && start > 0 ? start : now.getTime(),
       );
       await history.cleanup(now);
+      if (vars.AUTH_AUTHORIZATION_RETENTION_ENABLED === "true")
+        await cleanupAuthorizationRetention(env.DB, now);
       if (
         typeof vars.AUTH_RESEND_API_KEY === "string" &&
         typeof vars.AUTH_EMAIL_SENDER === "string" &&

@@ -386,6 +386,13 @@
       "when": 1798112450201,
       "tag": "0055_auth_security_history",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "6",
+      "when": 1798147387187,
+      "tag": "0056_authorization_retention",
+      "breakpoints": true
     }
   ]
 }

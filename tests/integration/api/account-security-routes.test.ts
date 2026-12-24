@@ -1,3 +1,4 @@
+import { cleanupAuthorizationRetention } from "@/worker/database/authorization-retention";
 import { hostedAuthAdmission } from "@/worker/lib/auth/turnstile";
 import {
   createAuthSecurityHistory,
@@ -1834,6 +1835,85 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
     expect((await store.list(disposable.id, now)).map((e) => e.kind)).not.toContain(
       "signin-failed",
     );
+  });
+  it("physically purges expired authorization history and resolved disputes, preserving holds and unresolved cases", async () => {
+    const now = new Date();
+    const old = now.getTime() - securityRetentionMs - 1;
+    const recent = now.getTime() - 1000;
+    const campaign = "authz-retention-fixture";
+    await run(
+      "INSERT INTO campaigns(id,owner_id,name) VALUES(?,?,?)",
+      campaign,
+      owner.id,
+      "Retention fixture",
+    );
+    for (const [suffix, at, hold] of [
+      ["old", old, 0],
+      ["held", old, 1],
+      ["recent", recent, 0],
+    ] as const) {
+      await run(
+        "INSERT INTO campaign_authorization_audit(id,campaign_id,actor_id,kind,recorded_at,legal_hold) VALUES(?,?,?,'set-assistant',?,?)",
+        "ret-a-" + suffix,
+        campaign,
+        owner.id,
+        at,
+        hold,
+      );
+      await run(
+        "INSERT INTO campaign_membership_events(id,campaign_id,actor_id,subject_id,kind,recorded_at,legal_hold) VALUES(?,?,?,?,'remove-member',?,?)",
+        "ret-m-" + suffix,
+        campaign,
+        owner.id,
+        visitor.id,
+        at,
+        hold,
+      );
+      await run(
+        "INSERT INTO staff_authorization_audit(id,actor_id,subject_id,next_role,recorded_at,legal_hold) VALUES(?,?,?,'support',?,?)",
+        "ret-s-" + suffix,
+        owner.id,
+        visitor.id,
+        at,
+        hold,
+      );
+      await run(
+        "INSERT INTO campaign_disputes(id,campaign_id,reporter_id,summary,opened_at,resolution,resolved_by,resolved_at,legal_hold) VALUES(?,?,?,'fixture',?,'resolved',?,?,?)",
+        "ret-d-" + suffix,
+        campaign,
+        visitor.id,
+        old - 1,
+        owner.id,
+        at,
+        hold,
+      );
+    }
+    await run(
+      "INSERT INTO campaign_disputes(id,campaign_id,reporter_id,summary,opened_at) VALUES(?,?,?,'unresolved',?)",
+      "ret-d-open",
+      campaign,
+      visitor.id,
+      old,
+    );
+    await cleanupAuthorizationRetention(db, now);
+    for (const [table, prefix, expected] of [
+      ["campaign_authorization_audit", "ret-a-", 2],
+      ["campaign_membership_events", "ret-m-", 2],
+      ["staff_authorization_audit", "ret-s-", 2],
+      ["campaign_disputes", "ret-d-", 3],
+    ] as const) {
+      const rows = await db
+        .prepare("SELECT id FROM " + table + " WHERE id LIKE ?")
+        .bind(prefix + "%")
+        .all<{ id: string }>();
+      expect(rows.results).toHaveLength(expected);
+      expect(rows.results.some((r) => r.id === prefix + "old")).toBe(false);
+      expect(rows.results.some((r) => r.id === prefix + "held")).toBe(true);
+      expect(rows.results.some((r) => r.id === prefix + "recent")).toBe(true);
+    }
+    expect(
+      await db.prepare("SELECT id FROM campaign_disputes WHERE id='ret-d-open'").first("id"),
+    ).toBe("ret-d-open");
   });
   it("revokes only the current browser with same-origin session CSRF", async () => {
     const disposable = await user("coverage-account-signout");

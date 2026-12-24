@@ -197,9 +197,9 @@ export function createCampaignMembershipActions(binding: D1Database) {
             eligible +
             " AND (e.kind IN ('remove-member','accept-invite','resolve-dispute') OR (e.kind='invite' AND inv.id IS NOT NULL))" +
             requireReleaseFlags(flags) +
-            " ORDER BY e.recorded_at DESC,e.id DESC LIMIT 50",
+            " AND (e.legal_hold=1 OR e.recorded_at>?) ORDER BY e.recorded_at DESC,e.id DESC LIMIT 50",
         )
-        .bind(args[1], ...args, ...flags)
+        .bind(args[1], ...args, ...flags, now.getTime() - 90 * 86400000)
         .all();
       return results;
     },
@@ -223,9 +223,9 @@ export function createCampaignMembershipActions(binding: D1Database) {
             " AND " +
             member("s.user_id") +
             requireReleaseFlags(flags) +
-            " ORDER BY d.opened_at DESC,d.id DESC LIMIT 50",
+            " AND (d.legal_hold=1 OR d.resolved_at IS NULL OR d.resolved_at>?) ORDER BY d.opened_at DESC,d.id DESC LIMIT 50",
         )
-        .bind(campaign, ...args, args[1], ...flags)
+        .bind(campaign, ...args, args[1], ...flags, now.getTime() - 90 * 86400000)
         .all();
       return results;
     },

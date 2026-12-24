@@ -33,7 +33,7 @@ Retain fixed, centrally maintained global role definitions; no custom staff role
 - Each campaign has one owner at a time and may have multiple assistants. Support voluntary ownership transfer with secure confirmation. Preserve ownership and membership invariants; recovery or succession for unavailable owners remains unspecified.
 - Dungeon Masters have final authority over membership. Assistants can invite or remove members only if delegated; audit membership changes and notify affected members. Dungeon Masters resolve ordinary campaign disputes with a simple dispute record; platform staff handle misconduct or safety issues within their own authorized remit.
 - Restrict campaign membership and role details to authorized members of that campaign; do not expose staff role assignments to ordinary players. Public profiles do not bypass these boundaries.
-- Audit role changes, ownership transfers, removals and major gameplay overrides. Players can access their own authorized history; exact retention and disclosure policies remain to be finalized.
+- Audit role changes, ownership transfers, removals and major gameplay overrides. Players can access only their own authorized history. Owner approved on December 24: ordinary staff/campaign authorization and membership records expire after 90 days, resolved disputes after 90 days from resolution, unresolved disputes remain until resolved, and explicitly held records are preserved. Account role is disclosed only to the signed-in account. Development cleanup is bounded to 100 rows per table per ten-minute pass; no external monitoring. Phase 4.17 reconciles legal hold management, export, backups and account deletion before production activation.
 
 ### Implementation guardrails
 

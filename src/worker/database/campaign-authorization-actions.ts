@@ -329,9 +329,9 @@ export function createCampaignAuthorizationActions(binding: D1Database) {
             " JOIN campaign_authorization_audit a ON a.campaign_id = c.id AND (a.actor_id = s.user_id OR a.subject_id = s.user_id)" +
             eligible +
             requireReleaseFlags(flags) +
-            " ORDER BY a.recorded_at DESC, a.id DESC LIMIT 50",
+            " AND (a.legal_hold=1 OR a.recorded_at>?) ORDER BY a.recorded_at DESC, a.id DESC LIMIT 50",
         )
-        .bind(campaign, args[1], ...args, ...flags)
+        .bind(campaign, args[1], ...args, ...flags, now.getTime() - 90 * 86400000)
         .all<{ id: string; kind: string; recordedAt: number }>();
       return results;
     },
