@@ -50,9 +50,15 @@ export function ConnectionsPreview() {
         setCsrf(csrfToken);
         const result = new URL(window.location.href).searchParams.get("connection");
         setNotice(
-          result === "unavailable"
-            ? "The provider could not be linked. Review the current connections below."
-            : "",
+          result === "provider-credentials"
+            ? "The provider rejected the application credentials. Contact the site administrator."
+            : result === "provider-grant" || result === "provider-session"
+              ? "The provider authorization expired or could not be verified. Start a new connection."
+              : result === "provider-denied"
+                ? "The provider did not authorize this connection."
+                : result === "provider-error" || result === "unavailable"
+                  ? "The provider could not be linked. Review the current connections below and try again."
+                  : "",
         );
       } catch {
         if (!controller.signal.aborted) setNotice("The connection list is unavailable.");
@@ -78,6 +84,10 @@ export function ConnectionsPreview() {
         },
         csrf,
       );
+      if (response.status === 429) {
+        setNotice("Too many password confirmations. Wait up to 10 minutes before trying again.");
+        return;
+      }
       if (select.action === "unlink") {
         if (response.status === 409) {
           setNotice("Couldn’t unlink this provider. Keep at least one usable sign-in method.");

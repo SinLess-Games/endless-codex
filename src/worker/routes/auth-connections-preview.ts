@@ -132,7 +132,7 @@ export async function handleAuthConnectionsPreview(
     ["sign"],
   );
   if (!(await createAuthAdmissionStore(env.DB, key).consume("password", email, now)))
-    return response(401);
+    return new Response(null, { status: 429, headers: { ...headers, "Retry-After": "600" } });
   const proof = await createAuthCredentialStore(env.DB).verifyFirstFactor(email, password);
   if (!proof || proof.userId !== session.userId) return response(401);
 

@@ -1,3 +1,4 @@
+import { oauthCallbackFailure } from "@/worker/lib/auth/oauth-callback-failure";
 import { oauthProviderCredentials } from "@/worker/lib/auth/oauth-provider-secrets";
 import {
   createAuthConnectionStore,
@@ -31,7 +32,12 @@ const providers = [
   {
     id: "discord",
     flag: "authDiscord",
-    load: (options: OAuthOptions) => Discord({ ...options, checks: ["pkce", "state"] }),
+    load: (options: OAuthOptions) =>
+      Discord({
+        ...options,
+        checks: ["pkce", "state"],
+        client: { token_endpoint_auth_method: "client_secret_post" },
+      }),
   },
   {
     id: "github",
@@ -206,6 +212,7 @@ export async function handleAuthPreview(
   request.headers.delete("Forwarded");
   request.headers.delete("X-Forwarded-Host");
   request.headers.delete("X-Forwarded-Proto");
+  let callbackFailure: ReturnType<typeof oauthCallbackFailure> = null;
   const response = await Auth(request, {
     basePath: AUTH_PREVIEW_PATH,
     adapter,
@@ -264,7 +271,15 @@ export async function handleAuthPreview(
         return { expires: session.expires, user: { id: user.id, name: user.name } };
       },
     },
-    logger: { error() {}, warn() {}, debug() {} }, // Never export secrets or provider responses from the preview.
+    logger: {
+      error(error) {
+        // Classify a failed linking callback without logging provider responses,
+        // tokens, URLs, account data, messages or stack traces.
+        if (linking && linkRoute?.[1] === "callback") callbackFailure = oauthCallbackFailure(error);
+      },
+      warn() {},
+      debug() {},
+    },
   });
   // Auth.js may return an immutable Response.redirect() on denied callbacks.
   // Copy the Headers object rather than flattening multiple Set-Cookie values.
@@ -299,8 +314,18 @@ export async function handleAuthPreview(
     )
       return new Response(null, { status: 403, headers });
   }
-  if (linkPresent && linkRoute?.[1] === "callback")
+  if (linkPresent && linkRoute?.[1] === "callback") {
     safeHeaders.append("Set-Cookie", authConnectionCookie("", 0, target.protocol === "https:"));
+    if (callbackFailure) {
+      safeHeaders.set(
+        "Location",
+        new URL("/account/connections-preview?connection=" + callbackFailure, origin).href,
+      );
+      safeHeaders.set("Cache-Control", "no-store");
+      safeHeaders.set("Referrer-Policy", "no-referrer");
+      return new Response(null, { status: 302, headers: safeHeaders });
+    }
+  }
 
   safeHeaders.set("Cache-Control", "no-store");
   // Chrome serializes the Origin of a same-origin form navigation as null

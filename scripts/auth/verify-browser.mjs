@@ -185,6 +185,9 @@ const mf = new Miniflare(
             const params = new URLSearchParams(await request.text());
             assert.equal(params.get("code"), "synthetic-discord-code");
             assert.ok(params.get("code_verifier"));
+            assert.ok(params.get("client_id"));
+            assert.ok(params.get("client_secret"));
+            assert.equal(request.headers.get("Authorization"), null);
             return Response.json({
               access_token: "synthetic-discord-access",
               token_type: "Bearer",
