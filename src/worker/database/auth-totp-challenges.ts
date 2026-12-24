@@ -10,7 +10,7 @@ import { decodeTotpEnvelope, unsealTotpSeed } from "@/worker/lib/auth/totp-seal"
 
 const challengeLifetime = 300_000;
 const sessionExpirySql =
-  "CASE WHEN EXISTS (SELECT 1 FROM staff_role_assignments a WHERE a.user_id=auth_totp_challenges.user_id AND a.revoked_at IS NULL) THEN ? ELSE ? END";
+  "CASE WHEN EXISTS (SELECT 1 FROM staff_role_assignments a WHERE a.user_id=auth_totp_challenges.user_id AND a.revoked_at IS NULL AND a.role<>'owner') THEN ? ELSE ? END";
 const factors =
   "auth_totp_factors f JOIN auth_password_credentials p ON p.user_id = f.user_id " +
   "JOIN auth_identities i ON i.user_id = f.user_id";

@@ -896,6 +896,32 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(await sessions.findActive(recovered.token, following)).toMatchObject({ userId });
     expect(recovered.expiresAt.getTime() - following.getTime()).toBe(86_400_000);
     expect(await recovery.rotate(recovered.token, following)).toBeNull();
+    await binding
+      .prepare("INSERT INTO staff_role_assignments(user_id,role,granted_at) VALUES(?,'owner',?)")
+      .bind(userId, following.getTime() + 1)
+      .run();
+    const ownerAt = new Date(following.getTime() + 60_000);
+    const ownerChallenge = await challenges.begin(proof, browser, ownerAt);
+    expect(ownerChallenge).not.toBeNull();
+    const ownerSession = await challenges.complete(
+      ownerChallenge!.token,
+      browser,
+      syntheticTotp(seed, ownerAt),
+      ownerAt,
+    );
+    expect(ownerSession!.expiresAt.getTime() - ownerAt.getTime()).toBe(86_400_000);
+    expect(
+      await sessions.findActive(ownerSession!.token, new Date(ownerAt.getTime() + 900_001)),
+    ).not.toBeNull();
+    expect(
+      await createStaffAuthorizationActions(binding).execute(
+        ownerSession!.token,
+        { kind: "assign", target: "absent", role: "support", confirm: true },
+        new Date(ownerAt.getTime() + 300_001),
+      ),
+    ).toBeNull();
+    await binding.prepare("DELETE FROM staff_role_assignments WHERE user_id=?").bind(userId).run();
+
     expect(
       await recovery.rotate(authenticated.token, new Date(following.getTime() + 300_000)),
     ).toBeNull();
