@@ -761,6 +761,7 @@ try {
       const callback = new URL(auth + "/callback/" + provider.id, origin);
       callback.searchParams.set("state", state);
       callback.searchParams.set("code", syntheticCode);
+      if (provider.id === "discord") callback.searchParams.set("iss", "https://discord.com");
       return route.fulfill({
         response,
         headers: { ...response.headers(), location: callback.href },

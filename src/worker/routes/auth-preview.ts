@@ -38,6 +38,8 @@ const providers = [
       Discord({
         ...options,
         checks: ["pkce", "state"],
+        // Discord returns RFC 9207 issuer identification on real callbacks.
+        issuer: "https://discord.com",
         client: { token_endpoint_auth_method: "client_secret_post" },
       }),
   },
