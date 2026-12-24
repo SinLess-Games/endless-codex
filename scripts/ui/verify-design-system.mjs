@@ -299,7 +299,7 @@ try {
   assert.equal(await dialog.isVisible(), true);
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
-  assert.ok(await trigger.evaluate((el) => document.activeElement === el));
+  await page.waitForFunction((el) => document.activeElement === el, await trigger.elementHandle());
   await page.getByRole("button", { name: "Reduced motion" }).click();
   await page.emulateMedia({ reducedMotion: "reduce" });
   assert.equal(
