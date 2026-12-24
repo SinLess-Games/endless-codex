@@ -954,10 +954,16 @@ try {
   // Native select popup keyboard behavior differs across Chromium platforms. The
   // earlier radio/keyboard checks cover keyboard navigation; here verify the actual
   // controlled item selector and stack workflow with deterministic value selection.
-  await exampleItem.selectOption("lantern");
-  assert.equal(await exampleItem.inputValue(), "lantern");
-  await exampleItem.selectOption("cloak");
-  assert.equal(await exampleItem.inputValue(), "cloak");
+  for (const value of ["lantern", "cloak"]) {
+    await exampleItem.selectOption(value);
+    await page.waitForFunction((expected) => {
+      const select = Array.from(document.querySelectorAll("select")).find((element) =>
+        Array.from(element.options).some((option) => option.value === "ration"),
+      );
+      return select?.value === expected;
+    }, value);
+    assert.equal(await exampleItem.inputValue(), value);
+  }
   const quantity = page.getByLabel("Stack quantity");
   await quantity.fill("4");
   await quantity.blur();
