@@ -51,6 +51,16 @@ describe("hosted Android development gates", () => {
   it("verifies a signed Access assertion for the pinned application", async () => {
     expect(await verifyDevAccessAssertion(makeJwt(), at, getKeys)).toBe(claim.sub);
     expect(getKeys.mock.calls[0][0]).toBe(iss + "/cdn-cgi/access/certs");
+    expect(getKeys.mock.calls[0][1]?.redirect).toBe("manual");
+  });
+  it("rejects an upstream signing-key redirect without following it", async () => {
+    const redirected = vi.fn<typeof fetch>(
+      async () =>
+        new Response(null, { status: 302, headers: { Location: "https://example.test/keys" } }),
+    );
+    expect(await verifyDevAccessAssertion(makeJwt(), at, redirected)).toBeNull();
+    expect(redirected).toHaveBeenCalledTimes(1);
+    expect(redirected.mock.calls[0][1]?.redirect).toBe("manual");
   });
   it("denies wrong audience, issuer, expiry, and tampered signature", async () => {
     const [h, p] = makeJwt().split(".");

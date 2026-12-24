@@ -40,7 +40,9 @@ export async function verifyDevAccessAssertion(
     )
       return null;
     const response = await fetchKeys(wellKnown + "/cdn-cgi/access/certs", {
-      redirect: "error",
+      // This pinned Workers compatibility date does not support redirect:error.
+      // Manual mode never follows a redirect; the non-2xx check below rejects it.
+      redirect: "manual",
       signal: AbortSignal.timeout(3000),
     });
     if (!response.ok) return null;
