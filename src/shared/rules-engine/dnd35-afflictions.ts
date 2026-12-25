@@ -47,10 +47,9 @@ function damage(sheet: Classic, profile: Profile | undefined, roll: Roller): Cla
   if (!profile) return sheet;
   const d = sheet.details,
     a = d?.abilities;
-  const amount = Array.from({ length: profile.dice }, () => checked(roll, profile.sides)).reduce(
-    (sum, n) => sum + n,
-    0,
-  );
+  const amount = Array.from({ length: profile.dice }, () =>
+    profile.sides === 1 ? 1 : checked(roll, profile.sides),
+  ).reduce((sum, n) => sum + n, 0);
   return {
     ...sheet,
     details: {

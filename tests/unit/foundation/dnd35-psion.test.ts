@@ -832,3 +832,319 @@ it("resolves astral energy touch, smite and rend without repeating limited abili
     ),
   ).toMatchObject({ hit: true, damage: 70 });
 });
+it("enforces astral Power Attack and Trip, and applies fixed game ability burn from Poison Touch", async () => {
+  const { resolveAstralAttack } = await import("@/shared/rules-engine/dnd35-astral-attack");
+  const s = level(15),
+    enc = crypto.randomUUID(),
+    id = crypto.randomUUID();
+  const target = {
+    ...base,
+    details: {
+      identity: { size: "medium" },
+      combat: {
+        armorClass: {},
+        hitPoints: { current: 100, maximum: 100 },
+        savingThrows: { fortitude: { base: 0 } },
+      },
+    },
+  };
+  const make = (level: number, choices: { menu: string; ability: string }[], boosted = false) => ({
+    ...s,
+    details: {
+      ...s.details,
+      summonedCreatures: [
+        {
+          summonId: id,
+          creatureId: "astral",
+          creatureRevision: 1,
+          spellId: "srd35-power-astral-construct",
+          encounterId: enc,
+          expiresRound: 20,
+          hitPoints: 100,
+          maximumHitPoints: 100,
+          quantity: 1,
+          astral: { level, choices, boosted },
+        },
+      ],
+    },
+  });
+  const action = {
+    summonId: id,
+    encounterId: enc,
+    encounterVersion: 3,
+    operationId: crypto.randomUUID(),
+    expectedBranch: 0,
+    targetId: "enemy",
+    targetRevision: 1,
+  };
+  const martial = make(
+    3,
+    [
+      { menu: "a", ability: "trip" },
+      { menu: "a", ability: "power-attack" },
+    ],
+    true,
+  );
+  expect(
+    resolveAstralAttack(
+      martial,
+      target,
+      { ...action, astralPowerAttack: 2, astralTrip: true },
+      2,
+      (n) => (n === 20 ? 15 : n),
+    ),
+  ).toMatchObject({
+    damage: 15,
+    targetSheet: { details: { conditions: [{ conditionId: "prone" }] } },
+  });
+  expect(
+    resolveAstralAttack(martial, target, { ...action, astralPowerAttack: 4 }, 2, (n) => n),
+  ).toBeNull();
+  const poison = make(4, [{ menu: "b", ability: "poison-touch" }]);
+  let n = 0;
+  const hit = resolveAstralAttack(poison, target, action, 2, (sides) =>
+    sides === 20 ? (++n === 1 ? 15 : 1) : sides,
+  );
+  expect(hit).toMatchObject({
+    targetSheet: {
+      details: {
+        abilities: { damage: { con: 1 } },
+        combat: { afflictions: [{ profile: { kind: "poison", dc: 12 }, nextTick: 12 }] },
+      },
+    },
+  });
+});
+it("supports a construct's once-per-turn Concussion action and bounded Dimension Slide", async () => {
+  const { resolveAstralAttack } = await import("@/shared/rules-engine/dnd35-astral-attack");
+  const s = level(15),
+    enc = crypto.randomUUID(),
+    id = crypto.randomUUID();
+  const victim = {
+    ...base,
+    details: { combat: { armorClass: {}, hitPoints: { current: 100, maximum: 100 } } },
+  };
+  const owner = {
+    ...s,
+    details: {
+      ...s.details,
+      summonedCreatures: [
+        {
+          summonId: id,
+          creatureId: "astral",
+          creatureRevision: 1,
+          spellId: "srd35-power-astral-construct",
+          encounterId: enc,
+          expiresRound: 20,
+          hitPoints: 101,
+          maximumHitPoints: 101,
+          quantity: 1,
+          astral: {
+            level: 7,
+            choices: [
+              { menu: "c", ability: "concussion" },
+              { menu: "c", ability: "dimension-slide" },
+            ],
+            boosted: true,
+            position: { x: 0, y: 0 },
+          },
+        },
+      ],
+    },
+  };
+  const clock = {
+    status: "active",
+    encounterId: enc,
+    version: 3,
+    round: 2,
+    order: [{ characterId: "one" }, { characterId: "two" }],
+    turn: 0,
+  };
+  const action = {
+    ...cmd,
+    action: "astral-slide",
+    confirmed: true,
+    astralId: id,
+    encounterId: enc,
+    encounterVersion: 3,
+    astralDestinationVisible: true,
+    position: { x: 10, y: 0 },
+  };
+  const slid = updatePsion(owner, action, clock);
+  expect(slid).toMatchObject({
+    details: { summonedCreatures: [{ astral: { position: { x: 10, y: 0 } } }] },
+  });
+  expect(updatePsion(owner, { ...action, position: { x: 20, y: 0 } }, clock)).toBeNull();
+  const command = {
+    summonId: id,
+    encounterId: enc,
+    encounterVersion: 3,
+    astralConcussion: true as const,
+    astralVisible: true as const,
+    astralDistanceFeet: 100,
+  };
+  const hit = resolveAstralAttack(slid, victim, command, 2, (n) => n);
+  expect(hit).toMatchObject({ damage: 6, remainingHp: 94 });
+  expect(resolveAstralAttack(hit?.casterSheet, victim, command, 2, (n) => n)).toBeNull();
+  expect(
+    resolveAstralAttack(slid, victim, { ...command, astralDistanceFeet: 175 }, 2, (n) => n),
+  ).toBeNull();
+});
+it("resolves a confirmed single-target construct Energy Bolt with independent save and resistance", async () => {
+  const { resolveAstralAttack } = await import("@/shared/rules-engine/dnd35-astral-attack");
+  const s = level(15),
+    enc = crypto.randomUUID(),
+    id = crypto.randomUUID();
+  const owner = {
+    ...s,
+    details: {
+      ...s.details,
+      summonedCreatures: [
+        {
+          summonId: id,
+          creatureId: "astral",
+          creatureRevision: 1,
+          spellId: "srd35-power-astral-construct",
+          encounterId: enc,
+          expiresRound: 20,
+          hitPoints: 101,
+          maximumHitPoints: 101,
+          quantity: 1,
+          astral: {
+            level: 7,
+            choices: [{ menu: "c", ability: "energy-bolt-fire" }],
+            boosted: false,
+          },
+        },
+      ],
+    },
+  };
+  const victim = {
+    ...base,
+    details: {
+      combat: {
+        armorClass: {},
+        hitPoints: { current: 100, maximum: 100 },
+        savingThrows: { reflex: { base: 0 } },
+        energyResistance: [{ typeId: "fire", amount: 2 }],
+      },
+    },
+  };
+  const command = {
+    summonId: id,
+    encounterId: enc,
+    encounterVersion: 3,
+    astralEnergyBolt: true as const,
+    astralSoleLineTarget: true as const,
+    astralVisible: true as const,
+    astralDistanceFeet: 100,
+  };
+  expect(resolveAstralAttack(owner, victim, command, 2, (n) => n)).toMatchObject({
+    damage: 15,
+    remainingHp: 85,
+  });
+  expect(resolveAstralAttack(owner, victim, command, 2, (n) => (n === 20 ? 1 : n))).toMatchObject({
+    damage: 33,
+  });
+  expect(
+    resolveAstralAttack(
+      owner,
+      victim,
+      { ...command, astralSoleLineTarget: undefined },
+      2,
+      (n) => n,
+    ),
+  ).toBeNull();
+});
+it("rejects invalid astral special actions and respects energy resistance", async () => {
+  const { resolveAstralAttack } = await import("@/shared/rules-engine/dnd35-astral-attack");
+  const { astralConstructProfile } = await import("@/shared/rules-engine/dnd35-astral-construct");
+  const s = level(15),
+    enc = crypto.randomUUID(),
+    id = crypto.randomUUID();
+  const make = (choices: { menu: string; ability: string }[], extra: object = {}) => ({
+    ...s,
+    details: {
+      ...s.details,
+      summonedCreatures: [
+        {
+          summonId: id,
+          creatureId: "astral",
+          creatureRevision: 1,
+          spellId: "srd35-power-astral-construct",
+          encounterId: enc,
+          expiresRound: 20,
+          hitPoints: 101,
+          maximumHitPoints: 101,
+          quantity: 1,
+          astral: { level: 7, choices, boosted: false, ...extra },
+        },
+      ],
+    },
+  });
+  const victim = {
+    ...base,
+    details: {
+      combat: {
+        armorClass: {},
+        hitPoints: { current: 100, maximum: 100 },
+        savingThrows: { fortitude: { base: 0 }, reflex: { base: 0 } },
+        powerResistance: 100,
+      },
+    },
+  };
+  const command = {
+    summonId: id,
+    encounterId: enc,
+    encounterVersion: 3,
+    astralEnergyBolt: true as const,
+    astralSoleLineTarget: true as const,
+    astralVisible: true as const,
+    astralDistanceFeet: 100,
+  };
+  const owner = make([{ menu: "c", ability: "energy-bolt-electricity" }]);
+  expect(resolveAstralAttack(owner, victim, command, 2, (n) => n)).toMatchObject({
+    damage: 0,
+    hit: false,
+  });
+  for (const options of [
+    { astralVisible: undefined },
+    { astralDistanceFeet: undefined },
+    { astralDistanceFeet: 121 },
+    { astralTrip: true },
+    { astralConcussion: true },
+    { fullNaturalAttack: true },
+  ])
+    expect(
+      resolveAstralAttack(owner, victim, { ...command, ...options } as typeof command, 2, (n) => n),
+    ).toBeNull();
+  expect(
+    resolveAstralAttack(
+      make([{ menu: "c", ability: "energy-bolt-cold" }]),
+      {
+        ...victim,
+        details: { combat: { ...victim.details.combat, powerResistance: 0, immunities: ["cold"] } },
+      },
+      command,
+      2,
+      (n) => n,
+    ),
+  ).toMatchObject({ damage: 0, hit: true });
+  expect(
+    resolveAstralAttack(
+      make([{ menu: "c", ability: "concussion" }]),
+      victim,
+      {
+        summonId: id,
+        encounterId: enc,
+        encounterVersion: 3,
+        astralConcussion: true,
+        astralVisible: true,
+        astralDistanceFeet: 10,
+      },
+      2,
+      (n) => n,
+    ),
+  ).toMatchObject({ damage: 0, hit: false });
+  expect(astralConstructProfile(10, [{ menu: "c", ability: "rend" }], false)).toBeNull();
+  expect(astralConstructProfile(1, [{ menu: "c", ability: "rend" }], false)).toBeNull();
+});

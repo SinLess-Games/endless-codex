@@ -691,6 +691,8 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
               })
               .optional(),
             moveVersion: whole.optional(),
+            chargeVersion: whole.optional(),
+            lastConcussionVersion: whole.optional(),
             smiteUsed: z.boolean().optional(),
           })
           .optional(),

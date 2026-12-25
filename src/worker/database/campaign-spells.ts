@@ -2525,6 +2525,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             "astral-injury",
             "astral-position",
             "astral-move",
+            "astral-slide",
             "crystal-save",
             "crystal-resistance",
             "crystal-injury",
@@ -2783,6 +2784,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           "astral-injury",
           "astral-position",
           "astral-move",
+          "astral-slide",
           "crystal-save",
           "crystal-resistance",
           "crystal-injury",
@@ -5076,7 +5078,16 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const caster = characterSheetSchema.safeParse(JSON.parse(row.caster));
       if (!caster.success || caster.data.system !== CampaignSystem.Dnd35) return null;
       const summon = caster.data.details?.summonedCreatures?.find((x) => x.summonId === d.summonId);
-      if (d.astralSmite && !summon?.astral) return null;
+      if (
+        (d.astralSmite ||
+          d.astralTrip ||
+          d.astralPowerAttack ||
+          d.astralCharge ||
+          d.astralConcussion ||
+          d.astralEnergyBolt) &&
+        !summon?.astral
+      )
+        return null;
       if (
         d.fullNaturalAttack &&
         ((summon && !summon.astral) ||

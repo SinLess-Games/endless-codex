@@ -22,6 +22,8 @@ export const astralMenus = {
     "fly",
     "swim",
     "improved-slam",
+    "trip",
+    "power-attack",
     "resistance-acid",
     "resistance-cold",
     "resistance-electricity",
@@ -43,6 +45,8 @@ export const astralMenus = {
     "energy-touch-fire",
     "energy-touch-electricity",
     "smite",
+    "poison-touch",
+    "pounce",
   ],
   c: [
     "blindsight",
@@ -51,6 +55,13 @@ export const astralMenus = {
     "extreme-deflection",
     "power-resistance",
     "rend",
+    "natural-invisibility",
+    "dimension-slide",
+    "concussion",
+    "energy-bolt-fire",
+    "energy-bolt-cold",
+    "energy-bolt-electricity",
+    "energy-bolt-sonic",
   ],
 } as const;
 export const astralChoiceSchema = z.strictObject({
@@ -71,7 +82,8 @@ export function astralConstructProfile(
     !choices.length ||
     new Set(choices.map((x) => x.ability)).size !== choices.length ||
     choices.some((x) => !(astralMenus[x.menu] as readonly string[]).includes(x.ability)) ||
-    choices.filter((x) => x.ability.startsWith("energy-touch-")).length > 1
+    choices.filter((x) => x.ability.startsWith("energy-touch-")).length > 1 ||
+    choices.filter((x) => x.ability.startsWith("energy-bolt-")).length > 1
   )
     return null;
   const cap = level <= 3 ? 1 : level <= 6 ? 2 : 4,
@@ -127,6 +139,14 @@ export function astralConstructProfile(
     energyTouch: choices.find((x) => x.ability.startsWith("energy-touch-"))?.ability.slice(13),
     smite: has("smite"),
     rend: has("rend"),
+    trip: has("trip"),
+    powerAttack: has("power-attack"),
+    poisonTouch: has("poison-touch"),
+    pounce: has("pounce"),
+    invisible: has("natural-invisibility"),
+    dimensionSlide: has("dimension-slide"),
+    concussion: has("concussion"),
+    energyBolt: choices.find((x) => x.ability.startsWith("energy-bolt-"))?.ability.slice(12),
   };
 }
 export function createAstralConstruct(

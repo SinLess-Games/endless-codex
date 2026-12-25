@@ -169,6 +169,7 @@ export const psionCommandSchema = z.strictObject({
     "astral-injury",
     "astral-position",
     "astral-move",
+    "astral-slide",
     "precognition",
     "create-crystal",
     "crystal-distance",
@@ -195,6 +196,8 @@ export const psionCommandSchema = z.strictObject({
   points: z.number().int().min(1).max(100).optional(),
   astralChoices: astralChoicesSchema.optional(),
   boostConstruct: z.literal(true).optional(),
+  astralCharge: z.literal(true).optional(),
+  astralDestinationVisible: z.literal(true).optional(),
   astralId: z.uuid().optional(),
   damageType: z
     .enum([
@@ -290,6 +293,7 @@ export function updatePsion(
     "astral-injury",
     "astral-position",
     "astral-move",
+    "astral-slide",
     "precognition",
     "crystal-save",
     "crystal-resistance",
@@ -592,7 +596,8 @@ export function updatePsion(
   if (
     c.action === "astral-injury" ||
     c.action === "astral-position" ||
-    c.action === "astral-move"
+    c.action === "astral-move" ||
+    c.action === "astral-slide"
   ) {
     const record = d.summonedCreatures?.find((x) => x.summonId === c.astralId);
     if (
@@ -633,6 +638,21 @@ export function updatePsion(
     } else if (c.action === "astral-position") {
       if (!c.position || record.astral.position) return null;
       next = { ...record, astral: { ...record.astral, position: c.position } };
+    } else if (c.action === "astral-slide") {
+      if (
+        !profile.dimensionSlide ||
+        !record.astral.position ||
+        !c.position ||
+        !c.astralDestinationVisible ||
+        record.astral.moveVersion === clock.version
+      )
+        return null;
+      const distance = gridDistance(record.astral.position, c.position);
+      if (distance > 25 + 5 * Math.floor(profile.hd / 2)) return null;
+      next = {
+        ...record,
+        astral: { ...record.astral, position: c.position, moveVersion: clock.version },
+      };
     } else {
       if (
         !c.path ||
@@ -650,13 +670,24 @@ export function updatePsion(
               ? profile.swim
               : 0;
       const feet = paladinPathFeet(record.astral.position, c.path, !!c.difficultTerrain);
-      if (feet === null || !speed || feet > speed) return null;
+      if (feet === null || !speed || feet > speed * (c.astralCharge ? 2 : 1)) return null;
+      if (c.astralCharge) {
+        if (!profile.pounce || c.movementMode !== "walk" || c.difficultTerrain || feet < 10)
+          return null;
+        const first = c.path[0],
+          start = record.astral.position,
+          dx = first.x - start.x,
+          dy = first.y - start.y;
+        if (c.path.some((p, i) => p.x !== start.x + (i + 1) * dx || p.y !== start.y + (i + 1) * dy))
+          return null;
+      }
       next = {
         ...record,
         astral: {
           ...record.astral,
           position: c.path[c.path.length - 1],
           moveVersion: clock.version,
+          ...(c.astralCharge ? { chargeVersion: clock.version } : {}),
         },
       };
     }

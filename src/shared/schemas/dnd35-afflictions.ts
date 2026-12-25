@@ -6,6 +6,7 @@ export const abilityDamageProfileSchema = z.strictObject({
   ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
   dice: z.number().int().min(1).max(8),
   sides: z.union([
+    z.literal(1),
     z.literal(2),
     z.literal(3),
     z.literal(4),
