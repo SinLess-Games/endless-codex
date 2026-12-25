@@ -634,6 +634,7 @@ export function resolveAstralAttack(
   if (
     command.fullNaturalAttack &&
     record.astral.moveVersion === command.encounterVersion &&
+    record.astral.fiveFootStepVersion !== command.encounterVersion &&
     !command.astralCharge
   )
     return null;
@@ -884,6 +885,9 @@ export function resolveAstralAttack(
               astral: {
                 ...record.astral,
                 ...(command.astralSmite ? { smiteUsed: true } : {}),
+                ...(command.fullNaturalAttack
+                  ? { fullAttackVersion: command.encounterVersion }
+                  : {}),
                 ...(held ? { grappleTargetId: command.targetId } : {}),
                 ...(command.astralSpring
                   ? { position: finalPosition, moveVersion: command.encounterVersion }

@@ -1,3 +1,4 @@
+import { resolveConstructMovementReactions } from "@/shared/rules-engine/dnd35-movement-reactions";
 import {
   resolveAstralAttack,
   resolveAstralMultiAttack,
@@ -241,6 +242,26 @@ const focusGuard =
   " AND NOT EXISTS(SELECT 1 FROM json_each(?) f WHERE NOT EXISTS(SELECT 1 FROM character_inventory iv WHERE iv.character_id=caster.id AND iv.item_id=f.value AND iv.quantity>0))";
 export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
   const primary = () => db.withSession("first-primary");
+  // Capture all encounter participants so omitting a hostile creature cannot
+  // silently bypass a movement reaction; compare the same snapshot at commit.
+  const reactionRows = async (
+    campaignId: string,
+    clock: { order: { characterId: string }[] },
+    now: number,
+  ) => {
+    const ids = clock.order.map((x) => x.characterId);
+    const rows = (
+      await primary()
+        .prepare(
+          "SELECT ch.id AS characterId,a.revision,a.sheet FROM characters ch JOIN character_sheets a ON a.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=ch.campaign_id AND cm.user_id=ch.owner_id WHERE ch.campaign_id=? AND ch.deleted_at IS NULL AND cm.joined_at<=? AND a.revision<2147483647 AND ch.id IN(SELECT value FROM json_each(?))",
+        )
+        .bind(campaignId, now, JSON.stringify(ids))
+        .all<{ characterId: string; revision: number; sheet: string }>()
+    ).results;
+    return rows.length === ids.length ? rows : null;
+  };
+  const reactionGuard =
+    " AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM characters ch JOIN character_sheets sh ON sh.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=ch.campaign_id AND cm.user_id=ch.owner_id WHERE ch.campaign_id=c.id AND ch.deleted_at IS NULL AND cm.joined_at<=? AND ch.id=json_extract(j.value,'$.characterId') AND sh.revision=json_extract(j.value,'$.revision') AND sh.sheet=json_extract(j.value,'$.sheet')))";
   return {
     async alchemyResolve(token: string, campaignId: string, raw: unknown, now: Date) {
       const parsed = alchemyResolveSchema.safeParse(raw),
@@ -2728,7 +2749,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               bookContext,
             )
           : null;
-      const updated =
+      let updated =
         kind === "sorcerer" || kind === "wizard"
           ? sorcerer?.sheet
           : (kind === "wilder"
@@ -2747,10 +2768,58 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
                           ? updatePaladin
                           : updateMonk)(rawSheet, d, clock, roll);
       if (!updated || updated.system !== CampaignSystem.Dnd35) return null;
+      const psionMove = kind === "psion" ? psionCommandSchema.safeParse(d) : null;
+      const movement =
+        psionMove?.success && psionMove.data.action === "astral-move" ? psionMove.data : null;
+      const rows = movement && clock ? await reactionRows(campaignId, clock, args[1]) : [];
+      if (!rows) return null;
+      const reaction =
+        movement && clock && movement.astralId && movement.path
+          ? resolveConstructMovementReactions(
+              rawSheet,
+              movement.astralId,
+              movement.characterId,
+              rows.map((x) => ({ characterId: x.characterId, sheet: JSON.parse(x.sheet) })),
+              movement.path,
+              clock,
+              roll,
+              { fiveFootStep: movement.astralFiveFootStep },
+            )
+          : undefined;
+      if (movement && !reaction) return null;
+      if (reaction?.mapped && movement) {
+        const moved = reaction.sheet.details?.summonedCreatures?.find(
+          (x) => x.summonId === movement.astralId,
+        );
+        if (!moved?.astral) return null;
+        updated = characterSheetSchema.parse({
+          ...updated,
+          details: {
+            ...updated.details,
+            summonedCreatures: updated.details?.summonedCreatures?.map((x) =>
+              x.summonId === movement.astralId
+                ? {
+                    ...x,
+                    hitPoints: moved.hitPoints,
+                    astral: {
+                      ...x.astral,
+                      position: moved.astral!.position,
+                      automaticReactionVersion: clock.version,
+                    },
+                  }
+                : x,
+            ),
+          },
+        });
+      }
+      if (updated.system !== CampaignSystem.Dnd35) return null;
       const result = {
         operationId: d.operationId,
         revision: d.expectedRevision + 1,
         [kind]: updated.details?.[kind],
+        ...(reaction
+          ? { movementReactions: reaction.reactions, movementStopped: reaction.stopped }
+          : {}),
         ...(purchase && sorcerer?.wallet ? { wallet: sorcerer.wallet } : {}),
       };
       const moveGuard =
@@ -2839,6 +2908,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               encounter +
               " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000" +
               actionGate +
+              reactionGuard +
               moveGate +
               walletGuard +
               catalogGuard +
@@ -2858,6 +2928,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             row.sheet,
             row.clock,
             ...actionArgs,
+            JSON.stringify(rows),
+            args[1],
             ...(moveGuard ? [d.encounterId, d.encounterVersion] : []),
             ...(walletGuard && wallet ? coins.map((unit) => wallet[unit]) : []),
             ...(bookGate ? [wizardBookItemId, wizardBookItemId, JSON.stringify(bookRows)] : []),
@@ -2878,6 +2950,21 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.operationId,
             commit,
           ),
+        ...(reaction?.updates ?? []).map((x) =>
+          p
+            .prepare(
+              "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+            )
+            .bind(
+              JSON.stringify(x.sheet),
+              args[1],
+              x.characterId,
+              rows.find((y) => y.characterId === x.characterId)!.revision,
+              campaignId,
+              d.operationId,
+              commit,
+            ),
+        ),
         ...(splitBook
           ? [
               p
@@ -5144,6 +5231,14 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         )
       )
         return null;
+      const springRows = d.astralSpring ? await reactionRows(campaignId, clock, args[1]) : [];
+      if (!springRows) return null;
+      let movementUpdates: NonNullable<
+        ReturnType<typeof resolveConstructMovementReactions>
+      >["updates"] = [];
+      let movementResults: NonNullable<
+        ReturnType<typeof resolveConstructMovementReactions>
+      >["reactions"] = [];
       let secondary: NonNullable<ReturnType<typeof resolveAstralMultiAttack>>["secondary"] = [];
       let resolved;
       if (summon?.astral && d.astralMultiMode) {
@@ -5165,13 +5260,114 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         secondary = changes;
         resolved = primaryResult;
       } else if (summon?.astral) {
-        resolved = resolveAstralAttack(
-          caster.data,
-          JSON.parse(row.target),
-          d,
-          JSON.parse(row.clock).round,
-          roll,
-        );
+        const rawTarget = JSON.parse(row.target);
+        if (!d.astralSpring)
+          resolved = resolveAstralAttack(caster.data, rawTarget, d, clock.round, roll);
+        else {
+          const actors = springRows.map((x) => ({
+            characterId: x.characterId,
+            sheet: JSON.parse(x.sheet),
+          }));
+          const approach = resolveConstructMovementReactions(
+            caster.data,
+            d.summonId,
+            d.casterId,
+            actors,
+            d.astralSpring.approach,
+            clock,
+            roll,
+            { springTarget: d.targetId },
+          );
+          if (!approach) return null;
+          if (!approach.mapped)
+            resolved = resolveAstralAttack(caster.data, rawTarget, d, clock.round, roll);
+          else {
+            // Validate the entire maneuver with the pre-move position, but
+            // roll the actual strike after the approach reactions.
+            const legal = resolveAstralAttack(caster.data, rawTarget, d, clock.round, () => 1);
+            if (!legal) return null;
+            movementUpdates = approach.updates;
+            movementResults = approach.reactions;
+            const before = approach.sheet.details?.summonedCreatures?.find(
+              (x) => x.summonId === d.summonId,
+            );
+            if (!before?.astral) return null;
+            if (approach.stopped) {
+              const stopped = characterSheetSchema.parse({
+                ...approach.sheet,
+                details: {
+                  ...approach.sheet.details,
+                  summonedCreatures: approach.sheet.details?.summonedCreatures?.map((x) =>
+                    x.summonId === d.summonId
+                      ? {
+                          ...x,
+                          lastActedVersion: d.encounterVersion,
+                          astral: {
+                            ...x.astral!,
+                            moveVersion: d.encounterVersion,
+                            automaticReactionVersion: d.encounterVersion,
+                          },
+                        }
+                      : x,
+                  ),
+                },
+              });
+              resolved = {
+                ...legal,
+                casterSheet: stopped,
+                targetSheet: characterSheetSchema.parse(rawTarget),
+                hit: false,
+                critical: false,
+                damage: 0,
+                remainingHp: rawTarget.details?.combat?.hitPoints?.current ?? 0,
+              };
+            } else {
+              const strike = resolveAstralAttack(caster.data, rawTarget, d, clock.round, roll);
+              if (!strike || strike.casterSheet.system !== CampaignSystem.Dnd35) return null;
+              const atAttack = characterSheetSchema.parse({
+                ...strike.casterSheet,
+                details: {
+                  ...strike.casterSheet.details,
+                  summonedCreatures: strike.casterSheet.details?.summonedCreatures?.map((x) =>
+                    x.summonId === d.summonId
+                      ? {
+                          ...x,
+                          hitPoints: before.hitPoints,
+                          astral: {
+                            ...x.astral!,
+                            position: before.astral!.position,
+                            automaticReactionVersion: d.encounterVersion,
+                          },
+                        }
+                      : x,
+                  ),
+                },
+              });
+              const retreat = resolveConstructMovementReactions(
+                atAttack,
+                d.summonId,
+                d.casterId,
+                actors.map((x) => ({
+                  characterId: x.characterId,
+                  sheet:
+                    movementUpdates.find((y) => y.characterId === x.characterId)?.sheet ??
+                    (x.characterId === d.targetId ? strike.targetSheet : x.sheet),
+                })),
+                d.astralSpring.retreat,
+                clock,
+                roll,
+                {
+                  springTarget: d.targetId,
+                  alreadyReacted: movementUpdates.map((x) => x.characterId),
+                },
+              );
+              if (!retreat) return null;
+              movementUpdates.push(...retreat.updates);
+              movementResults.push(...retreat.reactions);
+              resolved = { ...strike, casterSheet: retreat.sheet };
+            }
+          }
+        }
       } else if (!summon) {
         if (row.system !== "dnd-3.5" || row.rulesetVersion !== 1 || row.sheetVersion !== 1)
           return null;
@@ -5234,6 +5430,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         casterRevision: d.casterRevision + 1,
         targetRevision: d.targetRevision + (out.hit ? 1 : 0),
         summonId: d.summonId,
+        ...(d.astralSpring ? { movementReactions: movementResults } : {}),
         ...(d.astralMultiMode
           ? {
               secondary: secondary.map((x) => ({
@@ -5255,6 +5452,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               scope +
               joins +
               gate +
+              reactionGuard +
               " AND a.sheet=? AND t.sheet=? AND a.revision<2147483647 AND t.revision<2147483647 AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM characters ch JOIN character_sheets sh ON sh.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id WHERE ch.campaign_id=c.id AND ch.deleted_at IS NULL AND cm.joined_at<=? AND ch.id=json_extract(j.value,'$.characterId') AND sh.revision=json_extract(j.value,'$.revision') AND sh.sheet=json_extract(j.value,'$.sheet'))) ON CONFLICT DO NOTHING",
           )
           .bind(
@@ -5265,6 +5463,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             commit,
             args[1],
             ...params,
+            JSON.stringify(springRows),
+            args[1],
             row.caster,
             row.target,
             JSON.stringify(secondaryRows),
@@ -5297,6 +5497,21 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.operationId,
             commit,
           ),
+        ...movementUpdates.map((x) =>
+          p
+            .prepare(
+              "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+            )
+            .bind(
+              JSON.stringify(x.sheet),
+              args[1],
+              x.characterId,
+              springRows.find((y) => y.characterId === x.characterId)!.revision,
+              campaignId,
+              d.operationId,
+              commit,
+            ),
+        ),
         ...secondary
           .filter((x) => x.hit)
           .map((x) =>

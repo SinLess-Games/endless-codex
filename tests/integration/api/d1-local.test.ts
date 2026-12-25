@@ -8621,6 +8621,191 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       revision: secondVictim.revision + 1,
     });
 
+    // Side-aware movement: the primary Spring Attack target cannot react,
+    // but a separate enemy threatens the approach and retreat. The server
+    // derives that enemy from encounter sheets, not from request fields.
+    const springOwner = await store.readSheet(player.token, campaign.id, shaper.id, now);
+    const springTarget = await store.readSheet(player.token, campaign.id, arcTarget.id, now);
+    const springEnemy = await store.readSheet(player.token, campaign.id, figTarget.id, now);
+    if (
+      !springOwner ||
+      springOwner.sheet.system !== CampaignSystem.Dnd35 ||
+      !springTarget ||
+      springTarget.sheet.system !== CampaignSystem.Dnd35 ||
+      !springEnemy ||
+      springEnemy.sheet.system !== CampaignSystem.Dnd35
+    )
+      throw Error("spring fixture");
+    const springId = crypto.randomUUID();
+    await writeFixture(shaper.id, {
+      ...springOwner.sheet,
+      details: {
+        ...springOwner.sheet.details,
+        featContext: { tacticalPosition: { encounterId, x: 0, y: -2, side: "party" } },
+        summonedCreatures: [
+          {
+            summonId: springId,
+            creatureId: "srd35-astral-construct-7",
+            creatureRevision: 1,
+            spellId: "srd35-power-astral-construct",
+            encounterId,
+            expiresRound: astralClock.round + 10,
+            hitPoints: 101,
+            maximumHitPoints: 101,
+            quantity: 1,
+            astral: {
+              level: 7,
+              choices: [{ menu: "c", ability: "spring-attack" }],
+              boosted: false,
+              position: { x: 0, y: 0 },
+            },
+          },
+        ],
+      },
+    });
+    for (const [id, entry, x, y] of [
+      [arcTarget.id, springTarget, 3, 0],
+      [figTarget.id, springEnemy, 1, -1],
+    ] as const) {
+      if (entry.sheet.system !== CampaignSystem.Dnd35) throw Error("spring edition");
+      await writeFixture(id, {
+        ...entry.sheet,
+        details: {
+          ...entry.sheet.details,
+          conditions: [],
+          featContext: { tacticalPosition: { encounterId, x, y, side: "enemy" } },
+          combat: {
+            armorClass: {},
+            hitPoints: { current: 100, maximum: 100 },
+            attacks: [
+              {
+                id: "strike",
+                label: "Strike",
+                mode: "natural",
+                attackBonuses: [30],
+                damage: "1d6+15",
+                damageType: ["slashing"],
+              },
+            ],
+          },
+        },
+      });
+    }
+    const springRequest = {
+      ...astralStrike,
+      operationId: crypto.randomUUID(),
+      summonId: springId,
+      casterRevision: springOwner.revision,
+      targetRevision: springTarget.revision,
+      astralSpring: { approach: [{ x: 1, y: 0 }], retreat: [{ x: 0, y: 0 }] },
+    };
+    const springPair = await Promise.all([
+      crystalDiceStore.summonAttack(owner.token, campaign.id, springRequest, now),
+      crystalDiceStore.summonAttack(owner.token, campaign.id, springRequest, now),
+    ]);
+    expect(springPair[0]).toMatchObject({
+      hit: true,
+      movementReactions: [{ characterId: figTarget.id, hit: true, damage: 11 }],
+    });
+    expect(springPair[1]).toEqual(springPair[0]);
+    expect(await store.readSheet(player.token, campaign.id, figTarget.id, now)).toMatchObject({
+      revision: springEnemy.revision + 1,
+      sheet: {
+        details: { featContext: { movementReactions: { round: astralClock.round, used: 1 } } },
+      },
+    });
+    expect(await store.readSheet(player.token, campaign.id, shaper.id, now)).toMatchObject({
+      revision: springOwner.revision + 1,
+      sheet: {
+        details: { summonedCreatures: [{ hitPoints: 90, astral: { position: { x: 0, y: 0 } } }] },
+      },
+    });
+    // The next distinct construct move uses the same per-enemy budget;
+    // the primary previous target can react now (ordinary move).
+    const afterSpring = await store.readSheet(player.token, campaign.id, shaper.id, now);
+    if (!afterSpring || afterSpring.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("after spring");
+    const walker = crypto.randomUUID();
+    await writeFixture(shaper.id, {
+      ...afterSpring.sheet,
+      details: {
+        ...afterSpring.sheet.details,
+        summonedCreatures: [
+          {
+            summonId: walker,
+            creatureId: "srd35-astral-construct-3",
+            creatureRevision: 1,
+            spellId: "srd35-power-astral-construct",
+            encounterId,
+            expiresRound: astralClock.round + 10,
+            hitPoints: 36,
+            maximumHitPoints: 36,
+            quantity: 1,
+            astral: {
+              level: 3,
+              choices: [{ menu: "a", ability: "mobility" }],
+              boosted: false,
+              position: { x: 2, y: 0 },
+            },
+          },
+        ],
+      },
+    });
+    const moveRequest = {
+      ...shaperCmd,
+      operationId: crypto.randomUUID(),
+      expectedRevision: afterSpring.revision,
+      action: "astral-move",
+      confirmed: true,
+      astralId: walker,
+      movementMode: "walk",
+      path: [
+        { x: 1, y: 0 },
+        { x: 0, y: 0 },
+      ],
+      encounterId,
+      encounterVersion: astralClock.version,
+    };
+    const movePair = await Promise.all([
+      crystalDiceStore.psionAction(owner.token, campaign.id, moveRequest, now),
+      crystalDiceStore.psionAction(owner.token, campaign.id, moveRequest, now),
+    ]);
+    expect(movePair[0]).toMatchObject({
+      revision: afterSpring.revision + 1,
+      movementReactions: [{ characterId: arcTarget.id, hit: true, damage: 21 }],
+      movementStopped: false,
+    });
+    expect(movePair[1]).toEqual(movePair[0]);
+    expect(await store.readSheet(player.token, campaign.id, shaper.id, now)).toMatchObject({
+      sheet: {
+        details: {
+          summonedCreatures: [
+            {
+              hitPoints: 15,
+              astral: { position: { x: 0, y: 0 }, automaticReactionVersion: astralClock.version },
+            },
+          ],
+        },
+      },
+    });
+    expect(
+      await crystalDiceStore.psionAction(
+        owner.token,
+        campaign.id,
+        {
+          ...moveRequest,
+          operationId: crypto.randomUUID(),
+          expectedRevision: afterSpring.revision + 1,
+          action: "astral-injury",
+          path: undefined,
+          damage: 6,
+          damageType: "slashing",
+          astralOpportunityAttack: { attackRoll: 20, attackBonus: 30, damage: 6 },
+        },
+        now,
+      ),
+    ).toBeNull();
+
     expect(
       await barbClock.transition(
         owner.token,

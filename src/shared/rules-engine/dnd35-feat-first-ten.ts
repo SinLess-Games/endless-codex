@@ -270,6 +270,7 @@ export const firstTenCommandSchema = z.strictObject({
     .optional(),
   tacticalPosition: z
     .strictObject({
+      side: z.string().min(1).max(128).optional(),
       x: z.number().int().min(-10000).max(10000),
       y: z.number().int().min(-10000).max(10000),
     })

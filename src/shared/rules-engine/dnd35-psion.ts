@@ -197,6 +197,7 @@ export const psionCommandSchema = z.strictObject({
   astralChoices: astralChoicesSchema.optional(),
   boostConstruct: z.literal(true).optional(),
   astralCharge: z.literal(true).optional(),
+  astralFiveFootStep: z.literal(true).optional(),
   astralOpportunityAttack: z
     .strictObject({
       attackRoll: z.number().int().min(1).max(20),
@@ -649,6 +650,7 @@ export function updatePsion(
       }
       if (c.astralOpportunityAttack) {
         if (
+          record.astral.automaticReactionVersion === clock.version ||
           record.astral.moveVersion !== clock.version ||
           c.damage !== c.astralOpportunityAttack.damage
         )
@@ -713,6 +715,17 @@ export function updatePsion(
               : 0;
       const feet = paladinPathFeet(record.astral.position, c.path, !!c.difficultTerrain);
       if (feet === null || !speed || feet > speed * (c.astralCharge ? 2 : 1)) return null;
+      if (record.astral.fullAttackVersion === clock.version && !c.astralFiveFootStep) return null;
+      if (c.astralCharge && record.lastActedVersion === clock.version) return null;
+      if (
+        c.astralFiveFootStep &&
+        (feet !== 5 ||
+          c.path.length !== 1 ||
+          c.astralCharge ||
+          c.difficultTerrain ||
+          c.movementMode !== "walk")
+      )
+        return null;
       if (c.astralCharge) {
         if (!profile.pounce || c.movementMode !== "walk" || c.difficultTerrain || feet < 10)
           return null;
@@ -730,6 +743,7 @@ export function updatePsion(
           position: c.path[c.path.length - 1],
           moveVersion: clock.version,
           ...(c.astralCharge ? { chargeVersion: clock.version } : {}),
+          ...(c.astralFiveFootStep ? { fiveFootStepVersion: clock.version } : {}),
         },
       };
     }

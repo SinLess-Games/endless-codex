@@ -1,0 +1,173 @@
+import { expect, it } from "vitest";
+import { CampaignSystem, newBuiltInSheet } from "@/shared/schemas/campaign-persistence";
+import {
+  resolveConstructMovementReactions,
+  movementProvokes,
+  tacticalGridFeet,
+} from "@/shared/rules-engine/dnd35-movement-reactions";
+const encounterId = "00000000-0000-4000-8000-000000000010",
+  summonId = "00000000-0000-4000-8000-000000000011";
+const base = {
+  ...newBuiltInSheet(CampaignSystem.Dnd35),
+  abilityScores: { str: 10, dex: 12, con: 12, int: 10, wis: 10, cha: 10 },
+};
+const actor = (side: string, x: number, y: number, extra: object = {}) => ({
+  ...base,
+  details: {
+    featContext: { tacticalPosition: { encounterId, side, x, y } },
+    combat: {
+      armorClass: {},
+      hitPoints: { current: 100, maximum: 100 },
+      attacks: [
+        {
+          id: "claw",
+          label: "Claw",
+          mode: "natural",
+          attackBonuses: [10],
+          damage: "1d6",
+          damageType: ["slashing"],
+        },
+      ],
+    },
+    ...extra,
+  },
+});
+const owner = (mobility: boolean) => ({
+  ...actor("party", 0, -2),
+  details: {
+    ...actor("party", 0, -2).details,
+    summonedCreatures: [
+      {
+        summonId,
+        creatureId: "astral",
+        creatureRevision: 1,
+        spellId: "srd35-power-astral-construct",
+        encounterId,
+        expiresRound: 10,
+        hitPoints: 36,
+        maximumHitPoints: 36,
+        quantity: 1,
+        astral: {
+          level: 3,
+          choices: [{ menu: "a", ability: mobility ? "mobility" : "buff" }],
+          boosted: false,
+          position: { x: 0, y: 0 },
+        },
+      },
+    ],
+  },
+});
+const participants = [
+  { characterId: "target", sheet: actor("enemy", 0, 1) },
+  { characterId: "other", sheet: actor("enemy", 1, -1) },
+  { characterId: "ally", sheet: actor("party", 0, -1) },
+];
+const clock = {
+  encounterId,
+  round: 2,
+  turn: 0,
+  order: [{ characterId: "owner" }, ...participants.map((x) => ({ characterId: x.characterId }))],
+};
+const path = [
+  { x: 1, y: 0 },
+  { x: 2, y: 0 },
+  { x: 3, y: 0 },
+];
+const dice = (n: number) => (n === 20 ? 12 : n);
+const run = (
+  s: unknown,
+  p = participants,
+  opts: Parameters<typeof resolveConstructMovementReactions>[6] = {},
+  steps = path,
+  c = clock,
+  roll = dice,
+) => resolveConstructMovementReactions(s, summonId, "owner", p, steps, c, roll, opts);
+it("derives threats, suppresses spring target, preserves mobility and spends one reaction per enemy", () => {
+  expect(tacticalGridFeet({ x: 0, y: 0 }, { x: 2, y: 2 })).toBe(15);
+  expect(movementProvokes({ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 3, y: 0 }, 5)).toBe(false);
+  expect(movementProvokes({ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 1, y: 0 }, 5)).toBe(false);
+  const normal = run(owner(false), participants, { springTarget: "target" });
+  expect(normal).toMatchObject({
+    mapped: true,
+    reactions: [{ characterId: "other", hit: true, damage: 6 }],
+    sheet: {
+      details: { summonedCreatures: [{ hitPoints: 30, astral: { position: { x: 3, y: 0 } } }] },
+    },
+  });
+  const mobile = run(owner(true), participants, { springTarget: "target" });
+  expect(mobile).toMatchObject({
+    reactions: [{ characterId: "other", hit: false, damage: 0 }],
+    sheet: { details: { summonedCreatures: [{ hitPoints: 36 }] } },
+    updates: [
+      {
+        characterId: "other",
+        sheet: { details: { featContext: { movementReactions: { used: 1, round: 2 } } } },
+      },
+    ],
+  });
+  expect(
+    run(owner(false), participants, { springTarget: "target", alreadyReacted: ["other"] })
+      ?.reactions,
+  ).toEqual([]);
+  const updated = participants.map((x) =>
+    x.characterId === "other" ? { ...x, sheet: normal!.updates[0].sheet as typeof x.sheet } : x,
+  );
+  expect(run(owner(false), updated, { springTarget: "target" })?.reactions).toEqual([]);
+  expect(
+    run(owner(false), participants, { fiveFootStep: true }, [{ x: 1, y: 0 }])?.reactions,
+  ).toEqual([]);
+  expect(run(owner(false), participants, { fiveFootStep: true })).toBeNull();
+  expect(run(owner(false), participants, {}, [{ x: 0, y: 1 }])).toBeNull();
+  expect(run(owner(false), participants, {}, [{ x: 2, y: 0 }])).toBeNull();
+  expect(run({}, participants)).toBeNull();
+});
+it("enforces mapped sides and avoids attacks by flat-footed or incapacitated foes", () => {
+  const missing = participants.map((x) =>
+    x.characterId === "other"
+      ? {
+          ...x,
+          sheet: {
+            ...x.sheet,
+            details: {
+              ...x.sheet.details,
+              featContext: { tacticalPosition: { encounterId, x: 1, y: -1 } },
+            },
+          } as typeof x.sheet,
+        }
+      : x,
+  );
+  expect(run(owner(false), missing)).toBeNull();
+  expect(
+    run(owner(false), participants, { springTarget: "target" }, path, { ...clock, round: 1 })
+      ?.reactions,
+  ).toEqual([]);
+  const reflex = participants.map((x) =>
+    x.characterId === "other"
+      ? {
+          ...x,
+          sheet: {
+            ...x.sheet,
+            details: { ...x.sheet.details, feats: [{ featId: "combat-reflexes" }] },
+          },
+        }
+      : x,
+  );
+  expect(
+    run(owner(false), reflex, { springTarget: "target" }, path, { ...clock, round: 1 })?.reactions,
+  ).toHaveLength(1);
+  const blocked = participants.map((x) =>
+    x.characterId === "other"
+      ? {
+          ...x,
+          sheet: {
+            ...x.sheet,
+            details: {
+              ...x.sheet.details,
+              conditions: [{ conditionId: "stunned", permanent: true }],
+            },
+          },
+        }
+      : x,
+  );
+  expect(run(owner(false), blocked, { springTarget: "target" })?.reactions).toEqual([]);
+});

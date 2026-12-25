@@ -421,9 +421,13 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
       tacticalPosition: z
         .strictObject({
           encounterId: z.uuid(),
+          side: ref.optional(),
           x: z.number().int().min(-10000).max(10000),
           y: z.number().int().min(-10000).max(10000),
         })
+        .optional(),
+      movementReactions: z
+        .strictObject({ encounterId: z.uuid(), round: whole, used: whole })
         .optional(),
       cloakDance: z
         .strictObject({
@@ -691,6 +695,9 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
               })
               .optional(),
             moveVersion: whole.optional(),
+            automaticReactionVersion: whole.optional(),
+            fullAttackVersion: whole.optional(),
+            fiveFootStepVersion: whole.optional(),
             chargeVersion: whole.optional(),
             lastConcussionVersion: whole.optional(),
             smiteUsed: z.boolean().optional(),
