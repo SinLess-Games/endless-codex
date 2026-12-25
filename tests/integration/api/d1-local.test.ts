@@ -8210,6 +8210,107 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ status: "ended" });
+    const warrior = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Psychic Warrior fixture" },
+      now,
+    );
+    if (!warrior) throw Error("warrior fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        warrior.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, str: 16, dex: 14, wis: 18 },
+          details: { identity: { raceId: "human" } },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const warriorCmd = {
+      operationId: crypto.randomUUID(),
+      characterId: warrior.id,
+      expectedRevision: 2,
+      expectedBranch: 0,
+      action: "advance",
+    };
+    expect(await casts.psychicWarriorAction(player.token, campaign.id, warriorCmd, now)).toBeNull();
+    const warriorStart = await Promise.all([
+      casts.psychicWarriorAction(owner.token, campaign.id, warriorCmd, now),
+      casts.psychicWarriorAction(owner.token, campaign.id, warriorCmd, now),
+    ]);
+    expect(warriorStart[0]).toMatchObject({ revision: 3, psychicWarrior: { level: 1 } });
+    expect(warriorStart[1]).toEqual(warriorStart[0]);
+    let warriorRev = 3;
+    const warriorAction = async (action: string, extra: Record<string, unknown> = {}) =>
+      casts.psychicWarriorAction(
+        owner.token,
+        campaign.id,
+        {
+          ...warriorCmd,
+          operationId: crypto.randomUUID(),
+          expectedRevision: warriorRev,
+          action,
+          ...extra,
+        },
+        now,
+      );
+    expect(
+      await warriorAction("learn", { powerIds: ["srd35-power-anchored-navigation"] }),
+    ).toBeNull();
+    expect(await warriorAction("learn", { powerIds: ["srd35-power-vigor"] })).toMatchObject({
+      revision: ++warriorRev,
+    });
+    expect(
+      await warriorAction("choose-feat", { bonusLevel: 1, featId: "power-attack" }),
+    ).toMatchObject({ revision: ++warriorRev });
+    expect(
+      await warriorAction("choose-feat", { bonusLevel: 1, featId: "psionic-talent" }),
+    ).toBeNull();
+    expect(
+      await createCampaignGameplayStore(binding).grantExperience(
+        owner.token,
+        campaign.id,
+        { operationId: crypto.randomUUID(), characterId: warrior.id, amount: 1000 },
+        now,
+      ),
+    ).toMatchObject({ state: "granted" });
+    warriorRev++;
+    expect(await warriorAction("advance")).toMatchObject({
+      revision: ++warriorRev,
+      psychicWarrior: { level: 2 },
+    });
+    expect(
+      await warriorAction("choose-feat", { bonusLevel: 2, featId: "psionic-talent" }),
+    ).toMatchObject({ revision: ++warriorRev });
+    const warriorSaved = await store.readSheet(player.token, campaign.id, warrior.id, now);
+    if (!warriorSaved || warriorSaved.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("warrior state");
+    expect(warriorSaved.sheet.details?.psionics).toMatchObject({
+      currentPowerPoints: 7,
+      maximumPowerPoints: 7,
+      ability: "wis",
+    });
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        warrior.id,
+        warriorRev,
+        {
+          ...warriorSaved.sheet,
+          details: {
+            ...warriorSaved.sheet.details,
+            psionics: { ...warriorSaved.sheet.details?.psionics, currentPowerPoints: 999 },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "invalid" });
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

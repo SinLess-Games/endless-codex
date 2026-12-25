@@ -1,3 +1,4 @@
+import { psychicWarriorCommandSchema } from "@/shared/rules-engine/dnd35-psychic-warrior";
 import { crystalDeliverySchema, psionCommandSchema } from "@/shared/rules-engine/dnd35-psion";
 import { sorcererCommandSchema } from "@/shared/rules-engine/dnd35-sorcerer";
 import { fighterCommandSchema } from "@/shared/rules-engine/dnd35-fighter";
@@ -296,6 +297,21 @@ export const campaignProductRouter = router({
       const { campaignId, ...draft } = input;
       return result(
         await createCampaignSpellStore(db).crystalDelivery(token, campaignId, draft, new Date()),
+      );
+    }),
+  psychicWarriorAction: publicProcedure
+    .input(scope.extend(psychicWarriorCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).psychicWarriorAction(
+          token,
+          campaignId,
+          draft,
+          new Date(),
+        ),
       );
     }),
   psionAction: publicProcedure

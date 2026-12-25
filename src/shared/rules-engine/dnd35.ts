@@ -1,3 +1,4 @@
+import { verifiedPsychicWarrior, psychicWarriorProfile } from "./dnd35-psychic-warrior";
 import { psicrystalBonuses } from "./dnd35-psion";
 import { verifiedWizard, wizardProfile } from "./dnd35-wizard";
 import {
@@ -347,6 +348,19 @@ export const dnd35Rules: RulesetPlugin = {
           statistic("familiar.health", { current: f.currentHp }),
           statistic("familiar.intelligence", { score: fp.int }),
           statistic("familiar.spellResistance", { resistance: fp.spellResistance }),
+        );
+    }
+    const pw = verifiedPsychicWarrior(sheet);
+    if (pw) {
+      const p = psychicWarriorProfile(pw.level, sheet.abilityScores.wis);
+      if (p)
+        statistics.push(
+          statistic("psychicWarrior.bonus-feats.remaining", {
+            remaining: p.bonusFeats.length - pw.bonusChoices.length,
+          }),
+          statistic("psionic.power-points", { current: d?.psionics?.currentPowerPoints ?? 0 }),
+          statistic("psionic.manifester-level", { level: pw.level }),
+          statistic("psionic.save-dc", { base: 10, ability: modifiers.wis }),
         );
     }
     const fighter = verifiedFighter(sheet);

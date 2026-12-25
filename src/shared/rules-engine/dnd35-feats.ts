@@ -123,7 +123,13 @@ export function classicFeatEligibility(
       missing.push("recorded-skill-choice");
     return { status: missing.length ? "unmet" : "met", missing };
   }
-  const f = verifiedFighter(sheet) ? fighterFeatEligibility(sheet, rawId, choice) : null;
+  const fighterLike =
+    verifiedFighter(sheet) ||
+    (sheet.details?.psychicWarrior &&
+      sheet.details.advancement?.classLevels?.some(
+        (x) => x.classId === "psychic-warrior" && x.level === sheet.details?.psychicWarrior?.level,
+      ));
+  const f = fighterLike ? fighterFeatEligibility(sheet, rawId, choice) : null;
   return f && f.status !== "unknown" ? f : check(coreId(rawId), new Set(), choice);
 }
 export function classicFeatBonuses(sheet: Classic, statistic: string): Record<string, number> {

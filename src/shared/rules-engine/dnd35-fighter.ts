@@ -164,7 +164,7 @@ export function fighterFeatEligibility(s: Classic, raw: string, choice?: string)
     return { status: "unknown" as const, missing: ["not-reviewed-fighter-feat"] };
   const missing: string[] = [];
   if (weaponFeats.has(id)) {
-    if (!key || (!weapons[key] && !["unarmed-strike", "grapple"].includes(key)))
+    if (!key || (!weapons[key] && !["unarmed-strike", "grapple", "ray"].includes(key)))
       missing.push("weapon-choice");
     else if (id === "exotic-weapon-proficiency") {
       if (weapons[key]?.category !== "exotic-weapons") missing.push("exotic-weapon");
@@ -174,7 +174,8 @@ export function fighterFeatEligibility(s: Classic, raw: string, choice?: string)
       )
         missing.push("str:13");
     } else {
-      if (!proficiency(s, key)) missing.push("proficiency:" + key);
+      if (!(key === "ray" && id === "weapon-focus") && !proficiency(s, key))
+        missing.push("proficiency:" + key);
       if (id === "rapid-reload" && !key.includes("crossbow")) missing.push("crossbow-choice");
     }
   } else if (choice) missing.push("unexpected-choice");
@@ -205,7 +206,14 @@ export function fighterFeatEligibility(s: Classic, raw: string, choice?: string)
 export const fighterBonusFeats = sourceCatalog.feats.filter((x) => !!reqs[x]);
 export function fighterWeaponBonuses(s: Classic, key: string | undefined, attackId: string) {
   const f = verifiedFighter(s);
-  if (!f || s.details?.featRulesMode !== "derived" || !key || !proficiency(s, key))
+  const pw = s.details?.psychicWarrior;
+  const warrior =
+    !!pw &&
+    s.details?.advancement?.classLevels?.some(
+      (x) => x.classId === "psychic-warrior" && x.level === pw.level,
+    ) &&
+    s.details?.psionics?.manifesterLevel === pw.level;
+  if ((!f && !warrior) || s.details?.featRulesMode !== "derived" || !key || !proficiency(s, key))
     return { attack: 0, damage: 0, critical: false };
   const active = (id: string) =>
     fighterHasFeat(s, id, key) && fighterFeatEligibility(s, id, key).status === "met";

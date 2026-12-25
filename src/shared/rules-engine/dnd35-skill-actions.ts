@@ -425,6 +425,13 @@ export function resolveClassicSkillAction(
     recordedFeats?.some((f) => f.featId.replace(/^srd35-feat-/, "") === name);
   if (["psicraft", "use-psionic-device"].includes(s.key) && feat("psionic-affinity")) modifier += 2;
   if (
+    s.key === "concentration" &&
+    d.task === "gain-psionic-focus" &&
+    feat("narrow-mind") &&
+    a.data.abilityScores.wis >= 13
+  )
+    modifier += 4;
+  if (
     s.key === "psicraft" &&
     d.context.psionicDiscipline &&
     a.data.details?.advancement?.classLevels?.some(
