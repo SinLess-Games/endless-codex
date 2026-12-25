@@ -2106,3 +2106,28 @@ export const campaignCombatEncounters = sqliteTable(
     ),
   ],
 );
+
+export const campaignSpellReceipts = sqliteTable(
+  "campaign_spell_receipts",
+  {
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    operationId: text("operation_id").notNull(),
+    actorId: text("actor_id").notNull(),
+    casterId: text("caster_id").notNull(),
+    targetId: text("target_id").notNull(),
+    branch: integer("branch").notNull(),
+    request: text("request").notNull(),
+    result: text("result").notNull(),
+    commitId: text("commit_id").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.operationId] }),
+    check(
+      "campaign_spell_receipt_valid",
+      sql`${t.branch}>=0 AND json_valid(${t.request}) AND json_valid(${t.result}) AND length(${t.request})<4000 AND length(${t.result})<4000`,
+    ),
+  ],
+);

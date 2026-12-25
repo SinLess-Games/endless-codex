@@ -435,6 +435,13 @@
       "when": 1798162799973,
       "tag": "0062_campaign_combat_encounters",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "6",
+      "when": 1798163355072,
+      "tag": "0063_campaign_spell_receipts",
+      "breakpoints": true
     }
   ]
 }

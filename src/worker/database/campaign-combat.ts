@@ -71,8 +71,12 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         encounter +
         ",'$.order')) j WHERE json_extract(j.value,'$.characterId')=target.id) AND NOT EXISTS (SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
         branch +
+        " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS (SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+        branch +
         " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)))";
       const turnParams = [
+        d.encounterId ?? null,
+        d.encounterVersion ?? null,
         d.encounterId ?? null,
         d.encounterVersion ?? null,
         d.encounterId ?? null,

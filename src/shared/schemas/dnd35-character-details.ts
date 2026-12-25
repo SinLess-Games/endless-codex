@@ -70,6 +70,7 @@ const spell = z.strictObject({
 const casting = z.strictObject({
   sourceId: ref,
   tradition: z.enum(["arcane", "divine", "other"]),
+  castingMode: z.enum(["prepared", "spontaneous"]).optional(),
   ability: ability.optional(),
   casterLevel: whole.optional(),
   concentrationModifier: signed.optional(),

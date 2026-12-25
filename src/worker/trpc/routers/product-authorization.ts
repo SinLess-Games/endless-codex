@@ -1,3 +1,5 @@
+import { spellCastSchema } from "@/shared/schemas/spell-actions";
+import { createCampaignSpellStore } from "@/worker/database/campaign-spells";
 import { encounterStartSchema, encounterTransitionSchema } from "@/shared/schemas/combat-encounter";
 import { createCampaignEncounterStore } from "@/worker/database/campaign-encounters";
 import { combatAttackSchema } from "@/shared/schemas/combat-actions";
@@ -158,6 +160,14 @@ export const aiProductRouter = router({
     }),
 });
 export const campaignProductRouter = router({
+  castSpell: publicProcedure
+    .input(scope.extend(spellCastSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(await createCampaignSpellStore(db).cast(token, campaignId, draft, new Date()));
+    }),
   startEncounter: publicProcedure
     .input(scope.extend(encounterStartSchema.shape))
     .mutation(async ({ ctx, input }) => {

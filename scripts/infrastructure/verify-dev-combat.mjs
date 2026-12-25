@@ -12,6 +12,7 @@ const require = createRequire(import.meta.url),
   { build } = createRequire(require.resolve("wrangler/package.json"))("esbuild");
 const temp = await mkdtemp(join(tmpdir(), "ec-combat-checks-"));
 const campaign = "combat-fixture-" + randomUUID(),
+  spellId = "spell-fixture-" + randomUUID(),
   hero = "combat-fixture-" + randomUUID(),
   target = "combat-fixture-" + randomUUID(),
   users = ["owner", "player", "visitor"].map((x) => "combat-fixture-" + x + "-" + randomUUID()),
@@ -43,7 +44,7 @@ try {
   await build({
     stdin: {
       contents:
-        'export {createCampaignEncounterStore} from "./src/worker/database/campaign-encounters";export {createCampaignCombatStore} from "./src/worker/database/campaign-combat";export {createCampaignMemoryStore} from "./src/worker/database/campaign-memory";export {newBuiltInSheet,CampaignSystem} from "./src/shared/schemas/campaign-persistence";',
+        'export {createCampaignSpellStore} from "./src/worker/database/campaign-spells";export {createD20CatalogStore} from "./src/worker/database/d20-catalog";export {createCampaignEncounterStore} from "./src/worker/database/campaign-encounters";export {createCampaignCombatStore} from "./src/worker/database/campaign-combat";export {createCampaignMemoryStore} from "./src/worker/database/campaign-memory";export {newBuiltInSheet,CampaignSystem} from "./src/shared/schemas/campaign-persistence";',
       resolveDir: process.cwd(),
       loader: "ts",
     },
@@ -55,6 +56,8 @@ try {
     tsconfig: "tsconfig.worker.json",
   });
   const {
+    createCampaignSpellStore,
+    createD20CatalogStore,
     createCampaignEncounterStore,
     createCampaignCombatStore,
     createCampaignMemoryStore,
@@ -259,6 +262,111 @@ try {
   console.log(
     "Verified live initiative: current party visibility, unauthorized denial, concurrent turn CAS, round wrap, stale attack rejection and encounter end.",
   );
+  const pin = { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 };
+  const def = {
+    schemaVersion: 1,
+    kind: "spell",
+    id: spellId,
+    revision: 1,
+    ruleset: pin,
+    name: "Original healing fixture",
+    metadata: {
+      visibility: "catalog",
+      tags: [],
+      source: { key: "fixture", locator: "test", license: "original", attributionKey: "fixture" },
+    },
+    data: {
+      level: 1,
+      traditions: ["divine"],
+      castingTime: "standard",
+      range: "touch",
+      duration: "instantaneous",
+      savingThrow: "none",
+    },
+    extension: {
+      dnd35Cast: { kind: "heal-living", count: 1, sides: 8, modifier: 0, casterLevelCap: 5 },
+    },
+  };
+  await createD20CatalogStore(db).publish(def);
+  const base = newBuiltInSheet(CampaignSystem.Dnd35);
+  await db.batch([
+    q(
+      "UPDATE character_sheets SET revision=revision+1,sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...base,
+        abilityScores: { str: 10, dex: 10, con: 10, int: 10, wis: 14, cha: 10 },
+        details: {
+          identity: { creatureTypeId: "humanoid" },
+          combat: { hitPoints: { current: 8, maximum: 10 } },
+          spellcasting: [
+            {
+              sourceId: "cleric",
+              tradition: "divine",
+              castingMode: "prepared",
+              ability: "wis",
+              casterLevel: 3,
+              slots: [{ level: 1, base: 2, used: 0 }],
+              spells: [{ spellId, level: 1, prepared: 2 }],
+            },
+          ],
+        },
+      }),
+      hero,
+    ),
+    q(
+      "UPDATE character_sheets SET revision=revision+1,sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...base,
+        details: {
+          identity: { creatureTypeId: "humanoid" },
+          combat: { hitPoints: { current: 10, maximum: 20 } },
+        },
+      }),
+      target,
+    ),
+  ]);
+  const spells = createCampaignSpellStore(db, () => 4);
+  const cast = {
+    operationId: randomUUID(),
+    expectedBranch: 0,
+    casterId: hero,
+    targetId: target,
+    casterRevision: 2,
+    targetRevision: 3,
+    sourceId: "cleric",
+    spellId,
+    spellRevision: 1,
+    level: 1,
+  };
+  assert.equal(await spells.cast(tokens[1], campaign, cast, now), null);
+  const [first, retry] = await Promise.all([
+    spells.cast(tokens[0], campaign, cast, now),
+    spells.cast(tokens[0], campaign, cast, now),
+  ]);
+  assert.deepEqual(first, retry);
+  assert.equal(first.healing, 7);
+  assert.equal(first.slotsUsed, 1);
+  const saved = await q(
+    "SELECT sheet,revision FROM character_sheets WHERE character_id=?",
+    hero,
+  ).first();
+  assert.equal(saved.revision, 3);
+  assert.equal(JSON.parse(saved.sheet).details.spellcasting[0].slots[0].used, 1);
+  assert.equal(
+    await q(
+      "SELECT count(*) n FROM campaign_memories WHERE campaign_id=? AND operation_id=?",
+      campaign,
+      cast.operationId,
+    ).first("n"),
+    1,
+  );
+  assert.equal(
+    await spells.cast(tokens[0], campaign, { ...cast, operationId: randomUUID() }, now),
+    null,
+  );
+  console.log(
+    "Verified live spellcasting: exact catalog definition, one concurrent receipt, atomic healing and slot spend, one memory, stale and unauthorized denial.",
+  );
   console.log(
     "Verified live development combat: DM authorization, one concurrent receipt, atomic HP and memory, stale revision denial.",
   );
@@ -267,6 +375,8 @@ try {
     if (proxy) {
       const db = proxy.env.DB;
       await db.batch([
+        db.prepare("DELETE FROM campaign_spell_receipts WHERE campaign_id=?").bind(campaign),
+        db.prepare("DELETE FROM d20_catalog_entities WHERE entity_id=?").bind(spellId),
         db.prepare("DELETE FROM campaign_combat_receipts WHERE campaign_id=?").bind(campaign),
         db.prepare("DELETE FROM campaign_memories WHERE campaign_id=?").bind(campaign),
         db

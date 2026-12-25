@@ -1,3 +1,5 @@
+import { createCampaignSpellStore } from "@/worker/database/campaign-spells";
+import { createD20CatalogStore } from "@/worker/database/d20-catalog";
 import { createCampaignEncounterStore } from "@/worker/database/campaign-encounters";
 import { createCampaignCombatStore } from "@/worker/database/campaign-combat";
 import { createCampaignActionChecks } from "@/worker/database/campaign-action-checks";
@@ -177,6 +179,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       "0060_campaign_action_checks.sql",
       "0061_campaign_combat_receipts.sql",
       "0062_campaign_combat_encounters.sql",
+      "0063_campaign_spell_receipts.sql",
     ]) {
       if (name === "0030_campaign_material_rewards.sql") {
         // Simulate an existing local campaign that already earned XP before the
@@ -2195,6 +2198,212 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toBeNull();
+    const casterSheet = await store.readSheet(player.token, campaign.id, a.id, now);
+    const targetSheet = await store.readSheet(owner.token, campaign.id, t.id, now);
+    if (!casterSheet || !targetSheet) throw new Error("Missing saved sheets");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        a.id,
+        casterSheet.revision,
+        {
+          ...base,
+          abilityScores: { str: 10, dex: 10, con: 10, int: 10, wis: 14, cha: 10 },
+          details: {
+            identity: { creatureTypeId: "humanoid" },
+            combat: { hitPoints: { maximum: 10, current: 8 } },
+            spellcasting: [
+              {
+                sourceId: "cleric",
+                tradition: "divine",
+                castingMode: "prepared",
+                ability: "wis",
+                casterLevel: 3,
+                slots: [{ level: 1, base: 2, used: 0 }],
+                spells: [{ spellId: "synthetic-healing", level: 1, prepared: 2, expended: 0 }],
+              },
+            ],
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    expect(
+      await store.saveSheet(
+        owner.token,
+        campaign.id,
+        t.id,
+        targetSheet.revision,
+        {
+          ...base,
+          details: {
+            identity: { creatureTypeId: "humanoid" },
+            combat: { hitPoints: { maximum: 20, current: 10 } },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const definition = {
+      schemaVersion: 1,
+      kind: "spell",
+      id: "synthetic-healing",
+      revision: 1,
+      ruleset: { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
+      name: "Original healing fixture",
+      metadata: {
+        visibility: "catalog",
+        tags: [],
+        source: { key: "fixture", locator: "test", license: "original", attributionKey: "fixture" },
+      },
+      data: {
+        level: 1,
+        traditions: ["divine"],
+        castingTime: "standard",
+        range: "touch",
+        duration: "instantaneous",
+        savingThrow: "none",
+      },
+      extension: {
+        dnd35Cast: { kind: "heal-living", count: 1, sides: 8, modifier: 0, casterLevelCap: 5 },
+      },
+    };
+    await createD20CatalogStore(binding).publish(definition);
+    const casts = createCampaignSpellStore(binding, () => 4);
+    const cast = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      casterId: a.id,
+      targetId: t.id,
+      casterRevision: casterSheet.revision + 1,
+      targetRevision: targetSheet.revision + 1,
+      sourceId: "cleric",
+      spellId: definition.id,
+      spellRevision: 1,
+      level: 1,
+    };
+    expect(await casts.cast(player.token, campaign.id, cast, now)).toBeNull();
+    expect(await casts.cast(outsider.token, campaign.id, cast, now)).toBeNull();
+    expect(
+      await casts.cast(owner.token, campaign.id, { ...cast, spellRevision: 2 }, now),
+    ).toBeNull();
+    const spellInitiative = createCampaignEncounterStore(
+      binding,
+      vi.fn().mockReturnValueOnce(19).mockReturnValueOnce(1).mockReturnValue(7),
+    );
+    const closed = await spellInitiative.current(owner.token, campaign.id, now);
+    if (!closed) throw Error("Missing encounter clock");
+    const spellEncounter = await spellInitiative.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: closed.version,
+        participants: [
+          { characterId: a.id, sheetRevision: cast.casterRevision },
+          { characterId: t.id, sheetRevision: cast.targetRevision },
+        ],
+      },
+      now,
+    );
+    if (!spellEncounter) throw Error("Missing spell encounter");
+    let activeVersion = spellEncounter.version;
+    if (spellEncounter.order[0].characterId !== a.id) {
+      expect(
+        await spellInitiative.transition(
+          owner.token,
+          campaign.id,
+          {
+            operationId: crypto.randomUUID(),
+            expectedBranch: 0,
+            expectedVersion: activeVersion,
+            action: "advance",
+          },
+          now,
+        ),
+      ).not.toBeNull();
+      activeVersion++;
+    }
+    expect(await casts.cast(owner.token, campaign.id, cast, now)).toBeNull();
+    const encounterCast = {
+      ...cast,
+      encounterId: spellEncounter.encounterId,
+      encounterVersion: activeVersion,
+    };
+    const [casting, duplicate] = await Promise.all([
+      casts.cast(owner.token, campaign.id, encounterCast, now),
+      casts.cast(owner.token, campaign.id, encounterCast, now),
+    ]);
+    expect(casting).toMatchObject({ slotsUsed: 1, healing: 7, remainingHp: 17 });
+    expect(duplicate).toEqual(casting);
+    expect(
+      await casts.cast(
+        owner.token,
+        campaign.id,
+        {
+          ...encounterCast,
+          operationId: crypto.randomUUID(),
+          casterRevision: cast.casterRevision + 1,
+          targetRevision: cast.targetRevision + 1,
+        },
+        now,
+      ),
+    ).toBeNull();
+    expect(
+      await spellInitiative.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: activeVersion,
+          action: "end",
+        },
+        now,
+      ),
+    ).toMatchObject({ status: "ended" });
+
+    expect(
+      await casts.cast(
+        owner.token,
+        campaign.id,
+        { ...cast, operationId: crypto.randomUUID() },
+        now,
+      ),
+    ).toBeNull();
+    expect(await store.readSheet(player.token, campaign.id, a.id, now)).toMatchObject({
+      sheet: { details: { spellcasting: [{ slots: [{ used: 1 }], spells: [{ expended: 1 }] }] } },
+    });
+    const self = {
+      ...cast,
+      operationId: crypto.randomUUID(),
+      targetId: a.id,
+      casterRevision: cast.casterRevision + 1,
+      targetRevision: cast.casterRevision + 1,
+    };
+    expect(await casts.cast(owner.token, campaign.id, self, now)).toMatchObject({
+      slotsUsed: 2,
+      healing: 2,
+      remainingHp: 10,
+      casterRevision: self.casterRevision + 1,
+      targetRevision: self.targetRevision + 1,
+    });
+    expect(
+      await casts.cast(
+        owner.token,
+        campaign.id,
+        {
+          ...self,
+          operationId: crypto.randomUUID(),
+          casterRevision: self.casterRevision + 1,
+          targetRevision: self.targetRevision + 1,
+        },
+        now,
+      ),
+    ).toBeNull();
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", definition.id).run();
     await sql("DELETE FROM campaign_memories WHERE campaign_id=?", campaign.id).run();
     for (const key of ["campaigns", "characters"])
       await sql(
