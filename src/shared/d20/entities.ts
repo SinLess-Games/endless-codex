@@ -130,7 +130,58 @@ const armor = item.extend({
   speed20Feet: whole.optional(),
   category: id.optional(),
 });
+const legacyProgression = z
+  .strictObject({
+    milestones: z
+      .array(
+        z.strictObject({
+          id,
+          minimumLevel: positive,
+          requirements: prerequisites,
+          activationCost: z.strictObject({ amount: whole, denomination: id }).optional(),
+          grants: z.array(d20EntityReferenceSchema).max(64).optional(),
+          effects,
+        }),
+      )
+      .min(1)
+      .max(100),
+  })
+  .superRefine((v, ctx) => {
+    if (
+      new Set(v.milestones.map((m) => m.id)).size !== v.milestones.length ||
+      v.milestones.some((m, i) => i > 0 && m.minimumLevel < v.milestones[i - 1].minimumLevel)
+    )
+      ctx.addIssue({ code: "custom", message: "Invalid legacy progression" });
+  });
 const magicItem = item.extend({
+  category: z
+    .enum([
+      "armor",
+      "shield",
+      "weapon",
+      "potion",
+      "oil",
+      "ring",
+      "rod",
+      "scroll",
+      "staff",
+      "wand",
+      "wondrous",
+      "cursed",
+      "artifact",
+      "legacy",
+      "enhancement",
+      "intelligent",
+    ])
+    .optional(),
+  treasureTiers: z
+    .array(z.enum(["minor", "medium", "major"]))
+    .max(3)
+    .optional(),
+  artifactRank: z.enum(["minor", "major"]).optional(),
+  unique: z.boolean().optional(),
+  casterLevel: positive.optional(),
+  legacyProgression: legacyProgression.optional(),
   baseItem: refOf(["equipment", "weapon", "armor", "consumable"]).optional(),
   activation: id.optional(),
   maximumCharges: whole.optional(),
@@ -414,7 +465,26 @@ const union = z.discriminatedUnion("kind", [
       effects,
     }),
   ),
-  shape("feat", abilityDefinition),
+  shape(
+    "feat",
+    abilityDefinition.extend({
+      categories: z.array(id).max(16).optional(),
+      repeatable: z.boolean().optional(),
+      fighterBonus: z.boolean().optional(),
+      requirements: z
+        .array(
+          z.discriminatedUnion("kind", [
+            z.strictObject({ kind: z.literal("ability"), ability, minimum: whole }),
+            z.strictObject({ kind: z.literal("base-attack"), minimum: whole }),
+            z.strictObject({ kind: z.literal("skill-ranks"), skill: id, minimum: whole }),
+            z.strictObject({ kind: z.literal("feat"), definition: refOf(["feat"]) }),
+            z.strictObject({ kind: z.literal("special"), requirement: id }),
+          ]),
+        )
+        .max(64)
+        .optional(),
+    }),
+  ),
   shape("feature", abilityDefinition),
   shape("spell", spell),
   shape("power", spell),
@@ -555,8 +625,14 @@ export const d20OwnedItemSchema = z
       .refine((v) => v.current <= v.maximum, "Charges exceed maximum")
       .optional(),
     condition: id.optional(),
+    unlockedLegacyMilestones: z.array(id).max(100).optional(),
   })
   .superRefine((value, ctx) => {
+    if (
+      value.unlockedLegacyMilestones &&
+      new Set(value.unlockedLegacyMilestones).size !== value.unlockedLegacyMilestones.length
+    )
+      ctx.addIssue({ code: "custom", message: "Duplicate legacy milestone" });
     if (value.equippedSlots && new Set(value.equippedSlots).size !== value.equippedSlots.length)
       ctx.addIssue({ code: "custom", message: "Duplicate equipped slot" });
   });

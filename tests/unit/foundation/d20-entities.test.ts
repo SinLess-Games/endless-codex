@@ -341,3 +341,41 @@ describe("generic spell definitions", () => {
       expect(d20EntitySchema.safeParse(entity("spell", { ...data, ...patch })).success).toBe(false);
   });
 });
+
+it("models original legacy progression without granting protected book content", () => {
+  const legacy = entity("magic-item", {
+    category: "legacy",
+    legacyProgression: {
+      milestones: [
+        {
+          id: "awakening",
+          minimumLevel: 3,
+          activationCost: { amount: 50, denomination: "gp" },
+          effects: [{ statistic: "armor-class", amount: 1 }],
+        },
+        { id: "ascension", minimumLevel: 8, grants: [{ ...reference, kind: "feature" }] },
+      ],
+    },
+  });
+  expect(d20EntitySchema.parse(legacy)).toEqual(legacy);
+  expect(
+    d20EntitySchema.safeParse({
+      ...legacy,
+      data: {
+        ...legacy.data,
+        legacyProgression: {
+          milestones: [
+            { id: "same", minimumLevel: 5 },
+            { id: "same", minimumLevel: 4 },
+          ],
+        },
+      },
+    }).success,
+  ).toBe(false);
+  const artifact = entity("magic-item", {
+    category: "artifact",
+    artifactRank: "major",
+    unique: true,
+  });
+  expect(d20EntitySchema.parse(artifact)).toEqual(artifact);
+});
