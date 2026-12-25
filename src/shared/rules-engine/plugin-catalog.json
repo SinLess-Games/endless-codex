@@ -27,11 +27,18 @@
       "Readied single-target counterspell with matching spell or Dispel Magic and atomic receipts",
       "All 18 core summon spell lists and 3 Planar Ally ranks with verified catalog eligibility",
       "Pending summoning interruption, encounter activation, basic single-creature attacks and expiration",
-      "DM-confirmed Planar Ally calling contracts with atomic gold, XP and prepared slots"
+      "DM-confirmed Planar Ally calling contracts with atomic gold, XP and prepared slots",
+      "All 227 eligible summon variants have mapped SRD core stats, including celestial and fiendish template traits",
+      "Prepared Quicken with independent encounter action lane and four-level slot adjustment",
+      "Typed round-bound magical armor class, save and initiative modifiers with same-type nonstacking",
+      "Reviewed healing potion and wand activation with exact inventory or charge consumption",
+      "DM-confirmed Brew Potion and Craft Wand for seven reviewed healing items, with atomic GP, XP and slot expenditure"
     ],
     "limitations": [
-      "Preserves recorded components by default; derived feat mode excludes already-recorded feat bonuses. Does not adjudicate general stacking, special grants, class progression, conditional effects or unreviewed prerequisites.",
-      "Reviewed feat mechanics only; other catalog feats remain reference-only. Combat feat execution, feat slot accounting and class bonus exceptions remain pending."
+      "Preserves recorded components by default; derived feat mode excludes already-recorded feat bonuses. Reviewed timed modifiers stack by type; general class progression and unreviewed conditional effects remain open.",
+      "Reviewed feat mechanics only; other catalog feats remain reference-only. Combat feat execution, feat slot accounting and class bonus exceptions remain pending.",
+      "Summon special abilities, multi-creature combat, complete monster actions, and some incomplete SRD stat fields require manual adjudication.",
+      "Magic-item support covers the reviewed healing potions and wands outside combat only. Scrolls, other effects, custom crafting and additional item-creation feats remain reference-only."
     ],
     "source": "src/shared/rules-engine/dnd35.ts",
     "contentScope": "Original implementation metadata only; licensed rule text is not indexed."

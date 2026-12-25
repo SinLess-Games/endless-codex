@@ -3503,6 +3503,239 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(await store.readSheet(owner.token, campaign.id, planarCharacter.id, now)).toMatchObject({
       sheet: { experience: 900, details: { planarAllies: [{ status: "agreed" }] } },
     });
+    // Reviewed potion and wand activation: independent inventory and charge receipts.
+    await sql(
+      "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) SELECT 'inventory',coalesce(max(revision),0)+1,1,?,'Synthetic activation test' FROM feature_flag_changes WHERE key='inventory'",
+      ids[0],
+    ).run();
+    const itemActor = await store.createCharacter(
+      owner.token,
+      campaign.id,
+      { name: "Item fixture" },
+      now,
+    );
+    if (!itemActor) throw Error("missing item fixture");
+    const itemSheet = {
+      ...base,
+      details: {
+        identity: { creatureTypeId: "humanoid" },
+        combat: { hitPoints: { current: 8, maximum: 30 } },
+        spellcasting: [{ sourceId: "cleric", tradition: "divine" }],
+      },
+    };
+    expect(
+      await store.saveSheet(owner.token, campaign.id, itemActor.id, 1, itemSheet, now),
+    ).toMatchObject({ state: "saved" });
+    const itemDef = {
+      ...definition,
+      kind: "consumable",
+      id: "fixture-potion",
+      data: { category: "potion", activation: "drink" },
+      extension: {
+        dnd35Activation: {
+          kind: "heal-living",
+          diceCount: 1,
+          casterLevel: 1,
+          spellId: "cure-light-wounds",
+        },
+      },
+    };
+    const wandDef = {
+      ...itemDef,
+      kind: "magic-item",
+      id: "fixture-wand",
+      data: { category: "wand", activation: "spell-trigger", maximumCharges: 50 },
+    };
+    for (const item of [itemDef, wandDef]) {
+      await createD20CatalogStore(binding).publish(item);
+      await sql(
+        "INSERT INTO items(id,name) VALUES(?,?) ON CONFLICT DO NOTHING",
+        item.id,
+        item.id,
+      ).run();
+      await sql(
+        "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES(?,?,?,1)",
+        item.id + "-owned",
+        itemActor.id,
+        item.id,
+      ).run();
+    }
+    const itemCommand = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: itemActor.id,
+      expectedRevision: 2,
+      inventoryEntryId: itemDef.id + "-owned",
+      itemId: itemDef.id,
+      itemRevision: 1,
+    };
+    expect(await casts.activateItem(player.token, campaign.id, itemCommand, now)).toBeNull();
+    expect(
+      await casts.activateItem(owner.token, campaign.id, { ...itemCommand, itemRevision: 2 }, now),
+    ).toBeNull();
+    const itemResults = await Promise.all([
+      casts.activateItem(owner.token, campaign.id, itemCommand, now),
+      casts.activateItem(owner.token, campaign.id, itemCommand, now),
+    ]);
+    expect(itemResults[0]).toMatchObject({
+      consumed: true,
+      healed: 5,
+      remainingHp: 13,
+      revision: 3,
+    });
+    expect(itemResults[1]).toEqual(itemResults[0]);
+    expect(
+      await sql(
+        "SELECT count(*) AS n FROM character_inventory WHERE id=?",
+        itemDef.id + "-owned",
+      ).first("n"),
+    ).toBe(0);
+    const wandCommand = {
+      ...itemCommand,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 3,
+      inventoryEntryId: wandDef.id + "-owned",
+      itemId: wandDef.id,
+    };
+    const wandResult = await casts.activateItem(owner.token, campaign.id, wandCommand, now);
+    expect(wandResult).toMatchObject({
+      consumed: false,
+      chargesRemaining: 49,
+      healed: 5,
+      revision: 4,
+    });
+    expect(await casts.activateItem(owner.token, campaign.id, wandCommand, now)).toEqual(
+      wandResult,
+    );
+    expect(
+      await casts.activateItem(
+        owner.token,
+        campaign.id,
+        { ...wandCommand, operationId: crypto.randomUUID() },
+        now,
+      ),
+    ).toBeNull();
+    const charged = await store.readSheet(owner.token, campaign.id, itemActor.id, now);
+    if (!charged || charged.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("missing charged sheet");
+    expect(
+      await store.saveSheet(
+        owner.token,
+        campaign.id,
+        itemActor.id,
+        charged.revision,
+        {
+          ...charged.sheet,
+          details: {
+            ...charged.sheet.details,
+            equipment: { ...charged.sheet.details?.equipment, itemUses: [] },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "invalid" });
+    const craftActor = await store.createCharacter(
+      owner.token,
+      campaign.id,
+      { name: "Craft fixture" },
+      now,
+    );
+    if (!craftActor) throw Error("missing craft fixture");
+    const craftDef = {
+      ...itemDef,
+      id: "fixture-crafted-potion",
+      data: { ...itemDef.data, price: { amount: 50, denomination: "gp" } },
+    };
+    await createD20CatalogStore(binding).publish(craftDef);
+    await sql("INSERT INTO items(id,name) VALUES(?,?)", craftDef.id, "Craft fixture potion").run();
+    await sql(
+      "INSERT INTO ruleset_catalog_items(system,ruleset_version,item_id) VALUES('dnd-3.5',1,?)",
+      craftDef.id,
+    ).run();
+    await sql(
+      "INSERT INTO character_coin_balances(character_id,denomination,balance,updated_at) VALUES(?,'gp',100,?)",
+      craftActor.id,
+      at,
+    ).run();
+    const craftSheet = {
+      ...base,
+      experience: 100,
+      details: {
+        feats: [{ featId: "brew-potion" }],
+        spellcasting: [
+          {
+            sourceId: "cleric",
+            tradition: "divine",
+            castingMode: "prepared",
+            casterLevel: 3,
+            slots: [{ level: 1, base: 2 }],
+            spells: [{ spellId: "cure-light-wounds", level: 1, prepared: 1 }],
+          },
+        ],
+      },
+    };
+    expect(
+      await store.saveSheet(owner.token, campaign.id, craftActor.id, 1, craftSheet, now),
+    ).toMatchObject({ state: "saved" });
+    const craft = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: craftActor.id,
+      expectedRevision: 2,
+      itemId: craftDef.id,
+      itemRevision: 1,
+      sourceId: "cleric",
+      confirmedCraftingDays: 1,
+      workshopConfirmed: true,
+      priorDailyPrerequisitesConfirmed: true,
+    };
+    expect(await casts.craftItem(player.token, campaign.id, craft, now)).toBeNull();
+    expect(
+      await casts.craftItem(owner.token, campaign.id, { ...craft, workshopConfirmed: false }, now),
+    ).toBeNull();
+    expect(
+      await casts.craftItem(owner.token, campaign.id, { ...craft, itemRevision: 2 }, now),
+    ).toBeNull();
+    const crafted = await Promise.all([
+      casts.craftItem(owner.token, campaign.id, craft, now),
+      casts.craftItem(owner.token, campaign.id, craft, now),
+    ]);
+    expect(crafted[0]).toMatchObject({
+      goldSpent: 25,
+      goldRemaining: 75,
+      experienceSpent: 2,
+      quantity: 1,
+      revision: 3,
+    });
+    expect(crafted[1]).toEqual(crafted[0]);
+    expect(
+      await sql(
+        "SELECT sum(quantity) AS n FROM character_inventory WHERE character_id=? AND item_id=?",
+        craftActor.id,
+        craftDef.id,
+      ).first("n"),
+    ).toBe(1);
+    expect(
+      await sql(
+        "SELECT balance FROM character_coin_balances WHERE character_id=? AND denomination='gp'",
+        craftActor.id,
+      ).first("balance"),
+    ).toBe(75);
+    expect(await store.readSheet(owner.token, campaign.id, craftActor.id, now)).toMatchObject({
+      sheet: {
+        experience: 98,
+        details: { spellcasting: [{ slots: [{ used: 1 }], spells: [{ expended: 1 }] }] },
+      },
+    });
+    await sql("DELETE FROM character_inventory WHERE character_id=?", craftActor.id).run();
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", craftDef.id).run();
+    await sql("DELETE FROM character_inventory WHERE id=?", wandDef.id + "-owned").run();
+    for (const item of [itemDef, wandDef])
+      await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", item.id).run();
+    await sql(
+      "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) SELECT 'inventory',coalesce(max(revision),0)+1,0,?,'Synthetic activation complete' FROM feature_flag_changes WHERE key='inventory'",
+      ids[0],
+    ).run();
     await sql("DELETE FROM character_inventory WHERE id=?", "planar-focus-owned").run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", allyDef.id).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", outsiderDef.id).run();

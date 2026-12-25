@@ -22,6 +22,7 @@ type Input = {
   slotLevel?: number;
   metamagicFeatIds?: string[];
   conversionSpellId?: string;
+  quickened?: boolean;
   confirmedDistanceFeet?: number;
   confirmedAreaRadiusFeet?: number;
   verifiedFocusIds?: readonly string[];
@@ -163,9 +164,9 @@ export const classicSpells: SpellPlugin = {
       hp.current <= 0 ||
       hp.current > hp.maximum ||
       (caster.details?.combat?.hitPoints?.current ?? 0) <= 0 ||
-      caster.details?.conditions?.length ||
+      caster.details?.conditions?.some((c) => !c.spellModifier) ||
       caster.details?.combat?.concentration ||
-      (target.details?.conditions?.some((c) => c.conditionId !== "dazed") &&
+      (target.details?.conditions?.some((c) => c.conditionId !== "dazed" && !c.spellModifier) &&
         !structured?.effects.some(
           (e) => e.kind === "special" && e.mechanic === "targeted-dispel",
         )) ||
@@ -237,6 +238,11 @@ export const classicSpells: SpellPlugin = {
     );
     if (
       !meta ||
+      meta.quicken !== (input.quickened === true) ||
+      (meta.quicken &&
+        (source.castingMode !== "prepared" ||
+          conversion ||
+          (rules.casting?.action ?? "standard") !== "standard")) ||
       (source.castingMode === "spontaneous" &&
         slotLevel !== input.level &&
         !requestedMeta.length) ||
@@ -494,9 +500,15 @@ export const classicSpells: SpellPlugin = {
       // Only one typed effect and explicit supported saves. No ongoing damage,
       // summon, concentration, material costs or attack rolls in this slice.
       if (
-        !["damage", "healing", "temporary-hit-points", "condition", "special", "summon"].includes(
-          mechanic.kind,
-        )
+        ![
+          "damage",
+          "healing",
+          "temporary-hit-points",
+          "condition",
+          "special",
+          "summon",
+          "modifier",
+        ].includes(mechanic.kind)
       )
         return null;
       if (
@@ -512,12 +524,14 @@ export const classicSpells: SpellPlugin = {
       if (
         timed !==
         (mechanic.kind === "condition" ||
+          mechanic.kind === "modifier" ||
           mechanic.kind === "temporary-hit-points" ||
           mechanic.kind === "summon")
       )
         return null;
       const baseDuration =
         mechanic.kind === "condition" ||
+        mechanic.kind === "modifier" ||
         mechanic.kind === "temporary-hit-points" ||
         mechanic.kind === "summon"
           ? (mechanic.duration ?? rules.persistence?.duration)
@@ -534,6 +548,40 @@ export const classicSpells: SpellPlugin = {
           duration.unit !== "round" ||
           duration.value < 1 ||
           duration.value > 1000)
+      )
+        return null;
+      if (
+        mechanic.kind === "modifier" &&
+        (![
+          "armorClass.normal",
+          "armorClass.touch",
+          "armorClass.flatFooted",
+          "save.fortitude",
+          "save.reflex",
+          "save.will",
+          "initiative",
+        ].includes(mechanic.modifier.statistic) ||
+          !mechanic.modifier.type ||
+          ![
+            "armor",
+            "shield",
+            "natural",
+            "deflection",
+            "dodge",
+            "resistance",
+            "morale",
+            "luck",
+            "competence",
+            "insight",
+            "sacred",
+            "profane",
+            "untyped",
+            "circumstance",
+          ].includes(mechanic.modifier.type) ||
+          (mechanic.modifier.statistic !== "armorClass.normal" &&
+            ["armor", "shield", "natural"].includes(mechanic.modifier.type)) ||
+          (mechanic.modifier.statistic === "armorClass.flatFooted" &&
+            mechanic.modifier.type === "dodge"))
       )
         return null;
       if (
@@ -765,6 +813,45 @@ export const classicSpells: SpellPlugin = {
           }
         }
         nextConditions = nextConditions?.filter((c) => !removed.has(c));
+      }
+      if (mechanic.kind === "modifier" && factor > 0) {
+        const modifier = mechanic.modifier;
+        const effectId = "magic-modifier";
+        const parsedCondition = characterSheetSchema.safeParse({
+          ...target,
+          details: {
+            ...target.details,
+            conditions: [
+              {
+                conditionId: effectId,
+                sourceId: input.spellId,
+                roundsRemaining: duration!.value,
+                spellEncounterId: input.encounterId,
+                spellExpiresRound: input.encounterRound! + duration!.value,
+                spellCasterLevel: source.casterLevel,
+                spellModifier: {
+                  statistic: modifier.statistic,
+                  type: modifier.type,
+                  amount: modifier.amount,
+                },
+              },
+            ],
+          },
+        });
+        if (!parsedCondition.success || parsedCondition.data.system !== CampaignSystem.Dnd35)
+          return null;
+        const incoming = parsedCondition.data.details!.conditions![0];
+        const others = (nextConditions ?? []).filter(
+          (c) =>
+            !(
+              c.sourceId === incoming.sourceId &&
+              c.spellModifier?.statistic === incoming.spellModifier?.statistic &&
+              c.spellModifier?.type === incoming.spellModifier?.type
+            ),
+        );
+        if (others.length >= 64) return null;
+        nextConditions = [...others, incoming];
+        appliedConditions = [effectId];
       }
       if (
         mechanic.kind === "condition" &&

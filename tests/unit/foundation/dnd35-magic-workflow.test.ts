@@ -614,3 +614,280 @@ it("targeted dispel checks each recorded magical condition independently, never 
     },
   });
 });
+it("requires an owned Quicken feat, prepared +4 slot and exact quickened action lane", () => {
+  const s = caster();
+  s.details!.feats!.push({ featId: "quicken-spell" });
+  const def = definition("fixture");
+  const quickRequest = {
+    ...request,
+    preparations: [
+      { spellId: "fixture", level: 1, slotLevel: 5, count: 1, metamagicFeatIds: ["quicken-spell"] },
+    ],
+  };
+  expect(classicMetamagic(s, 1, 4, ["quicken-spell"])).toBeNull();
+  expect(classicMetamagic(s, 1, 5, ["quicken-spell"])).toMatchObject({
+    quicken: true,
+    effectiveLevel: 1,
+    slotLevel: 5,
+  });
+  const prepared = prepareClassicSpells(s, quickRequest, [def]);
+  const input = {
+    caster: prepared,
+    target: s,
+    definition: def,
+    sourceId: "wizard",
+    spellId: "fixture",
+    spellRevision: 1,
+    level: 1,
+    slotLevel: 5,
+    self: false,
+  };
+  expect(prepared).not.toBeNull();
+  expect(campaignSpellEngine.cast(pin, input, () => 4)).toBeNull();
+  const result = campaignSpellEngine.cast(pin, { ...input, quickened: true }, () => 4);
+  expect(result).toMatchObject({ damage: 4, slotsUsed: 1, slotLevel: 5 });
+  expect(
+    campaignSpellEngine.cast(
+      pin,
+      { ...input, caster: result?.casterSheet, quickened: true },
+      () => 4,
+    ),
+  ).toBeNull();
+  expect(
+    prepareClassicSpells(s, quickRequest, [
+      { ...def, data: { ...def.data, casting: { action: "full-round" } } },
+    ]),
+  ).toBeNull();
+});
+it("stacks independent timed modifiers by type, never adds two resistance bonuses", async () => {
+  const { classicSpellModifierTotal } = await import("@/shared/rules-engine/dnd35");
+  expect(
+    classicSpellModifierTotal(
+      [
+        { type: "resistance", amount: 2, sourceId: "a" },
+        { type: "resistance", amount: 4, sourceId: "b" },
+        { type: "resistance", amount: -2, sourceId: "c" },
+        { type: "dodge", amount: 1, sourceId: "a" },
+        { type: "dodge", amount: 2, sourceId: "b" },
+        { type: "dodge", amount: 2, sourceId: "b" },
+      ],
+      { resistance: 1 },
+    ),
+  ).toBe(4);
+  const s = caster();
+  const def = definition("fixture");
+  const spell = {
+    ...def,
+    data: {
+      ...def.data,
+      persistence: { mode: "timed", duration: { unit: "round", value: 3 } },
+      resolution: {
+        effects: [
+          { kind: "modifier", modifier: { statistic: "save.will", type: "resistance", amount: 3 } },
+        ],
+      },
+    },
+  };
+  const prepared = prepareClassicSpells(
+    s,
+    { ...request, preparations: [{ spellId: "fixture", level: 1, slotLevel: 1, count: 1 }] },
+    [spell],
+  );
+  const input = {
+    caster: prepared,
+    target: s,
+    definition: spell,
+    sourceId: "wizard",
+    spellId: "fixture",
+    spellRevision: 1,
+    level: 1,
+    self: false,
+    encounterId: "00000000-0000-4000-8000-000000000003",
+    encounterRound: 1,
+  };
+  const result = campaignSpellEngine.cast(pin, input, () => 4);
+  expect(result).toMatchObject({
+    appliedConditions: ["magic-modifier"],
+    targetSheet: {
+      details: {
+        conditions: [
+          {
+            spellModifier: { statistic: "save.will", type: "resistance", amount: 3 },
+            spellExpiresRound: 4,
+          },
+        ],
+      },
+    },
+  });
+  const { expireEncounterSpellEffects } = await import("@/shared/rules-engine/spell-expiration");
+  expect(
+    expireEncounterSpellEffects(result?.targetSheet, input.encounterId, 4, false),
+  ).toMatchObject({ details: { conditions: [] } });
+});
+it("validates item activation, charges, class access, health, ownership shape and server dice", async () => {
+  const { activateClassicMagicItem } = await import("@/shared/rules-engine/dnd35-magic-items");
+  const s = caster("cleric");
+  const potion = {
+    ...definition("potion"),
+    kind: "consumable",
+    data: { category: "potion", activation: "drink" },
+    extension: {
+      dnd35Activation: {
+        kind: "heal-living",
+        diceCount: 1,
+        casterLevel: 1,
+        spellId: "cure-light-wounds",
+      },
+    },
+  };
+  const wand = {
+    ...potion,
+    kind: "magic-item",
+    data: { category: "wand", activation: "spell-trigger", maximumCharges: 50 },
+  };
+  const use = (sheet: unknown, item: unknown, quantity = 1, die = 4) =>
+    activateClassicMagicItem(sheet, item, "owned", quantity, () => die);
+  expect(use(s, potion)).toMatchObject({ consumed: true, healed: 5 });
+  const result = use(s, wand);
+  expect(result).toMatchObject({ chargesRemaining: 49 });
+  expect(use(result?.sheet, wand)).toMatchObject({ chargesRemaining: 48 });
+  expect(use(caster(), wand)).toBeNull();
+  expect(use(s, wand, 2)).toBeNull();
+  expect(use(s, { ...wand, data: { ...wand.data, maximumCharges: 49 } })).toBeNull();
+  expect(use(s, { ...potion, extension: {} })).toBeNull();
+  expect(use(s, { ...potion, kind: "spell", data: { level: 1 } })).toBeNull();
+  expect(use(null, potion)).toBeNull();
+  expect(use(s, { ...potion, ruleset: { ...pin, rulesetVersion: 2 } })).toBeNull();
+  expect(use(s, { ...potion, ruleset: { ...pin, sheetVersion: 2 } })).toBeNull();
+  expect(use(s, potion, 0)).toBeNull();
+  expect(use(s, potion, 1, 0)).toBeNull();
+  expect(use(s, potion, 1, 9)).toBeNull();
+  expect(use(s, potion, 1, 1.5)).toBeNull();
+  for (const hp of [
+    { current: 0, maximum: 30 },
+    { current: 31, maximum: 30 },
+    { maximum: 30 },
+    { current: 1 },
+  ]) {
+    expect(use({ ...s, details: { ...s.details, combat: { hitPoints: hp } } }, potion)).toBeNull();
+  }
+  for (const charges of [0, 51, undefined]) {
+    expect(
+      use(
+        {
+          ...s,
+          details: {
+            ...s.details,
+            equipment: { itemUses: [{ inventoryEntryId: "owned", maximumCharges: 50, charges }] },
+          },
+        },
+        wand,
+      ),
+    ).toBeNull();
+  }
+});
+it("crafts reviewed potions and wands with exact gold, XP, time, feat and spell slot", async () => {
+  const { craftClassicMagicItem } = await import("@/shared/rules-engine/dnd35-magic-items");
+  const s = caster("cleric");
+  const makeSheet = (wand: boolean) => ({
+    ...s,
+    experience: 50000,
+    details: {
+      ...s.details,
+      feats: [{ featId: wand ? "craft-wand" : "brew-potion" }],
+      spellcasting: [
+        {
+          sourceId: "cleric",
+          tradition: "divine",
+          castingMode: "prepared",
+          ability: "wis",
+          casterLevel: 9,
+          slots: [{ level: 1, base: 1 }],
+          spells: [{ spellId: "cure-light-wounds", level: 1, prepared: 1 }],
+        },
+      ],
+    },
+  });
+  const potion = {
+    ...definition("potion"),
+    kind: "consumable",
+    data: { category: "potion", activation: "drink", price: { amount: 50, denomination: "gp" } },
+    extension: {
+      dnd35Activation: {
+        kind: "heal-living",
+        diceCount: 1,
+        casterLevel: 1,
+        spellId: "cure-light-wounds",
+      },
+    },
+  };
+  const wand = {
+    ...potion,
+    id: "wand",
+    kind: "magic-item",
+    data: {
+      category: "wand",
+      activation: "spell-trigger",
+      maximumCharges: 50,
+      price: { amount: 750, denomination: "gp" },
+    },
+  };
+  const cmd = {
+    operationId: "00000000-0000-4000-8000-000000000001",
+    expectedBranch: 0,
+    characterId: "actor",
+    expectedRevision: 1,
+    itemId: "potion",
+    itemRevision: 1,
+    sourceId: "cleric",
+    confirmedCraftingDays: 1,
+    workshopConfirmed: true,
+    priorDailyPrerequisitesConfirmed: true,
+  };
+  const result = craftClassicMagicItem(makeSheet(false), potion, cmd, 100);
+  expect(result).toMatchObject({ goldSpent: 25, experienceSpent: 2, days: 1, goldRemaining: 75 });
+  expect(
+    craftClassicMagicItem(makeSheet(true), wand, { ...cmd, itemId: "wand" }, 1000),
+  ).toMatchObject({ goldSpent: 375, experienceSpent: 30, days: 1 });
+  expect(craftClassicMagicItem(result?.sheet, potion, cmd, 100)).toBeNull();
+  expect(craftClassicMagicItem(makeSheet(true), potion, cmd, 100)).toBeNull();
+  expect(craftClassicMagicItem(makeSheet(false), potion, cmd, 24)).toBeNull();
+  expect(
+    craftClassicMagicItem({ ...makeSheet(false), experience: 1 }, potion, cmd, 100),
+  ).toBeNull();
+  expect(
+    craftClassicMagicItem(makeSheet(false), potion, { ...cmd, sourceId: "wizard" }, 100),
+  ).toBeNull();
+  expect(
+    craftClassicMagicItem(makeSheet(false), potion, { ...cmd, itemRevision: 2 }, 100),
+  ).toBeNull();
+  expect(
+    craftClassicMagicItem(
+      makeSheet(false),
+      potion,
+      { ...cmd, priorDailyPrerequisitesConfirmed: false },
+      100,
+    ),
+  ).toBeNull();
+  expect(
+    craftClassicMagicItem(
+      makeSheet(false),
+      { ...potion, data: { ...potion.data, price: { amount: 100, denomination: "gp" } } },
+      cmd,
+      100,
+    ),
+  ).toBeNull();
+  const high = {
+    ...wand,
+    data: { ...wand.data, price: { amount: 4500, denomination: "gp" } },
+    extension: {
+      dnd35Activation: {
+        kind: "heal-living",
+        diceCount: 2,
+        casterLevel: 3,
+        spellId: "cure-moderate-wounds",
+      },
+    },
+  };
+  expect(craftClassicMagicItem(makeSheet(true), high, { ...cmd, itemId: "wand" }, 5000)).toBeNull();
+});

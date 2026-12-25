@@ -100,6 +100,7 @@ export function prepareClassicSpells(
     const key = entry.spellId + "@" + entry.level + "@" + entry.slotLevel;
     if (
       !meta ||
+      (meta.quicken && (def.data.casting?.action ?? "standard") !== "standard") ||
       !slot ||
       keys.has(key) ||
       score < 10 + meta.effectiveLevel ||

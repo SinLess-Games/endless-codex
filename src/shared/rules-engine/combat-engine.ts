@@ -87,9 +87,9 @@ export const classicCombat: CombatPlugin = {
       td.combat.energyResistance?.length ||
       td.combat.immunities?.length ||
       td.combat.vulnerabilities?.length ||
-      ad.conditions?.length ||
+      ad.conditions?.some((c) => !c.spellModifier) ||
       ad.combat.concentration ||
-      td.conditions?.some((c) => c.conditionId !== "dazed")
+      td.conditions?.some((c) => c.conditionId !== "dazed" && !c.spellModifier)
     )
       return null;
     const formula = diceExpression(attack.damage);

@@ -13,7 +13,7 @@ const optionsSchema = z.strictObject({
         alignment: z.string().optional(),
       }),
     )
-    .max(100),
+    .max(200),
 });
 export function selectSummonOption(
   raw: unknown,
@@ -32,7 +32,15 @@ export function selectSummonOption(
     spec = optionsSchema.safeParse(entity.extension?.summonOptions);
   if (!spec.success || (spec.data.family === "nature" && tradition !== "divine")) return null;
   const rank = spec.data.rank,
-    selected = spec.data.options.filter((x) => x.creature.id === choice.creatureId);
+    selected = spec.data.options.filter(
+      (x) =>
+        x.creature.id === choice.creatureId &&
+        (choice.quantity === "one"
+          ? rank === x.rank
+          : choice.quantity === "lower-d3"
+            ? rank - x.rank === 1
+            : rank - x.rank >= 2),
+    );
   if (selected.length !== 1) return null;
   const option = selected[0];
   if (
@@ -43,11 +51,7 @@ export function selectSummonOption(
     return null;
   const diff = rank - option.rank;
   if (
-    choice.quantity === "one"
-      ? diff !== 0
-      : choice.quantity === "lower-d3"
-        ? diff !== 1
-        : diff !== 2
+    choice.quantity === "one" ? diff !== 0 : choice.quantity === "lower-d3" ? diff !== 1 : diff < 2
   )
     return null;
   let quantity = 1;

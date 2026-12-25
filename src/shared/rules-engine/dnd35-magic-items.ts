@@ -1,0 +1,268 @@
+import { z } from "zod";
+import { validateClassicCasting } from "./dnd35-casting";
+import { CampaignSystem, characterSheetSchema } from "@/shared/schemas/campaign-persistence";
+import { d20EntitySchema } from "@/shared/d20/entities";
+
+export const magicItemActivationSchema = z.strictObject({
+  operationId: z.uuid(),
+  expectedBranch: z.number().int().nonnegative(),
+  characterId: z.string().min(1).max(128),
+  expectedRevision: z.number().int().positive(),
+  inventoryEntryId: z.string().min(1).max(128),
+  itemId: z.string().min(1).max(128),
+  itemRevision: z.number().int().positive(),
+});
+
+const heal = z.strictObject({
+  kind: z.literal("heal-living"),
+  diceCount: z.number().int().min(1).max(4),
+  casterLevel: z.number().int().min(1).max(20),
+  spellId: z.string(),
+});
+
+// Cure ranks on the seven core class lists (non-domain), light through critical.
+const cureClassRanks: Readonly<Record<string, readonly number[]>> = {
+  bard: [1, 2, 3, 4],
+  cleric: [1, 2, 3, 4],
+  druid: [1, 3, 4, 5],
+  paladin: [1, 3, 4],
+  ranger: [2, 3, 4],
+};
+// Only explicitly reviewed healing potions and spell-trigger wands. No UMD,
+// scroll completion, crafting, or arbitrary catalog text execution.
+export function activateClassicMagicItem(
+  raw: unknown,
+  entity: unknown,
+  entryId: string,
+  quantity: number,
+  roll: (sides: number) => number,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    e = d20EntitySchema.safeParse(entity);
+  if (
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !e.success ||
+    !["consumable", "magic-item"].includes(e.data.kind) ||
+    e.data.ruleset.system !== a.data.system ||
+    e.data.ruleset.rulesetVersion !== 1 ||
+    e.data.ruleset.sheetVersion !== 1 ||
+    e.data.metadata.visibility !== "catalog"
+  )
+    return null;
+  const d = a.data.details,
+    item = e.data;
+  if (item.kind !== "magic-item" && item.kind !== "consumable") return null;
+  const spec = heal.safeParse(item.extension?.dnd35Activation);
+  const hp = d?.combat?.hitPoints;
+  if (
+    !spec.success ||
+    !hp ||
+    hp.current === undefined ||
+    hp.maximum === undefined ||
+    hp.current <= 0 ||
+    hp.current > hp.maximum ||
+    d?.identity?.creatureTypeId !== "humanoid" ||
+    d.conditions?.length ||
+    d.combat?.concentration ||
+    quantity < 1
+  )
+    return null;
+  const potion =
+    item.kind === "consumable" &&
+    item.data.category === "potion" &&
+    item.data.activation === "drink";
+  const wand =
+    item.kind === "magic-item" &&
+    item.data.category === "wand" &&
+    item.data.activation === "spell-trigger";
+  const uses = d.equipment?.itemUses ?? [];
+  const old = uses.filter((x) => x.inventoryEntryId === entryId);
+  if (
+    !potion &&
+    (!wand ||
+      quantity !== 1 ||
+      item.data.maximumCharges !== 50 ||
+      !d.spellcasting?.some(
+        (s) => cureClassRanks[s.sourceId]?.[spec.data.diceCount - 1] !== undefined,
+      ) ||
+      old.length > 1 ||
+      (old[0] &&
+        (old[0].maximumCharges !== 50 || old[0].charges === undefined || old[0].charges > 50)))
+  )
+    return null;
+  const charges = wand ? (old[0]?.charges ?? 50) : undefined;
+  if (charges === 0) return null;
+  let amount = spec.data.casterLevel;
+  for (let i = 0; i < spec.data.diceCount; i++) {
+    const n = roll(8);
+    if (!Number.isInteger(n) || n < 1 || n > 8) return null;
+    amount += n;
+  }
+  const nextHp = Math.min(hp.maximum, hp.current + amount);
+  const next = characterSheetSchema.safeParse({
+    ...a.data,
+    details: {
+      ...d,
+      combat: {
+        ...d.combat,
+        hitPoints: { ...hp, current: nextHp, nonlethal: Math.max(0, (hp.nonlethal ?? 0) - amount) },
+      },
+      ...(wand
+        ? {
+            equipment: {
+              ...d.equipment,
+              itemUses: [
+                ...uses.filter((x) => x.inventoryEntryId !== entryId),
+                { inventoryEntryId: entryId, charges: charges! - 1, maximumCharges: 50 },
+              ],
+            },
+          }
+        : {}),
+    },
+  });
+  if (!next.success) return null;
+  return {
+    sheet: next.data,
+    consumed: potion,
+    ...(wand ? { chargesRemaining: charges! - 1 } : {}),
+    healed: nextHp - hp.current,
+    remainingHp: nextHp,
+  };
+}
+
+export const magicItemCraftSchema = magicItemActivationSchema
+  .omit({ inventoryEntryId: true })
+  .extend({
+    sourceId: z.string().min(1).max(128),
+    confirmedCraftingDays: z.number().int().min(1).max(365),
+    workshopConfirmed: z.literal(true),
+    priorDailyPrerequisitesConfirmed: z.literal(true),
+  });
+export function craftClassicMagicItem(
+  raw: unknown,
+  entity: unknown,
+  command: unknown,
+  gold: number,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    e = d20EntitySchema.safeParse(entity),
+    q = magicItemCraftSchema.safeParse(command);
+  if (!a.success || a.data.system !== CampaignSystem.Dnd35 || !e.success || !q.success) return null;
+  const sheet = a.data,
+    d = sheet.details,
+    item = e.data,
+    req = q.data;
+  if (
+    (item.kind !== "consumable" && item.kind !== "magic-item") ||
+    item.id !== req.itemId ||
+    item.revision !== req.itemRevision ||
+    item.ruleset.system !== sheet.system ||
+    item.ruleset.rulesetVersion !== 1 ||
+    item.ruleset.sheetVersion !== 1 ||
+    item.metadata.visibility !== "catalog"
+  )
+    return null;
+  const spec = heal.safeParse(item.extension?.dnd35Activation);
+  const potion =
+    item.kind === "consumable" &&
+    item.data.category === "potion" &&
+    item.data.activation === "drink";
+  const wand =
+    item.kind === "magic-item" &&
+    item.data.category === "wand" &&
+    item.data.activation === "spell-trigger" &&
+    item.data.maximumCharges === 50;
+  if (
+    !spec.success ||
+    (!potion && !wand) ||
+    !d ||
+    d.conditions?.length ||
+    d.combat?.concentration ||
+    !Number.isSafeInteger(gold) ||
+    gold < 0
+  )
+    return null;
+  const level = spec.data.diceCount;
+  const maker = d.spellcasting?.filter((s) => s.sourceId === req.sourceId) ?? [];
+  if (maker.length !== 1) return null;
+  const source = maker[0],
+    featId = potion ? "brew-potion" : "craft-wand",
+    minimum = potion ? 3 : 5;
+  // This first slice crafts the reviewed minimum-level healing items; actual
+  // class spell access and the final day's spell slot must be recorded.
+  if (
+    !d.feats?.some((f) => f.featId === featId || f.featId === "srd35-feat-" + featId) ||
+    !source.casterLevel ||
+    source.casterLevel < Math.max(minimum, spec.data.casterLevel) ||
+    cureClassRanks[source.sourceId]?.[level - 1] !== level ||
+    (potion && level > 3) ||
+    !validateClassicCasting(sheet, source, level)
+  )
+    return null;
+  const price = level * spec.data.casterLevel * (potion ? 50 : 750);
+  if (item.data.price?.denomination !== "gp" || item.data.price.amount !== price) return null;
+  const days = potion ? 1 : Math.max(1, Math.ceil(price / 1000));
+  const gp = price / 2,
+    xp = price / 25;
+  const characterLevel =
+    (d.advancement?.classLevels ?? []).reduce((n, c) => n + c.level, 0) +
+    (d.advancement?.racialHitDice ?? 0);
+  if (
+    req.confirmedCraftingDays < days ||
+    gold < gp ||
+    sheet.experience - xp < Math.max(0, 500 * characterLevel * (characterLevel - 1))
+  )
+    return null;
+  const slots = source.slots?.filter((s) => s.level === level) ?? [];
+  const spells =
+    source.spells?.filter(
+      (s) =>
+        s.spellId === spec.data.spellId &&
+        s.level === level &&
+        (s.slotLevel ?? s.level) === level &&
+        !s.domainId &&
+        !s.specialistSlot &&
+        !s.metamagicFeatIds?.length,
+    ) ?? [];
+  if (slots.length !== 1 || spells.length !== 1) return null;
+  const slot = slots[0],
+    spell = spells[0];
+  if (
+    (slot.used ?? 0) >= (slot.base ?? 0) + (slot.bonus ?? 0) ||
+    (source.castingMode === "prepared"
+      ? (spell.expended ?? 0) >= (spell.prepared ?? 0)
+      : source.castingMode !== "spontaneous" || !spell.known)
+  )
+    return null;
+  const next = characterSheetSchema.safeParse({
+    ...sheet,
+    experience: sheet.experience - xp,
+    details: {
+      ...d,
+      spellcasting: d.spellcasting?.map((s) =>
+        s === source
+          ? {
+              ...s,
+              slots: s.slots?.map((x) => (x === slot ? { ...x, used: (x.used ?? 0) + 1 } : x)),
+              spells: s.spells?.map((x) =>
+                x === spell && source.castingMode === "prepared"
+                  ? { ...x, expended: (x.expended ?? 0) + 1 }
+                  : x,
+              ),
+            }
+          : s,
+      ),
+    },
+  });
+  return next.success
+    ? {
+        sheet: next.data,
+        goldRemaining: gold - gp,
+        goldSpent: gp,
+        experienceSpent: xp,
+        days,
+        quantity: 1,
+      }
+    : null;
+}

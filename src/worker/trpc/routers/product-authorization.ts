@@ -3,6 +3,10 @@ import {
   spellCastSchema,
   spellAreaCastSchema,
 } from "@/shared/schemas/spell-actions";
+import {
+  magicItemActivationSchema,
+  magicItemCraftSchema,
+} from "@/shared/rules-engine/dnd35-magic-items";
 import { planarAllySchema } from "@/shared/rules-engine/dnd35-planar-ally";
 import { summonActionSchema } from "@/shared/rules-engine/dnd35-summon-actions";
 import { preparationRequestSchema } from "@/shared/rules-engine/dnd35-preparation";
@@ -167,6 +171,26 @@ export const aiProductRouter = router({
     }),
 });
 export const campaignProductRouter = router({
+  craftMagicItem: publicProcedure
+    .input(scope.extend(magicItemCraftSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).craftItem(token, campaignId, draft, new Date()),
+      );
+    }),
+  activateMagicItem: publicProcedure
+    .input(scope.extend(magicItemActivationSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).activateItem(token, campaignId, draft, new Date()),
+      );
+    }),
   planarAlly: publicProcedure
     .input(scope.extend(planarAllySchema.shape))
     .mutation(async ({ ctx, input }) => {

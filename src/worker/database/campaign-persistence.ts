@@ -350,6 +350,16 @@ export function createCampaignPersistenceStore(binding: D1Database) {
             JSON.stringify(next?.combat?.readiedCounterspell)
           )
             return { state: "invalid" } as const;
+          if (
+            JSON.stringify(old?.conditions?.filter((c) => c.spellModifier) ?? []) !==
+            JSON.stringify(next?.conditions?.filter((c) => c.spellModifier) ?? [])
+          )
+            return { state: "invalid" } as const;
+          if (
+            JSON.stringify(old?.equipment?.itemUses ?? []) !==
+            JSON.stringify(next?.equipment?.itemUses ?? [])
+          )
+            return { state: "invalid" } as const;
           const oldCore = old?.spellRulesMode === "core-class",
             nextCore = next?.spellRulesMode === "core-class";
           if (oldCore || nextCore) {

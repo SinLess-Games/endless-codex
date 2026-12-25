@@ -15,6 +15,36 @@ const sizeModifiers = {
   gargantuan: -4,
   colossal: -8,
 } as const;
+// Resolve only active, server-backed spell modifiers. Same-type bonuses do not
+// stack; penalties of the same type take the worst. Dodge and distinct-source
+// circumstance/untyped effects stack. Recorded same-type components count too.
+export function classicSpellModifierTotal(
+  modifiers: readonly { type: string; amount: number; sourceId?: string }[],
+  recorded: Readonly<Record<string, number>>,
+) {
+  const groups = new Map<string, { positive: number; negative: number }>();
+  let total = 0;
+  const sourceKeys = new Set<string>();
+  for (const m of modifiers) {
+    if (["dodge", "circumstance", "untyped"].includes(m.type)) {
+      const key = m.type + ":" + (m.sourceId ?? "");
+      if (!sourceKeys.has(key)) {
+        total += m.amount;
+        sourceKeys.add(key);
+      }
+      continue;
+    }
+    const group = groups.get(m.type) ?? {
+      positive: Math.max(0, recorded[m.type] ?? 0),
+      negative: Math.min(0, recorded[m.type] ?? 0),
+    };
+    group.positive = Math.max(group.positive, m.amount);
+    group.negative = Math.min(group.negative, m.amount);
+    groups.set(m.type, group);
+  }
+  for (const [type, g] of groups) total += g.positive + g.negative - (recorded[type] ?? 0);
+  return total;
+}
 export const dnd35Rules: RulesetPlugin = {
   pin: { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
   evaluate(raw) {
@@ -25,7 +55,7 @@ export const dnd35Rules: RulesetPlugin = {
     const statistics: RuleStatistic[] = [];
     const modifiers = {} as Record<Ability, number>;
     const limitations = [
-      "Recorded modifiers are used as supplied. Derived feat bonuses require explicit opt-in; unreviewed prerequisites, class progressions, conditional effects and general stacking are not adjudicated.",
+      "Recorded modifiers are used as supplied. Derived feat bonuses require explicit opt-in; unreviewed prerequisites, class progressions, unreviewed conditional effects are not adjudicated; reviewed spell modifiers stack by type.",
     ];
     for (const a of abilities) {
       const score = Math.max(
@@ -156,6 +186,23 @@ export const dnd35Rules: RulesetPlugin = {
         statistic(s.key, {
           ...Object.fromEntries(s.components.map((c) => [c.key, c.value])),
           ...classicFeatBonuses(sheet, s.key),
+          ...((): Record<string, number> => {
+            const active = (d?.conditions ?? []).flatMap((c) =>
+              c.spellModifier?.statistic === s.key &&
+              c.spellEncounterId &&
+              c.spellExpiresRound !== undefined
+                ? [{ ...c.spellModifier, sourceId: c.sourceId }]
+                : [],
+            );
+            return active.length
+              ? {
+                  spellModifiers: classicSpellModifierTotal(
+                    active,
+                    Object.fromEntries(s.components.map((c) => [c.key, c.value])),
+                  ),
+                }
+              : {};
+          })(),
         }),
       ),
       limitations,

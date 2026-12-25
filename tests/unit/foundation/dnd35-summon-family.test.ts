@@ -96,6 +96,14 @@ it("selects only legal options and rolls lower-rank quantity, never unreviewed c
   expect(selectSummonOption(spell, choice, "divine", () => 3)).toMatchObject({
     data: { resolution: { effects: [{ kind: "summon", quantity: 4 }] } },
   });
+  expect(
+    selectSummonOption(
+      { ...spell, extension: { summonOptions: { ...spell.extension.summonOptions, rank: 9 } } },
+      choice,
+      "divine",
+      () => 4,
+    ),
+  ).toMatchObject({ data: { resolution: { effects: [{ kind: "summon", quantity: 5 }] } } });
   expect(selectSummonOption(spell, { ...choice, quantity: "one" }, "divine", () => 3)).toBeNull();
   expect(
     selectSummonOption(spell, { ...choice, creatureId: "wrong" }, "divine", () => 3),

@@ -16,7 +16,7 @@ export function summonFamilyRecords(dir) {
           schemaVersion: 1,
           kind: "creature",
           id,
-          revision: 1,
+          revision: 2,
           ruleset: pin,
           name: entry.name,
           summary:
@@ -40,7 +40,7 @@ export function summonFamilyRecords(dir) {
       const name = family + ":" + entry.rank;
       const list = eligible.get(name) ?? [];
       list.push({
-        creature: ref(pin, "creature", id),
+        creature: ref(pin, "creature", id, 2),
         aquatic: entry.aquatic,
         rank: entry.rank,
         reviewed: !!resolved,
@@ -74,11 +74,10 @@ export function summonFamilyRecords(dir) {
       rank = romans.indexOf(r.id.split("-").pop()) + 1;
     if (rank < 1) throw Error("unknown summon rank");
     const opts = [];
-    for (let i = Math.max(1, rank - 2); i <= rank; i++)
-      opts.push(...(eligible.get(family + ":" + i) ?? []));
+    for (let i = 1; i <= rank; i++) opts.push(...(eligible.get(family + ":" + i) ?? []));
     return {
       ...r,
-      revision: r.id === "summon-nature-s-ally-i" ? 3 : 2,
+      revision: r.id === "summon-nature-s-ally-i" ? 4 : 3,
       data: {
         ...r.data,
         components: ["verbal", "somatic"],
