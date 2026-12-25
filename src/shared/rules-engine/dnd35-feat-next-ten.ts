@@ -154,7 +154,7 @@ export function reviewedAlchemyProfile(id: string) {
       antitoxin: { durationRounds: 600 },
       sunrod: { durationRounds: 3600 },
       "tanglefoot-bag": { durationRounds: 4 },
-      thunderstone: { areaFeet: 10 },
+      thunderstone: { durationRounds: 600 },
     };
   return Object.prototype.hasOwnProperty.call(profiles, key) ? profiles[key] : undefined;
 }

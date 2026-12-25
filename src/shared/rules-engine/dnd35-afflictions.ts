@@ -25,11 +25,21 @@ function checked(roll: Roller, sides: number) {
   if (!Number.isInteger(value) || value < 1 || value > sides) throw new Error("Invalid die");
   return value;
 }
-function save(sheet: Classic, dc: number, roll: Roller) {
-  const modifier = campaignRulesEngine
+function save(sheet: Classic, dc: number, roll: Roller, poison = false) {
+  const base = campaignRulesEngine
     .evaluate(pin, sheet)
     ?.statistics.find((s) => s.key === "save.fortitude")?.value;
-  if (modifier === undefined || !Number.isSafeInteger(modifier)) return null;
+  if (base === undefined || !Number.isSafeInteger(base)) return null;
+  const modifier =
+    base +
+    (poison
+      ? Math.max(
+          0,
+          ...(sheet.details?.alchemicalEffects ?? [])
+            .filter((x) => x.kind === "antitoxin")
+            .map((x) => x.amount ?? 0),
+        )
+      : 0);
   const die = checked(roll, 20);
   return { die, modifier, dc, success: die === 20 || (die !== 1 && die + modifier >= dc) };
 }
@@ -178,7 +188,7 @@ export function updateClassicAffliction(
       combat?.immunities?.includes(profile.kind)
     )
       return { sheet, save: null, outcome: "immune" };
-    const check = save(sheet, profile.dc, roll);
+    const check = save(sheet, profile.dc, roll, profile.kind === "poison");
     if (!check) return null;
     if (profile.kind === "disease" && check.success)
       return { sheet: write(sheet, rows, tick), save: check, outcome: "resisted" };
@@ -212,7 +222,7 @@ export function updateClassicAffliction(
 function resolveTick(sheet: Classic, current: State, tick: number, roll: Roller) {
   const rows = sheet.details?.combat?.afflictions ?? [],
     profile = current.profile;
-  const check = save(sheet, profile.dc, roll);
+  const check = save(sheet, profile.dc, roll, profile.kind === "poison");
   if (!check) return null;
   const finished =
     profile.kind === "poison" || (check.success && current.consecutiveSuccesses === 1);

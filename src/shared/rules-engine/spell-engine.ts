@@ -1,5 +1,5 @@
 import { augmentSummon, automaticMetamagicRank } from "./dnd35-feat-next-ten";
-import { antipsionicMagicBonus } from "./dnd35-feat-first-ten";
+import { antipsionicMagicBonus, antipsionicDispelDc } from "./dnd35-feat-first-ten";
 import {
   familiarOwnerState,
   familiarOwner,
@@ -1117,6 +1117,9 @@ export const classicSpells: SpellPlugin = {
                 spellEncounterId: input.encounterId,
                 spellExpiresRound: input.encounterRound! + duration!.value,
                 spellCasterLevel: casterLevel,
+                ...(antipsionicDispelDc(caster, 0) === 13
+                  ? { antipsionicDispel: true as const }
+                  : {}),
                 spellModifier: {
                   statistic: modifier.statistic,
                   type: modifier.type,
@@ -1161,6 +1164,7 @@ export const classicSpells: SpellPlugin = {
             spellEncounterId: input.encounterId,
             spellExpiresRound: input.encounterRound! + duration!.value,
             spellCasterLevel: casterLevel,
+            ...(antipsionicDispelDc(caster, 0) === 13 ? { antipsionicDispel: true as const } : {}),
           },
         ];
       }

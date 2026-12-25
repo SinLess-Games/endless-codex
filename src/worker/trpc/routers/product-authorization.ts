@@ -1,4 +1,9 @@
-import { firstTenCommandSchema } from "@/shared/rules-engine/dnd35-feat-first-ten";
+import { alchemyUseSchema } from "@/shared/rules-engine/dnd35-alchemy-use";
+import {
+  psionicDispelCommandSchema,
+  firstTenCommandSchema,
+  specialAttackCommandSchema,
+} from "@/shared/rules-engine/dnd35-feat-first-ten";
 import { wilderCommandSchema } from "@/shared/rules-engine/dnd35-wilder";
 import { bladewindSchema, soulknifeCommandSchema } from "@/shared/rules-engine/dnd35-soulknife";
 import { psychicWarriorCommandSchema } from "@/shared/rules-engine/dnd35-psychic-warrior";
@@ -355,6 +360,36 @@ export const campaignProductRouter = router({
           draft,
           new Date(),
         ),
+      );
+    }),
+  alchemyUse: publicProcedure
+    .input(scope.extend(alchemyUseSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).alchemyUse(token, campaignId, draft, new Date()),
+      );
+    }),
+  specialAttack: publicProcedure
+    .input(scope.extend(specialAttackCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).specialAttack(token, campaignId, draft, new Date()),
+      );
+    }),
+  psionicDispel: publicProcedure
+    .input(scope.extend(psionicDispelCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).psionicDispel(token, campaignId, draft, new Date()),
       );
     }),
   psionAction: publicProcedure

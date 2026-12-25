@@ -9130,6 +9130,23 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ revision: 8 });
+    const arrival = {
+      ...variant,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 8,
+      action: "travel-arrive",
+      travelOperationId: travel.operationId,
+      destination: "city-gate",
+    };
+    const arrivals = await Promise.all([
+      casts.firstTenFeat(owner.token, campaign.id, arrival, now),
+      casts.firstTenFeat(owner.token, campaign.id, arrival, now),
+    ]);
+    expect(arrivals[0]).toMatchObject({ revision: 9, locationId: "city-gate" });
+    expect(arrivals[1]).toEqual(arrivals[0]);
+    expect(await store.readSheet(player.token, campaign.id, featHero.id, now)).toMatchObject({
+      sheet: { details: { featContext: { locationId: "city-gate" } } },
+    });
     const epicFeatHero = await store.createCharacter(
       player.token,
       campaign.id,
@@ -9285,6 +9302,209 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         },
       },
     });
+    // Audit fixture: trusted catalog item and a persisted augmented instance, plus exact-once use.
+    const auditAlchemy = {
+      ...mundane,
+      id: "srd35-equipment-acid",
+      name: "Acid",
+      data: { price: { amount: 10, denomination: "gp" } },
+    };
+    await createD20CatalogStore(binding).publish(auditAlchemy);
+    await sql(
+      "INSERT INTO items(id,name) VALUES(?,?) ON CONFLICT DO NOTHING",
+      auditAlchemy.id,
+      auditAlchemy.name,
+    ).run();
+    await sql(
+      "INSERT INTO ruleset_catalog_items(system,ruleset_version,item_id) VALUES('dnd-3.5',1,?) ON CONFLICT DO NOTHING",
+      auditAlchemy.id,
+    ).run();
+    const auditEntry = crypto.randomUUID();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES(?,?,?,1)",
+      auditEntry,
+      featHero.id,
+      auditAlchemy.id,
+    ).run();
+    const auditSheet = await store.readSheet(player.token, campaign.id, featHero.id, now);
+    if (!auditSheet || auditSheet.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("audit sheet missing");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...auditSheet.sheet,
+        details: {
+          ...auditSheet.sheet.details,
+          augmentedAlchemyItems: [
+            { inventoryEntryId: auditEntry, itemId: auditAlchemy.id, damage: 12 },
+          ],
+        },
+      }),
+      featHero.id,
+    ).run();
+    const auditTarget = await store.readSheet(player.token, campaign.id, thirdFeat.id, now);
+    if (!auditTarget || auditTarget.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("audit target missing");
+    let audDie = 8;
+    const auditEnc = createCampaignEncounterStore(binding, () => ++audDie);
+    const previousAudit = await auditEnc.current(owner.token, campaign.id, now);
+    if (!previousAudit) throw Error("audit encounter missing");
+    let auditClock = await auditEnc.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: previousAudit.version,
+        participants: [
+          { characterId: featHero.id, sheetRevision: auditSheet.revision },
+          { characterId: thirdFeat.id, sheetRevision: auditTarget.revision },
+        ],
+      },
+      now,
+    );
+    if (!auditClock) throw Error("audit start failed");
+    if (auditClock.order[auditClock.turn].characterId !== featHero.id) {
+      auditClock = await auditEnc.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: auditClock.version,
+          action: "advance",
+        },
+        now,
+      );
+    }
+    if (!auditClock) throw Error("audit turn missing");
+    const actionAudit = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: featHero.id,
+      expectedRevision: auditSheet.revision,
+      targetId: thirdFeat.id,
+      targetRevision: auditTarget.revision,
+      inventoryEntryId: auditEntry,
+      itemId: auditAlchemy.id,
+      itemRevision: 1,
+      encounterId: auditClock.encounterId,
+      encounterVersion: auditClock.version,
+      confirmed: true,
+      distanceFeet: 10,
+    };
+    const auditCast = createCampaignSpellStore(binding, (n) => n);
+    const auditPair = await Promise.all([
+      auditCast.alchemyUse(owner.token, campaign.id, actionAudit, now),
+      auditCast.alchemyUse(owner.token, campaign.id, actionAudit, now),
+    ]);
+    expect(auditPair[0]).toMatchObject({
+      hit: true,
+      damage: 12,
+      augmented: true,
+      revision: auditSheet.revision + 1,
+    });
+    expect(auditPair[1]).toEqual(auditPair[0]);
+    expect(
+      await sql("SELECT count(*) AS count FROM character_inventory WHERE id=?", auditEntry).first(),
+    ).toMatchObject({ count: 0 });
+    // The next turn uses the same protected two-sheet transaction for a targeted dispel.
+    const postAlchemy = await store.readSheet(player.token, campaign.id, featHero.id, now);
+    const postTarget = await store.readSheet(player.token, campaign.id, thirdFeat.id, now);
+    if (
+      !postAlchemy ||
+      postAlchemy.sheet.system !== CampaignSystem.Dnd35 ||
+      !postTarget ||
+      postTarget.sheet.system !== CampaignSystem.Dnd35
+    )
+      throw Error("audit post sheets");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...postAlchemy.sheet,
+        details: {
+          ...postAlchemy.sheet.details,
+          conditions: [
+            {
+              conditionId: "shaken",
+              sourceId: "fixture-spell",
+              spellCasterLevel: 8,
+              spellEncounterId: auditClock.encounterId,
+              spellExpiresRound: 10,
+              antipsionicDispel: true,
+            },
+          ],
+        },
+      }),
+      featHero.id,
+    ).run();
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...postTarget.sheet,
+        abilityScores: { ...postTarget.sheet.abilityScores, int: 18 },
+        details: {
+          ...postTarget.sheet.details,
+          psionics: {
+            ...postTarget.sheet.details?.psionics,
+            manifesterLevel: 10,
+            currentPowerPoints: 10,
+            maximumPowerPoints: 20,
+            powers: [{ powerId: "srd35-power-dispel-psionics", level: 3 }],
+          },
+        },
+      }),
+      thirdFeat.id,
+    ).run();
+    const dispelClock = await auditEnc.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: auditClock.version,
+        action: "advance",
+      },
+      now,
+    );
+    if (!dispelClock) throw Error("dispel turn missing");
+    const refreshedCaster = await store.readSheet(player.token, campaign.id, thirdFeat.id, now);
+    const refreshedTarget = await store.readSheet(player.token, campaign.id, featHero.id, now);
+    if (!refreshedCaster || !refreshedTarget) throw Error("dispel revision missing");
+    const dispelDraft = {
+      operationId: crypto.randomUUID(),
+      characterId: thirdFeat.id,
+      targetId: featHero.id,
+      expectedBranch: 0,
+      expectedRevision: refreshedCaster.revision,
+      targetRevision: refreshedTarget.revision,
+      encounterId: dispelClock.encounterId,
+      encounterVersion: dispelClock.version,
+      confirmed: true,
+      distanceFeet: 10,
+      points: 5,
+    };
+    const dsp = await Promise.all([
+      auditCast.psionicDispel(owner.token, campaign.id, dispelDraft, now),
+      auditCast.psionicDispel(owner.token, campaign.id, dispelDraft, now),
+    ]);
+    expect(dsp[0]).toMatchObject({ removed: 1, points: 5, checks: [{ dc: 23, success: true }] });
+    expect(dsp[1]).toEqual(dsp[0]);
+    expect(await store.readSheet(player.token, campaign.id, thirdFeat.id, now)).toMatchObject({
+      sheet: { details: { psionics: { currentPowerPoints: 5 } } },
+    });
+    auditClock = dispelClock;
+    await auditEnc.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: auditClock.version,
+        action: "end",
+      },
+      now,
+    );
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

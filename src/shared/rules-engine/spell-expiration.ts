@@ -67,6 +67,8 @@ export function expireEncounterSpellEffects(
   const crystal = details.psion?.psicrystal;
   const crystalExpired =
     !!crystal?.vigor && expired(crystal.vigor.encounterId, crystal.vigor.expiresRound);
+  const alchemy = details.alchemicalEffects;
+  const nextAlchemy = alchemy?.filter((e) => !expired(e.encounterId, e.expiresRound));
   const nextConditions = conditions
     ?.filter((c) => !expired(c.spellEncounterId, c.spellExpiresRound))
     .map((c) =>
@@ -95,6 +97,7 @@ export function expireEncounterSpellEffects(
     !clearReady &&
     !expiredTemp &&
     !concentrationExpired &&
+    JSON.stringify(alchemy) === JSON.stringify(nextAlchemy) &&
     JSON.stringify(conditions) === JSON.stringify(nextConditions)
   )
     return null;
@@ -113,6 +116,7 @@ export function expireEncounterSpellEffects(
     ...sheet,
     details: {
       ...details,
+      ...(alchemy ? { alchemicalEffects: nextAlchemy } : {}),
       ...(bsExpired || cloakExpired || stanceExpired
         ? {
             featContext: {

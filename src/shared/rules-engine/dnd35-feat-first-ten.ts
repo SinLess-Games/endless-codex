@@ -1,3 +1,4 @@
+import { availablePowerPoints, spendPowerPoints } from "./dnd35-weapon-properties";
 import { fourthTenIds, fourthTenEligibility } from "./dnd35-feat-fourth-ten";
 import {
   thirdTenIds,
@@ -92,11 +93,27 @@ export function validWearableSlots(s: Classic) {
 }
 export function armorProficient(s: Classic, category: "light" | "medium" | "heavy"): boolean {
   const ids = s.details?.proficiencies?.armorIds ?? [];
-  if (ids.includes(category)) return true;
-  const cls = s.details?.advancement?.classLevels ?? [];
-  if (cls.some((x) => ["fighter", "cleric", "paladin", "psychic-warrior"].includes(x.classId)))
+  if (
+    ids.some((x) => {
+      const key = x.replace(/^srd35-armor-/, "");
+      return key === category || key === "heavy" || (key === "medium" && category === "light");
+    })
+  )
     return true;
-  if (category !== "heavy" && cls.some((x) => x.classId === "barbarian")) return true;
+  const cls = s.details?.advancement?.classLevels ?? [];
+  if (
+    cls.some((x) =>
+      ["fighter", "cleric", "paladin", "psychic-warrior"].includes(
+        x.classId.replace(/^srd35-class-/, ""),
+      ),
+    )
+  )
+    return true;
+  if (
+    category !== "heavy" &&
+    cls.some((x) => ["barbarian", "druid"].includes(x.classId.replace(/^srd35-class-/, "")))
+  )
+    return true;
   if (
     category === "light" &&
     cls.some((x) => ["bard", "ranger", "wilder", "soulknife", "druid", "rogue"].includes(x.classId))
@@ -219,6 +236,7 @@ export const firstTenCommandSchema = z.strictObject({
     "enable-spelltouched",
     "record-exposure",
     "travel-roll",
+    "travel-arrive",
     "grant-feat",
     "body-fuel",
     "blinding-speed",
@@ -234,6 +252,9 @@ export const firstTenCommandSchema = z.strictObject({
   saveRequired: z.boolean().optional(),
   featId: z.string().min(1).max(128).optional(),
   choice: z.string().min(1).max(128).optional(),
+  destination: z.string().min(1).max(128).optional(),
+  travelOperationId: z.uuid().optional(),
+  chosenRoll: z.number().int().min(0).max(1).optional(),
   familiarity: z.enum(["very", "studied", "casual", "once"]).optional(),
   encounterId: z.uuid().optional(),
   encounterVersion: z.number().int().positive().optional(),
@@ -412,13 +433,62 @@ export function updateFirstTen(
       result: { exposure: c.spell },
     };
   }
+  if (c.action === "travel-arrive") {
+    const t = context.travel;
+    const selected = t?.rolls[c.chosenRoll ?? t.rolls.indexOf(t.preferred)];
+    const outcome = t?.outcomes?.[c.chosenRoll ?? t?.rolls.indexOf(t.preferred) ?? 0] ?? t?.outcome;
+    if (
+      !t ||
+      t.destination ||
+      t.operationId !== c.travelOperationId ||
+      !c.destination ||
+      selected === undefined ||
+      outcome === "mishap"
+    )
+      return null;
+    return {
+      sheet: {
+        ...s,
+        details: {
+          ...d,
+          featContext: {
+            ...context,
+            travel: { ...t, preferred: selected, outcome, destination: c.destination },
+            locationId: c.destination,
+          },
+        },
+      },
+      result: { locationId: c.destination, travelOperationId: t.operationId },
+    };
+  }
   if (c.action === "travel-roll") {
+    if (context.travel && !context.travel.destination) return null;
     if (!c.spell || c.spell === "teleport-greater" || (c.spell === "teleport" && !c.familiarity))
       return null;
     const jaunt = accurateJauntRoll(s, c.spell, roll, 100);
     if (!jaunt) return null;
     return {
-      sheet: s,
+      sheet: {
+        ...s,
+        details: {
+          ...d,
+          featContext: {
+            ...context,
+            travel: {
+              operationId: c.operationId,
+              spell: c.spell,
+              rolls: jaunt.rolls,
+              preferred: jaunt.preferred,
+              ...(c.familiarity && c.spell === "teleport"
+                ? {
+                    outcome: teleportOutcome(c.familiarity, jaunt.preferred) ?? undefined,
+                    outcomes: jaunt.rolls.map((n) => teleportOutcome(c.familiarity!, n)!),
+                  }
+                : {}),
+            },
+          },
+        },
+      },
       result: {
         ...jaunt,
         spell: c.spell,
@@ -476,4 +546,201 @@ export function updateFirstTen(
     },
     result: { featId: feat, choice: c.choice },
   };
+}
+
+export const psionicDispelCommandSchema = z.strictObject({
+  operationId: z.uuid(),
+  expectedBranch: z.number().int().nonnegative(),
+  characterId: z.string().min(1).max(128),
+  targetId: z.string().min(1).max(128),
+  expectedRevision: z.number().int().positive(),
+  targetRevision: z.number().int().positive(),
+  encounterId: z.uuid(),
+  encounterVersion: z.number().int().positive(),
+  confirmed: z.literal(true),
+  distanceFeet: z.number().int().nonnegative().max(10000),
+  points: z.number().int().min(5).max(20),
+});
+export function resolvePsionicDispel(
+  raw: unknown,
+  targetRaw: unknown,
+  command: unknown,
+  clock: {
+    status: string;
+    encounterId: string;
+    version: number;
+    order: { characterId: string }[];
+    turn: number;
+  },
+  roll: (sides: number) => number,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    t = characterSheetSchema.safeParse(targetRaw),
+    q = psionicDispelCommandSchema.safeParse(command);
+  if (
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !t.success ||
+    t.data.system !== CampaignSystem.Dnd35 ||
+    !q.success
+  )
+    return null;
+  const s = a.data,
+    target = t.data,
+    c = q.data,
+    d = s.details,
+    psi = d?.psionics,
+    ml = psi?.manifesterLevel ?? 0;
+  const ability = psi?.ability ?? (d?.wilder ? "cha" : d?.psychicWarrior ? "wis" : "int");
+  if (
+    !psi ||
+    !d ||
+    c.characterId === c.targetId ||
+    clock.status !== "active" ||
+    clock.encounterId !== c.encounterId ||
+    clock.version !== c.encounterVersion ||
+    clock.order[clock.turn]?.characterId !== c.characterId ||
+    !clock.order.some((x) => x.characterId === c.targetId) ||
+    !psi.powers?.some((x) => x.powerId === "srd35-power-dispel-psionics" && x.level === 3) ||
+    s.abilityScores[ability] < 13 ||
+    c.points > ml ||
+    c.points > 10 ||
+    availablePowerPoints(psi) < c.points ||
+    c.distanceFeet > 100 + 10 * ml ||
+    d.conditions?.length
+  )
+    return null;
+  const checks: { conditionId: string; roll: number; dc: number; success: boolean }[] = [];
+  const keep = [];
+  for (const effect of target.details?.conditions ?? []) {
+    if (
+      !effect.spellEncounterId ||
+      effect.spellEncounterId !== clock.encounterId ||
+      effect.spellCasterLevel === undefined ||
+      effect.permanent ||
+      !effect.sourceId
+    ) {
+      keep.push(effect);
+      continue;
+    }
+    const n = roll(20);
+    if (!Number.isInteger(n) || n < 1 || n > 20) return null;
+    const dc = effect.antipsionicDispel ? 13 + ml : 11 + effect.spellCasterLevel;
+    const success = n + Math.min(ml, 10) + 2 * (c.points - 5) >= dc;
+    checks.push({ conditionId: effect.conditionId, roll: n, dc, success });
+    if (!success) keep.push(effect);
+  }
+  const spent = spendPowerPoints(psi, c.points);
+  const sheet = characterSheetSchema.parse({
+    ...s,
+    details: {
+      ...d,
+      psionics: spent,
+      ...(d.psion?.psicrystal
+        ? { psion: { ...d.psion, psicrystal: { ...d.psion.psicrystal, heldTouch: undefined } } }
+        : {}),
+    },
+  });
+  const targetSheet = characterSheetSchema.parse({
+    ...target,
+    details: { ...target.details, conditions: keep },
+  });
+  return {
+    sheet,
+    targetSheet,
+    checks,
+    removed: checks.filter((x) => x.success).length,
+    points: c.points,
+  };
+}
+
+export function specialAttackSave(
+  s: Classic,
+  target: Classic,
+  id: string,
+  modifier: number,
+  roll: (n: number) => number,
+) {
+  const feature = s.details?.features?.find(
+    (x) => x.featureId === id && x.specialAttack && x.specialSave,
+  );
+  if (!feature?.specialSave || !Number.isSafeInteger(modifier)) return null;
+  const n = roll(20);
+  if (!Number.isSafeInteger(n) || n < 1 || n > 20) return null;
+  const dc = feature.specialSave.dc + abilityFocusBonus(s, id);
+  const kind = feature.specialSave.kind;
+  if (target.details?.combat?.immunities?.includes(id))
+    return { roll: n, dc, kind, modifier, success: true, immune: true };
+  return {
+    roll: n,
+    dc,
+    kind,
+    modifier,
+    success: n === 20 || (n !== 1 && n + modifier >= dc),
+    immune: false,
+  };
+}
+
+export const specialAttackCommandSchema = psionicDispelCommandSchema
+  .omit({ points: true, distanceFeet: true })
+  .extend({ featureId: z.string().min(1).max(128) });
+export function resolveSpecialAttack(
+  raw: unknown,
+  targetRaw: unknown,
+  command: unknown,
+  clock: {
+    status: string;
+    encounterId: string;
+    version: number;
+    order: { characterId: string }[];
+    turn: number;
+  },
+  roll: (n: number) => number,
+  saveModifier: (target: Classic, kind: "fortitude" | "reflex" | "will") => number | undefined,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    t = characterSheetSchema.safeParse(targetRaw),
+    q = specialAttackCommandSchema.safeParse(command);
+  if (
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !t.success ||
+    t.data.system !== CampaignSystem.Dnd35 ||
+    !q.success
+  )
+    return null;
+  const s = a.data,
+    c = q.data,
+    d = s.details,
+    target = t.data;
+  if (
+    !d ||
+    c.characterId === c.targetId ||
+    clock.status !== "active" ||
+    clock.encounterId !== c.encounterId ||
+    clock.version !== c.encounterVersion ||
+    clock.order[clock.turn]?.characterId !== c.characterId ||
+    !clock.order.some((x) => x.characterId === c.targetId) ||
+    d.conditions?.length
+  )
+    return null;
+  const f = d.features?.find(
+    (x) => x.featureId === c.featureId && x.specialAttack && x.specialSave,
+  );
+  if (!f?.specialSave || (f.uses?.maximum !== undefined && (f.uses.used ?? 0) >= f.uses.maximum))
+    return null;
+  const modifier = saveModifier(target, f.specialSave.kind);
+  if (modifier === undefined) return null;
+  const result = specialAttackSave(s, target, c.featureId, modifier, roll);
+  if (!result) return null;
+  const sheet = characterSheetSchema.parse({
+    ...s,
+    details: {
+      ...d,
+      features: d.features?.map((x) =>
+        x === f && f.uses ? { ...x, uses: { ...f.uses, used: (f.uses.used ?? 0) + 1 } } : x,
+      ),
+    },
+  });
+  return { sheet, targetSheet: target, result };
 }

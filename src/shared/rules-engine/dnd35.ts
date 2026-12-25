@@ -1,7 +1,7 @@
 import { bulwarkDefense } from "./dnd35-feat-fourth-ten";
 import { blindingSpeedActive, blindsightRange } from "./dnd35-feat-third-ten";
 import { armorSkinBonus } from "./dnd35-feat-next-ten";
-import { nonproficientArmorPenalty } from "./dnd35-feat-first-ten";
+import { nonproficientArmorPenalty, abilityFocusBonus } from "./dnd35-feat-first-ten";
 import { verifiedWilder, wilderProfile } from "./dnd35-wilder";
 import { verifiedSoulknife, soulknifeProfile, soulknifeSpeedBonus } from "./dnd35-soulknife";
 import { verifiedPsychicWarrior, psychicWarriorProfile } from "./dnd35-psychic-warrior";
@@ -163,6 +163,15 @@ export const dnd35Rules: RulesetPlugin = {
     }
     if (blindsightRange(sheet))
       statistics.push(statistic("sense.blindsight", { feet: blindsightRange(sheet) }));
+    for (const feature of d?.features ?? []) {
+      if (feature.specialAttack && feature.specialSave)
+        statistics.push(
+          statistic("specialAttack." + feature.featureId + ".saveDC", {
+            base: feature.specialSave.dc,
+            abilityFocus: abilityFocusBonus(sheet, feature.featureId),
+          }),
+        );
+    }
     const c = d?.combat;
     const ac = c?.armorClass;
     if (ac) {
@@ -323,7 +332,10 @@ export const dnd35Rules: RulesetPlugin = {
             ability: modifiers[extra.ability],
             miscellaneous: extra.miscellaneous ?? 0,
             temporary: extra.temporary ?? 0,
-            armorCheckPenalty: extra.armorCheckPenalty ?? 0,
+            armorCheckPenalty: Math.min(
+              extra.armorCheckPenalty ?? 0,
+              ["str", "dex"].includes(extra.ability) ? nonproficientArmorPenalty(sheet) : 0,
+            ),
           }),
         );
       }

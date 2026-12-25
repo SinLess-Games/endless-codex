@@ -181,6 +181,19 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   magicCraftProjects: z.array(magicCraftProjectSchema).max(2).optional(),
   magicCraftLastDay: whole.optional(),
   mundaneCraftProjects: z.array(mundaneCraftProjectSchema).max(2).optional(),
+  alchemicalEffects: z
+    .array(
+      z.strictObject({
+        kind: z.enum(["antitoxin", "sunrod", "smoke", "burning", "entangle", "deafened"]),
+        encounterId: z.uuid(),
+        expiresRound: whole,
+        amount: whole.optional(),
+        areaFeet: whole.optional(),
+        sourceId: ref.optional(),
+      }),
+    )
+    .max(64)
+    .optional(),
   augmentedAlchemyItems: z
     .array(
       z.strictObject({
@@ -377,6 +390,21 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   featContext: z
     .strictObject({
       spelltouchedEnabled: z.boolean().optional(),
+      travel: z
+        .strictObject({
+          operationId: z.uuid(),
+          spell: ref,
+          rolls: z.array(whole).min(1).max(2),
+          preferred: whole,
+          outcomes: z
+            .array(z.enum(["on-target", "off-target", "similar-area", "mishap"]))
+            .max(2)
+            .optional(),
+          outcome: z.enum(["on-target", "off-target", "similar-area", "mishap"]).optional(),
+          destination: ref.optional(),
+        })
+        .optional(),
+      locationId: ref.optional(),
       cloakDance: z
         .strictObject({
           encounterId: z.uuid(),
@@ -416,6 +444,12 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
       z.strictObject({
         featureId: ref,
         specialAttack: z.boolean().optional(),
+        specialSave: z
+          .strictObject({
+            dc: whole,
+            kind: z.enum(["fortitude", "reflex", "will"]),
+          })
+          .optional(),
         sourceId: ref.optional(),
         category: z.enum([
           "racial",
@@ -524,6 +558,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         spellEncounterId: z.uuid().optional(),
         spellExpiresRound: whole.optional(),
         spellCasterLevel: whole.optional(),
+        antipsionicDispel: z.literal(true).optional(),
         spellModifier: z
           .strictObject({
             statistic: z.enum([

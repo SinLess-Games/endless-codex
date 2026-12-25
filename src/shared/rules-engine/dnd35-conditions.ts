@@ -73,6 +73,13 @@ export function classicConditionState(sheet: Classic) {
       )
       .map((c) => norm(c.conditionId)),
   );
+  for (const e of d?.alchemicalEffects ?? []) {
+    if (e.kind === "entangle") {
+      active.add("entangled");
+      if (e.amount === 1) active.add("checked");
+    }
+    if (e.kind === "deafened") active.add("deafened");
+  }
   if (paladinFearDiseaseImmune(sheet))
     for (const fear of ["shaken", "frightened", "panicked", "cowering"]) active.delete(fear);
   if (d?.paladinMountCommand) {

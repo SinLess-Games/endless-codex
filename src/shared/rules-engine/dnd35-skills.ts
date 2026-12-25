@@ -159,7 +159,7 @@ export function classicSkillStatistics(
     const penalty = sk.armor
       ? (Math.min(0, armor ?? e?.armorCheckPenalty ?? 0) + skin) *
         (armor === undefined ? 1 : sk.armor)
-      : ["ride", "swim"].includes(id)
+      : ["str", "dex"].includes(sk.ability)
         ? nonproficientArmorPenalty(sheet)
         : 0;
     result.push(

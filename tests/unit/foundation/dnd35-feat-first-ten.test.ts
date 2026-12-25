@@ -245,3 +245,31 @@ it("spends focus even on a miss, adds aligned damage once and respects power res
   ).toBe(2);
   expect(antipsionicDispelDc(caster, 5)).toBe(18);
 });
+
+it("persists only the GM-confirmed arrival for a specific server travel roll", () => {
+  const a = updateFirstTen(
+    s,
+    { ...cmd, action: "travel-roll", spell: "teleport", familiarity: "very" },
+    undefined,
+    () => 15,
+  )!;
+  const arrive = {
+    ...cmd,
+    operationId: crypto.randomUUID(),
+    action: "travel-arrive",
+    travelOperationId: cmd.operationId,
+    destination: "city-gate",
+  };
+  const r = updateFirstTen(a.sheet, arrive)!;
+  expect(r.result).toMatchObject({ locationId: "city-gate" });
+  expect(r.sheet.details?.featContext?.locationId).toBe("city-gate");
+  expect(updateFirstTen(r.sheet, arrive)).toBeNull();
+  expect(updateFirstTen(a.sheet, { ...arrive, travelOperationId: crypto.randomUUID() })).toBeNull();
+  const bad = updateFirstTen(
+    s,
+    { ...cmd, action: "travel-roll", spell: "teleport", familiarity: "once" },
+    undefined,
+    () => 100,
+  )!;
+  expect(updateFirstTen(bad.sheet, arrive)).toBeNull();
+});
