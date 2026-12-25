@@ -161,6 +161,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
     .optional(),
   combat: z
     .strictObject({
+      negativeLevels: whole.optional(),
       hitPoints: z
         .strictObject({
           maximum: whole.optional(),
@@ -389,6 +390,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
     .array(
       z.strictObject({
         conditionId: ref,
+        managedCondition: z.boolean().optional(),
         sourceId: ref.optional(),
         roundsRemaining: whole.optional(),
         spellEncounterId: z.uuid().optional(),

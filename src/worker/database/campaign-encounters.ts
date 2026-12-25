@@ -1,3 +1,4 @@
+import { classicDyingTick } from "@/shared/rules-engine/dnd35-conditions";
 import { expireEncounterSpellEffects } from "@/shared/rules-engine/spell-expiration";
 import {
   encounterStartSchema,
@@ -182,7 +183,12 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
             state.status === "ended",
             state.version,
           );
-          return next ? [{ ...r, next: JSON.stringify(next) }] : [];
+          const tick =
+            state.status === "active" && state.round > previous.round
+              ? classicDyingTick(next ?? JSON.parse(r.sheet), () => roll(100))
+              : null;
+          const changed = tick ?? next;
+          return changed ? [{ ...r, next: JSON.stringify(changed) }] : [];
         });
         if (expiryUpdates.some((r) => r.sheetRevision >= 2147483647)) return null;
       }

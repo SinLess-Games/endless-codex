@@ -1,5 +1,6 @@
+import { classicConditionState } from "./dnd35-conditions";
 import { CampaignSystem, characterSheetSchema } from "@/shared/schemas/campaign-persistence";
-import { classicSkillStatistics } from "./dnd35-skills";
+import { classicSkill, classicSkillStatistics } from "./dnd35-skills";
 import { classicFeatBonuses } from "./dnd35-feats";
 import { statistic, type RulesetPlugin, type RuleStatistic } from "./engine";
 
@@ -53,19 +54,23 @@ export const dnd35Rules: RulesetPlugin = {
     if (!parsed.success || parsed.data.system !== CampaignSystem.Dnd35) return null;
     const sheet = parsed.data;
     const d = sheet.details;
+    const state = classicConditionState(sheet);
     const statistics: RuleStatistic[] = [];
     const modifiers = {} as Record<Ability, number>;
     const limitations = [
       "Recorded modifiers are used as supplied. Derived feat bonuses require explicit opt-in; unreviewed prerequisites, class progressions, unreviewed conditional effects are not adjudicated; reviewed spell modifiers stack by type.",
     ];
     for (const a of abilities) {
-      const score = Math.max(
-        0,
-        sheet.abilityScores[a] +
-          (d?.abilities?.inherent?.[a] ?? 0) +
-          (d?.abilities?.temporary?.[a] ?? 0) -
-          (d?.abilities?.damage?.[a] ?? 0) -
-          (d?.abilities?.drain?.[a] ?? 0),
+      const score = state.effectiveAbility(
+        a,
+        Math.max(
+          0,
+          sheet.abilityScores[a] +
+            (d?.abilities?.inherent?.[a] ?? 0) +
+            (d?.abilities?.temporary?.[a] ?? 0) -
+            (d?.abilities?.damage?.[a] ?? 0) -
+            (d?.abilities?.drain?.[a] ?? 0),
+        ),
       );
       modifiers[a] = Math.floor((score - 10) / 2);
       statistics.push(
@@ -78,7 +83,21 @@ export const dnd35Rules: RulesetPlugin = {
     if (ac) {
       // Explicit Dexterity component lets a recorded armor cap/condition be
       // represented without assuming a complete equipment catalog.
-      const dex = ac.dexterity ?? modifiers.dex;
+      const rawDex = Math.floor(
+        (Math.max(
+          0,
+          sheet.abilityScores.dex +
+            (d?.abilities?.inherent?.dex ?? 0) +
+            (d?.abilities?.temporary?.dex ?? 0) -
+            (d?.abilities?.damage?.dex ?? 0) -
+            (d?.abilities?.drain?.dex ?? 0),
+        ) -
+          10) /
+          2,
+      );
+      const adjustedDex =
+        ac.dexterity === undefined ? modifiers.dex : ac.dexterity + modifiers.dex - rawDex;
+      const dex = state.loseDex ? Math.min(0, adjustedDex) : adjustedDex;
       const size = ac.size ?? sizeModifiers[d?.identity?.size ?? "medium"];
       const shared = {
         base: 10,
@@ -93,14 +112,14 @@ export const dnd35Rules: RulesetPlugin = {
           ...shared,
           ...armor,
           dexterity: dex,
-          dodge: ac.dodge ?? 0,
+          dodge: state.loseDex ? 0 : (ac.dodge ?? 0),
         }),
       );
       statistics.push(
         statistic(
           "armorClass.touch",
           ac.touchOverride === undefined
-            ? { ...shared, dexterity: dex, dodge: ac.dodge ?? 0 }
+            ? { ...shared, dexterity: dex, dodge: state.loseDex ? 0 : (ac.dodge ?? 0) }
             : { recordedOverride: ac.touchOverride },
         ),
       );
@@ -185,11 +204,44 @@ export const dnd35Rules: RulesetPlugin = {
           }),
         );
       }
+    if (d?.combat?.speed?.land !== undefined)
+      statistics.push(
+        statistic("movement.land", {
+          feet: Math.floor((d.combat.speed.land * state.speedPercent) / 100),
+        }),
+      );
     return {
       statistics: statistics.map((s) =>
         statistic(s.key, {
           ...Object.fromEntries(s.components.map((c) => [c.key, c.value])),
           ...classicFeatBonuses(sheet, s.key),
+          ...((): Record<string, number> => {
+            if (s.key.startsWith("save."))
+              return state.penalty ? { conditionPenalty: -state.penalty } : {};
+            if (s.key.startsWith("attack."))
+              return state.attackPenalty ? { conditionPenalty: state.attackPenalty } : {};
+            if (s.key === "initiative")
+              return state.initiativePenalty ? { conditionPenalty: state.initiativePenalty } : {};
+            if (s.key.startsWith("armorClass."))
+              return state.acPenalty ? { conditionPenalty: state.acPenalty } : {};
+            if (s.key.startsWith("skill.")) {
+              const id = s.key.slice(6),
+                ability =
+                  classicSkill(id)?.ability ??
+                  d?.skills?.modifiers?.find((x) => x.skillId === id)?.ability;
+              const p = state.skillPenalty(id, ability ?? undefined);
+              return {
+                ...(p ? { conditionPenalty: p } : {}),
+                ...(!state.canCheck(id) ? { conditionCheckBlocked: 0 } : {}),
+              };
+            }
+            if (s.key.startsWith("ability.") && s.key.endsWith(".modifier"))
+              return {
+                ...(state.penalty ? { ["abilityCheckPenalty:" + state.penalty]: 0 } : {}),
+                ...(!state.canCheck("") ? { conditionCheckBlocked: 0 } : {}),
+              };
+            return {};
+          })(),
           ...((): Record<string, number> => {
             const active = (d?.conditions ?? []).flatMap((c) =>
               c.spellModifier?.statistic === s.key &&

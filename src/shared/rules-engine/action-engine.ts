@@ -58,7 +58,14 @@ export function createCheckEngine(plugins: readonly CheckPlugin[]) {
         return null;
       const plugin = plugins.find((p) => same(p.pin, evaluation.ruleset));
       const entry = evaluation.statistics.find((s) => s.key === statistic);
-      const value = entry?.value;
+      if (entry?.components.some((c) => c.key === "conditionCheckBlocked")) return null;
+      const abilityPenalty = entry?.components.find((c) =>
+        c.key.startsWith("abilityCheckPenalty:"),
+      );
+      const value =
+        entry === undefined
+          ? undefined
+          : entry.value - (abilityPenalty ? Number(abilityPenalty.key.split(":")[1]) : 0);
       if (entry?.components.some((c) => c.key === "untrainedDcLimit10") && difficulty > 10)
         return null;
       if (!plugin || value === undefined || !Number.isSafeInteger(value)) return null;

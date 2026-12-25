@@ -512,3 +512,60 @@ it("atomically spends a declared material-use pool with one spell slot", () => {
     ),
   ).toBeNull();
 });
+it("consumes the slot on deafened verbal or entangled concentration failure", () => {
+  const spell = {
+    ...def,
+    id: "fixture-status-spell",
+    data: {
+      level: 1,
+      traditions: ["divine"],
+      components: ["verbal"],
+      targeting: { mode: "creature" },
+      persistence: { mode: "instantaneous" },
+      resolution: {
+        effects: [
+          {
+            kind: "damage",
+            damageType: "fire",
+            amount: { kind: "dice", dice: { count: 1, sides: 6 } },
+          },
+        ],
+      },
+    },
+    extension: undefined,
+  };
+  const castSource = {
+    ...source,
+    concentrationModifier: 3,
+    spells: [{ spellId: spell.id, level: 1, prepared: 1 }],
+  };
+  const conditioned = (conditionId: string) => ({
+    ...caster,
+    details: { ...caster.details, conditions: [{ conditionId }], spellcasting: [castSource] },
+  });
+  const c = { ...input, spellId: spell.id, definition: spell };
+  expect(
+    campaignSpellEngine.cast(pin, { ...c, caster: conditioned("deafened") }, () => 10),
+  ).toMatchObject({
+    conditionFailure: { condition: "deafened", failed: true },
+    damage: 0,
+    slotsUsed: 1,
+  });
+  expect(
+    campaignSpellEngine.cast(pin, { ...c, caster: conditioned("deafened") }, (sides) =>
+      sides === 100 ? 21 : 4,
+    ),
+  ).toMatchObject({ conditionFailure: { condition: "deafened", failed: false }, damage: 4 });
+  expect(
+    campaignSpellEngine.cast(pin, { ...c, caster: conditioned("entangled") }, () => 10),
+  ).toMatchObject({
+    conditionFailure: { condition: "entangled", difficulty: 16, failed: true },
+    damage: 0,
+    slotsUsed: 1,
+  });
+  expect(
+    campaignSpellEngine.cast(pin, { ...c, caster: conditioned("entangled") }, (sides) =>
+      sides === 20 ? 13 : 4,
+    ),
+  ).toMatchObject({ conditionFailure: { condition: "entangled", failed: false }, damage: 4 });
+});

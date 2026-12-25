@@ -1,4 +1,8 @@
 import {
+  classicConditionCommandSchema,
+  classicConditionIds,
+} from "@/shared/rules-engine/dnd35-conditions";
+import {
   classicSkillActionSchema,
   classicSkillTasks,
 } from "@/shared/rules-engine/dnd35-skill-actions";
@@ -176,6 +180,22 @@ export const aiProductRouter = router({
     }),
 });
 export const campaignProductRouter = router({
+  conditionCatalog: publicProcedure.input(scope).query(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = await productContext(ctx);
+    result(await createCampaignMemoryStore(db).authorized(token, input.campaignId, new Date()));
+    return classicConditionIds;
+  }),
+  setCondition: publicProcedure
+    .input(scope.extend(classicConditionCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).condition(token, campaignId, draft, new Date()),
+      );
+    }),
   skillTasks: publicProcedure.input(scope).query(async ({ ctx, input }) => {
     requirePersistencePreview(ctx);
     const { db, token } = await productContext(ctx);

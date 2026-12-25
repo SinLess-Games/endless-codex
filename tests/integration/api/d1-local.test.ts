@@ -4027,6 +4027,181 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       mundane.id,
     ).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", mundane.id).run();
+    const statusChar = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Condition fixture" },
+      now,
+    );
+    if (!statusChar) throw Error("missing condition character");
+    expect(
+      await store.saveSheet(player.token, campaign.id, statusChar.id, 1, skillSheet, now),
+    ).toMatchObject({ state: "saved" });
+    const status = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: statusChar.id,
+      expectedRevision: 2,
+      conditionId: "fatigued",
+      action: "apply",
+      sourceId: "fixture",
+    };
+    expect(await casts.condition(player.token, campaign.id, status, now)).toBeNull();
+    const statusResult = await Promise.all([
+      casts.condition(owner.token, campaign.id, status, now),
+      casts.condition(owner.token, campaign.id, status, now),
+    ]);
+    expect(statusResult[0]).toMatchObject({
+      revision: 3,
+      conditions: [{ conditionId: "fatigued" }],
+    });
+    expect(statusResult[1]).toEqual(statusResult[0]);
+    const tired = await store.readSheet(player.token, campaign.id, statusChar.id, now);
+    if (!tired || tired.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("missing fatigued sheet");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        statusChar.id,
+        3,
+        { ...tired.sheet, details: { ...tired.sheet.details, conditions: [] } },
+        now,
+      ),
+    ).toMatchObject({ state: "invalid" });
+    expect(
+      await casts.condition(
+        owner.token,
+        campaign.id,
+        { ...status, operationId: crypto.randomUUID(), expectedRevision: 3 },
+        now,
+      ),
+    ).toMatchObject({ revision: 4, conditions: [{ conditionId: "exhausted" }] });
+    expect(
+      await casts.condition(
+        owner.token,
+        campaign.id,
+        {
+          ...status,
+          operationId: crypto.randomUUID(),
+          expectedRevision: 4,
+          action: "rest-recover",
+          conditionId: "exhausted",
+          restHours: 1,
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: 5, conditions: [{ conditionId: "fatigued" }] });
+    expect(
+      await casts.condition(
+        owner.token,
+        campaign.id,
+        {
+          ...status,
+          operationId: crypto.randomUUID(),
+          expectedRevision: 5,
+          action: "rest-recover",
+          restHours: 8,
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: 6, conditions: [] });
+    const dyingActor = await store.createCharacter(
+      owner.token,
+      campaign.id,
+      { name: "Round dying fixture" },
+      now,
+    );
+    if (!dyingActor) throw Error("missing dying fixture");
+    const living = { ...base, details: { combat: { hitPoints: { current: 10, maximum: 10 } } } };
+    expect(
+      await store.saveSheet(owner.token, campaign.id, dyingActor.id, 1, living, now),
+    ).toMatchObject({ state: "saved" });
+    expect(
+      await store.saveSheet(player.token, campaign.id, statusChar.id, 6, living, now),
+    ).toMatchObject({ state: "saved" });
+    let initDie = 10;
+    const roundStore = createCampaignEncounterStore(binding, (sides) =>
+      sides === 100 ? 99 : initDie++,
+    );
+    const previousRound = await roundStore.current(owner.token, campaign.id, now);
+    if (!previousRound) throw Error("missing encounter clock");
+    const round = await roundStore.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: previousRound.version,
+        participants: [
+          { characterId: statusChar.id, sheetRevision: 7 },
+          { characterId: dyingActor.id, sheetRevision: 2 },
+        ],
+      },
+      now,
+    );
+    if (!round) throw Error("missing status encounter");
+    const dbDying = { ...living, details: { combat: { hitPoints: { current: -2, maximum: 10 } } } };
+    expect(
+      await store.saveSheet(owner.token, campaign.id, dyingActor.id, 2, dbDying, now),
+    ).toMatchObject({ state: "saved" });
+    const timedCondition = {
+      ...status,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 7,
+      conditionId: "dazed",
+      rounds: 1,
+      encounterId: round.encounterId,
+      encounterVersion: round.version,
+    };
+    expect(await casts.condition(owner.token, campaign.id, timedCondition, now)).toMatchObject({
+      revision: 8,
+      conditions: [{ conditionId: "dazed", roundsRemaining: 1 }],
+    });
+    const step1 = await roundStore.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: round.version,
+        action: "advance",
+      },
+      now,
+    );
+    if (!step1) throw Error("missing first turn");
+    const step2 = await roundStore.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: step1.version,
+        action: "advance",
+      },
+      now,
+    );
+    if (!step2) throw Error("missing second turn");
+    expect(step2.round).toBe(2);
+    expect(await store.readSheet(owner.token, campaign.id, dyingActor.id, now)).toMatchObject({
+      revision: 4,
+      sheet: { details: { combat: { hitPoints: { current: -3, stable: false } } } },
+    });
+    expect(await store.readSheet(player.token, campaign.id, statusChar.id, now)).toMatchObject({
+      revision: 9,
+      sheet: { details: { conditions: [] } },
+    });
+    await roundStore.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: step2.version,
+        action: "end",
+      },
+      now,
+    );
     // Reviewed potion and wand activation: independent inventory and charge receipts.
     await sql(
       "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) SELECT 'inventory',coalesce(max(revision),0)+1,1,?,'Synthetic activation test' FROM feature_flag_changes WHERE key='inventory'",

@@ -276,7 +276,7 @@ export function resolveClassicSkillAction(
   const stat = campaignRulesEngine
     .evaluate(pin, a.data)
     ?.statistics.find((x) => x.key === "skill." + s.key);
-  if (!stat) return null;
+  if (!stat || stat.components.some((c) => c.key === "conditionCheckBlocked")) return null;
   let modifier = stat.value;
   if (task.tools && d.context.toolQuality)
     modifier +=
@@ -308,6 +308,7 @@ export function resolveClassicSkillAction(
       ?.statistics.find((x) => x.key === "skill." + task.opposed);
     if (
       !opp ||
+      opp.components.some((c) => c.key === "conditionCheckBlocked") ||
       stat.components.some((x) => x.key === "untrainedDcLimit10") ||
       opp.components.some((x) => x.key === "untrainedDcLimit10")
     )

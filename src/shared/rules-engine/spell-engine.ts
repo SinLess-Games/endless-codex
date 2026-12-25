@@ -1,3 +1,4 @@
+import { classicConditionState, reviewedClassicCondition } from "./dnd35-conditions";
 import { concentrationAfterDamage } from "@/shared/rules-engine/concentration";
 import { campaignRulesEngine } from "@/shared/rules-engine";
 import { z } from "zod";
@@ -57,6 +58,12 @@ type Result = {
   resistanceRoll?: number;
   resisted?: boolean;
   arcaneFailure?: { roll: number; chance: number; failed: boolean };
+  conditionFailure?: {
+    condition: "deafened" | "entangled";
+    roll: number;
+    difficulty: number;
+    failed: boolean;
+  };
   save?: { roll: number; modifier: number; dc: number; success: boolean };
   appliedConditions?: string[];
   dispelledConditions?: string[];
@@ -153,10 +160,12 @@ export const classicSpells: SpellPlugin = {
     if (input.areaTargetCount !== undefined && legacy) return null;
     // Reference-only imports never become executable merely by having stat-block data.
     if (d.data.extension?.["srd35Source"] && !structured) return null;
+    const casterState = classicConditionState(caster),
+      targetState = classicConditionState(target);
     // Reject mechanics not yet implemented. A DM confirms distance and willingness
     // in this first single-target slice; the server owns all dice and state changes.
     if (
-      (legacy && !e.success) ||
+      (legacy && (!e.success || casterState.has("deafened", "entangled"))) ||
       !sources ||
       !hp ||
       hp.current === undefined ||
@@ -164,9 +173,9 @@ export const classicSpells: SpellPlugin = {
       hp.current <= 0 ||
       hp.current > hp.maximum ||
       (caster.details?.combat?.hitPoints?.current ?? 0) <= 0 ||
-      caster.details?.conditions?.some((c) => !c.spellModifier) ||
+      !casterState.canCast ||
       caster.details?.combat?.concentration ||
-      (target.details?.conditions?.some((c) => c.conditionId !== "dazed" && !c.spellModifier) &&
+      ((targetState.manualCombat || targetState.unknown.length > 0) &&
         !structured?.effects.some(
           (e) => e.kind === "special" && e.mechanic === "targeted-dispel",
         )) ||
@@ -468,6 +477,7 @@ export const classicSpells: SpellPlugin = {
       confirmationRoll: number | undefined;
     let resistanceRoll: number | undefined, resisted: boolean | undefined;
     let arcaneFailure: Result["arcaneFailure"];
+    let conditionFailure: Result["conditionFailure"];
     let save: Result["save"];
     let appliedConditions: string[] | undefined;
     let summoned: Result["summoned"];
@@ -586,7 +596,18 @@ export const classicSpells: SpellPlugin = {
         return null;
       if (
         mechanic.kind === "condition" &&
-        (mechanic.operation !== "apply" || mechanic.condition.id !== "dazed")
+        (mechanic.operation !== "apply" ||
+          !reviewedClassicCondition(mechanic.condition.id) ||
+          [
+            "dead",
+            "dying",
+            "stable",
+            "disabled",
+            "energy-drained",
+            "ability-damaged",
+            "ability-drained",
+            "staggered",
+          ].includes(mechanic.condition.id))
       )
         return null;
       if (
@@ -606,6 +627,35 @@ export const classicSpells: SpellPlugin = {
       )
         return null;
       let factor = 1;
+      if (casterState.has("deafened", "entangled") && input.areaTargetCount !== undefined)
+        return null;
+      if (
+        casterState.has("deafened") &&
+        !meta.silent &&
+        (rules.components?.includes("verbal") ||
+          rules.componentRequirements?.some((c) => c.kind === "verbal"))
+      ) {
+        const die = checked(100);
+        conditionFailure = { condition: "deafened", roll: die, difficulty: 20, failed: die <= 20 };
+        if (conditionFailure.failed) factor = 0;
+      }
+      if (factor > 0 && casterState.has("entangled")) {
+        const modifier =
+          source.concentrationModifier ??
+          campaignRulesEngine
+            .evaluate(this.pin, caster)
+            ?.statistics.find((x) => x.key === "skill.concentration")?.value;
+        if (modifier === undefined) return null;
+        const die = checked(20),
+          difficulty = 15 + input.level;
+        conditionFailure = {
+          condition: "entangled",
+          roll: die,
+          difficulty,
+          failed: die + modifier < difficulty,
+        };
+        if (conditionFailure.failed) factor = 0;
+      }
       const chance =
         !meta.still &&
         source.tradition === "arcane" &&
@@ -613,7 +663,7 @@ export const classicSpells: SpellPlugin = {
           rules.componentRequirements?.some((c) => c.kind === "somatic"))
           ? (source.arcaneSpellFailurePercent ?? 0)
           : 0;
-      if (chance > 0) {
+      if (chance > 0 && factor > 0) {
         // One casting attempt per receipt. Area failure needs a single shared
         // percentile roll across all targets; fail closed until supported.
         if (input.areaTargetCount !== undefined) return null;
@@ -863,6 +913,7 @@ export const classicSpells: SpellPlugin = {
           ...(nextConditions ?? []),
           {
             conditionId: mechanic.condition.id,
+            managedCondition: true,
             sourceId: input.spellId,
             roundsRemaining: duration!.value,
             spellEncounterId: input.encounterId,
@@ -999,6 +1050,7 @@ export const classicSpells: SpellPlugin = {
               : {}),
             ...(resistanceRoll !== undefined ? { resistanceRoll, resisted } : {}),
             ...(arcaneFailure ? { arcaneFailure } : {}),
+            ...(conditionFailure ? { conditionFailure } : {}),
             ...(save ? { save } : {}),
             ...(appliedConditions ? { appliedConditions } : {}),
             ...(dispelledConditions ? { dispelledConditions, dispelChecks } : {}),

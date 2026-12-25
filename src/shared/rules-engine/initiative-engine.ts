@@ -24,7 +24,6 @@ export const classicInitiative: InitiativePlugin = {
       if (
         !parsed.success ||
         parsed.data.system !== CampaignSystem.Dnd35 ||
-        parsed.data.details?.conditions?.length ||
         (parsed.data.details?.combat?.hitPoints?.current ?? 0) <= 0
       )
         return null;

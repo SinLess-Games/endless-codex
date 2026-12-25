@@ -240,3 +240,42 @@ describe("expanded 3.5 combat mechanics", () => {
     expect(campaignCombatEngine.attack(pin, { ...input, distanceFeet: 1 }, roll())).toBeNull();
   });
 });
+it("applies condition attack/damage/defense and concealment modifiers", () => {
+  const sick = {
+    ...attacker,
+    details: {
+      ...attacker.details,
+      conditions: [{ conditionId: "sickened" }, { conditionId: "shaken" }],
+    },
+  };
+  expect(
+    campaignCombatEngine.attack(pin, { ...input, attacker: sick }, (sides) =>
+      sides === 20 ? 18 : 4,
+    ),
+  ).toMatchObject({ attackBonus: 1, damage: 4 });
+  const dazed = { ...sick, details: { ...sick.details, conditions: [{ conditionId: "dazed" }] } };
+  expect(campaignCombatEngine.attack(pin, { ...input, attacker: dazed }, () => 20)).toBeNull();
+  const prone = {
+    ...target,
+    details: { ...target.details, conditions: [{ conditionId: "prone" }] },
+  };
+  expect(
+    campaignCombatEngine.attack(pin, { ...input, target: prone }, (sides) =>
+      sides === 20 ? 10 : 4,
+    ),
+  ).toMatchObject({ armorClass: 10, hit: true });
+  const blinded = {
+    ...attacker,
+    details: { ...attacker.details, conditions: [{ conditionId: "blinded" }] },
+  };
+  expect(
+    campaignCombatEngine.attack(pin, { ...input, attacker: blinded }, (sides) =>
+      sides === 100 ? 50 : 20,
+    ),
+  ).toMatchObject({ hit: false, damage: 0 });
+  expect(
+    campaignCombatEngine.attack(pin, { ...input, attacker: blinded }, (sides) =>
+      sides === 100 ? 51 : sides === 20 ? 10 : 4,
+    ),
+  ).toMatchObject({ hit: true, damage: 6 });
+});

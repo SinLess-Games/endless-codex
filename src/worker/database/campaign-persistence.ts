@@ -350,10 +350,7 @@ export function createCampaignPersistenceStore(binding: D1Database) {
             JSON.stringify(next?.combat?.readiedCounterspell)
           )
             return { state: "invalid" } as const;
-          if (
-            JSON.stringify(old?.conditions?.filter((c) => c.spellModifier) ?? []) !==
-            JSON.stringify(next?.conditions?.filter((c) => c.spellModifier) ?? [])
-          )
+          if (JSON.stringify(old?.conditions ?? []) !== JSON.stringify(next?.conditions ?? []))
             return { state: "invalid" } as const;
           if (
             JSON.stringify(old?.equipment?.itemUses ?? []) !==
@@ -378,7 +375,8 @@ export function createCampaignPersistenceStore(binding: D1Database) {
           }
           if (
             old?.combat?.hitPoints?.stable !== next?.combat?.hitPoints?.stable ||
-            old?.combat?.hitPoints?.lastCareDay !== next?.combat?.hitPoints?.lastCareDay
+            old?.combat?.hitPoints?.lastCareDay !== next?.combat?.hitPoints?.lastCareDay ||
+            old?.combat?.negativeLevels !== next?.combat?.negativeLevels
           )
             return { state: "invalid" } as const;
           const oldCore = old?.spellRulesMode === "core-class",

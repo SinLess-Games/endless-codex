@@ -1,3 +1,4 @@
+import { classicConditionState } from "./dnd35-conditions";
 import { concentrationAfterDamage } from "@/shared/rules-engine/concentration";
 import {
   characterSheetSchema,
@@ -63,6 +64,8 @@ export const classicCombat: CombatPlugin = {
       ad = attacker.details,
       td = target.details;
     if (!ad || !td || !ad.combat || !td.combat) return null;
+    const actorState = classicConditionState(attacker),
+      targetState = classicConditionState(target);
     const attack = ad.combat.attacks?.find((x) => x.id === input.attackId),
       hp = td.combat.hitPoints;
     if (
@@ -87,9 +90,12 @@ export const classicCombat: CombatPlugin = {
       td.combat.energyResistance?.length ||
       td.combat.immunities?.length ||
       td.combat.vulnerabilities?.length ||
-      ad.conditions?.some((c) => !c.spellModifier) ||
+      !actorState.canAttack ||
+      actorState.manualCombat ||
+      (actorState.prone && attack.mode === "ranged") ||
       ad.combat.concentration ||
-      td.conditions?.some((c) => c.conditionId !== "dazed" && !c.spellModifier)
+      targetState.manualCombat ||
+      targetState.unknown.length > 0
     )
       return null;
     const formula = diceExpression(attack.damage);
@@ -109,7 +115,26 @@ export const classicCombat: CombatPlugin = {
         return null;
       rangePenalty = -2 * (Math.ceil(distance / range) - 1);
     } else if (input.distanceFeet !== undefined) return null;
-    const bonus = storedBonus === undefined ? undefined : storedBonus + rangePenalty;
+    const ability = attack.mode === "ranged" ? "dex" : "str";
+    const oldScore = Math.max(
+      0,
+      attacker.abilityScores[ability] +
+        (ad.abilities?.inherent?.[ability] ?? 0) +
+        (ad.abilities?.temporary?.[ability] ?? 0) -
+        (ad.abilities?.damage?.[ability] ?? 0) -
+        (ad.abilities?.drain?.[ability] ?? 0),
+    );
+    const diff =
+      Math.floor((actorState.effectiveAbility(ability, oldScore) - 10) / 2) -
+      Math.floor((oldScore - 10) / 2);
+    const bonus =
+      storedBonus === undefined
+        ? undefined
+        : storedBonus +
+          rangePenalty +
+          actorState.attackPenalty +
+          diff +
+          (actorState.prone ? -4 : 0);
     if (
       !formula ||
       bonus === undefined ||
@@ -118,10 +143,19 @@ export const classicCombat: CombatPlugin = {
     )
       return null;
     const evalTarget = campaignRulesEngine.evaluate(this.pin, target);
-    const armorClass = evalTarget?.statistics.find(
+    const baseAc = evalTarget?.statistics.find(
       (x) => x.key === (attack.mode === "touch" ? "armorClass.touch" : "armorClass.normal"),
     )?.value;
-    if (armorClass === undefined || !Number.isSafeInteger(armorClass)) return null;
+    if (baseAc === undefined || !Number.isSafeInteger(baseAc)) return null;
+    const armorClass =
+      baseAc +
+      (targetState.prone
+        ? attack.mode === "ranged"
+          ? 4
+          : -4
+        : targetState.helpless && attack.mode !== "ranged"
+          ? -4
+          : 0);
     const checked = (sides: number) => {
       const v = roll(sides);
       if (!Number.isInteger(v) || v < 1 || v > sides) throw new Error("Invalid die");
@@ -129,7 +163,8 @@ export const classicCombat: CombatPlugin = {
     };
     const hits = (n: number) => n === 20 || (n !== 1 && n + bonus >= armorClass);
     const attackRoll = checked(20),
-      hit = hits(attackRoll);
+      hit =
+        hits(attackRoll) && (actorState.concealment === 0 || checked(100) > actorState.concealment);
     const threat = attack.criticalThreatMinimum ?? 20,
       mult = attack.criticalMultiplier ?? 2;
     if (mult > 4) return null;
@@ -138,7 +173,7 @@ export const classicCombat: CombatPlugin = {
     let damage = 0;
     if (hit) {
       for (let i = 0; i < (critical ? mult : 1); i++) {
-        let sum = formula.modifier;
+        let sum = formula.modifier + actorState.damagePenalty;
         for (let j = 0; j < formula.count; j++) sum += checked(formula.sides);
         damage += Math.max(1, sum);
       }
