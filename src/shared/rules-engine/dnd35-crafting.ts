@@ -1,0 +1,740 @@
+import { resolveClassicSkillAction } from "./dnd35-skill-actions";
+import { z } from "zod";
+import {
+  CampaignSystem,
+  characterSheetSchema,
+  type CharacterSheet,
+} from "@/shared/schemas/campaign-persistence";
+import { d20EntitySchema } from "@/shared/d20/entities";
+import {
+  artificerSource,
+  verifiedArtificer,
+} from "@/shared/rules-engine/original/artificer-runtime";
+import { classicCanSpendExperience } from "./dnd35-progression";
+import { validateClassicCasting } from "./dnd35-casting";
+
+export const creationCategories = [
+  "armor",
+  "shield",
+  "weapon",
+  "potion",
+  "oil",
+  "scroll",
+  "wand",
+  "ring",
+  "rod",
+  "staff",
+  "wondrous",
+  "intelligent",
+] as const;
+export type CreationCategory = (typeof creationCategories)[number];
+export const creationFeats: Record<CreationCategory, [string, number]> = {
+  armor: ["craft-magic-arms-and-armor", 5],
+  shield: ["craft-magic-arms-and-armor", 5],
+  weapon: ["craft-magic-arms-and-armor", 5],
+  potion: ["brew-potion", 3],
+  oil: ["brew-potion", 3],
+  scroll: ["scribe-scroll", 1],
+  wand: ["craft-wand", 5],
+  ring: ["forge-ring", 12],
+  rod: ["craft-rod", 9],
+  staff: ["craft-staff", 12],
+  wondrous: ["craft-wondrous-item", 3],
+  intelligent: ["craft-wondrous-item", 15],
+};
+const integer = z.number().int().min(0).max(99_999_999);
+const identifier = z.string().min(1).max(128);
+export const magicCraftRecipeSchema = z.strictObject({
+  family: z.enum(creationCategories),
+  basePriceCopper: integer.min(1),
+  mundaneCostCopper: integer.default(0),
+  extraMaterialCopper: integer.default(0),
+  extraExperience: integer.default(0),
+  minimumCasterLevel: z.number().int().min(1).max(200),
+  charges: z.number().int().min(1).max(50).default(1),
+  prerequisites: z
+    .array(
+      z.strictObject({
+        spellId: identifier,
+        ranks: z
+          .array(z.strictObject({ sourceId: identifier, level: z.number().int().min(0).max(9) }))
+          .min(1)
+          .max(16),
+      }),
+    )
+    .max(16),
+  extraFeats: z.array(identifier).max(8).default([]),
+  minimumStrength: z.number().int().min(1).max(100).optional(),
+  tradition: z.enum(["arcane", "divine"]).optional(),
+});
+export const craftingWalletSchema = z.strictObject({
+  cp: integer,
+  sp: integer,
+  gp: integer,
+  pp: integer,
+});
+export type CraftingWallet = z.infer<typeof craftingWalletSchema>;
+const weights = { cp: 1, sp: 10, gp: 100, pp: 1000 };
+export function walletCopper(w: CraftingWallet) {
+  return w.cp + 10 * w.sp + 100 * w.gp + 1000 * w.pp;
+}
+export function spendCraftCopper(raw: CraftingWallet, cost: number): CraftingWallet | null {
+  const w = craftingWalletSchema.safeParse(raw);
+  if (!w.success || !Number.isSafeInteger(cost) || cost < 0 || walletCopper(w.data) < cost)
+    return null;
+  const next = { ...w.data };
+  // Spend small denominations first, making exact change only when required.
+  for (const unit of ["cp", "sp", "gp", "pp"] as const) {
+    const weight = weights[unit],
+      used = Math.min(next[unit], Math.floor(cost / weight));
+    next[unit] -= used;
+    cost -= used * weight;
+    if (cost > 0 && cost < weight && next[unit] > 0) {
+      next[unit]--;
+      const change = weight - cost;
+      next.gp += Math.floor(change / 100);
+      next.sp += Math.floor((change % 100) / 10);
+      next.cp += change % 10;
+      cost = 0;
+    }
+  }
+  return cost === 0 && craftingWalletSchema.safeParse(next).success ? next : null;
+}
+export function standardMagicCraftCosts(raw: unknown) {
+  const p = magicCraftRecipeSchema.safeParse(raw);
+  if (!p.success) return null;
+  const r = p.data;
+  return {
+    copper: Math.ceil(r.basePriceCopper / 2) + r.mundaneCostCopper + r.extraMaterialCopper,
+    experience: Math.max(1, Math.floor(r.basePriceCopper / 2500)) + r.extraExperience,
+    days: ["potion", "oil"].includes(r.family)
+      ? 1
+      : Math.max(1, Math.ceil(r.basePriceCopper / 100000)),
+  };
+}
+// SRD price guidelines, not automatic authorization to add arbitrary powers.
+export function equipmentEnchantPrice(
+  family: "weapon" | "armor" | "shield",
+  enhancement: number,
+  equivalent: number,
+  flatCopper = 0,
+) {
+  if (
+    ![enhancement, equivalent, flatCopper].every(Number.isSafeInteger) ||
+    enhancement < 1 ||
+    enhancement > 5 ||
+    equivalent < 0 ||
+    enhancement + equivalent > 10 ||
+    flatCopper < 0
+  )
+    return null;
+  return (family === "weapon" ? 200000 : 100000) * (enhancement + equivalent) ** 2 + flatCopper;
+}
+export function mundaneCraftCosts(
+  priceCopper: number,
+  masterwork: "weapon" | "armor" | "shield" | null = null,
+) {
+  if (!Number.isSafeInteger(priceCopper) || priceCopper < 1 || priceCopper > 99_999_999)
+    return null;
+  const quality = masterwork === "weapon" ? 30000 : masterwork ? 15000 : 0;
+  return {
+    materialsCopper: Math.ceil(priceCopper / 3),
+    replacementCopper: Math.ceil(priceCopper / 6),
+    repairCopper: Math.ceil(priceCopper / 5),
+    masterwork: quality
+      ? { priceCopper: quality, materialsCopper: quality / 3, difficulty: 20 }
+      : null,
+  };
+}
+type Classic = Extract<CharacterSheet, { system: CampaignSystem.Dnd35 }>;
+type Source = NonNullable<NonNullable<Classic["details"]>["spellcasting"]>[number];
+type Recipe = z.infer<typeof magicCraftRecipeSchema>;
+function spendDaily(sheet: Classic, source: Source, recipe: Recipe): Source | null {
+  const slots = (source.slots ?? []).map((s) => ({ ...s })),
+    spells = (source.spells ?? []).map((s) => ({ ...s }));
+  for (const requirement of recipe.prerequisites) {
+    const rank = requirement.ranks.find((x) => x.sourceId === source.sourceId)?.level;
+    if (rank === undefined || !validateClassicCasting(sheet, source, rank)) return null;
+    const candidates = spells.filter(
+      (s) =>
+        s.spellId === requirement.spellId &&
+        s.level === rank &&
+        (s.slotLevel ?? rank) === rank &&
+        !s.domainId &&
+        !s.specialistSlot &&
+        !s.metamagicFeatIds?.length,
+    );
+    const groups = slots.filter((s) => s.level === rank);
+    if (candidates.length !== 1 || groups.length !== 1) return null;
+    const s = candidates[0],
+      pool = groups[0];
+    if ((pool.used ?? 0) >= (pool.base ?? 0) + (pool.bonus ?? 0)) return null;
+    if (source.sourceId === artificerSource && !s.known) return null;
+    if (source.castingMode === "prepared") {
+      if ((s.expended ?? 0) >= (s.prepared ?? 0)) return null;
+      s.expended = (s.expended ?? 0) + 1;
+    } else if (source.castingMode !== "spontaneous" || !s.known) return null;
+    pool.used = (pool.used ?? 0) + 1;
+  }
+  return { ...source, slots, spells };
+}
+export const craftingStages = z.enum(["start", "work", "cancel"]);
+export function advanceMagicCraft(
+  raw: unknown,
+  entity: unknown,
+  command: {
+    operationId: string;
+    itemId: string;
+    itemRevision: number;
+    sourceId: string;
+    stage: z.infer<typeof craftingStages>;
+    workDay: number;
+    projectId?: string;
+    upgradeEntryId?: string;
+  },
+  wallet: CraftingWallet,
+  ownedUpgrade?: { id: string; definition: unknown },
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    e = d20EntitySchema.safeParse(entity);
+  if (!a.success || a.data.system !== CampaignSystem.Dnd35 || !e.success) return null;
+  const sheet = a.data,
+    d = sheet.details,
+    item = e.data;
+  if (
+    !d ||
+    (item.kind !== "magic-item" && item.kind !== "consumable") ||
+    item.id !== command.itemId ||
+    item.revision !== command.itemRevision ||
+    item.metadata.visibility !== "catalog" ||
+    item.ruleset.system !== sheet.system ||
+    item.ruleset.rulesetVersion !== 1 ||
+    item.ruleset.sheetVersion !== 1
+  )
+    return null;
+  const p = magicCraftRecipeSchema.safeParse(item.extension?.dnd35CraftRecipe);
+  if (
+    !p.success ||
+    p.data.family !== item.data.category ||
+    item.data.artifactRank ||
+    item.data.unique
+  )
+    return null;
+  const r = p.data;
+  let cost = standardMagicCraftCosts(r);
+  const price = item.data.price;
+  if (
+    !cost ||
+    !price ||
+    !Object.prototype.hasOwnProperty.call(weights, price.denomination) ||
+    price.amount * weights[price.denomination as keyof typeof weights] !==
+      r.basePriceCopper + r.mundaneCostCopper + r.extraMaterialCopper + 500 * r.extraExperience
+  )
+    return null;
+  const { stage, workDay } = command;
+  if (
+    !Number.isSafeInteger(workDay) ||
+    workDay < 1 ||
+    (stage !== "cancel" && workDay <= (d.magicCraftLastDay ?? 0))
+  )
+    return null;
+  const projects = d.magicCraftProjects ?? [],
+    project = projects.find((x) => x.id === command.projectId);
+  if (project && project.upgradeEntryId !== command.upgradeEntryId) return null;
+  if (
+    stage === "start" &&
+    command.upgradeEntryId &&
+    projects.some((x) => x.upgradeEntryId === command.upgradeEntryId)
+  )
+    return null;
+  if (command.upgradeEntryId && stage !== "cancel") {
+    const old = d20EntitySchema.safeParse(ownedUpgrade?.definition);
+    if (
+      !old.success ||
+      !ownedUpgrade ||
+      ownedUpgrade.id !== command.upgradeEntryId ||
+      !item.data.baseItem ||
+      !["weapon", "armor", "shield"].includes(r.family) ||
+      old.data.metadata.visibility !== "catalog" ||
+      old.data.ruleset.system !== sheet.system ||
+      old.data.ruleset.rulesetVersion !== 1 ||
+      old.data.ruleset.sheetVersion !== 1 ||
+      d.equipment?.equipped?.some((x) => x.inventoryEntryId === ownedUpgrade.id) ||
+      d.equipment?.itemUses?.some((x) => x.inventoryEntryId === ownedUpgrade.id) ||
+      (project && project.upgradeItemId !== old.data.id)
+    )
+      return null;
+    const previous = old.data;
+    let oldMagic = 0;
+    if (previous.kind === "magic-item") {
+      const prior = magicCraftRecipeSchema.safeParse(previous.extension?.dnd35CraftRecipe);
+      if (
+        !prior.success ||
+        prior.data.family !== r.family ||
+        !previous.data.baseItem ||
+        JSON.stringify(previous.data.baseItem) !== JSON.stringify(item.data.baseItem) ||
+        prior.data.basePriceCopper >= r.basePriceCopper ||
+        typeof previous.extension?.enhancement !== "number" ||
+        typeof item.extension?.enhancement !== "number" ||
+        previous.extension.enhancement >= item.extension.enhancement ||
+        previous.extension?.properties !== undefined ||
+        item.extension?.properties !== undefined ||
+        prior.data.extraExperience ||
+        prior.data.extraMaterialCopper ||
+        r.extraExperience ||
+        r.extraMaterialCopper
+      )
+        return null;
+      oldMagic = prior.data.basePriceCopper;
+    } else {
+      if (
+        (previous.kind !== "weapon" && previous.kind !== "armor") ||
+        !previous.extension?.dnd35Masterwork ||
+        previous.id !== "srd35-masterwork-" + item.data.baseItem.id.slice(6)
+      )
+        return null;
+    }
+    cost = standardMagicCraftCosts({
+      ...r,
+      basePriceCopper: r.basePriceCopper - oldMagic,
+      mundaneCostCopper: 0,
+    });
+    if (!cost) return null;
+  } else if (ownedUpgrade && stage !== "cancel") return null;
+  if (stage === "cancel") {
+    if (
+      !project ||
+      project.itemId !== item.id ||
+      project.itemRevision !== item.revision ||
+      project.sourceId !== command.sourceId
+    )
+      return null;
+    const next = characterSheetSchema.safeParse({
+      ...sheet,
+      details: { ...d, magicCraftProjects: projects.filter((x) => x !== project) },
+    });
+    return next.success
+      ? {
+          sheet: next.data,
+          wallet,
+          goldRemaining: wallet.gp,
+          goldSpent: 0,
+          copperSpent: 0,
+          experienceSpent: 0,
+          days: 0,
+          quantity: 0,
+          projectId: project.id,
+          verifiedCraftExperience: undefined,
+          maximumCharges: undefined,
+        }
+      : null;
+  }
+  if (d.conditions?.length || d.combat?.concentration) return null;
+  const makers = d.spellcasting?.filter((s) => s.sourceId === command.sourceId) ?? [];
+  if (makers.length !== 1) return null;
+  const source = makers[0],
+    [feat, minimum] = creationFeats[r.family];
+  const art = source.sourceId === artificerSource ? verifiedArtificer(sheet) : null;
+  if (source.sourceId === artificerSource && !art) return null;
+  if (art && art.projectHoursDay === workDay && (art.projectHoursUsed ?? 0) > 0) return null;
+  const feats = new Set(d.feats?.map((f) => f.featId.replace(/^srd35-feat-/, "")));
+  if (
+    !feats.has(feat) ||
+    r.extraFeats.some((f) => !feats.has(f)) ||
+    !source.casterLevel ||
+    source.casterLevel < Math.max(minimum, r.minimumCasterLevel) ||
+    (r.minimumStrength !== undefined && sheet.abilityScores.str < r.minimumStrength) ||
+    (r.tradition && source.tradition !== r.tradition) ||
+    ((r.family === "wand" || r.family === "staff") &&
+      (r.charges !== 50 || item.data.maximumCharges !== 50))
+  )
+    return null;
+  if (
+    stage === "start" &&
+    (command.projectId ||
+      d.mundaneCraftProjects?.length ||
+      projects.length >= (art && art.level >= 18 ? 2 : 1))
+  )
+    return null;
+  if (
+    stage === "work" &&
+    (!project ||
+      project.itemId !== item.id ||
+      project.itemRevision !== item.revision ||
+      project.sourceId !== source.sourceId)
+  )
+    return null;
+  if (
+    (sheet.details?.spellRulesMode === "core-class" || source.lastPreparationDay !== undefined) &&
+    r.prerequisites.length &&
+    source.lastPreparationDay !== workDay
+  )
+    return null;
+  const spentSource = spendDaily(sheet, source, r);
+  if (!spentSource) return null;
+  const xp = stage === "start" ? cost.experience : 0,
+    reserve = Math.min(art?.craftExperience ?? 0, xp),
+    actual = xp - reserve;
+  const eligibleVoucher = Boolean(
+    art?.specialty === "alchemist" &&
+    art.discipline === "arcane" &&
+    r.family === "potion" &&
+    art.workshopDay === workDay &&
+    art.voucherDay !== workDay &&
+    r.prerequisites[0]?.ranks.some(
+      (x) => x.sourceId === artificerSource && (x.level === 1 || (x.level <= 3 && art.level >= 8)),
+    ),
+  );
+  const discounted =
+    art?.specialty === "alchemist" && art.level >= 14 && r.family === "potion"
+      ? Math.floor(cost.copper * 0.9)
+      : cost.copper;
+  const copper = stage === "start" ? Math.max(0, discounted - (eligibleVoucher ? 500 : 0)) : 0,
+    nextWallet = spendCraftCopper(wallet, copper);
+  if (!nextWallet || !classicCanSpendExperience(sheet, actual)) return null;
+  const totalDays =
+    project?.totalDays ??
+    (art?.masterworkFamily === r.family ? Math.max(1, Math.ceil(cost.days * 0.8)) : cost.days);
+  const current = {
+    id: project?.id ?? command.operationId,
+    itemId: item.id,
+    itemRevision: item.revision,
+    sourceId: source.sourceId,
+    totalDays,
+    workedDays: (project?.workedDays ?? 0) + 1,
+    lastDay: workDay,
+    craftExperience: project?.craftExperience ?? cost.experience,
+    charges: r.charges,
+    ...(command.upgradeEntryId
+      ? {
+          upgradeEntryId: command.upgradeEntryId,
+          upgradeItemId: ownedUpgrade && d20EntitySchema.parse(ownedUpgrade.definition).id,
+        }
+      : {}),
+  };
+  const finished = current.workedDays >= totalDays;
+  const next = characterSheetSchema.safeParse({
+    ...sheet,
+    experience: sheet.experience - actual,
+    details: {
+      ...d,
+      ...(art
+        ? {
+            artificer: {
+              ...art,
+              craftExperience: art.craftExperience - reserve,
+              ...(stage === "start" && eligibleVoucher ? { voucherDay: workDay } : {}),
+            },
+          }
+        : {}),
+      magicCraftLastDay: workDay,
+      magicCraftProjects: [
+        ...projects.filter((x) => x !== project),
+        ...(finished ? [] : [current]),
+      ],
+      spellcasting: d.spellcasting?.map((s) => (s === source ? spentSource : s)),
+    },
+  });
+  return next.success
+    ? {
+        sheet: next.data,
+        wallet: nextWallet,
+        goldRemaining: nextWallet.gp,
+        goldSpent: wallet.gp - nextWallet.gp,
+        copperSpent: copper,
+        experienceSpent: actual,
+        craftReserveSpent: reserve,
+        days: totalDays,
+        quantity: finished ? 1 : 0,
+        projectId: current.id,
+        verifiedCraftExperience:
+          finished && art
+            ? current.craftExperience +
+              (art.crafted.find((x) => x.inventoryEntryId === command.upgradeEntryId)
+                ?.craftExperience ?? 0)
+            : undefined,
+        maximumCharges: finished && art ? r.charges : undefined,
+      }
+    : null;
+}
+
+// The contextual DC for ordinary gear is confirmed by the DM. Weapons and
+// armor use their edition-defined Craft specialization and fixed DC.
+export function mundaneCraftDifficulty(raw: unknown, skillId: string, confirmed?: number) {
+  const e = d20EntitySchema.safeParse(raw);
+  if (!e.success) return null;
+  const item = e.data;
+  if (item.kind === "armor") {
+    if (skillId !== "craft-armorsmithing" || item.data.armorBonus === undefined) return null;
+    return 10 + item.data.armorBonus;
+  }
+  if (item.kind === "weapon") {
+    if (/composite.*bow/i.test(item.name))
+      return skillId === "craft-bowmaking" && confirmed !== undefined && confirmed >= 15
+        ? confirmed
+        : null;
+    if (/longbow|shortbow/i.test(item.name)) return skillId === "craft-bowmaking" ? 12 : null;
+    if (skillId !== "craft-weaponsmithing") return null;
+    if (/crossbow/i.test(item.name)) return 15;
+    const levels: Record<string, number> = {
+      "simple-weapons": 12,
+      "martial-weapons": 15,
+      "exotic-weapons": 18,
+    };
+    const dc = levels[item.data.category ?? ""];
+    return dc ?? null;
+  }
+  if (
+    item.kind !== "equipment" ||
+    !skillId.startsWith("craft-") ||
+    item.metadata.tags.some((t) => ["trade-good", "service", "mount"].includes(t))
+  )
+    return null;
+  const alchemy: Record<string, number> = {
+    acid: 15,
+    "alchemist-s-fire": 20,
+    smokestick: 20,
+    tindertwig: 20,
+    antitoxin: 25,
+    sunrod: 25,
+    "tanglefoot-bag": 25,
+    thunderstone: 25,
+  };
+  const key = item.id.replace(/^srd35-equipment-/, "");
+  if (Object.prototype.hasOwnProperty.call(alchemy, key))
+    return skillId === "craft-alchemy" ? alchemy[key] : null;
+  return confirmed ?? null;
+}
+
+// Mundane skill projects pay materials at procurement, work only once per
+// in-game period, and pay replacement materials after a severe failure.
+export function advanceMundaneCraft(
+  raw: unknown,
+  entity: unknown,
+  command: {
+    operationId: string;
+    itemId: string;
+    itemRevision: number;
+    sourceId: string;
+    stage: z.infer<typeof craftingStages>;
+    workDay: number;
+    projectId?: string;
+    mundane: {
+      skillId: string;
+      period: "day" | "week";
+      toolQuality: "ordinary" | "masterwork" | "improvised";
+      take10: boolean;
+      difficulty?: number;
+    };
+  },
+  wallet: CraftingWallet,
+  roll: () => number,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    e = d20EntitySchema.safeParse(entity);
+  if (!a.success || a.data.system !== CampaignSystem.Dnd35 || !e.success) return null;
+  const sheet = a.data,
+    d = sheet.details,
+    item = e.data,
+    m = command.mundane;
+  if (
+    !d ||
+    !["equipment", "weapon", "armor"].includes(item.kind) ||
+    item.id !== command.itemId ||
+    item.revision !== command.itemRevision ||
+    item.metadata.visibility !== "catalog" ||
+    item.ruleset.system !== sheet.system ||
+    item.ruleset.rulesetVersion !== 1 ||
+    item.ruleset.sheetVersion !== 1
+  )
+    return null;
+  if (item.kind !== "equipment" && item.kind !== "weapon" && item.kind !== "armor") return null;
+  const price = item.data.price,
+    dc = mundaneCraftDifficulty(item, m.skillId, m.difficulty);
+  if (!price || !dc || !Object.prototype.hasOwnProperty.call(weights, price.denomination))
+    return null;
+  const priceCopper = price.amount * weights[price.denomination as keyof typeof weights],
+    costs = mundaneCraftCosts(priceCopper);
+  const quality = z
+    .strictObject({ basePriceCopper: integer.min(1), componentPriceCopper: integer.min(1) })
+    .safeParse(item.extension?.dnd35Masterwork);
+  if (
+    item.extension?.dnd35Masterwork &&
+    (!quality.success ||
+      quality.data.basePriceCopper + quality.data.componentPriceCopper !== priceCopper)
+  )
+    return null;
+  const ordinaryPrice = quality.success ? quality.data.basePriceCopper : priceCopper;
+  const qualityPrice = quality.success ? quality.data.componentPriceCopper : 0;
+  if (!costs || !Number.isSafeInteger(command.workDay) || command.workDay < 1) return null;
+  const projects = d.mundaneCraftProjects ?? [],
+    project = projects.find((p) => p.id === command.projectId);
+  if (
+    command.stage !== "start" &&
+    (!project ||
+      project.itemId !== item.id ||
+      project.itemRevision !== item.revision ||
+      project.skillId !== m.skillId ||
+      project.difficulty !== dc ||
+      project.priceCopper !== priceCopper)
+  )
+    return null;
+  const makeResult = (
+    remaining: typeof projects,
+    nextWallet: CraftingWallet,
+    quantity: number,
+    spent: number,
+    projectId: string,
+    workDay?: number,
+    progressCopper?: number,
+    materialsRuined?: boolean,
+  ) => {
+    const next = characterSheetSchema.safeParse({
+      ...sheet,
+      details: {
+        ...d,
+        mundaneCraftProjects: remaining,
+        ...(workDay === undefined ? {} : { magicCraftLastDay: workDay }),
+      },
+    });
+    return next.success
+      ? {
+          sheet: next.data,
+          wallet: nextWallet,
+          goldRemaining: nextWallet.gp,
+          goldSpent: wallet.gp - nextWallet.gp,
+          copperSpent: spent,
+          experienceSpent: 0,
+          days: 0,
+          quantity,
+          projectId,
+          progressCopper,
+          materialsRuined,
+          verifiedCraftExperience: undefined,
+          maximumCharges: undefined,
+        }
+      : null;
+  };
+  if (command.stage === "cancel")
+    return makeResult(
+      projects.filter((p) => p !== project),
+      wallet,
+      0,
+      0,
+      project!.id,
+    );
+  if (d.conditions?.length || d.combat?.concentration || d.skillRulesMode !== "core-class")
+    return null;
+  if (m.skillId === "craft-alchemy" && !d.spellcasting?.some((s) => s.casterLevel)) return null;
+  if (
+    command.stage === "start" &&
+    (command.projectId || projects.length || d.magicCraftProjects?.length)
+  )
+    return null;
+  const days = m.period === "week" ? 7 : 1,
+    day = command.workDay;
+  if (day < (d.magicCraftLastDay ?? 0) + days || day < (project?.lastDay ?? 0) + days) return null;
+  const check = resolveClassicSkillAction(
+    sheet,
+    {
+      operationId: command.operationId,
+      expectedBranch: 0,
+      characterId: "craft-actor",
+      expectedRevision: 1,
+      skillId: m.skillId,
+      task: "produce-item",
+      mode: m.take10 ? "take-10" : "roll",
+      safe: m.take10,
+      context: { toolQuality: m.toolQuality },
+    },
+    null,
+    roll,
+    (project?.progressCopper ?? 0) >= ordinaryPrice && qualityPrice > 0 ? 20 : dc,
+  );
+  if (!check) return null;
+  const payment = command.stage === "start" ? costs.materialsCopper : project!.materialsOwed;
+  const nextWallet = spendCraftCopper(wallet, payment);
+  if (!nextWallet) return null;
+  const workingQuality = (project?.progressCopper ?? 0) >= ordinaryPrice && qualityPrice > 0;
+  const workValue = check.success
+    ? check.total * check.difficulty * (m.period === "week" ? 10 : 1)
+    : 0;
+  const progressCopper = Math.min(
+    ordinaryPrice,
+    (project?.progressCopper ?? 0) + (workingQuality ? 0 : workValue),
+  );
+  const qualityProgressCopper = Math.min(
+    qualityPrice,
+    (project?.qualityProgressCopper ?? 0) + (workingQuality ? workValue : 0),
+  );
+  const ruined = !check.success && check.difficulty - check.total >= 5;
+  const finished = progressCopper >= ordinaryPrice && qualityProgressCopper >= qualityPrice;
+  const next = {
+    id: project?.id ?? command.operationId,
+    itemId: item.id,
+    itemRevision: item.revision,
+    skillId: m.skillId,
+    priceCopper,
+    difficulty: dc,
+    progressCopper,
+    ...(qualityPrice ? { qualityProgressCopper } : {}),
+    materialsOwed: ruined ? Math.ceil((workingQuality ? qualityPrice : ordinaryPrice) / 6) : 0,
+    lastDay: day,
+  };
+  return makeResult(
+    [...projects.filter((p) => p !== project), ...(finished ? [] : [next])],
+    nextWallet,
+    finished ? 1 : 0,
+    payment,
+    next.id,
+    day,
+    progressCopper + qualityProgressCopper,
+    ruined,
+  );
+}
+
+export const enchantmentQuoteSchema = z.strictObject({
+  family: z.enum(["weapon", "armor", "shield"]),
+  currentEnhancement: z.number().int().min(0).max(5),
+  currentEquivalent: z.number().int().min(0).max(9),
+  desiredEnhancement: z.number().int().min(1).max(5),
+  desiredEquivalent: z.number().int().min(0).max(9),
+  currentFlatCopper: integer.default(0),
+  desiredFlatCopper: integer.default(0),
+});
+export function quoteClassicEnchantment(raw: unknown) {
+  const p = enchantmentQuoteSchema.safeParse(raw);
+  if (!p.success) return null;
+  const q = p.data;
+  if (
+    q.desiredEnhancement < q.currentEnhancement ||
+    q.desiredEquivalent < q.currentEquivalent ||
+    q.desiredFlatCopper < q.currentFlatCopper ||
+    (!q.currentEnhancement && (q.currentEquivalent || q.currentFlatCopper))
+  )
+    return null;
+  const old = q.currentEnhancement
+    ? equipmentEnchantPrice(
+        q.family,
+        q.currentEnhancement,
+        q.currentEquivalent,
+        q.currentFlatCopper,
+      )
+    : 0;
+  const next = equipmentEnchantPrice(
+    q.family,
+    q.desiredEnhancement,
+    q.desiredEquivalent,
+    q.desiredFlatCopper,
+  );
+  if (old === null || next === null || next <= old) return null;
+  const baseCopper = next - old;
+  return {
+    baseCopper,
+    copper: Math.ceil(baseCopper / 2),
+    experience: Math.max(1, Math.floor(baseCopper / 2500)),
+    days: Math.max(1, Math.ceil(baseCopper / 100000)),
+    minimumCasterLevel: Math.max(5, 3 * q.desiredEnhancement),
+    resultingPriceCopper: next,
+  };
+}

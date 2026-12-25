@@ -4758,6 +4758,208 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         details: { spellcasting: [{ slots: [{ used: 1 }], spells: [{ expended: 1 }] }] },
       },
     });
+    // A staged scroll pays exact mixed denominations up front; concurrent
+    // replay cannot mint any additional items or debit materials.
+    const scrollDef = {
+      ...craftDef,
+      id: "fixture-crafted-scroll",
+      data: { category: "scroll", price: { amount: 125, denomination: "sp" } },
+      extension: {
+        dnd35CraftRecipe: {
+          family: "scroll",
+          basePriceCopper: 1250,
+          minimumCasterLevel: 1,
+          prerequisites: [
+            { spellId: "cure-light-wounds", ranks: [{ sourceId: "cleric", level: 1 }] },
+          ],
+        },
+      },
+    };
+    await createD20CatalogStore(binding).publish(scrollDef);
+    await sql("INSERT INTO items(id,name) VALUES(?,?)", scrollDef.id, "Craft fixture scroll").run();
+    await sql(
+      "INSERT INTO ruleset_catalog_items(system,ruleset_version,item_id) VALUES('dnd-3.5',1,?)",
+      scrollDef.id,
+    ).run();
+    const scrollSheet = {
+      ...craftSheet,
+      experience: 100,
+      details: { ...craftSheet.details, feats: [{ featId: "scribe-scroll" }] },
+    };
+    expect(
+      await store.saveSheet(owner.token, campaign.id, craftActor.id, 3, scrollSheet, now),
+    ).toMatchObject({ state: "saved" });
+    const scroll = {
+      ...craft,
+      operationId: crypto.randomUUID(),
+      itemId: scrollDef.id,
+      expectedRevision: 4,
+      stage: "start",
+      workDay: 1,
+    };
+    expect(await casts.craftItem(player.token, campaign.id, scroll, now)).toBeNull();
+    const scrollResults = await Promise.all([
+      casts.craftItem(owner.token, campaign.id, scroll, now),
+      casts.craftItem(owner.token, campaign.id, scroll, now),
+    ]);
+    expect(scrollResults[0]).toMatchObject({
+      quantity: 1,
+      copperSpent: 625,
+      experienceSpent: 1,
+      wallet: { gp: 68, sp: 7, cp: 5 },
+      revision: 5,
+    });
+    expect(scrollResults[1]).toEqual(scrollResults[0]);
+    expect(
+      await casts.craftItem(
+        owner.token,
+        campaign.id,
+        { ...scroll, operationId: crypto.randomUUID(), expectedRevision: 5 },
+        now,
+      ),
+    ).toBeNull();
+    expect(
+      await sql(
+        "SELECT sum(quantity) AS n FROM character_inventory WHERE character_id=? AND item_id=?",
+        craftActor.id,
+        scrollDef.id,
+      ).first("n"),
+    ).toBe(1);
+    expect(
+      await sql(
+        "SELECT balance FROM character_coin_balances WHERE character_id=? AND denomination='cp'",
+        craftActor.id,
+      ).first("balance"),
+    ).toBe(5);
+    const masterDef = {
+      ...craftDef,
+      id: "srd35-masterwork-weapon-fixture",
+      kind: "weapon",
+      data: {
+        price: { amount: 301, denomination: "gp" },
+        damage: [{ dice: { count: 1, sides: 6 }, damageType: "slashing" }],
+      },
+      extension: { dnd35Masterwork: { basePriceCopper: 100, componentPriceCopper: 30000 } },
+    };
+    const plusDef = {
+      ...craftDef,
+      id: "fixture-enhanced-weapon",
+      kind: "magic-item",
+      data: {
+        category: "weapon",
+        price: { amount: 2301, denomination: "gp" },
+        baseItem: {
+          kind: "weapon",
+          id: "srd35-weapon-fixture",
+          revision: 1,
+          ruleset: { system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 },
+        },
+      },
+      extension: {
+        enhancement: 1,
+        dnd35CraftRecipe: {
+          family: "weapon",
+          basePriceCopper: 200000,
+          mundaneCostCopper: 30100,
+          minimumCasterLevel: 3,
+          prerequisites: [],
+        },
+      },
+    };
+    for (const def of [masterDef, plusDef]) {
+      await createD20CatalogStore(binding).publish(def);
+      await sql("INSERT INTO items(id,name) VALUES(?,?)", def.id, def.id).run();
+      await sql(
+        "INSERT INTO ruleset_catalog_items(system,ruleset_version,item_id) VALUES('dnd-3.5',1,?)",
+        def.id,
+      ).run();
+    }
+    const upgradeEntry = crypto.randomUUID();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity,created_at,updated_at) VALUES(?,?,?,1,?,?)",
+      upgradeEntry,
+      craftActor.id,
+      masterDef.id,
+      at,
+      at,
+    ).run();
+    await sql(
+      "UPDATE character_coin_balances SET balance=2000 WHERE character_id=? AND denomination='gp'",
+      craftActor.id,
+    ).run();
+    const beforeUpgrade = await store.readSheet(owner.token, campaign.id, craftActor.id, now);
+    if (!beforeUpgrade || beforeUpgrade.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("missing craft sheet");
+    expect(
+      await store.saveSheet(
+        owner.token,
+        campaign.id,
+        craftActor.id,
+        5,
+        {
+          ...beforeUpgrade.sheet,
+          experience: 1000,
+          details: {
+            ...beforeUpgrade.sheet.details,
+            feats: [{ featId: "craft-magic-arms-and-armor" }],
+            spellcasting: [{ ...craftSheet.details.spellcasting[0], casterLevel: 5 }],
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const upgrade = {
+      ...craft,
+      operationId: crypto.randomUUID(),
+      itemId: plusDef.id,
+      expectedRevision: 6,
+      stage: "start",
+      workDay: 2,
+      upgradeEntryId: upgradeEntry,
+    };
+    const startedUpgrade = await casts.craftItem(owner.token, campaign.id, upgrade, now);
+    expect(startedUpgrade).toMatchObject({
+      quantity: 0,
+      copperSpent: 100000,
+      experienceSpent: 80,
+      revision: 7,
+    });
+    expect(
+      await sql("SELECT item_id FROM character_inventory WHERE id=?", upgradeEntry).first(
+        "item_id",
+      ),
+    ).toBe(masterDef.id);
+    const upgradeWork = {
+      ...upgrade,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 7,
+      stage: "work",
+      workDay: 3,
+      projectId: upgrade.operationId,
+    };
+    const finishedUpgrades = await Promise.all([
+      casts.craftItem(owner.token, campaign.id, upgradeWork, now),
+      casts.craftItem(owner.token, campaign.id, upgradeWork, now),
+    ]);
+    expect(finishedUpgrades[0]).toMatchObject({
+      quantity: 1,
+      copperSpent: 0,
+      inventoryEntryId: upgradeEntry,
+      revision: 8,
+    });
+    expect(finishedUpgrades[0]).toEqual(finishedUpgrades[1]);
+    expect(
+      await sql("SELECT item_id FROM character_inventory WHERE id=?", upgradeEntry).first(
+        "item_id",
+      ),
+    ).toBe(plusDef.id);
+    expect(
+      await sql(
+        "SELECT count(*) FROM character_inventory WHERE character_id=? AND item_id=?",
+        craftActor.id,
+        plusDef.id,
+      ).first("count(*)"),
+    ).toBe(1);
     const art = await store.createCharacter(
       player.token,
       campaign.id,
@@ -5242,7 +5444,11 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     await sql("DELETE FROM character_inventory WHERE character_id=?", art.id).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", artSpell.id).run();
     await sql("DELETE FROM character_inventory WHERE character_id=?", craftActor.id).run();
-    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", craftDef.id).run();
+    await sql(
+      "DELETE FROM d20_catalog_entities WHERE entity_id IN (?,?)",
+      craftDef.id,
+      scrollDef.id,
+    ).run();
     await sql("DELETE FROM character_inventory WHERE id=?", wandDef.id + "-owned").run();
     for (const item of [itemDef, wandDef])
       await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", item.id).run();

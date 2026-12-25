@@ -1,3 +1,4 @@
+import { advanceMagicCraft, advanceMundaneCraft } from "@/shared/rules-engine/dnd35-crafting";
 import {
   artificerWorkshopSchema,
   artificerWorkshop,
@@ -1274,7 +1275,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const existing = await read();
       if (existing) return existing.request === request ? JSON.parse(existing.result) : null;
       const joins =
-        " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters caster ON caster.campaign_id=c.id AND caster.id=? AND caster.deleted_at IS NULL JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=caster.owner_id JOIN character_sheets a ON a.character_id=caster.id JOIN character_coin_balances gold ON gold.character_id=caster.id AND gold.denomination='gp' JOIN d20_catalog_entities def ON def.system=p.system AND def.ruleset_version=p.ruleset_version AND def.sheet_version=p.sheet_version AND def.kind IN ('magic-item','consumable') AND def.entity_id=? AND def.revision=? JOIN ruleset_catalog_items ci ON ci.system=p.system AND ci.ruleset_version=p.ruleset_version AND ci.item_id=def.entity_id";
+        " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters caster ON caster.campaign_id=c.id AND caster.id=? AND caster.deleted_at IS NULL JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=caster.owner_id JOIN character_sheets a ON a.character_id=caster.id LEFT JOIN character_coin_balances gold ON gold.character_id=caster.id AND gold.denomination='gp' JOIN d20_catalog_entities def ON def.system=p.system AND def.ruleset_version=p.ruleset_version AND def.sheet_version=p.sheet_version AND def.kind IN ('magic-item','consumable','equipment','weapon','armor') AND def.entity_id=? AND def.revision=? JOIN ruleset_catalog_items ci ON ci.system=p.system AND ci.ruleset_version=p.ruleset_version AND ci.item_id=def.entity_id";
       const gate =
         eligible +
         requireReleaseFlags(inventoryRelease) +
@@ -1295,9 +1296,21 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         args[1],
         d.expectedBranch,
       ] as const;
+      const denominations = ["cp", "sp", "pp"] as const;
+      const balanceColumn = (unit: string) =>
+        "coalesce((SELECT balance FROM character_coin_balances WHERE character_id=caster.id AND denomination='" +
+        unit +
+        "'),0)";
+      const walletColumns = denominations
+        .map((unit) => balanceColumn(unit) + " AS " + unit)
+        .join(",");
+      const walletGuard = denominations
+        .map((unit) => " AND " + balanceColumn(unit) + "=?")
+        .join("");
       const row = await primary()
         .prepare(
-          "SELECT a.sheet,gold.balance,def.kind,def.fingerprint,def.document" +
+          "SELECT a.sheet,coalesce(gold.balance,0) AS balance,def.kind,def.fingerprint,def.document," +
+            walletColumns +
             scope +
             joins +
             gate,
@@ -1306,7 +1319,10 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         .first<{
           sheet: string;
           balance: number;
-          kind: "consumable" | "magic-item";
+          cp: number;
+          sp: number;
+          pp: number;
+          kind: "consumable" | "magic-item" | "equipment" | "weapon" | "armor";
           fingerprint: string;
           document: string;
         }>();
@@ -1325,10 +1341,63 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         pin,
       );
       if (!def) return null;
-      const next = craftClassicMagicItem(JSON.parse(row.sheet), def, d, row.balance);
+      const wallet = { cp: row.cp, sp: row.sp, gp: row.balance, pp: row.pp };
+      const upgrade =
+        d.stage !== "cancel" && d.upgradeEntryId
+          ? await primary()
+              .prepare(
+                "SELECT inv.item_id AS itemId, def.kind,def.revision,def.document,def.fingerprint FROM character_inventory inv JOIN d20_catalog_entities def ON def.system='dnd-3.5' AND def.ruleset_version=1 AND def.sheet_version=1 AND def.entity_id=inv.item_id AND def.kind IN ('weapon','armor','magic-item') WHERE inv.id=? AND inv.character_id=? AND inv.quantity=1 AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision)",
+              )
+              .bind(d.upgradeEntryId, d.characterId)
+              .first<{
+                itemId: string;
+                kind: "weapon" | "armor" | "magic-item";
+                revision: number;
+                document: string;
+                fingerprint: string;
+              }>()
+          : null;
+      const upgradeDefinition = upgrade
+        ? await createD20CatalogStore(db).resolveMatch(
+            {
+              kind: upgrade.kind,
+              id: upgrade.itemId,
+              revision: upgrade.revision,
+              ...pin,
+              fingerprint: upgrade.fingerprint,
+              visibility: "catalog",
+            },
+            upgrade.fingerprint,
+            pin,
+          )
+        : null;
+      if (d.upgradeEntryId && d.stage !== "cancel" && (!upgradeDefinition || d.mundane))
+        return null;
+
+      const next =
+        d.stage && d.workDay
+          ? d.mundane
+            ? advanceMundaneCraft(
+                JSON.parse(row.sheet),
+                def,
+                { ...d, stage: d.stage, workDay: d.workDay, mundane: d.mundane },
+                wallet,
+                () => roll(20),
+              )
+            : advanceMagicCraft(
+                JSON.parse(row.sheet),
+                def,
+                { ...d, stage: d.stage, workDay: d.workDay },
+                wallet,
+                d.upgradeEntryId && upgradeDefinition
+                  ? { id: d.upgradeEntryId, definition: upgradeDefinition }
+                  : undefined,
+              )
+          : craftClassicMagicItem(JSON.parse(row.sheet), def, d, row.balance);
+      const updatedWallet = next && "wallet" in next ? next.wallet : null;
       if (!next) return null;
       const { sheet: baseSheet, ...paid } = next,
-        inventoryEntryId = crypto.randomUUID(),
+        inventoryEntryId = d.upgradeEntryId ?? crypto.randomUUID(),
         commit = crypto.randomUUID();
       const sheet =
         baseSheet.system === CampaignSystem.Dnd35 &&
@@ -1342,7 +1411,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
                 artificer: {
                   ...baseSheet.details.artificer,
                   crafted: [
-                    ...baseSheet.details.artificer.crafted,
+                    ...baseSheet.details.artificer.crafted.filter(
+                      (x) => x.inventoryEntryId !== d.upgradeEntryId,
+                    ),
                     {
                       inventoryEntryId,
                       itemId: d.itemId,
@@ -1356,7 +1427,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           : baseSheet;
       const result = {
           ...paid,
-          inventoryEntryId,
+          ...(paid.quantity === 1 ? { inventoryEntryId } : {}),
           revision: d.expectedRevision + 1,
           operationId: d.operationId,
         },
@@ -1370,7 +1441,10 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               scope +
               joins +
               gate +
-              " AND a.sheet=? AND gold.balance=? AND def.fingerprint=? AND def.document=? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM character_inventory WHERE character_id=caster.id)<500 ON CONFLICT DO NOTHING",
+              " AND a.sheet=? AND coalesce(gold.balance,0)=? AND def.fingerprint=? AND def.document=?" +
+              walletGuard +
+              " AND (? IS NULL OR EXISTS(SELECT 1 FROM character_inventory i JOIN d20_catalog_entities u ON u.system=p.system AND u.ruleset_version=p.ruleset_version AND u.sheet_version=p.sheet_version AND u.entity_id=i.item_id AND u.kind=? AND u.revision=? AND u.document=? AND u.fingerprint=? WHERE i.id=? AND i.character_id=caster.id AND i.quantity=1 AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=u.system AND n.ruleset_version=u.ruleset_version AND n.sheet_version=u.sheet_version AND n.kind=u.kind AND n.entity_id=u.entity_id AND n.revision>u.revision)))" +
+              " AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM character_inventory WHERE character_id=caster.id)<500 ON CONFLICT DO NOTHING",
           )
           .bind(
             d.operationId,
@@ -1384,6 +1458,13 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             row.balance,
             row.fingerprint,
             row.document,
+            ...denominations.map((unit) => row[unit]),
+            upgrade ? (d.upgradeEntryId ?? null) : null,
+            upgrade?.kind ?? null,
+            upgrade?.revision ?? null,
+            upgrade?.document ?? null,
+            upgrade?.fingerprint ?? null,
+            d.upgradeEntryId ?? null,
           ),
         p
           .prepare(
@@ -1399,35 +1480,52 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.operationId,
             commit,
           ),
-        p
-          .prepare(
-            "UPDATE character_coin_balances SET balance=?,updated_at=? WHERE character_id=? AND denomination='gp' AND balance=?" +
-              proof,
-          )
-          .bind(
-            next.goldRemaining,
-            args[1],
-            d.characterId,
-            row.balance,
-            campaignId,
-            d.operationId,
-            commit,
-          ),
-        p
-          .prepare(
-            "INSERT INTO character_inventory(id,character_id,item_id,quantity,created_at,updated_at) SELECT ?,?,?,1,?,? WHERE 1=1" +
-              proof,
-          )
-          .bind(
-            inventoryEntryId,
-            d.characterId,
-            d.itemId,
-            args[1],
-            args[1],
-            campaignId,
-            d.operationId,
-            commit,
-          ),
+        ...Object.entries(updatedWallet ?? { gp: next.goldRemaining }).map(([unit, balance]) =>
+          p
+            .prepare(
+              "INSERT INTO character_coin_balances(character_id,denomination,balance,updated_at) SELECT ?,?,?,? WHERE 1=1" +
+                proof +
+                " ON CONFLICT(character_id,denomination) DO UPDATE SET balance=excluded.balance,updated_at=excluded.updated_at",
+            )
+            .bind(d.characterId, unit, balance, args[1], campaignId, d.operationId, commit),
+        ),
+        ...(paid.quantity === 1 && upgrade
+          ? [
+              p
+                .prepare(
+                  "UPDATE character_inventory SET item_id=?,updated_at=? WHERE id=? AND character_id=? AND item_id=? AND quantity=1" +
+                    proof,
+                )
+                .bind(
+                  d.itemId,
+                  args[1],
+                  inventoryEntryId,
+                  d.characterId,
+                  upgrade.itemId,
+                  campaignId,
+                  d.operationId,
+                  commit,
+                ),
+            ]
+          : paid.quantity === 1
+            ? [
+                p
+                  .prepare(
+                    "INSERT INTO character_inventory(id,character_id,item_id,quantity,created_at,updated_at) SELECT ?,?,?,1,?,? WHERE 1=1" +
+                      proof,
+                  )
+                  .bind(
+                    inventoryEntryId,
+                    d.characterId,
+                    d.itemId,
+                    args[1],
+                    args[1],
+                    campaignId,
+                    d.operationId,
+                    commit,
+                  ),
+              ]
+            : []),
       ]);
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;

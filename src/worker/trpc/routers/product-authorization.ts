@@ -1,4 +1,8 @@
 import {
+  enchantmentQuoteSchema,
+  quoteClassicEnchantment,
+} from "@/shared/rules-engine/dnd35-crafting";
+import {
   artificerWorkshopSchema,
   artificerAdvanceSchema,
   artificerSalvageSchema,
@@ -279,6 +283,19 @@ export const campaignProductRouter = router({
       return result(
         await createCampaignSpellStore(db).skillAllocation(token, campaignId, draft, new Date()),
       );
+    }),
+  quoteEnchantment: publicProcedure
+    .input(scope.extend(enchantmentQuoteSchema.shape))
+    .query(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await productContext(ctx);
+      const { campaignId, ...quote } = input;
+      const pin = result(
+        await createCampaignPersistenceStore(db).ruleset(token, campaignId, new Date()),
+      );
+      if (pin.system !== "dnd-3.5" || pin.rulesetVersion !== 1 || pin.sheetVersion !== 1)
+        return result(null);
+      return result(quoteClassicEnchantment(quote));
     }),
   craftMagicItem: publicProcedure
     .input(scope.extend(magicItemCraftSchema.shape))

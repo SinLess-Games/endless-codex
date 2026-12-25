@@ -375,6 +375,12 @@ export function createCampaignPersistenceStore(binding: D1Database) {
               JSON.stringify(next?.spellcasting?.filter((s) => s.sourceId === "ec-artificer") ?? [])
           )
             return { state: "invalid" } as const;
+          if (
+            JSON.stringify(old?.magicCraftProjects) !== JSON.stringify(next?.magicCraftProjects) ||
+            old?.magicCraftLastDay !== next?.magicCraftLastDay ||
+            JSON.stringify(old?.mundaneCraftProjects) !== JSON.stringify(next?.mundaneCraftProjects)
+          )
+            return { state: "invalid" } as const;
           if (JSON.stringify(old?.planarAllies) !== JSON.stringify(next?.planarAllies))
             return { state: "invalid" } as const;
           if (JSON.stringify(old?.summonedCreatures) !== JSON.stringify(next?.summonedCreatures))

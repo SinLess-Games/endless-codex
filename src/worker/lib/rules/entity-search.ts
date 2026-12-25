@@ -43,11 +43,15 @@ export function entityEmbeddingText(entity: D20Entity) {
             : []),
         ]
       : [];
+  const craftingTerms = entity.extension?.dnd35CraftRecipe
+    ? ["crafting recipe", "item creation"]
+    : [];
   return [
     entity.kind,
     entity.name,
     ...spellTerms,
     ...classTerms,
+    ...craftingTerms,
     entity.summary ?? "",
     ...entity.metadata.tags,
   ]

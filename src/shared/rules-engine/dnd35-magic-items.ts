@@ -1,3 +1,4 @@
+import { craftingStages } from "./dnd35-crafting";
 import {
   artificerSource,
   verifiedArtificer,
@@ -144,6 +145,18 @@ export const magicItemCraftSchema = magicItemActivationSchema
     workshopConfirmed: z.literal(true),
     priorDailyPrerequisitesConfirmed: z.literal(true),
     projectId: z.uuid().optional(),
+    stage: craftingStages.optional(),
+    workDay: z.number().int().positive().optional(),
+    upgradeEntryId: z.string().min(1).max(128).optional(),
+    mundane: z
+      .strictObject({
+        skillId: z.string().min(1).max(128),
+        period: z.enum(["day", "week"]),
+        toolQuality: z.enum(["ordinary", "masterwork", "improvised"]),
+        take10: z.boolean().default(false),
+        difficulty: z.number().int().min(1).max(100).optional(),
+      })
+      .optional(),
   });
 export function craftClassicMagicItem(
   raw: unknown,
@@ -167,6 +180,14 @@ export function craftClassicMagicItem(
     item.ruleset.rulesetVersion !== 1 ||
     item.ruleset.sheetVersion !== 1 ||
     item.metadata.visibility !== "catalog"
+  )
+    return null;
+  if (
+    req.stage ||
+    req.workDay ||
+    req.mundane ||
+    req.upgradeEntryId ||
+    item.extension?.dnd35CraftRecipe
   )
     return null;
   const spec = heal.safeParse(item.extension?.dnd35Activation);

@@ -552,6 +552,7 @@ export function artificerWorkshop(
       ],
     };
   } else if (d.action === "project-work" || d.action === "calibrate") {
+    if (sheet.details?.magicCraftLastDay === d.gameDay) return null;
     const rows = a.projects ?? [],
       project = rows.find((x) => x.id === d.projectId);
     if (!project) return null;
