@@ -1,3 +1,4 @@
+import { validWearableSlots } from "@/shared/rules-engine/dnd35-feat-first-ten";
 import { campaignSyncStateSchema, type CampaignSyncScope } from "@/shared/schemas/campaign-sync";
 import { hashOpaqueAuthToken } from "@/worker/lib/auth/opaque-token";
 import {
@@ -341,6 +342,15 @@ export function createCampaignPersistenceStore(binding: D1Database) {
         if (previous.sheet.system === "dnd-3.5") {
           const old = previous.sheet.details,
             next = sheet.details;
+          if (
+            !validWearableSlots(sheet) ||
+            JSON.stringify(old?.feats?.filter((x) => x.sourceId === "dm-confirmed-feat") ?? []) !==
+              JSON.stringify(
+                next?.feats?.filter((x) => x.sourceId === "dm-confirmed-feat") ?? [],
+              ) ||
+            JSON.stringify(old?.featContext) !== JSON.stringify(next?.featContext)
+          )
+            return { state: "invalid" } as const;
           if (
             JSON.stringify(old?.druid) !== JSON.stringify(next?.druid) ||
             (old?.druid &&

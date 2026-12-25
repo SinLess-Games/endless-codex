@@ -1,3 +1,4 @@
+import { firstTenEligibility } from "./dnd35-feat-first-ten";
 import { psionicFeatEligibility, psionicFeatPassive, psionicFeatRule } from "./dnd35-psionic-feats";
 import { fighterFeatEligibility, verifiedFighter } from "./dnd35-fighter";
 import { rangerStyleFeats } from "./dnd35-ranger";
@@ -124,6 +125,8 @@ export function classicFeatEligibility(
       missing.push("recorded-skill-choice");
     return { status: missing.length ? "unmet" : "met", missing };
   }
+  const first = firstTenEligibility(sheet, rawId, choice);
+  if (first) return first;
   if (psionicFeatRule(rawId)) return psionicFeatEligibility(sheet, rawId, choice);
   const fighterLike =
     verifiedFighter(sheet) ||

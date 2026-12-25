@@ -1,3 +1,4 @@
+import { abilityFocusBonus } from "./dnd35-feat-first-ten";
 import { wilderEuphoria } from "./dnd35-wilder";
 import { paladinCourageBonus } from "./dnd35-paladin";
 import { z } from "zod";
@@ -647,7 +648,11 @@ export function performBard(
       (song === "suggestion" && targetIds.length !== 1)
     )
       return null;
-    const dc = 10 + Math.floor(b.level / 2) + Math.floor((sheet.abilityScores.cha - 10) / 2);
+    const dc =
+      10 +
+      Math.floor(b.level / 2) +
+      Math.floor((sheet.abilityScores.cha - 10) / 2) +
+      abilityFocusBonus(sheet, song);
     for (const [uid, t] of targetSheets) {
       if (
         !old.targetIds.includes(uid) ||

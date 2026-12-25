@@ -1,3 +1,4 @@
+import { antipsionicMagicBonus } from "./dnd35-feat-first-ten";
 import {
   familiarOwnerState,
   familiarOwner,
@@ -866,14 +867,27 @@ export const classicSpells: SpellPlugin = {
       if (
         factor > 0 &&
         structured.resistance === true &&
-        Math.max(target.details?.combat?.spellResistance ?? 0, monkSpellResistance(target)) > 0
+        Math.max(
+          target.details?.combat?.spellResistance ?? 0,
+          target.details?.combat?.powerResistance ?? 0,
+          monkSpellResistance(target),
+        ) > 0
       ) {
         resistanceRoll = checked(20);
         resisted =
           resistanceRoll +
             casterLevel +
-            (deliver ? held!.resistanceBonus : (source.spellResistanceCheck ?? 0)) <
-          Math.max(target.details?.combat?.spellResistance ?? 0, monkSpellResistance(target));
+            (deliver ? held!.resistanceBonus : (source.spellResistanceCheck ?? 0)) +
+            (target.details?.combat?.powerResistance &&
+            target.details.combat.powerResistance >=
+              Math.max(target.details.combat.spellResistance ?? 0, monkSpellResistance(target))
+              ? antipsionicMagicBonus(caster, target)
+              : 0) <
+          Math.max(
+            target.details?.combat?.spellResistance ?? 0,
+            target.details?.combat?.powerResistance ?? 0,
+            monkSpellResistance(target),
+          );
         if (resisted) factor = 0;
       }
       if (structured.save) {

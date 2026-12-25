@@ -1,3 +1,4 @@
+import { firstTenCommandSchema } from "@/shared/rules-engine/dnd35-feat-first-ten";
 import { wilderCommandSchema } from "@/shared/rules-engine/dnd35-wilder";
 import { bladewindSchema, soulknifeCommandSchema } from "@/shared/rules-engine/dnd35-soulknife";
 import { psychicWarriorCommandSchema } from "@/shared/rules-engine/dnd35-psychic-warrior";
@@ -220,6 +221,16 @@ export const campaignProductRouter = router({
     result(await createCampaignMemoryStore(db).authorized(token, input.campaignId, new Date()));
     return classicConditionIds;
   }),
+  firstTenFeat: publicProcedure
+    .input(scope.extend(firstTenCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).firstTenFeat(token, campaignId, draft, new Date()),
+      );
+    }),
   setCondition: publicProcedure
     .input(scope.extend(classicConditionCommandSchema.shape))
     .mutation(async ({ ctx, input }) => {

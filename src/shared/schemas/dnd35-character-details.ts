@@ -295,6 +295,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
           will: breakdown.optional(),
         })
         .optional(),
+      armorCategory: z.enum(["none", "light", "medium", "heavy"]).optional(),
       baseAttackBonus: signed.optional(),
       grappleModifier: signed.optional(),
       meleeMisc: signed.optional(),
@@ -360,6 +361,12 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
     })
     .optional(),
   // Absent or recorded preserves existing sheet totals; derived excludes feat bonuses from recorded modifiers.
+  featContext: z
+    .strictObject({
+      spelltouchedEnabled: z.boolean().optional(),
+      spellExposure: z.array(ref).max(64).optional(),
+    })
+    .optional(),
   featRulesMode: z.enum(["recorded", "derived"]).optional(),
   feats: z
     .array(
@@ -376,6 +383,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
     .array(
       z.strictObject({
         featureId: ref,
+        specialAttack: z.boolean().optional(),
         sourceId: ref.optional(),
         category: z.enum([
           "racial",

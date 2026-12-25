@@ -177,7 +177,14 @@ export function psionicFeatEligibility(s: Classic, raw: string, choice?: string)
       missing.push("feat:weapon-focus-ray");
     else if (key === "chaotic" && !d?.identity?.alignment?.startsWith("c")) missing.push(req);
     else if (key === "alignment-choice") {
-      const mapping: Record<string, string> = { chaos: "c", law: "l", good: "g", evil: "e" };
+      const mapping: Record<string, string> = {
+        chaos: "c",
+        chaotic: "c",
+        law: "l",
+        lawful: "l",
+        good: "g",
+        evil: "e",
+      };
       if (!choice || !mapping[choice] || !d?.identity?.alignment?.includes(mapping[choice]))
         missing.push(req);
     } else if (

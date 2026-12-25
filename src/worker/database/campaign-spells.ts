@@ -1,3 +1,4 @@
+import { firstTenCommandSchema, updateFirstTen } from "@/shared/rules-engine/dnd35-feat-first-ten";
 import { wilderCommandSchema, updateWilder } from "@/shared/rules-engine/dnd35-wilder";
 import { campaignCombatEngine } from "@/shared/rules-engine/combat-engine";
 import {
@@ -218,6 +219,107 @@ const focusGuard =
 export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
   const primary = () => db.withSession("first-primary");
   return {
+    async firstTenFeat(token: string, campaignId: string, raw: unknown, now: Date) {
+      const parsed = firstTenCommandSchema.safeParse(raw),
+        args = await sessionArgs(token, now);
+      if (!parsed.success || !args) return null;
+      const d = parsed.data,
+        request = JSON.stringify({ conditionAction: true, firstTenFeat: true, ...d });
+      const read = () =>
+        primary()
+          .prepare(
+            "SELECT r.request,r.result" +
+              scope +
+              " JOIN campaign_spell_receipts r ON r.campaign_id=c.id AND r.operation_id=?" +
+              eligible +
+              requireReleaseFlags(characterRelease) +
+              " AND r.actor_id=s.user_id AND r.branch=" +
+              branch,
+          )
+          .bind(campaignId, args[1], d.operationId, ...args, ...characterRelease)
+          .first<{ request: string; result: string }>();
+      const existing = await read();
+      if (existing) return existing.request === request ? JSON.parse(existing.result) : null;
+      const joins =
+        " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters ch ON ch.campaign_id=c.id AND ch.id=? AND ch.deleted_at IS NULL JOIN character_sheets a ON a.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id";
+      const gate =
+        eligible +
+        requireReleaseFlags(characterRelease) +
+        " AND cm.joined_at<=? AND a.revision=? AND a.revision<2147483647 AND " +
+        branch +
+        "=? AND p.system='dnd-3.5' AND p.ruleset_version=1 AND p.sheet_version=1";
+      const params = [
+        campaignId,
+        args[1],
+        d.characterId,
+        ...args,
+        ...characterRelease,
+        args[1],
+        d.expectedRevision,
+        d.expectedBranch,
+      ] as const;
+      const row = await primary()
+        .prepare("SELECT a.sheet," + encounter + " AS clock" + scope + joins + gate)
+        .bind(...params)
+        .first<{ sheet: string; clock: string | null }>();
+      if (!row) return null;
+      const clock = row.clock ? JSON.parse(row.clock) : undefined;
+      if (
+        clock?.status === "active" &&
+        (d.encounterId !== clock.encounterId ||
+          d.encounterVersion !== clock.version ||
+          !clock.order.some((x: { characterId: string }) => x.characterId === d.characterId))
+      )
+        return null;
+      const evaluated = updateFirstTen(JSON.parse(row.sheet), d, clock, roll);
+      if (!evaluated) return null;
+      const updated = evaluated.sheet;
+      const result = {
+        operationId: d.operationId,
+        revision: d.expectedRevision + 1,
+        ...evaluated.result,
+      };
+      const commit = crypto.randomUUID(),
+        p = primary();
+      await p.batch([
+        p
+          .prepare(
+            "INSERT INTO campaign_spell_receipts(campaign_id,operation_id,actor_id,caster_id,target_id,branch,request,result,commit_id,created_at) SELECT c.id,?,s.user_id,ch.id,ch.id,?,?,?,?,?" +
+              scope +
+              joins +
+              gate +
+              " AND a.sheet=? AND " +
+              encounter +
+              " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT DO NOTHING",
+          )
+          .bind(
+            d.operationId,
+            d.expectedBranch,
+            request,
+            JSON.stringify(result),
+            commit,
+            args[1],
+            ...params,
+            row.sheet,
+            row.clock,
+          ),
+        p
+          .prepare(
+            "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+          )
+          .bind(
+            JSON.stringify(updated),
+            args[1],
+            d.characterId,
+            d.expectedRevision,
+            campaignId,
+            d.operationId,
+            commit,
+          ),
+      ]);
+      const saved = await read();
+      return saved?.request === request ? JSON.parse(saved.result) : null;
+    },
     async condition(token: string, campaignId: string, raw: unknown, now: Date) {
       const parsed = classicConditionCommandSchema.safeParse(raw),
         args = await sessionArgs(token, now);

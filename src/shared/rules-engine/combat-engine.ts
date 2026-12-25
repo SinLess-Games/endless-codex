@@ -1,3 +1,4 @@
+import { alignedAttackTag, nonproficientArmorPenalty } from "./dnd35-feat-first-ten";
 import {
   applyWeaponAttacker,
   applyWeaponTarget,
@@ -50,6 +51,7 @@ type Input = {
   encounter?: { id: string; round: number };
   lucky?: { gameDay: number };
   gameDay?: number;
+  alignedAttack?: string;
   defending?: number;
   target: unknown;
   attackId: string;
@@ -91,6 +93,7 @@ type Result = {
   attackerSheet?: CharacterSheet;
   weaponImpact?: WeaponImpact;
   luckyRerolled?: boolean;
+  alignedAttack?: { tag: string; extraDamage: number };
   psychicStrike?: {
     dice: number;
     damage: number;
@@ -174,6 +177,17 @@ export const classicCombat: CombatPlugin = {
       attack = weaponPropertyProfile(attack, properties) ?? undefined;
       if (!attack || !attack.attackBonuses) return null;
     }
+    const aligned = input.alignedAttack ? alignedAttackTag(attacker, input.alignedAttack) : null;
+    if (
+      input.alignedAttack &&
+      (!aligned ||
+        !["melee", "ranged"].includes(attack.mode) ||
+        input.fullAttack ||
+        input.rangerStyle ||
+        input.coupDeGrace ||
+        input.monkMixedIndex !== undefined)
+    )
+      return null;
     const has = (name: string) =>
       !!properties?.properties.includes(name as WeaponProperties["properties"][number]);
     const defending = input.defending ?? 0;
@@ -354,6 +368,7 @@ export const classicCombat: CombatPlugin = {
           ) -
           power +
           actorState.attackPenalty +
+          nonproficientArmorPenalty(attacker) +
           diff +
           Math.floor(barbarianAbilityBonus(attacker, ability) / 2) +
           (actorState.prone ? -4 : 0);
@@ -471,6 +486,7 @@ export const classicCombat: CombatPlugin = {
     // Only typed, reviewed physical DR; legacy free text remains unsupported.
     const reductions = td.combat.physicalDamageReduction ?? [];
     const tags = new Set([
+      ...(aligned ? [aligned] : []),
       ...(attack.damageBypassTags ?? []),
       ...(attack.damageType ?? []),
       ...((attack.enhancement ?? 0) >= 1 ? ["magic"] : []),
@@ -493,6 +509,10 @@ export const classicCombat: CombatPlugin = {
             }),
           )
         : 0;
+    const alignedDamage = hit && aligned ? checked(6) : 0;
+    // Extra damage is not multiplied on a critical hit and shares the aligned
+    // weapon hit's damage-reduction calculation.
+    damage += alignedDamage;
     const damageReduced = arrowDamage.length
       ? arrowDamage.reduce((n, x) => n + Math.min(x, reduction), 0)
       : Math.min(damage, reduction);
@@ -585,6 +605,16 @@ export const classicCombat: CombatPlugin = {
       if (!updated) return null;
       actorAfter = updated;
     }
+    if (aligned) {
+      const current = actorAfter?.system === CampaignSystem.Dnd35 ? actorAfter : attacker;
+      actorAfter = characterSheetSchema.parse({
+        ...current,
+        details: {
+          ...current.details,
+          psionics: { ...current.details?.psionics, psionicFocus: false },
+        },
+      });
+    }
     if (properties && (luckyRerolled || defending)) {
       const current = actorAfter?.system === CampaignSystem.Dnd35 ? actorAfter : attacker,
         details = current.details;
@@ -638,6 +668,7 @@ export const classicCombat: CombatPlugin = {
       ...(actorAfter ? { attackerSheet: actorAfter } : {}),
       ...(impact && properties?.properties.length ? { weaponImpact: impact } : {}),
       ...(luckyRerolled ? { luckyRerolled: true } : {}),
+      ...(aligned ? { alignedAttack: { tag: aligned, extraDamage: alignedDamage } } : {}),
       ...(strike
         ? {
             psychicStrike: {

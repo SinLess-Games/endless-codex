@@ -1,3 +1,4 @@
+import { nonproficientArmorPenalty } from "./dnd35-feat-first-ten";
 import { druidSense } from "./dnd35-druid";
 import catalog from "./dnd35-skill-catalog.json";
 import {
@@ -148,7 +149,9 @@ export function classicSkillStatistics(
     const armor = sheet.details?.skills?.armorCheckPenalty;
     const penalty = sk.armor
       ? Math.min(0, armor ?? e?.armorCheckPenalty ?? 0) * (armor === undefined ? 1 : sk.armor)
-      : 0;
+      : ["ride", "swim"].includes(id)
+        ? nonproficientArmorPenalty(sheet)
+        : 0;
     result.push(
       statistic("skill." + id, {
         ranks: Math.floor(halves / 2),

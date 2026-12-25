@@ -8991,6 +8991,145 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     const wildEnded = await store.readSheet(player.token, campaign.id, wildHero.id, now);
     if (!wildEnded || wildEnded.sheet.system !== CampaignSystem.Dnd35) throw Error("wilder end");
     expect(wildEnded.sheet.details?.wilder?.euphoria).toBeUndefined();
+    const featHero = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "First ten feat fixture" },
+      now,
+    );
+    if (!featHero) throw Error("feat fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        featHero.id,
+        1,
+        {
+          ...base,
+          details: {
+            identity: { alignment: "cg" },
+            featRulesMode: "derived",
+            features: [{ featureId: "breath", category: "supernatural", specialAttack: true }],
+            combat: {
+              baseAttackBonus: 8,
+              armorClass: {},
+              hitPoints: { maximum: 50, current: 50 },
+              attacks: [
+                {
+                  id: "feat-sword",
+                  label: "Sword",
+                  mode: "melee",
+                  attackBonuses: [10],
+                  damage: "1d8+3",
+                  damageType: ["slashing"],
+                },
+              ],
+            },
+            psionics: { maximumPowerPoints: 2, currentPowerPoints: 2 },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const newFeat = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: featHero.id,
+      expectedRevision: 2,
+      action: "grant-feat",
+      confirmed: true,
+      featId: "ability-focus",
+      choice: "breath",
+    };
+    expect(await casts.firstTenFeat(player.token, campaign.id, newFeat, now)).toBeNull();
+    const focusFeats = await Promise.all([
+      casts.firstTenFeat(owner.token, campaign.id, newFeat, now),
+      casts.firstTenFeat(owner.token, campaign.id, newFeat, now),
+    ]);
+    expect(focusFeats[0]).toMatchObject({ revision: 3, featId: "ability-focus", choice: "breath" });
+    expect(focusFeats[1]).toEqual(focusFeats[0]);
+    expect(
+      await casts.firstTenFeat(
+        owner.token,
+        campaign.id,
+        { ...newFeat, operationId: crypto.randomUUID(), expectedRevision: 3 },
+        now,
+      ),
+    ).toBeNull();
+    const variant = {
+      ...newFeat,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 3,
+      action: "enable-spelltouched",
+      featId: undefined,
+      choice: undefined,
+    };
+    expect(await casts.firstTenFeat(owner.token, campaign.id, variant, now)).toMatchObject({
+      revision: 4,
+      spelltouchedEnabled: true,
+    });
+    expect(
+      await casts.firstTenFeat(
+        owner.token,
+        campaign.id,
+        {
+          ...variant,
+          operationId: crypto.randomUUID(),
+          expectedRevision: 4,
+          action: "record-exposure",
+          spell: "teleport",
+          saveRequired: false,
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: 5, exposure: "teleport" });
+    expect(
+      await casts.firstTenFeat(
+        owner.token,
+        campaign.id,
+        {
+          ...newFeat,
+          operationId: crypto.randomUUID(),
+          expectedRevision: 5,
+          featId: "accurate-jaunt",
+          choice: undefined,
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: 6 });
+    const travel = {
+      ...variant,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 6,
+      action: "travel-roll",
+      spell: "teleport",
+      familiarity: "very",
+    };
+    const travelStore = createCampaignSpellStore(binding, () => 15);
+    const travelPair = await Promise.all([
+      travelStore.firstTenFeat(owner.token, campaign.id, travel, now),
+      travelStore.firstTenFeat(owner.token, campaign.id, travel, now),
+    ]);
+    expect(travelPair[0]).toMatchObject({
+      revision: 7,
+      rolls: [15, 15],
+      outcomes: ["on-target", "on-target"],
+    });
+    expect(travelPair[1]).toEqual(travelPair[0]);
+    expect(
+      await casts.firstTenFeat(
+        owner.token,
+        campaign.id,
+        {
+          ...newFeat,
+          operationId: crypto.randomUUID(),
+          expectedRevision: 7,
+          featId: "aligned-attack",
+          choice: "good",
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: 8 });
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

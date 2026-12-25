@@ -1,3 +1,4 @@
+import { nonproficientArmorPenalty } from "./dnd35-feat-first-ten";
 import { verifiedWilder, wilderProfile } from "./dnd35-wilder";
 import { verifiedSoulknife, soulknifeProfile, soulknifeSpeedBonus } from "./dnd35-soulknife";
 import { verifiedPsychicWarrior, psychicWarriorProfile } from "./dnd35-psychic-warrior";
@@ -522,7 +523,12 @@ export const dnd35Rules: RulesetPlugin = {
           if (s.key.startsWith("save."))
             return state.penalty ? { conditionPenalty: -state.penalty } : {};
           if (s.key.startsWith("attack."))
-            return state.attackPenalty ? { conditionPenalty: state.attackPenalty } : {};
+            return {
+              ...(state.attackPenalty ? { conditionPenalty: state.attackPenalty } : {}),
+              ...(nonproficientArmorPenalty(sheet)
+                ? { nonproficientArmor: nonproficientArmorPenalty(sheet) }
+                : {}),
+            };
           if (s.key === "initiative")
             return state.initiativePenalty ? { conditionPenalty: state.initiativePenalty } : {};
           if (s.key.startsWith("armorClass."))

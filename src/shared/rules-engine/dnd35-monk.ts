@@ -1,3 +1,4 @@
+import { abilityFocusBonus } from "./dnd35-feat-first-ten";
 import { z } from "zod";
 import {
   CampaignSystem,
@@ -617,7 +618,7 @@ export function applyMonkStrike(
     if (successful) {
       if (fortitude === undefined) return null;
       const n = validDie(roll, 20),
-        dc = 10 + Math.floor(b.level / 2) + monkWis(s),
+        dc = 10 + Math.floor(b.level / 2) + monkWis(s) + abilityFocusBonus(s, "stunning-fist"),
         success = n === 20 || (n !== 1 && n + fortitude >= dc);
       save = { roll: n, modifier: fortitude, dc, success };
       if (!success)
@@ -720,7 +721,8 @@ export function releaseMonkPalm(
   )
     return null;
   const die = validDie(roll, 20),
-    dc = 10 + Math.floor(b.level / 2) + monkWis(a.data),
+    dc =
+      10 + Math.floor(b.level / 2) + monkWis(a.data) + abilityFocusBonus(a.data, "quivering-palm"),
     success = die === 20 || (die !== 1 && die + fortitude >= dc);
   const attackerSheet = characterSheetSchema.parse({
     ...a.data,
