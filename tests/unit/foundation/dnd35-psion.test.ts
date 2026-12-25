@@ -1148,3 +1148,567 @@ it("rejects invalid astral special actions and respects energy resistance", asyn
   expect(astralConstructProfile(10, [{ menu: "c", ability: "rend" }], false)).toBeNull();
   expect(astralConstructProfile(1, [{ menu: "c", ability: "rend" }], false)).toBeNull();
 });
+
+it("resolves atomic astral cleave, whirlwind and a shared-dice energy line", async () => {
+  const { resolveAstralMultiAttack } = await import("@/shared/rules-engine/dnd35-astral-attack");
+  const encounterId = crypto.randomUUID(),
+    summonId = crypto.randomUUID(),
+    s = level(15);
+  const make = (ability: string, menu: string, rank: number) => ({
+    ...s,
+    details: {
+      ...s.details,
+      summonedCreatures: [
+        {
+          summonId,
+          creatureId: "astral",
+          creatureRevision: 1,
+          spellId: "srd35-power-astral-construct",
+          encounterId,
+          expiresRound: 20,
+          hitPoints: 100,
+          maximumHitPoints: 100,
+          quantity: 1,
+          astral: {
+            level: rank,
+            choices: [{ menu, ability }],
+            boosted: false,
+            position: { x: 0, y: 0 },
+          },
+        },
+      ],
+    },
+  });
+  const victim = (x: number, y: number, hp = 100) => ({
+    ...base,
+    details: {
+      featContext: { tacticalPosition: { encounterId, x, y } },
+      combat: {
+        armorClass: {},
+        hitPoints: { current: hp, maximum: 100 },
+        savingThrows: { reflex: { base: 0 } },
+      },
+    },
+  });
+  const target = (id: string, x: number, y: number, hp = 100) => ({
+    characterId: id,
+    revision: 1,
+    sheet: victim(x, y, hp),
+  });
+  const cmd = { summonId, encounterId, encounterVersion: 3, astralVisible: true as const };
+  const line = [target("first", 2, 0), target("second", 4, 0)];
+  let dice = 0;
+  const bolt = resolveAstralMultiAttack(
+    make("energy-bolt-fire", "c", 7),
+    line,
+    { ...cmd, astralMultiMode: "energy-bolt" },
+    2,
+    (n) => {
+      if (n === 6) dice++;
+      return n === 20 ? 1 : n;
+    },
+  );
+  expect(bolt).toMatchObject({ damage: 35, secondary: [{ damage: 35, remainingHp: 65 }] });
+  expect(dice).toBe(5);
+  expect(
+    resolveAstralMultiAttack(
+      make("energy-bolt-fire", "c", 7),
+      [line[0], target("second", 4, 1)],
+      { ...cmd, astralMultiMode: "energy-bolt" },
+      2,
+      (n) => n,
+    ),
+  ).toBeNull();
+  expect(
+    resolveAstralMultiAttack(
+      make("whirlwind-attack", "c", 7),
+      [target("first", 1, 0), target("second", 0, 1)],
+      { ...cmd, astralMultiMode: "whirlwind" },
+      2,
+      (n) => (n === 20 ? 15 : n),
+    ),
+  ).toMatchObject({ hit: true, secondary: [{ hit: true }] });
+  const cleave = { ...cmd, astralMultiMode: "cleave" as const };
+  expect(
+    resolveAstralMultiAttack(
+      make("cleave", "a", 3),
+      [target("first", 1, 0, 1), target("second", 0, 1)],
+      cleave,
+      2,
+      (n) => (n === 20 ? 15 : n),
+    ),
+  ).toMatchObject({ hit: true, secondary: [{ hit: true }] });
+  expect(
+    resolveAstralMultiAttack(
+      make("cleave", "a", 3),
+      [target("first", 1, 0), target("second", 0, 1)],
+      cleave,
+      2,
+      (n) => (n === 20 ? 15 : n),
+    ),
+  ).toMatchObject({ hit: true, secondary: [] });
+  expect(
+    resolveAstralMultiAttack(
+      make("buff", "a", 3),
+      [target("first", 1, 0), target("second", 0, 1)],
+      cleave,
+      2,
+      (n) => n,
+    ),
+  ).toBeNull();
+  expect(
+    resolveAstralMultiAttack(
+      make("cleave", "a", 3),
+      [target("first", 1, 0), target("first", 0, 1)],
+      cleave,
+      2,
+      (n) => n,
+    ),
+  ).toBeNull();
+  expect(
+    resolveAstralMultiAttack(
+      make("cleave", "a", 3),
+      [target("first", 1, 0), target("second", 2, 0)],
+      cleave,
+      2,
+      (n) => n,
+    ),
+  ).toBeNull();
+  expect(
+    resolveAstralMultiAttack(
+      make("cleave", "a", 3),
+      [target("first", 1, 0), { characterId: "second", revision: 1, sheet: base }],
+      cleave,
+      2,
+      (n) => n,
+    ),
+  ).toBeNull();
+});
+
+it("persists grapple holds, resolves release and constrict, and enforces traversed trample and spring paths", async () => {
+  const { resolveAstralAttack } = await import("@/shared/rules-engine/dnd35-astral-attack");
+  const encounterId = crypto.randomUUID(),
+    summonId = crypto.randomUUID(),
+    s = level(15);
+  const make = (ability: string, menu: string, rank: number) => ({
+    ...s,
+    details: {
+      ...s.details,
+      summonedCreatures: [
+        {
+          summonId,
+          creatureId: "astral",
+          creatureRevision: 1,
+          spellId: "srd35-power-astral-construct",
+          encounterId,
+          expiresRound: 20,
+          hitPoints: 100,
+          maximumHitPoints: 100,
+          quantity: 1,
+          astral: {
+            level: rank,
+            choices: [{ menu, ability }],
+            boosted: false,
+            position: { x: 0, y: 0 },
+          },
+        },
+      ],
+    },
+  });
+  const victim = {
+    ...base,
+    details: {
+      featContext: { tacticalPosition: { encounterId, x: 1, y: 0 } },
+      combat: {
+        armorClass: {},
+        hitPoints: { current: 100, maximum: 100 },
+        savingThrows: { reflex: { base: 0 } },
+      },
+    },
+  };
+  const q = { summonId, encounterId, encounterVersion: 3, targetId: "enemy" };
+  const dice = (n: number) => (n === 20 ? 15 : n);
+  const hold = resolveAstralAttack(
+    make("constrict", "c", 7),
+    victim,
+    { ...q, astralGrab: true },
+    2,
+    dice,
+  );
+  expect(hold).toMatchObject({
+    hit: true,
+    damage: 40,
+    casterSheet: { details: { summonedCreatures: [{ astral: { grappleTargetId: "enemy" } }] } },
+    targetSheet: { details: { conditions: [{ conditionId: "grappling" }] } },
+  });
+  expect(
+    resolveAstralAttack(
+      hold?.casterSheet,
+      hold?.targetSheet,
+      { ...q, encounterVersion: 4 },
+      2,
+      dice,
+    ),
+  ).toBeNull();
+  expect(
+    resolveAstralAttack(
+      hold?.casterSheet,
+      hold?.targetSheet,
+      { ...q, encounterVersion: 4, astralGrapple: "damage" },
+      2,
+      dice,
+    ),
+  ).toMatchObject({ damage: 40 });
+  expect(
+    resolveAstralAttack(
+      hold?.casterSheet,
+      hold?.targetSheet,
+      { ...q, astralGrapple: "release" },
+      2,
+      dice,
+    ),
+  ).toMatchObject({ targetSheet: { details: { conditions: [] } } });
+  const fail = resolveAstralAttack(
+    hold?.casterSheet,
+    hold?.targetSheet,
+    { ...q, encounterVersion: 4, astralGrapple: "escape" },
+    2,
+    dice,
+  );
+  expect(fail).toMatchObject({ hit: false });
+  expect(
+    resolveAstralAttack(
+      fail?.casterSheet,
+      hold?.targetSheet,
+      { ...q, encounterVersion: 4, astralGrapple: "escape" },
+      2,
+      dice,
+    ),
+  ).toBeNull();
+  expect(
+    resolveAstralAttack(make("improved-grab", "b", 4), victim, { ...q, astralGrab: true }, 2, dice),
+  ).toBeNull();
+  const path = [
+    { x: 1, y: 0 },
+    { x: 2, y: 0 },
+  ];
+  expect(
+    resolveAstralAttack(make("trample", "b", 5), victim, { ...q, astralTrample: path }, 2, (n) =>
+      n === 20 ? 1 : n,
+    ),
+  ).toMatchObject({
+    damage: 17,
+    casterSheet: { details: { summonedCreatures: [{ astral: { position: { x: 2, y: 0 } } }] } },
+  });
+  expect(
+    resolveAstralAttack(
+      make("trample", "b", 5),
+      victim,
+      { ...q, astralTrample: path },
+      2,
+      (n) => n,
+    ),
+  ).toMatchObject({ damage: 0 });
+  expect(
+    resolveAstralAttack(
+      make("trample", "b", 5),
+      victim,
+      { ...q, astralTrample: [{ x: 2, y: 0 }] },
+      2,
+      dice,
+    ),
+  ).toBeNull();
+  const farther = {
+    ...victim,
+    details: { ...victim.details, featContext: { tacticalPosition: { encounterId, x: 3, y: 0 } } },
+  };
+  expect(
+    resolveAstralAttack(
+      make("spring-attack", "c", 7),
+      farther,
+      { ...q, astralSpring: { approach: [{ x: 1, y: 0 }], retreat: [{ x: 0, y: 0 }] } },
+      2,
+      dice,
+    ),
+  ).toMatchObject({
+    hit: true,
+    casterSheet: { details: { summonedCreatures: [{ astral: { position: { x: 0, y: 0 } } }] } },
+  });
+  expect(
+    resolveAstralAttack(
+      make("spring-attack", "c", 7),
+      farther,
+      { ...q, astralSpring: { approach: [{ x: 2, y: 0 }], retreat: [{ x: 0, y: 0 }] } },
+      2,
+      dice,
+    ),
+  ).toBeNull();
+
+  const free = make("constrict", "c", 7);
+  expect(resolveAstralAttack(free, victim, { ...q, astralGrapple: "escape" }, 2, dice)).toBeNull();
+  expect(
+    resolveAstralAttack(free, victim, { ...q, astralGrab: true, astralTrip: true }, 2, dice),
+  ).toBeNull();
+  let count = 0;
+  expect(
+    resolveAstralAttack(free, victim, { ...q, astralGrab: true }, 2, (n) =>
+      n === 20 && ++count === 2 ? 0 : dice(n),
+    ),
+  ).toBeNull();
+  const weak = make("constrict", "c", 7);
+  const strong = {
+    ...victim,
+    details: { ...victim.details, combat: { ...victim.details.combat, grappleModifier: 100 } },
+  };
+  expect(resolveAstralAttack(weak, strong, { ...q, astralGrab: true }, 2, dice)).toMatchObject({
+    hit: true,
+    damage: 20,
+  });
+  const heldStrong = {
+    ...hold?.targetSheet,
+    details: {
+      ...(hold?.targetSheet.system === CampaignSystem.Dnd35 ? hold.targetSheet.details : {}),
+      combat: { ...victim.details.combat, grappleModifier: 100 },
+    },
+  };
+  expect(
+    resolveAstralAttack(
+      hold?.casterSheet,
+      heldStrong,
+      { ...q, encounterVersion: 4, astralGrapple: "escape" },
+      2,
+      dice,
+    ),
+  ).toMatchObject({ hit: true });
+  const trample = make("trample", "b", 5);
+  const reactor = {
+    ...victim,
+    details: {
+      ...victim.details,
+      combat: {
+        ...victim.details.combat,
+        attacks: [
+          {
+            id: "club",
+            label: "Club",
+            mode: "melee",
+            attackBonuses: [30],
+            damage: "1d6+1",
+            damageType: ["bludgeoning"],
+          },
+        ],
+      },
+    },
+  };
+  expect(
+    resolveAstralAttack(
+      trample,
+      reactor,
+      { ...q, astralTrample: path, astralTrampleReactionAttackId: "club" },
+      2,
+      dice,
+    ),
+  ).toMatchObject({ damage: 17 });
+  expect(
+    resolveAstralAttack(
+      trample,
+      reactor,
+      { ...q, astralTrample: path, astralTrampleReactionAttackId: "absent" },
+      2,
+      dice,
+    ),
+  ).toBeNull();
+  expect(
+    resolveAstralAttack(trample, victim, { ...q, astralTrample: path }, 2, () => 0),
+  ).toBeNull();
+  expect(
+    resolveAstralAttack(trample, victim, { ...q, astralTrample: path }, 2, (n) =>
+      n === 20 ? 1 : 0,
+    ),
+  ).toBeNull();
+  expect(
+    resolveAstralAttack(
+      make("improved-grab", "b", 5),
+      victim,
+      { ...q, astralTrample: path },
+      2,
+      dice,
+    ),
+  ).toBeNull();
+  const { resolveAstralMultiAttack } = await import("@/shared/rules-engine/dnd35-astral-attack");
+  const second = {
+    ...victim,
+    details: { ...victim.details, featContext: { tacticalPosition: { encounterId, x: 2, y: 0 } } },
+  };
+  expect(
+    resolveAstralMultiAttack(
+      trample,
+      [
+        { characterId: "enemy", revision: 1, sheet: victim },
+        { characterId: "second", revision: 1, sheet: second },
+      ],
+      { ...q, astralMultiMode: "trample", astralTrample: path },
+      2,
+      (n) => (n === 20 ? 1 : n),
+    ),
+  ).toMatchObject({ damage: 17, secondary: [{ damage: 17 }] });
+});
+
+it("uses improved bull rush strength and Mobility against confirmed opportunity attacks", async () => {
+  const { resolveAstralAttack } = await import("@/shared/rules-engine/dnd35-astral-attack");
+  const encounterId = crypto.randomUUID(),
+    summonId = crypto.randomUUID(),
+    s = level(15);
+  const make = (ability: string) => ({
+    ...s,
+    details: {
+      ...s.details,
+      summonedCreatures: [
+        {
+          summonId,
+          creatureId: "astral",
+          creatureRevision: 1,
+          spellId: "srd35-power-astral-construct",
+          encounterId,
+          expiresRound: 20,
+          hitPoints: 36,
+          maximumHitPoints: 36,
+          quantity: 1,
+          astral: {
+            level: 3,
+            choices: [{ menu: "a", ability }],
+            boosted: false,
+            position: { x: 0, y: 0 },
+          },
+        },
+      ],
+    },
+  });
+  const victim = {
+    ...base,
+    details: {
+      featContext: { tacticalPosition: { encounterId, x: 1, y: 0 } },
+      combat: { armorClass: {}, hitPoints: { current: 100, maximum: 100 } },
+    },
+  };
+  const q = { summonId, encounterId, encounterVersion: 3, targetId: "enemy" };
+  expect(
+    resolveAstralAttack(
+      make("improved-bull-rush"),
+      victim,
+      { ...q, astralBullRush: { pushFeet: 10 } },
+      2,
+      (n) => (n === 20 ? 15 : n),
+    ),
+  ).toMatchObject({
+    hit: true,
+    targetSheet: { details: { featContext: { tacticalPosition: { x: 3, y: 0 } } } },
+  });
+  expect(
+    resolveAstralAttack(
+      make("buff"),
+      victim,
+      { ...q, astralBullRush: { pushFeet: 5 } },
+      2,
+      (n) => n,
+    ),
+  ).toBeNull();
+  const blocked = {
+    ...victim,
+    details: {
+      ...victim.details,
+      featContext: {
+        ...victim.details.featContext,
+        tacticalObstacles: [{ id: "rock", x: 2, y: 0, hardness: 5, hitPoints: 10 }],
+      },
+    },
+  };
+  expect(
+    resolveAstralAttack(
+      make("improved-bull-rush"),
+      blocked,
+      { ...q, astralBullRush: { pushFeet: 5 } },
+      2,
+      (n) => n,
+    ),
+  ).toBeNull();
+  const clock = {
+    status: "active",
+    encounterId,
+    version: 3,
+    round: 2,
+    order: [{ characterId: "one" }],
+    turn: 0,
+  };
+  const move = {
+    ...cmd,
+    action: "astral-move",
+    confirmed: true,
+    astralId: summonId,
+    encounterId,
+    encounterVersion: 3,
+    movementMode: "walk",
+    path: [{ x: 1, y: 0 }],
+  };
+  const injury = {
+    ...cmd,
+    action: "astral-injury",
+    confirmed: true,
+    astralId: summonId,
+    encounterId,
+    encounterVersion: 3,
+    damage: 8,
+    damageType: "slashing",
+    astralOpportunityAttack: { attackRoll: 15, attackBonus: 6, damage: 8 },
+  };
+  const mobility = updatePsion(make("mobility"), move, clock);
+  expect(updatePsion(mobility, injury, clock)).toMatchObject({
+    details: { summonedCreatures: [{ hitPoints: 36 }] },
+  });
+  const plain = updatePsion(make("buff"), move, clock);
+  expect(updatePsion(plain, injury, clock)).toMatchObject({
+    details: { summonedCreatures: [{ hitPoints: 28 }] },
+  });
+  expect(updatePsion(make("mobility"), injury, clock)).toBeNull();
+
+  expect(
+    resolveAstralAttack(
+      make("improved-bull-rush"),
+      victim,
+      { ...q, astralBullRush: { pushFeet: 5 } },
+      2,
+      () => 0,
+    ),
+  ).toBeNull();
+  let rolls = 0;
+  expect(
+    resolveAstralAttack(
+      make("improved-bull-rush"),
+      victim,
+      { ...q, astralBullRush: { pushFeet: 5 } },
+      2,
+      () => (++rolls === 1 ? 1 : 20),
+    ),
+  ).toMatchObject({ hit: false });
+  const far = {
+    ...victim,
+    details: { ...victim.details, featContext: { tacticalPosition: { encounterId, x: 3, y: 0 } } },
+  };
+  expect(
+    resolveAstralAttack(
+      make("improved-bull-rush"),
+      far,
+      { ...q, astralBullRush: { pushFeet: 5 } },
+      2,
+      (n) => n,
+    ),
+  ).toBeNull();
+  expect(updatePsion(mobility, { ...injury, damage: 7 }, clock)).toBeNull();
+  expect(
+    updatePsion(
+      mobility,
+      { ...injury, astralOpportunityAttack: { attackRoll: 20, attackBonus: 0, damage: 8 } },
+      clock,
+    ),
+  ).toMatchObject({ details: { summonedCreatures: [{ hitPoints: 28 }] } });
+});

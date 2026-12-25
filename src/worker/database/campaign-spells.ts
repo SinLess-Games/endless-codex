@@ -1,4 +1,7 @@
-import { resolveAstralAttack } from "@/shared/rules-engine/dnd35-astral-attack";
+import {
+  resolveAstralAttack,
+  resolveAstralMultiAttack,
+} from "@/shared/rules-engine/dnd35-astral-attack";
 import {
   targetedPowerSchema,
   resolveTargetedPower,
@@ -5038,7 +5041,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         encounter +
         ",'$.order['||json_extract(" +
         encounter +
-        ",'$.turn')||'].characterId')=caster.id AND EXISTS(SELECT 1 FROM json_each(json_extract(" +
+        ",'$.turn')||'].characterId')=" +
+        (d.astralGrapple === "escape" ? "target.id" : "caster.id") +
+        " AND EXISTS(SELECT 1 FROM json_each(json_extract(" +
         encounter +
         ",'$.order')) j WHERE json_extract(j.value,'$.characterId')=target.id)";
       const params = [
@@ -5081,10 +5086,18 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       if (
         (d.astralSmite ||
           d.astralTrip ||
+          d.astralGrab ||
+          d.astralBullRush ||
+          d.astralGrapple ||
+          d.astralTrample ||
+          d.astralTrampleReactionAttackId ||
+          d.astralSpring ||
           d.astralPowerAttack ||
           d.astralCharge ||
           d.astralConcussion ||
-          d.astralEnergyBolt) &&
+          d.astralEnergyBolt ||
+          d.astralMultiMode ||
+          d.astralAdditionalTargets) &&
         !summon?.astral
       )
         return null;
@@ -5098,8 +5111,60 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             !caster.data.details?.wizard?.familiar))
       )
         return null;
+      const additional = d.astralAdditionalTargets ?? [];
+      if (
+        (!d.astralMultiMode && !!additional.length) ||
+        (!!d.astralMultiMode && d.astralMultiMode === "cleave" && additional.length !== 1) ||
+        new Set(additional.map((x) => x.characterId)).size !== additional.length ||
+        additional.some((x) => x.characterId === d.casterId || x.characterId === d.targetId)
+      )
+        return null;
+      const clock = JSON.parse(row.clock);
+      if (
+        additional.some(
+          (x) => !clock.order.some((y: { characterId: string }) => y.characterId === x.characterId),
+        )
+      )
+        return null;
+      const secondaryRows = additional.length
+        ? (
+            await primary()
+              .prepare(
+                "SELECT ch.id AS characterId,a.revision,a.sheet FROM characters ch JOIN character_sheets a ON a.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=ch.campaign_id AND cm.user_id=ch.owner_id WHERE ch.campaign_id=? AND ch.deleted_at IS NULL AND cm.joined_at<=? AND a.revision<2147483647 AND ch.id IN(SELECT json_extract(value,'$.characterId') FROM json_each(?))",
+              )
+              .bind(campaignId, args[1], JSON.stringify(additional))
+              .all<{ characterId: string; revision: number; sheet: string }>()
+          ).results
+        : [];
+      if (
+        secondaryRows.length !== additional.length ||
+        secondaryRows.some(
+          (x) =>
+            !additional.some((y) => x.characterId === y.characterId && x.revision === y.revision),
+        )
+      )
+        return null;
+      let secondary: NonNullable<ReturnType<typeof resolveAstralMultiAttack>>["secondary"] = [];
       let resolved;
-      if (summon?.astral) {
+      if (summon?.astral && d.astralMultiMode) {
+        const multi = resolveAstralMultiAttack(
+          caster.data,
+          [
+            { characterId: d.targetId, revision: d.targetRevision, sheet: JSON.parse(row.target) },
+            ...additional.map((x) => ({
+              ...x,
+              sheet: JSON.parse(secondaryRows.find((y) => y.characterId === x.characterId)!.sheet),
+            })),
+          ],
+          { ...d, astralMultiMode: d.astralMultiMode },
+          clock.round,
+          roll,
+        );
+        if (!multi) return null;
+        const { secondary: changes, ...primaryResult } = multi;
+        secondary = changes;
+        resolved = primaryResult;
+      } else if (summon?.astral) {
         resolved = resolveAstralAttack(
           caster.data,
           JSON.parse(row.target),
@@ -5169,6 +5234,19 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         casterRevision: d.casterRevision + 1,
         targetRevision: d.targetRevision + (out.hit ? 1 : 0),
         summonId: d.summonId,
+        ...(d.astralMultiMode
+          ? {
+              secondary: secondary.map((x) => ({
+                characterId: x.characterId,
+                hit: x.hit,
+                damage: x.damage,
+                remainingHp: x.remainingHp,
+                revision:
+                  secondaryRows.find((y) => y.characterId === x.characterId)!.revision +
+                  Number(x.hit),
+              })),
+            }
+          : {}),
       };
       await p.batch([
         p
@@ -5177,7 +5255,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               scope +
               joins +
               gate +
-              " AND a.sheet=? AND t.sheet=? AND a.revision<2147483647 AND t.revision<2147483647 ON CONFLICT DO NOTHING",
+              " AND a.sheet=? AND t.sheet=? AND a.revision<2147483647 AND t.revision<2147483647 AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM characters ch JOIN character_sheets sh ON sh.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id WHERE ch.campaign_id=c.id AND ch.deleted_at IS NULL AND cm.joined_at<=? AND ch.id=json_extract(j.value,'$.characterId') AND sh.revision=json_extract(j.value,'$.revision') AND sh.sheet=json_extract(j.value,'$.sheet'))) ON CONFLICT DO NOTHING",
           )
           .bind(
             d.operationId,
@@ -5189,6 +5267,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             ...params,
             row.caster,
             row.target,
+            JSON.stringify(secondaryRows),
+            args[1],
           ),
         p
           .prepare(
@@ -5216,6 +5296,23 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             campaignId,
             d.operationId,
             commit,
+          ),
+        ...secondary
+          .filter((x) => x.hit)
+          .map((x) =>
+            p
+              .prepare(
+                "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+              )
+              .bind(
+                JSON.stringify(x.sheet),
+                args[1],
+                x.characterId,
+                secondaryRows.find((y) => y.characterId === x.characterId)!.revision,
+                campaignId,
+                d.operationId,
+                commit,
+              ),
           ),
       ]);
       const saved = await read();

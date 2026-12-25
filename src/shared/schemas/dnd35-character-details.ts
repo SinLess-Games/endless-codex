@@ -694,6 +694,8 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
             chargeVersion: whole.optional(),
             lastConcussionVersion: whole.optional(),
             smiteUsed: z.boolean().optional(),
+            grappleTargetId: ref.optional(),
+            lastEscapeVersion: whole.optional(),
           })
           .optional(),
         creatureId: ref,

@@ -31,10 +31,34 @@ export const summonActionSchema = z.strictObject({
   fullNaturalAttack: z.literal(true).optional(),
   astralSmite: z.literal(true).optional(),
   astralPowerAttack: z.number().int().min(1).max(19).optional(),
+  astralBullRush: z
+    .strictObject({ pushFeet: z.number().int().min(5).max(100).multipleOf(5) })
+    .optional(),
+  astralGrab: z.literal(true).optional(),
+  astralGrapple: z.enum(["damage", "release", "escape"]).optional(),
+  astralTrampleReactionAttackId: z.string().min(1).max(128).optional(),
+  astralTrample: z.array(familiarPointSchema).min(1).max(40).optional(),
+  astralSpring: z
+    .strictObject({
+      approach: z.array(familiarPointSchema).min(1).max(40),
+      retreat: z.array(familiarPointSchema).min(1).max(40),
+    })
+    .optional(),
   astralTrip: z.literal(true).optional(),
   astralCharge: z.literal(true).optional(),
   astralConcussion: z.literal(true).optional(),
   astralEnergyBolt: z.literal(true).optional(),
+  astralMultiMode: z.enum(["energy-bolt", "whirlwind", "cleave", "trample"]).optional(),
+  astralAdditionalTargets: z
+    .array(
+      z.strictObject({
+        characterId: z.string().min(1).max(128),
+        revision: z.number().int().positive(),
+      }),
+    )
+    .min(1)
+    .max(32)
+    .optional(),
   astralSoleLineTarget: z.literal(true).optional(),
   astralDistanceFeet: z.number().int().min(0).max(1000).optional(),
   astralVisible: z.literal(true).optional(),

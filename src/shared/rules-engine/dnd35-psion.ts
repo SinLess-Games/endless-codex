@@ -197,6 +197,13 @@ export const psionCommandSchema = z.strictObject({
   astralChoices: astralChoicesSchema.optional(),
   boostConstruct: z.literal(true).optional(),
   astralCharge: z.literal(true).optional(),
+  astralOpportunityAttack: z
+    .strictObject({
+      attackRoll: z.number().int().min(1).max(20),
+      attackBonus: z.number().int().min(-100).max(100),
+      damage: z.number().int().min(0).max(10000),
+    })
+    .optional(),
   astralDestinationVisible: z.literal(true).optional(),
   astralId: z.uuid().optional(),
   damageType: z
@@ -620,6 +627,19 @@ export function updatePsion(
     let next = record;
     if (c.action === "astral-injury") {
       if (c.damage === undefined || !c.damageType) return null;
+      if (c.astralOpportunityAttack) {
+        if (
+          record.astral.moveVersion !== clock.version ||
+          c.damage !== c.astralOpportunityAttack.damage
+        )
+          return null;
+        const { attackRoll, attackBonus } = c.astralOpportunityAttack;
+        if (
+          attackRoll === 1 ||
+          (attackRoll !== 20 && attackRoll + attackBonus < profile.ac + (profile.mobility ? 4 : 0))
+        )
+          return s;
+      }
       const reduction =
         !c.magicDamage && ["bludgeoning", "piercing", "slashing"].includes(c.damageType)
           ? profile.dr
@@ -640,6 +660,7 @@ export function updatePsion(
       next = { ...record, astral: { ...record.astral, position: c.position } };
     } else if (c.action === "astral-slide") {
       if (
+        record.astral.grappleTargetId ||
         !profile.dimensionSlide ||
         !record.astral.position ||
         !c.position ||
@@ -655,6 +676,7 @@ export function updatePsion(
       };
     } else {
       if (
+        record.astral.grappleTargetId ||
         !c.path ||
         !c.movementMode ||
         !record.astral.position ||

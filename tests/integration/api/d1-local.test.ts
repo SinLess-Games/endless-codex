@@ -8425,12 +8425,13 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     ).toMatchObject({ revision: ++shaperRevision });
     const oldClock = await barbClock.current(owner.token, campaign.id, now);
     const astralTarget = await store.readSheet(player.token, campaign.id, arcTarget.id, now);
-    if (!oldClock || !astralTarget) throw Error("astral setup");
+    const secondAstralTarget = await store.readSheet(player.token, campaign.id, figTarget.id, now);
+    if (!oldClock || !astralTarget || !secondAstralTarget) throw Error("astral setup");
     let astralClock = await createCampaignEncounterStore(
       binding,
       (() => {
         let n = 0;
-        return () => (++n === 1 ? 20 : 1);
+        return () => [20, 10, 1][n++ % 3];
       })(),
     ).start(
       owner.token,
@@ -8442,12 +8443,13 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         participants: [
           { characterId: shaper.id, sheetRevision: shaperRevision },
           { characterId: arcTarget.id, sheetRevision: astralTarget.revision },
+          { characterId: figTarget.id, sheetRevision: secondAstralTarget.revision },
         ],
       },
       now,
     );
     if (!astralClock) throw Error("astral clock");
-    if (astralClock.order[astralClock.turn].characterId !== shaper.id) {
+    for (let i = 0; i < 3 && astralClock.order[astralClock.turn].characterId !== shaper.id; i++) {
       astralClock = await barbClock.transition(
         owner.token,
         campaign.id,
@@ -8494,7 +8496,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         },
       },
     });
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       astralClock = await barbClock.transition(
         owner.token,
         campaign.id,
@@ -8527,6 +8529,98 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     ]);
     expect(strikePair[0]).toMatchObject({ damage: 14, remainingHp: 16 });
     expect(strikePair[1]).toEqual(strikePair[0]);
+    // Isolated fixture: exercise a level-seven construct against two saved targets
+    // independently of the real level-one summoning test above.
+    const multiOwner = await store.readSheet(player.token, campaign.id, shaper.id, now);
+    const firstVictim = await store.readSheet(player.token, campaign.id, arcTarget.id, now);
+    const secondVictim = await store.readSheet(player.token, campaign.id, figTarget.id, now);
+    if (
+      !multiOwner ||
+      multiOwner.sheet.system !== CampaignSystem.Dnd35 ||
+      !firstVictim ||
+      firstVictim.sheet.system !== CampaignSystem.Dnd35 ||
+      !secondVictim ||
+      secondVictim.sheet.system !== CampaignSystem.Dnd35
+    )
+      throw Error("multi fixture");
+    const multiId = crypto.randomUUID(),
+      encounterId = astralClock.encounterId;
+    const writeFixture = (id: string, sheet: unknown) =>
+      sql(
+        "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+        JSON.stringify(sheet),
+        id,
+      ).run();
+    await writeFixture(shaper.id, {
+      ...multiOwner.sheet,
+      details: {
+        ...multiOwner.sheet.details,
+        summonedCreatures: [
+          {
+            summonId: multiId,
+            creatureId: "srd35-astral-construct-7",
+            creatureRevision: 1,
+            spellId: "srd35-power-astral-construct",
+            encounterId,
+            expiresRound: astralClock.round + 10,
+            hitPoints: 101,
+            maximumHitPoints: 101,
+            quantity: 1,
+            astral: {
+              level: 7,
+              choices: [{ menu: "c", ability: "energy-bolt-fire" }],
+              boosted: false,
+              position: { x: 0, y: 0 },
+            },
+          },
+        ],
+      },
+    });
+    for (const [i, v] of [firstVictim, secondVictim].entries()) {
+      if (v.sheet.system !== CampaignSystem.Dnd35) throw Error("wrong edition");
+      await writeFixture(i === 0 ? arcTarget.id : figTarget.id, {
+        ...v.sheet,
+        details: {
+          ...v.sheet.details,
+          conditions: [],
+          featContext: { tacticalPosition: { encounterId, x: i + 1, y: 0 } },
+          combat: {
+            armorClass: {},
+            hitPoints: { current: 100, maximum: 100 },
+            savingThrows: { reflex: { base: 0 } },
+          },
+        },
+      });
+    }
+    const multiRequest = {
+      ...astralStrike,
+      operationId: crypto.randomUUID(),
+      summonId: multiId,
+      casterRevision: multiOwner.revision,
+      targetRevision: firstVictim.revision,
+      astralMultiMode: "energy-bolt",
+      astralVisible: true,
+      astralAdditionalTargets: [{ characterId: figTarget.id, revision: secondVictim.revision }],
+    };
+    const stale = {
+      ...multiRequest,
+      operationId: crypto.randomUUID(),
+      astralAdditionalTargets: [{ characterId: figTarget.id, revision: secondVictim.revision + 1 }],
+    };
+    expect(await crystalDiceStore.summonAttack(owner.token, campaign.id, stale, now)).toBeNull();
+    const multiPair = await Promise.all([
+      crystalDiceStore.summonAttack(owner.token, campaign.id, multiRequest, now),
+      crystalDiceStore.summonAttack(owner.token, campaign.id, multiRequest, now),
+    ]);
+    expect(multiPair[0]).toMatchObject({
+      hit: true,
+      secondary: [{ characterId: figTarget.id, hit: true }],
+    });
+    expect(multiPair[1]).toEqual(multiPair[0]);
+    expect(await store.readSheet(player.token, campaign.id, figTarget.id, now)).toMatchObject({
+      revision: secondVictim.revision + 1,
+    });
+
     expect(
       await barbClock.transition(
         owner.token,

@@ -1,3 +1,4 @@
+import { CampaignSystem, characterSheetSchema } from "@/shared/schemas/campaign-persistence";
 import { tickAlchemy, attachAlchemy } from "@/shared/rules-engine/dnd35-alchemy-use";
 import { expireDruidSharedEffects } from "@/shared/rules-engine/dnd35-druid";
 import { expireClericPowers } from "@/shared/rules-engine/dnd35-cleric";
@@ -224,6 +225,23 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
         // CAS all current participants: a cast racing the round change must
         // either finish first and be included on retry, or lose its turn CAS.
         snapshot = JSON.stringify(rows);
+        const liveGrabs = new Set(
+          rows.flatMap((r) => {
+            const parsed = characterSheetSchema.safeParse(JSON.parse(r.sheet));
+            return parsed.success && parsed.data.system === CampaignSystem.Dnd35
+              ? (parsed.data.details?.summonedCreatures ?? [])
+                  .filter(
+                    (x) =>
+                      x.encounterId === previous.encounterId &&
+                      x.hitPoints &&
+                      x.astral?.grappleTargetId &&
+                      x.expiresRound > state.round &&
+                      state.status === "active",
+                  )
+                  .map((x) => "astral-grapple-" + x.summonId)
+              : [];
+          }),
+        );
         expiryUpdates = rows.flatMap((r) => {
           const alchemy =
             state.status === "active" && state.round > previous.round
@@ -302,8 +320,21 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
                   state.round,
                 )
               : null;
-          const changed =
+          let changed =
             carried ?? poison ?? tick ?? druid ?? cleric ?? monk ?? bard ?? rage ?? next ?? alchemy;
+          const parsed = characterSheetSchema.safeParse(changed ?? JSON.parse(r.sheet));
+          if (parsed.success && parsed.data.system === CampaignSystem.Dnd35) {
+            const sheet = parsed.data,
+              conditions = sheet.details?.conditions;
+            const filtered = conditions?.filter(
+              (x) => !x.sourceId?.startsWith("astral-grapple-") || liveGrabs.has(x.sourceId),
+            );
+            if (filtered?.length !== conditions?.length)
+              changed = characterSheetSchema.parse({
+                ...sheet,
+                details: { ...sheet.details, conditions: filtered },
+              });
+          }
           return changed ? [{ ...r, next: JSON.stringify(changed) }] : [];
         });
         if (expiryUpdates.some((r) => r.sheetRevision >= 2147483647)) return null;
