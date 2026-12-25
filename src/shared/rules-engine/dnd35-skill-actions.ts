@@ -1,3 +1,4 @@
+import { availablePowerPoints } from "./dnd35-weapon-properties";
 import { familiarMasterBonus } from "./dnd35-sorcerer";
 import {
   verifiedRanger,
@@ -451,9 +452,7 @@ export function resolveClassicSkillAction(
   if (
     s.key === "concentration" &&
     d.task === "gain-psionic-focus" &&
-    !(
-      a.data.details?.psionics?.currentPowerPoints && a.data.details.psionics.currentPowerPoints > 0
-    )
+    !availablePowerPoints(a.data.details?.psionics)
   )
     return null;
   if (
@@ -470,7 +469,7 @@ export function resolveClassicSkillAction(
       d.luckReroll ||
       d.opponent ||
       !a.data.details?.psionics?.psionicFocus ||
-      !(a.data.details.psionics.currentPowerPoints ?? 0))
+      !availablePowerPoints(a.data.details.psionics))
   )
     return null;
   const psionicStoneSynergy = task.synergy && ["psicraft", "use-psionic-device"].includes(s.key);

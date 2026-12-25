@@ -1010,6 +1010,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             target: JSON.parse(record.sheet),
             attackId: "mind-blade",
             attackIndex: 0,
+            encounter: { id: clock.encounterId, round: clock.round },
           },
           roll,
         );

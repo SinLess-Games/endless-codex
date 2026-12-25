@@ -1,4 +1,13 @@
 import {
+  applyWeaponAttacker,
+  applyWeaponTarget,
+  criticalImmune,
+  weaponImpact,
+  weaponPropertyProfile,
+  type WeaponProperties,
+  type WeaponImpact,
+} from "./dnd35-weapon-properties";
+import {
   isMindBlade,
   soulknifeAttackProfile,
   soulknifeAfterAttack,
@@ -35,6 +44,11 @@ import type { RulesetPin } from "./engine";
 type Roller = (sides: number) => number;
 type Input = {
   attacker: unknown;
+  weaponProperties?: WeaponProperties;
+  weaponPropertiesByAttack?: Record<string, WeaponProperties>;
+  encounter?: { id: string; round: number };
+  lucky?: { gameDay: number };
+  defending?: number;
   target: unknown;
   attackId: string;
   attackIndex: number;
@@ -73,6 +87,8 @@ type Result = {
   remainingTemporary: number;
   targetSheet: CharacterSheet;
   attackerSheet?: CharacterSheet;
+  weaponImpact?: WeaponImpact;
+  luckyRerolled?: boolean;
   psychicStrike?: {
     dice: number;
     damage: number;
@@ -117,15 +133,15 @@ export const classicCombat: CombatPlugin = {
     const actorState = classicConditionState(attacker),
       targetState = classicConditionState(target);
     const blade = isMindBlade(input.attackId);
-    const attack =
-        (blade ? soulknifeAttackProfile(attacker, input.attackId) : null) ??
-        (input.monkMixedIndex !== undefined
-          ? monkMixedFlurryProfile(attacker, input.attackId, input.monkMixedIndex)
-          : monkAttackProfile(attacker, input.attackId)) ??
-        (!blade && !input.attackId.startsWith("monk-")
-          ? ad.combat.attacks?.find((x) => x.id === input.attackId)
-          : undefined),
-      hp = td.combat.hitPoints;
+    let attack =
+      (blade ? soulknifeAttackProfile(attacker, input.attackId) : null) ??
+      (input.monkMixedIndex !== undefined
+        ? monkMixedFlurryProfile(attacker, input.attackId, input.monkMixedIndex)
+        : monkAttackProfile(attacker, input.attackId)) ??
+      (!blade && !input.attackId.startsWith("monk-")
+        ? ad.combat.attacks?.find((x) => x.id === input.attackId)
+        : undefined);
+    const hp = td.combat.hitPoints;
     if (
       (input.monkMixedIndex !== undefined &&
         !monkMixedFlurryProfile(attacker, input.attackId, input.monkMixedIndex)) ||
@@ -142,17 +158,66 @@ export const classicCombat: CombatPlugin = {
       (ad.combat.hitPoints.nonlethal ?? 0) > ad.combat.hitPoints.current
     )
       return null;
+    const sk = blade ? verifiedSoulknife(attacker) : null;
+    const properties = sk
+      ? {
+          key: "mind-blade",
+          properties: sk.properties,
+          manifesterLevel: sk.level,
+          enhancement: attack.enhancement ?? 0,
+        }
+      : (input.weaponPropertiesByAttack?.[input.attackId] ?? input.weaponProperties);
+    if (properties) {
+      attack = weaponPropertyProfile(attack, properties) ?? undefined;
+      if (!attack || !attack.attackBonuses) return null;
+    }
+    const has = (name: string) =>
+      !!properties?.properties.includes(name as WeaponProperties["properties"][number]);
+    const defending = input.defending ?? 0;
+    if (
+      defending &&
+      (!has("defending") ||
+        !input.encounter ||
+        defending < 0 ||
+        !Number.isInteger(defending) ||
+        defending > (attack.enhancement ?? 0))
+    )
+      return null;
+    if (
+      input.lucky &&
+      (!has("lucky") ||
+        !input.encounter ||
+        !Number.isInteger(input.lucky.gameDay) ||
+        input.lucky.gameDay < 1 ||
+        (ad.weaponPropertyUses ?? []).some(
+          (x) => x.key === properties?.key && x.luckyDay >= input.lucky!.gameDay,
+        ))
+    )
+      return null;
     // Explicitly refuse cases needing yet-unimplemented effect adjudication.
     if (
       !["melee", "natural", "touch", "ranged"].includes(attack.mode) ||
       attack.ammunition !== undefined ||
       attack.damageType?.length !== 1 ||
       td.combat.damageReduction?.length ||
-      td.combat.energyResistance?.length ||
+      (td.combat.energyResistance?.length && !properties) ||
       (td.combat.immunities?.length &&
         !(
-          blade &&
-          td.combat.immunities.every((x) => x.includes("mind-affecting") || x.includes("critical"))
+          (blade || properties) &&
+          td.combat.immunities.every(
+            (x) =>
+              x.includes("mind-affecting") ||
+              x.includes("critical") ||
+              x.includes("energy-drain") ||
+              [
+                "fire",
+                "cold",
+                "electricity",
+                "fire-damage",
+                "cold-damage",
+                "electricity-damage",
+              ].includes(x),
+          )
         )) ||
       td.combat.vulnerabilities?.length ||
       !actorState.canAttack ||
@@ -203,7 +268,7 @@ export const classicCombat: CombatPlugin = {
         ? 0
         : power * (attack.wielding === "two-handed" ? 2 : 1);
     const formula = diceExpression(attack.damage);
-    const storedBonus = input.rangerStep?.attackBonus ?? attack.attackBonuses[input.attackIndex];
+    const storedBonus = input.rangerStep?.attackBonus ?? attack.attackBonuses?.[input.attackIndex];
     let rangePenalty = 0;
     if (attack.mode === "ranged") {
       const range =
@@ -253,7 +318,8 @@ export const classicCombat: CombatPlugin = {
     const bonus =
       storedBonus === undefined
         ? undefined
-        : storedBonus +
+        : storedBonus -
+          defending +
           fighterBonus.attack +
           (attack.mode === "ranged" &&
           input.distanceFeet !== undefined &&
@@ -325,39 +391,44 @@ export const classicCombat: CombatPlugin = {
       return v;
     };
     const hits = (n: number) => n === 20 || (n !== 1 && n + bonus >= armorClass);
-    const attackRoll = coup ? 20 : checked(20),
-      hit =
-        coup ||
-        (hits(attackRoll) &&
-          (Math.max(
-            actorState.concealment,
-            precise && input.concealmentPercent === 20 ? 0 : (input.concealmentPercent ?? 0),
-          ) === 0 ||
-            checked(100) >
-              Math.max(
-                actorState.concealment,
-                precise && input.concealmentPercent === 20 ? 0 : (input.concealmentPercent ?? 0),
-              )));
+    let attackRoll = coup ? 20 : checked(20);
+    const luckyRerolled = !!input.lucky && !hits(attackRoll);
+    if (luckyRerolled) attackRoll = checked(20);
+    const hit =
+      coup ||
+      (hits(attackRoll) &&
+        (Math.max(
+          actorState.concealment,
+          precise && input.concealmentPercent === 20 ? 0 : (input.concealmentPercent ?? 0),
+        ) === 0 ||
+          checked(100) >
+            Math.max(
+              actorState.concealment,
+              precise && input.concealmentPercent === 20 ? 0 : (input.concealmentPercent ?? 0),
+            )));
     const originalThreat = attack.criticalThreatMinimum ?? 20,
       baseThreat = attack.weaponDefinitionId
         ? fighterWeaponDefinition(attack.weaponDefinitionId)?.critical?.threatMinimum
         : undefined;
     const threat =
-        fighterBonus.critical && baseThreat === originalThreat
+        (fighterBonus.critical && baseThreat === originalThreat) ||
+        (has("keen") && originalThreat >= 19)
           ? 21 - 2 * (21 - originalThreat)
           : originalThreat,
       mult = attack.criticalMultiplier ?? 2;
     if (mult > 4) return null;
     const confirmation = coup ? null : hit && attackRoll >= threat ? checked(20) : null;
     const critical =
-      (coup || (confirmation !== null && hits(confirmation))) &&
-      !td.combat.immunities?.some((x) => x.includes("critical"));
+      (coup || (confirmation !== null && hits(confirmation))) && !criticalImmune(target);
     let damage = 0;
+    let baseWeaponDamage = 0;
     const arrowDamage: number[] = [];
     if (hit) {
       for (let i = 0; i < (critical ? mult : 1) + (input.rangerStep?.damageScale ?? 1) - 1; i++) {
         let sum =
-          formula.modifier +
+          formula.modifier -
+          defending +
+          (!blade && has("collision") ? 5 : 0) +
           actorState.damagePenalty -
           mountPenalty +
           fighterBonus.damage +
@@ -381,7 +452,11 @@ export const classicCombat: CombatPlugin = {
                   (attack.wielding === "two-handed" ? 1.5 : 1),
               )
             : 0);
-        for (let j = 0; j < formula.count; j++) sum += checked(formula.sides);
+        for (let j = 0; j < formula.count; j++) {
+          const n = checked(formula.sides);
+          sum += n;
+          baseWeaponDamage += n;
+        }
         const applied = Math.max(1, sum);
         damage += applied;
         if (input.rangerStep?.damageScale) {
@@ -419,16 +494,29 @@ export const classicCombat: CombatPlugin = {
       ? arrowDamage.reduce((n, x) => n + Math.min(x, reduction), 0)
       : Math.min(damage, reduction);
     damage -= damageReduced;
-    const sk = blade ? verifiedSoulknife(attacker) : null;
     const charged = sk?.charge;
     const strike = hit && charged && soulknifeStrikeEligible(target) ? charged : null;
     let strikeDamage = 0;
     if (strike) for (let i = 0; i < strike.dice; i++) strikeDamage += checked(8);
-    if (hit && sk?.properties.includes("psychokinetic")) damage += checked(4);
-    if (hit && sk?.properties.includes("psychokinetic-burst")) {
-      damage += checked(4);
-      if (critical) damage += checked(6);
-    }
+    const impact = properties
+      ? weaponImpact(
+          {
+            properties,
+            attacker,
+            target,
+            hit,
+            critical,
+            multiplier: mult,
+            physicalDamage: damage,
+            baseWeaponDamage,
+            mode: attack.mode,
+            willModifier: evalTarget?.statistics.find((x) => x.key === "save.will")?.value,
+          },
+          checked,
+        )
+      : undefined;
+    if (properties && !impact) return null;
+    damage += impact?.extraDamage ?? 0;
     damage += strikeDamage;
     const nonlethal = attack.nonlethal ? damage : 0;
     const lethal = attack.nonlethal ? 0 : damage;
@@ -478,7 +566,51 @@ export const classicCombat: CombatPlugin = {
       },
     });
     if (!next.success) return null;
-    const concentration = concentrationAfterDamage(next.data, damage, roll);
+    const applied =
+      impact && next.data.system === CampaignSystem.Dnd35
+        ? applyWeaponTarget(next.data, impact)
+        : next.data;
+    if (!applied) return null;
+    const concentration = concentrationAfterDamage(applied, damage, roll);
+    let actorAfter = blade ? soulknifeAfterAttack(attacker, input.attackId, !!strike) : null;
+    if (impact && (impact.selfDamage || impact.bodyfeeder || impact.mindfeeder)) {
+      const updated = applyWeaponAttacker(
+        actorAfter?.system === CampaignSystem.Dnd35 ? actorAfter : attacker,
+        impact,
+        input.encounter,
+      );
+      if (!updated) return null;
+      actorAfter = updated;
+    }
+    if (properties && (luckyRerolled || defending)) {
+      const current = actorAfter?.system === CampaignSystem.Dnd35 ? actorAfter : attacker,
+        details = current.details;
+      const uses = details?.weaponPropertyUses ?? [];
+      actorAfter = characterSheetSchema.parse({
+        ...current,
+        details: {
+          ...details,
+          ...(luckyRerolled && input.lucky
+            ? {
+                weaponPropertyUses: [
+                  ...uses.filter((x) => x.key !== properties.key),
+                  { key: properties.key, luckyDay: input.lucky.gameDay },
+                ],
+              }
+            : {}),
+          ...(defending && input.encounter
+            ? {
+                defendingWeapon: {
+                  key: properties.key,
+                  amount: defending,
+                  encounterId: input.encounter.id,
+                  round: input.encounter.round,
+                },
+              }
+            : {}),
+        },
+      });
+    }
     if (!concentration) return null;
     return {
       attackRoll,
@@ -500,9 +632,9 @@ export const classicCombat: CombatPlugin = {
           ? (concentration.sheet.details?.combat?.hitPoints?.temporary ?? remainingTemporary)
           : remainingTemporary,
       targetSheet: hit ? concentration.sheet : target,
-      ...(blade
-        ? { attackerSheet: soulknifeAfterAttack(attacker, input.attackId, !!strike) ?? undefined }
-        : {}),
+      ...(actorAfter ? { attackerSheet: actorAfter } : {}),
+      ...(impact && properties?.properties.length ? { weaponImpact: impact } : {}),
+      ...(luckyRerolled ? { luckyRerolled: true } : {}),
       ...(strike
         ? {
             psychicStrike: {
@@ -529,7 +661,8 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
       );
       if (!plugin) return null;
       try {
-        if (input.rangerStep) return null;
+        if (input.rangerStep || (input.rangerStyle && (input.lucky || input.defending)))
+          return null;
         if (input.rangerStyle) {
           const a = characterSheetSchema.safeParse(input.attacker);
           if (
@@ -738,6 +871,7 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
               attackIndex: mixed ? 0 : i,
               attacker,
               target,
+              ...(i > 0 ? { lucky: undefined } : {}),
             },
             roll,
           );
@@ -783,12 +917,7 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
           temporaryAbsorbed: results.reduce((sum, r) => sum + r.temporaryAbsorbed, 0),
           previousHp: results[0].previousHp,
           fullAttack: results,
-          ...(mindProfile
-            ? {
-                attackerSheet:
-                  attacker !== input.attacker ? (attacker as CharacterSheet) : undefined,
-              }
-            : {}),
+          ...(attacker !== input.attacker ? { attackerSheet: attacker as CharacterSheet } : {}),
         };
       } catch {
         return null;

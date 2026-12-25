@@ -146,6 +146,13 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   psion: psionStateSchema.optional(),
   psychicWarrior: psychicWarriorStateSchema.optional(),
   soulknife: soulknifeStateSchema.optional(),
+  weaponPropertyUses: z
+    .array(z.strictObject({ key: ref, luckyDay: whole }))
+    .max(128)
+    .optional(),
+  defendingWeapon: z
+    .strictObject({ key: ref, amount: whole, encounterId: z.uuid(), round: whole })
+    .optional(),
   sorcerer: sorcererStateSchema.optional(),
   wizard: wizardStateSchema.optional(),
   paladinMountCommand: z
@@ -421,6 +428,10 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
       currentPowerPoints: whole.optional(),
       bonusPowerPoints: whole.optional(),
       psionicFocus: z.boolean().optional(),
+      temporaryPowerPoints: whole.optional(),
+      temporaryPowerExpiry: z
+        .strictObject({ encounterId: z.uuid(), expiresRound: whole })
+        .optional(),
       disciplines: z.array(ref).max(32).optional(),
       powers: z
         .array(

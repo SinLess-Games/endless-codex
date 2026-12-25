@@ -1,3 +1,4 @@
+import { availablePowerPoints, spendPowerPoints } from "./dnd35-weapon-properties";
 import { paladinPathFeet } from "./dnd35-paladin";
 import { z } from "zod";
 import {
@@ -557,7 +558,13 @@ export function updatePsion(
             }
           : {}),
       },
-      { ...psi, currentPowerPoints: psi.maximumPowerPoints, psionicFocus: false },
+      {
+        ...psi,
+        currentPowerPoints: psi.maximumPowerPoints,
+        temporaryPowerPoints: 0,
+        temporaryPowerExpiry: undefined,
+        psionicFocus: false,
+      },
     );
   }
   if (c.action === "manifest" && c.powerId === "srd35-power-body-purification") {
@@ -569,13 +576,13 @@ export function updatePsion(
       !c.points ||
       c.points < 5 ||
       c.points > p.level ||
-      c.points > (psi.currentPowerPoints ?? 0) ||
+      c.points > availablePowerPoints(psi) ||
       !c.ability ||
       c.metapsionic ||
       d.conditions?.length
     )
       return null;
-    const current = (psi.currentPowerPoints ?? 0) - c.points;
+    const spent = spendPowerPoints(psi, c.points);
     return save({
       ...d,
       psion: {
@@ -583,9 +590,7 @@ export function updatePsion(
         ...(b.psicrystal ? { psicrystal: { ...b.psicrystal, heldTouch: undefined } } : {}),
       },
       psionics: {
-        ...psi,
-        currentPowerPoints: current,
-        psionicFocus: current > 0 && !!psi.psionicFocus,
+        ...spent,
       },
       abilities: {
         ...d.abilities,
@@ -613,7 +618,7 @@ export function updatePsion(
       c.powerId !== "srd35-power-body-adjustment" ||
       !c.points ||
       c.points > p.level ||
-      c.points > (psi.currentPowerPoints ?? 0) ||
+      c.points > availablePowerPoints(psi) ||
       baseCost < 5 ||
       (baseCost - 5) % 2 !== 0 ||
       d.conditions?.length
@@ -628,7 +633,7 @@ export function updatePsion(
       amount += die;
     }
     if (c.metapsionic === "empower-power") amount = Math.floor(amount * 1.5);
-    const current = (psi.currentPowerPoints ?? 0) - c.points;
+    const spent = spendPowerPoints(psi, c.points);
     return save({
       ...d,
       psion: {
@@ -636,9 +641,8 @@ export function updatePsion(
         ...(b.psicrystal ? { psicrystal: { ...b.psicrystal, heldTouch: undefined } } : {}),
       },
       psionics: {
-        ...psi,
-        currentPowerPoints: current,
-        psionicFocus: current > 0 && !!psi.psionicFocus && !c.metapsionic,
+        ...spent,
+        psionicFocus: !!spent.psionicFocus && !c.metapsionic,
       },
       combat: {
         ...d.combat,
@@ -890,18 +894,14 @@ export function updatePsion(
       effectiveInt < 10 + known.level ||
       !c.points ||
       c.points > b.level ||
-      c.points > (psi.currentPowerPoints ?? 0) ||
+      c.points > availablePowerPoints(psi) ||
       crystal.distanceFeet > 5 ||
       incapacitated ||
       acted ||
       d.conditions?.length
     )
       return null;
-    const nextPsi = {
-      ...psi,
-      currentPowerPoints: (psi.currentPowerPoints ?? 0) - c.points,
-      psionicFocus: (psi.currentPowerPoints ?? 0) > c.points && !!psi.psionicFocus,
-    };
+    const nextPsi = spendPowerPoints(psi, c.points);
     if (c.action === "crystal-touch-charge") {
       if (!cp.touchDelivery || crystal.heldTouch) return null;
       return mutate(
@@ -1155,7 +1155,7 @@ export function resolveCrystalDelivery(
       c.powerId !== "srd35-power-energy-ray" ||
       !c.points ||
       c.points > b.level ||
-      c.points > (psi.currentPowerPoints ?? 0) ||
+      c.points > availablePowerPoints(psi) ||
       c.distanceFeet > 25 + 5 * Math.floor(b.level / 2) ||
       !psi.powers?.some((x) => x.powerId === c.powerId && int >= 10 + x.level) ||
       d.conditions?.length ||
@@ -1164,11 +1164,7 @@ export function resolveCrystalDelivery(
       return null;
     points = c.points;
     bonus = (d.combat?.baseAttackBonus ?? 0) + Math.floor((s.abilityScores.dex - 10) / 2);
-    nextPsi = {
-      ...psi,
-      currentPowerPoints: (psi.currentPowerPoints ?? 0) - points,
-      psionicFocus: (psi.currentPowerPoints ?? 0) > points && !!psi.psionicFocus,
-    };
+    nextPsi = spendPowerPoints(psi, points);
   }
   const die = roll(20);
   if (!Number.isInteger(die) || die < 1 || die > 20) return null;

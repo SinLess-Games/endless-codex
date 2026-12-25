@@ -8516,6 +8516,159 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ status: "ended" });
+    const propertyActor = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Weapon properties fixture" },
+      now,
+    );
+    const propertyVictim = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Weapon property target" },
+      now,
+    );
+    if (!propertyActor || !propertyVictim) throw Error("weapon property fixture");
+    const propertyId = "synthetic-enchanted-weapon",
+      propertyEntry = "synthetic-weapon-entry",
+      propertyBase = "srd35-weapon-longsword";
+    const weaponDef = {
+      schemaVersion: 1,
+      kind: "magic-item",
+      id: propertyId,
+      revision: 1,
+      ruleset: { system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 },
+      name: "Synthetic property weapon",
+      metadata: {
+        visibility: "catalog",
+        tags: ["weapon"],
+        source: {
+          key: "original",
+          locator: "test",
+          license: "original",
+          attributionKey: "original",
+        },
+      },
+      data: {
+        category: "weapon",
+        baseItem: {
+          kind: "weapon",
+          id: propertyBase,
+          revision: 1,
+          ruleset: { system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 },
+        },
+        casterLevel: 10,
+      },
+      extension: { enhancement: 2, properties: ["vicious", "wounding", "flaming"] },
+    };
+    await createD20CatalogStore(binding).publish(weaponDef);
+    await sql(
+      "INSERT INTO items(id,name) VALUES(?,?) ON CONFLICT DO NOTHING",
+      propertyId,
+      "Synthetic property weapon",
+    ).run();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity,created_at,updated_at) VALUES(?,?,?,1,?,?)",
+      propertyEntry,
+      propertyActor.id,
+      propertyId,
+      now.getTime(),
+      now.getTime(),
+    ).run();
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        propertyActor.id,
+        1,
+        {
+          ...base,
+          details: {
+            identity: { creatureTypeId: "humanoid" },
+            equipment: { equipped: [{ slot: "hand", inventoryEntryId: propertyEntry }] },
+            combat: {
+              armorClass: {},
+              hitPoints: { maximum: 50, current: 50 },
+              attacks: [
+                {
+                  id: "property-sword",
+                  label: "Test sword",
+                  mode: "melee",
+                  inventoryEntryId: propertyEntry,
+                  weaponDefinitionId: propertyBase,
+                  attackBonuses: [10],
+                  damage: "1d8+5",
+                  damageType: ["slashing"],
+                  enhancement: 2,
+                  wielding: "one-handed",
+                },
+              ],
+            },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        propertyVictim.id,
+        1,
+        {
+          ...base,
+          details: {
+            identity: { creatureTypeId: "humanoid" },
+            combat: {
+              armorClass: {},
+              hitPoints: { maximum: 100, current: 100 },
+              energyResistance: [{ typeId: "fire", amount: 3 }],
+            },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const propertyAttack = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      attackerId: propertyActor.id,
+      targetId: propertyVictim.id,
+      attackerRevision: 2,
+      targetRevision: 2,
+      attackId: "property-sword",
+      attackIndex: 0,
+    };
+    const propStore = createCampaignCombatStore(binding, (sides) => (sides === 20 ? 15 : sides));
+    const propHits = await Promise.all([
+      propStore.attack(owner.token, campaign.id, propertyAttack, now),
+      propStore.attack(owner.token, campaign.id, propertyAttack, now),
+    ]);
+    expect(propHits[0]).toMatchObject({
+      attackerRevision: 3,
+      targetRevision: 3,
+      hit: true,
+      damage: 28,
+      weaponImpact: { selfDamage: 6, constitutionDamage: 1, extraDamage: 15 },
+    });
+    expect(propHits[1]).toEqual(propHits[0]);
+    const propVictim = await store.readSheet(player.token, campaign.id, propertyVictim.id, now);
+    expect(propVictim).toMatchObject({ sheet: { details: { abilities: { damage: { con: 1 } } } } });
+    await sql("DELETE FROM character_inventory WHERE id=?", propertyEntry).run();
+    expect(
+      await propStore.attack(
+        owner.token,
+        campaign.id,
+        {
+          ...propertyAttack,
+          operationId: crypto.randomUUID(),
+          attackerRevision: 3,
+          targetRevision: 3,
+        },
+        now,
+      ),
+    ).toBeNull();
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", propertyId).run();
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

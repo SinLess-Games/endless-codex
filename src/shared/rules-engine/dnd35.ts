@@ -185,6 +185,7 @@ export const dnd35Rules: RulesetPlugin = {
       statistics.push(
         statistic("armorClass.normal", {
           ...shared,
+          defendingWeapon: d?.defendingWeapon?.amount ?? 0,
           ...armor,
           dexterity: dex,
           dodge: state.loseDex ? 0 : (ac.dodge ?? 0),
@@ -194,7 +195,12 @@ export const dnd35Rules: RulesetPlugin = {
         statistic(
           "armorClass.touch",
           ac.touchOverride === undefined
-            ? { ...shared, dexterity: dex, dodge: state.loseDex ? 0 : (ac.dodge ?? 0) }
+            ? {
+                ...shared,
+                defendingWeapon: d?.defendingWeapon?.amount ?? 0,
+                dexterity: dex,
+                dodge: state.loseDex ? 0 : (ac.dodge ?? 0),
+              }
             : { recordedOverride: ac.touchOverride },
         ),
       );
@@ -204,6 +210,7 @@ export const dnd35Rules: RulesetPlugin = {
           ac.flatFootedOverride === undefined
             ? {
                 ...shared,
+                defendingWeapon: d?.defendingWeapon?.amount ?? 0,
                 ...armor,
                 dexterity: barbarianUncannyDodge(sheet) ? dex : Math.min(0, dex),
               }

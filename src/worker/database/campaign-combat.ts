@@ -1,3 +1,9 @@
+import {
+  reviewedWeaponProperties,
+  type WeaponProperties,
+} from "@/shared/rules-engine/dnd35-weapon-properties";
+import { d20Fingerprint } from "./d20-catalog";
+import { d20EntitySchema } from "@/shared/d20/entities";
 import { isMindBlade, verifiedSoulknife } from "@/shared/rules-engine/dnd35-soulknife";
 import { verifiedRanger } from "@/shared/rules-engine/dnd35-ranger";
 import { paladinSmite, paladinMountActive } from "@/shared/rules-engine/dnd35-paladin";
@@ -233,10 +239,88 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           ? paladinSmite(actor.data, victim.data, d.attackId)
           : null;
       if (d.paladinSmite && !ps) return null;
+      const weaponPropertiesByAttack: Record<string, WeaponProperties> = {};
+      const weaponProofs: {
+        entryId: string;
+        itemId: string;
+        revision: number;
+        fingerprint: string;
+        document: string;
+      }[] = [];
+      if (actor.success && actor.data.system === CampaignSystem.Dnd35) {
+        const profiles = actor.data.details?.combat?.attacks ?? [];
+        for (const attackId of new Set(
+          [d.attackId, d.rangerOffhandId].filter((x): x is string => !!x),
+        )) {
+          const profile = profiles.find((p) => p.id === attackId);
+          if (!profile?.inventoryEntryId) continue;
+          if (
+            !actor.data.details?.equipment?.equipped?.some(
+              (e) => e.inventoryEntryId === profile.inventoryEntryId,
+            )
+          )
+            return null;
+          const owned = await primary()
+            .prepare(
+              "SELECT i.item_id AS itemId,def.revision,def.fingerprint,def.document,def.kind FROM character_inventory i JOIN d20_catalog_entities def ON def.entity_id=i.item_id AND def.system=? AND def.ruleset_version=? AND def.sheet_version=? WHERE i.id=? AND i.character_id=? AND i.quantity>0 AND def.kind IN ('weapon','magic-item') AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision)",
+            )
+            .bind(
+              row.system,
+              row.rulesetVersion,
+              row.sheetVersion,
+              profile.inventoryEntryId,
+              d.attackerId,
+            )
+            .first<{
+              itemId: string;
+              revision: number;
+              fingerprint: string;
+              document: string;
+              kind: string;
+            }>();
+          if (!owned) return null;
+          const exact = d20EntitySchema.safeParse(JSON.parse(owned.document));
+          if (!exact.success || (await d20Fingerprint(exact.data)) !== owned.fingerprint)
+            return null;
+          if (owned.kind === "magic-item") {
+            if (!profile.weaponDefinitionId) return null;
+            const props = reviewedWeaponProperties(
+              exact.data,
+              profile.weaponDefinitionId.startsWith("srd35-weapon-")
+                ? profile.weaponDefinitionId
+                : "srd35-weapon-" + profile.weaponDefinitionId,
+            );
+            if (!props || profile.enhancement !== props.enhancement) return null;
+            weaponPropertiesByAttack[attackId] = { ...props, key: profile.inventoryEntryId };
+          }
+          weaponProofs.push({
+            entryId: profile.inventoryEntryId,
+            itemId: owned.itemId,
+            revision: owned.revision,
+            fingerprint: owned.fingerprint,
+            document: owned.document,
+          });
+        }
+      }
+      if (
+        (d.lucky || d.defending) &&
+        (!clock || !d.encounterId || d.deflect || d.monkStrike || d.paladinSmite || smite)
+      )
+        return null;
+      if (
+        Object.keys(weaponPropertiesByAttack).length &&
+        (d.deflect || d.monkStrike || d.paladinSmite || smite)
+      )
+        return null;
       const computed = campaignCombatEngine.attack(
         { system: row.system, rulesetVersion: row.rulesetVersion, sheetVersion: row.sheetVersion },
         {
           attacker: JSON.parse(row.attacker),
+          weaponPropertiesByAttack,
+          encounter:
+            clock?.status === "active" ? { id: clock.encounterId, round: clock.round } : undefined,
+          lucky: d.lucky,
+          defending: d.defending,
           target: JSON.parse(row.target),
           attackId: d.attackId,
           attackIndex: d.attackIndex,
@@ -380,7 +464,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
               scope +
               pair +
               guard +
-              " AND a.sheet=? AND t.sheet=? AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_combat_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT(campaign_id,operation_id) DO NOTHING",
+              " AND a.sheet=? AND t.sheet=? AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM character_inventory wi JOIN d20_catalog_entities def ON def.entity_id=wi.item_id AND def.system=p.system AND def.ruleset_version=p.ruleset_version AND def.sheet_version=p.sheet_version WHERE wi.character_id=attacker.id AND wi.id=json_extract(j.value,'$.entryId') AND wi.item_id=json_extract(j.value,'$.itemId') AND wi.quantity>0 AND def.revision=json_extract(j.value,'$.revision') AND def.fingerprint=json_extract(j.value,'$.fingerprint') AND def.document=json_extract(j.value,'$.document') AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision))) AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_combat_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT(campaign_id,operation_id) DO NOTHING",
           )
           .bind(
             d.operationId,
@@ -392,6 +476,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             ...params,
             row.attacker,
             row.target,
+            JSON.stringify(weaponProofs),
           ),
         p
           .prepare(

@@ -15,6 +15,8 @@ export const combatAttackSchema = z
     attackIndex: z.number().int().min(0).max(19).default(0),
     distanceFeet: z.number().int().min(1).max(10000).optional(),
     fullAttack: z.literal(true).optional(),
+    lucky: z.strictObject({ gameDay: z.number().int().min(1).max(99999999) }).optional(),
+    defending: z.number().int().min(0).max(5).optional(),
     monkStrike: monkStrikeSchema.optional(),
     paladinSmite: z.literal(true).optional(),
     rangerStyle: z.enum(["rapid-shot", "manyshot", "two-weapon"]).optional(),
@@ -32,6 +34,23 @@ export const combatAttackSchema = z
   })
   .refine((v) => v.attackerId !== v.targetId, "Self attack unsupported");
 const attackOutcome = z.strictObject({
+  luckyRerolled: z.literal(true).optional(),
+  weaponImpact: z
+    .strictObject({
+      extraDamage: z.number().int().nonnegative(),
+      selfDamage: z.number().int().nonnegative(),
+      constitutionDamage: z.number().int().nonnegative(),
+      wisdomDamage: z.number().int().nonnegative(),
+      powerPointsLost: z.number().int().nonnegative(),
+      negativeLevels: z.number().int().nonnegative(),
+      bodyfeeder: z.number().int().nonnegative(),
+      mindfeeder: z.number().int().nonnegative(),
+      dispelled: z.array(z.string()),
+      save: z
+        .strictObject({ roll: z.number().int(), dc: z.number().int(), success: z.boolean() })
+        .optional(),
+    })
+    .optional(),
   psychicStrike: z
     .strictObject({
       dice: z.number().int().min(0).max(5),

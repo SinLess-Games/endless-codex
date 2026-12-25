@@ -337,7 +337,13 @@ export function updatePsychicWarrior(raw: unknown, command: unknown, clock?: { s
     return save({
       ...d,
       psychicWarrior: { ...old, lastRecoveryDay: c.gameDay },
-      psionics: { ...psi, currentPowerPoints: psi.maximumPowerPoints, psionicFocus: false },
+      psionics: {
+        ...psi,
+        currentPowerPoints: psi.maximumPowerPoints,
+        temporaryPowerPoints: 0,
+        temporaryPowerExpiry: undefined,
+        psionicFocus: false,
+      },
     });
   }
   if (c.action === "set-weapon-profile") {
