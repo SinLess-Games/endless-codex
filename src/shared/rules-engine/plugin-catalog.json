@@ -1,0 +1,36 @@
+[
+  {
+    "system": "dnd-3.5",
+    "rulesetVersion": 1,
+    "sheetVersion": 1,
+    "title": "D&D 3.5",
+    "description": "Deterministic character sheet calculations for the Dungeons & Dragons 3.5 ruleset.",
+    "capabilities": [
+      "Effective ability scores and modifiers",
+      "Normal, touch and flat-footed armor class",
+      "Fortitude, Reflex and Will saving throws",
+      "Initiative",
+      "Basic melee and ranged attack bonuses",
+      "Recorded skill totals"
+    ],
+    "limitations": [
+      "Uses recorded components; does not adjudicate bonus stacking, prerequisites, class progression, conditional effects or spell effects.",
+      "Catalog-backed adjudication remains pending."
+    ],
+    "source": "src/shared/rules-engine/dnd35.ts",
+    "contentScope": "Original implementation metadata only; licensed rule text is not indexed."
+  },
+  {
+    "system": "pathfinder-2e-remaster",
+    "rulesetVersion": 1,
+    "sheetVersion": 1,
+    "title": "Pathfinder 2e Remaster",
+    "description": "Initial Pathfinder Second Edition Remaster character sheet adapter.",
+    "capabilities": ["Reports recorded ability modifiers"],
+    "limitations": [
+      "Does not yet calculate proficiency, armor class, saves, attacks, feats, spells or other Pathfinder rules."
+    ],
+    "source": "src/shared/rules-engine/pathfinder2e.ts",
+    "contentScope": "Original implementation metadata only; licensed rule text is not indexed."
+  }
+]

@@ -39,6 +39,14 @@
   "env": {
     "dev": {
       "name": "endless-codex-dev",
+      "ai": { "binding": "RULESET_EMBEDDINGS", "remote": false },
+      "vectorize": [
+        {
+          "binding": "RULESET_PLUGIN_INDEX",
+          "index_name": "endless-codex-dev-embeddings",
+          "remote": false
+        }
+      ],
       "triggers": { "crons": ["*/10 * * * *"] },
       "vars": {
         "APP_ENV": "development",

@@ -104,13 +104,30 @@ export function verifyWorkerBuild(environment, config) {
     [{ binding: "PROFILE_MEDIA", bucket_name: target.mediaBucket }],
     "R2 media binding",
   );
+  equal(
+    config.vectorize ?? [],
+    environment === "development"
+      ? [
+          {
+            binding: "RULESET_PLUGIN_INDEX",
+            index_name: "endless-codex-dev-embeddings",
+            remote: false,
+          },
+        ]
+      : [],
+    "ruleset Vectorize binding",
+  );
+  equal(
+    config.ai ?? {},
+    environment === "development" ? { binding: "RULESET_EMBEDDINGS", remote: false } : {},
+    "ruleset AI binding",
+  );
   // These additional capabilities are not implemented in this milestone. Adding them
   // requires extending the independently reviewed environment contract.
   for (const field of [
     "services",
     "durable_objects",
     "secrets_store_secrets",
-    "vectorize",
     "workflows",
     "hyperdrive",
   ]) {

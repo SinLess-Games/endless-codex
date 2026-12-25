@@ -35,7 +35,10 @@ const config = {
   services: [],
   durable_objects: { bindings: [] },
   secrets_store_secrets: [],
-  vectorize: [],
+  vectorize: [
+    { binding: "RULESET_PLUGIN_INDEX", index_name: "endless-codex-dev-embeddings", remote: false },
+  ],
+  ai: { binding: "RULESET_EMBEDDINGS", remote: false },
   workflows: [],
   hyperdrive: [],
   assets: {
@@ -75,6 +78,12 @@ test("rejects mixed production resources and remote local-dev bindings", () => {
     },
     (c) => {
       delete c.vars.AUTH_NATIVE_HOSTED_CAMPAIGN_SYNC_ENABLED;
+    },
+    (c) => {
+      c.vectorize[0].index_name = "endless-codex-prod-embeddings";
+    },
+    (c) => {
+      c.ai.remote = true;
     },
   ]) {
     const copy = structuredClone(config);
@@ -122,6 +131,8 @@ test("production denies hosted-development flags, routes and media bindings", ()
     triggers: { crons: [] },
     targetEnvironment: "",
     vars: {},
+    vectorize: [],
+    ai: {},
     routes: [{ pattern: "endless-codex.com", custom_domain: true }],
     d1_databases: [
       {
