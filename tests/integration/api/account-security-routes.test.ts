@@ -789,6 +789,37 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
       "POST",
     )) as { id: string };
     const scope = { campaignId: c.id };
+    const memory = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      key: "story-opening",
+      kind: "story-event",
+      audience: "party",
+      title: "Test opening",
+      summary: "A fictional opening scene",
+    };
+    expect(await rpc("campaigns.memories", scope)).toEqual({ branch: 0, memories: [] });
+    expect(await rpc("campaigns.remember", { ...scope, ...memory }, "POST")).toMatchObject({
+      sequence: 1,
+      branch: 0,
+    });
+    expect(await rpc("campaigns.remember", { ...scope, ...memory }, "POST")).toMatchObject({
+      sequence: 1,
+    });
+    expect(await rpc("campaigns.memories", scope)).toMatchObject({
+      branch: 0,
+      memories: [{ ...memory, sequence: 1 }],
+    });
+    await rpc(
+      "campaigns.remember",
+      { ...scope, ...memory, summary: "Conflicting retry" },
+      "POST",
+      owner.token,
+      404,
+    );
+    await rpc("campaigns.remember", { ...scope, ...memory }, "POST", visitor.token, 404);
+    await rpc("campaigns.memories", scope, "GET", visitor.token, 404);
+
     expect(await rpc("campaigns.ruleset", scope)).toMatchObject({ system: CampaignSystem.Dnd35 });
     await rpc("campaigns.ruleset", scope, "GET", visitor.token, 404);
     await rpc("campaigns.world", scope, "GET", owner.token, 404, {

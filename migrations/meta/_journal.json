@@ -400,6 +400,13 @@
       "when": 1798159457093,
       "tag": "0057_d20_catalog_entities",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1798159964573,
+      "tag": "0058_campaign_memory",
+      "breakpoints": true
     }
   ]
 }

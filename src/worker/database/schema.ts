@@ -1950,3 +1950,53 @@ export const d20CatalogEntities = sqliteTable(
     ),
   ],
 );
+
+// Private campaign narrative memory. Append-only confirmed records; separate
+// sequence and restore ancestry from existing economic gameplay events.
+export const campaignMemories = sqliteTable(
+  "campaign_memories",
+  {
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    operationId: text("operation_id").notNull(),
+    sequence: integer("sequence").notNull(),
+    branch: integer("branch").notNull(),
+    memoryKey: text("memory_key").notNull(),
+    characterId: text("character_id"),
+    audience: text("audience", { enum: ["party", "owner"] }).notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    document: text("document").notNull(),
+    recordedAt: integer("recorded_at").notNull(),
+    indexedAt: integer("indexed_at"),
+    nextAttemptAt: integer("next_attempt_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.operationId] }),
+    uniqueIndex("campaign_memory_sequence").on(t.campaignId, t.sequence),
+    index("campaign_memory_lookup").on(t.campaignId, t.memoryKey, t.sequence),
+    index("campaign_memory_pending").on(t.indexedAt, t.nextAttemptAt),
+    check(
+      "campaign_memory_valid",
+      sql`${t.sequence}>0 AND ${t.branch}>=0 AND ${t.audience} IN ('party','owner') AND length(${t.fingerprint})=64 AND json_valid(${t.document}) AND length(${t.document})<=8000`,
+    ),
+  ],
+);
+export const campaignMemoryRestores = sqliteTable(
+  "campaign_memory_restores",
+  {
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    branch: integer("branch").notNull(),
+    parent: integer("parent").notNull(),
+    targetSequence: integer("target_sequence").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.branch] }),
+    check(
+      "campaign_memory_restore_lineage",
+      sql`${t.branch}>${t.parent} AND ${t.parent}>=0 AND ${t.targetSequence}>=0`,
+    ),
+  ],
+);

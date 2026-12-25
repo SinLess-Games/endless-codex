@@ -1,3 +1,4 @@
+import { campaignMemorySearchFromEnv } from "@/worker/lib/rules/campaign-memory-search";
 import { cleanupAuthorizationRetention } from "@/worker/database/authorization-retention";
 import { createAuthSecurityHistory } from "@/worker/database/auth-security-history";
 import { createSecurityNoticeDelivery } from "@/worker/lib/auth/action-email";
@@ -36,6 +37,23 @@ export default {
           appOrigin: vars.AUTH_EMAIL_PUBLIC_ORIGIN,
         });
         for (let i = 0; i < 5; i++) if (!(await history.process(send, now))) break;
+      }
+    }
+    if (
+      controller.cron === "*/10 * * * *" &&
+      vars.APP_ENV === "development" &&
+      vars.AUTH_CAMPAIGN_MEMORY_INDEX_ENABLED === "true" &&
+      env.RULESET_PLUGIN_INDEX &&
+      env.RULESET_EMBEDDINGS
+    ) {
+      const service = campaignMemorySearchFromEnv(env);
+      // At most five small confirmed memories per maintenance run.
+      for (let i = 0; i < 5; i++) {
+        try {
+          if (!(await service.indexNext(new Date()))) break;
+        } catch {
+          break;
+        }
       }
     }
     if (

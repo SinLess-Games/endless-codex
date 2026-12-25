@@ -57,6 +57,7 @@ const capture = `json_object(
   'lifecycleRevision',(SELECT coalesce((SELECT revision FROM campaign_lifecycle_revisions WHERE campaign_id=c.id),0)),
   'restoreSequence',(SELECT coalesce(max(sequence),0) FROM campaign_restore_runs WHERE campaign_id=c.id),
   'journalSequence',(SELECT coalesce(max(sequence),0) FROM campaign_gameplay_events WHERE campaign_id=c.id),
+  'memorySequence',(SELECT coalesce(max(sequence),0) FROM campaign_memories WHERE campaign_id=c.id),
 
   'progress',json_object('revision',coalesce((SELECT revision FROM campaign_progress WHERE campaign_id=c.id),0),
     'document',json(coalesce((SELECT document FROM campaign_progress WHERE campaign_id=c.id),${emptyProgress}))),
@@ -99,6 +100,7 @@ const storedSnapshot = z.strictObject({
   lifecycleRevision: z.number().int().nonnegative().default(0),
   restoreSequence: z.number().int().nonnegative().default(0),
   journalSequence: z.number().int().nonnegative(),
+  memorySequence: z.number().int().nonnegative().default(0),
   characters: z
     .array(
       z.strictObject({

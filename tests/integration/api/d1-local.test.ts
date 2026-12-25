@@ -1,3 +1,9 @@
+import { createCampaignMemoryStore } from "@/worker/database/campaign-memory";
+import {
+  createCampaignMemorySearch,
+  memoryNamespace,
+  campaignMemorySearchFromEnv,
+} from "@/worker/lib/rules/campaign-memory-search";
 import { createCampaignEquipmentCatalog } from "@/worker/database/campaign-equipment-catalog";
 import { starterEquipment } from "@/worker/database/seeds/campaign-starter-equipment";
 import {
@@ -163,6 +169,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       "0055_auth_security_history.sql",
       "0056_authorization_retention.sql",
       "0057_d20_catalog_entities.sql",
+      "0058_campaign_memory.sql",
     ]) {
       if (name === "0030_campaign_material_rewards.sql") {
         // Simulate an existing local campaign that already earned XP before the
@@ -2478,7 +2485,48 @@ describe("Phase 2.7 real local D1 repository integration", () => {
           now,
         ),
       ).toMatchObject({ state: "saved" });
+
+      const memories = createCampaignMemoryStore(binding);
+      const draftMemory = {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        key: "crossing-npc",
+        kind: "npc",
+        audience: "party",
+        title: "Ferryman",
+        summary: "The ferryman is friendly",
+        characterId: hero.id,
+      };
+      const oldMemory = await memories.append(owner.token, c.id, draftMemory, now);
+      expect(oldMemory).toMatchObject({ sequence: 1, branch: 0 });
+      expect(await memories.append(member.token, c.id, draftMemory, now)).toBeNull();
+      expect(
+        await memories.append(owner.token, c.id, { ...draftMemory, summary: "conflict" }, now),
+      ).toBeNull();
+      expect(
+        await memories.append(
+          owner.token,
+          c.id,
+          { ...draftMemory, operationId: crypto.randomUUID(), characterId: "not-in-campaign" },
+          now,
+        ),
+      ).toBeNull();
+      const privateMemory = await memories.append(
+        owner.token,
+        c.id,
+        {
+          ...draftMemory,
+          operationId: crypto.randomUUID(),
+          audience: "owner",
+          summary: "Hidden motivation",
+        },
+        now,
+      );
+      expect(privateMemory).toMatchObject({ sequence: 2 });
+      expect(await memories.list(member.token, c.id, now)).toEqual([oldMemory]);
+      expect(await memories.list(extra.token, "nonexistent-campaign", now)).toBeNull();
       const opening = { checkpointId: crypto.randomUUID(), name: "Before the crossing" };
+
       expect(await checkpoints.create(member.token, c.id, opening, now)).toEqual({
         state: "missing",
       });
@@ -2497,6 +2545,15 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       );
       expect(replay.status).toBe(200);
       expect(await replay.json()).toMatchObject({ result: { data: { state: "existing" } } });
+
+      const newMemory = await memories.append(
+        owner.token,
+        c.id,
+        { ...draftMemory, operationId: crypto.randomUUID(), summary: "The ferryman turns hostile" },
+        now,
+      );
+      expect(newMemory).toMatchObject({ sequence: 3 });
+      expect(await memories.list(member.token, c.id, now)).toEqual([newMemory]);
       const rawSnapshot = await sql(
         "SELECT snapshot FROM campaign_checkpoints WHERE id=?",
         opening.checkpointId,
@@ -2507,6 +2564,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         system: CampaignSystem.Dnd35,
         sheetVersion: 1,
         journalSequence: 6,
+        memorySequence: 2,
         characters: [
           {
             id: hero.id,
@@ -2891,6 +2949,74 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         ),
       ).toBeNull();
       expect(applied).toHaveLength(1);
+      expect(await memories.list(member.token, c.id, now)).toEqual([oldMemory]);
+      expect(await memories.authorized(owner.token, c.id, now)).toMatchObject({
+        branch: 1,
+        owner: 1,
+      });
+      expect(
+        await memories.append(
+          owner.token,
+          c.id,
+          { ...draftMemory, operationId: crypto.randomUUID() },
+          now,
+        ),
+      ).toBeNull();
+      const currentMemory = await memories.append(
+        owner.token,
+        c.id,
+        {
+          ...draftMemory,
+          operationId: crypto.randomUUID(),
+          expectedBranch: 1,
+          key: "new-branch",
+          summary: "The party finds a boat",
+        },
+        now,
+      );
+      expect(currentMemory).toMatchObject({ branch: 1, sequence: 4 });
+      const vector = Array.from({ length: 1024 }, (_, i) => (i === 0 ? 1 : 0));
+      const embed = vi.fn(async () => [vector]);
+      const upsert = vi.fn(async (_: VectorizeVector[]) => ({ mutationId: "test" }));
+      const match = (m: NonNullable<typeof oldMemory>) => ({
+        id: m.fingerprint,
+        score: 0.9,
+        metadata: { fingerprint: m.fingerprint, sequence: m.sequence, branch: m.branch },
+      });
+      if (!oldMemory || !newMemory || !privateMemory || !currentMemory)
+        throw new Error("Missing test memory");
+      const query = vi.fn(async (_: number[], __?: VectorizeQueryOptions) => ({
+        matches: [
+          match(newMemory),
+          match(privateMemory),
+          match(oldMemory),
+          match(oldMemory),
+          match(currentMemory),
+        ],
+        count: 5,
+      }));
+      const service = createCampaignMemorySearch(memories, { upsert, query }, embed);
+      expect(await service.indexNext(now)).toBe(true);
+      expect(upsert.mock.calls[0][0][0].metadata).not.toHaveProperty("summary");
+      expect(await service.recall(member.token, c.id, "ferryman", now)).toEqual([
+        { memory: oldMemory, score: 0.9 },
+        { memory: currentMemory, score: 0.9 },
+      ]);
+      expect(query).toHaveBeenCalledWith(vector, {
+        namespace: await memoryNamespace(c.id, "party"),
+        topK: 20,
+        returnMetadata: "all",
+        returnValues: false,
+      });
+      expect(await service.recall(owner.token, c.id, "ferryman", now, 1)).toEqual([
+        { memory: privateMemory, score: 0.9 },
+      ]);
+      expect(await service.recall("invalid", c.id, "ferryman", now)).toBeNull();
+      await expect(service.recall(owner.token, c.id, "", now)).rejects.toThrow(RangeError);
+      embed.mockResolvedValueOnce([[1]]);
+      await expect(service.recall(owner.token, c.id, "ferryman", now)).rejects.toThrow("embedding");
+      expect(() => campaignMemorySearchFromEnv({ DB: binding })).toThrow("unavailable");
+
       expect(await quantity()).toBe(3);
       const after = await persistence.readSheet(member.token, c.id, hero.id, now);
       expect(after).toMatchObject({ sheet: { experience: 55, details: checkpointDetails } });
@@ -2938,6 +3064,23 @@ describe("Phase 2.7 real local D1 repository integration", () => {
           now,
         ),
       ).toMatchObject({ requestId: undoId });
+      expect(await memories.list(member.token, c.id, now)).toEqual([newMemory]);
+      expect(await memories.authorized(owner.token, c.id, now)).toMatchObject({ branch: 2 });
+      expect(await memories.list("invalid", c.id, now)).toBeNull();
+      expect(await memories.append("invalid", c.id, draftMemory, now)).toBeNull();
+      expect(await memories.append(owner.token, c.id, null, now)).toBeNull();
+      expect(await service.indexNext(now)).toBe(true);
+      expect(await service.indexNext(now)).toBe(true);
+      expect(await service.indexNext(now)).toBe(true);
+      expect(await service.indexNext(now)).toBe(false);
+      expect(
+        await campaignMemorySearchFromEnv({
+          DB: binding,
+          RULESET_PLUGIN_INDEX: { query, upsert } as unknown as VectorizeIndex,
+          RULESET_EMBEDDINGS: { run: vi.fn() } as unknown as Ai,
+        }),
+      ).toBeDefined();
+
       expect(await persistence.readSheet(member.token, c.id, hero.id, now)).toMatchObject({
         sheet: { experience: 57 },
       });

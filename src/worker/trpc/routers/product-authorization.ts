@@ -1,3 +1,5 @@
+import { createCampaignMemoryStore } from "@/worker/database/campaign-memory";
+import { campaignMemoryDraftSchema } from "@/shared/schemas/campaign-memory";
 import { projectD20Character } from "@/shared/d20/character-projection";
 import { campaignRulesEngine } from "@/shared/rules-engine";
 import { publishCampaignLive } from "@/worker/routes/campaign-live";
@@ -122,6 +124,27 @@ function requirePersistencePreview(ctx: RequestContext) {
 const lifecycleCommand = { action: z.enum(["delete", "recover"]), confirm: z.literal(true) };
 
 export const campaignProductRouter = router({
+  memories: publicProcedure.input(scope).query(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = await productContext(ctx);
+    const store = createCampaignMemoryStore(db);
+    const now = new Date();
+    const access = result(await store.authorized(token, input.campaignId, now));
+    return {
+      branch: access.branch,
+      memories: result(await store.list(token, input.campaignId, now)),
+    };
+  }),
+  remember: publicProcedure
+    .input(scope.extend(campaignMemoryDraftSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignMemoryStore(db).append(token, campaignId, draft, new Date()),
+      );
+    }),
   syncState: publicProcedure
     .input(campaignSyncScopeSchema)
     .output(campaignSyncStateSchema)
