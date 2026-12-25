@@ -34,6 +34,46 @@ export const artificerStateSchema = z.strictObject({
   movedSocketDay: z.number().int().nonnegative().optional(),
   repairedDay: z.number().int().nonnegative().optional(),
   masterworkFamily: z.enum(["potion", "wand"]).optional(),
+  portableWorkshop: z.boolean().optional(),
+  projectHoursDay: z.number().int().nonnegative().optional(),
+  projectHoursUsed: z.number().int().min(0).max(8).optional(),
+  projects: z
+    .array(
+      z.strictObject({
+        id: z.uuid(),
+        family: z.enum(["potion", "wand"]),
+        requiredHours: z.number().int().min(8).max(8000),
+        hours: z.number().int().nonnegative(),
+        calibrated: z.boolean().optional(),
+        status: z.enum(["active", "completed", "failed", "claimed"]),
+      }),
+    )
+    .max(32)
+    .optional(),
+  construct: z
+    .strictObject({
+      id: z.uuid(),
+      currentHp: z.number().int().nonnegative(),
+      maximumHp: z.number().int().positive(),
+      modules: z.array(z.enum(["scout", "porter", "ward"])).max(2),
+      lastActedVersion: z.number().int().positive().optional(),
+      lastEncounterId: z.uuid().optional(),
+      lastUtilityDay: z.number().int().nonnegative().optional(),
+      active: z.boolean(),
+    })
+    .optional(),
+  objectHealth: z
+    .array(
+      z.strictObject({
+        inventoryEntryId: z.string().min(1).max(128),
+        currentHp: z.number().int().nonnegative(),
+        maximumHp: z.number().int().positive(),
+      }),
+    )
+    .max(128)
+    .optional(),
+  voucherDay: z.number().int().nonnegative().optional(),
+  alchemyConvertedDay: z.number().int().nonnegative().optional(),
   crafted: z
     .array(
       z.strictObject({

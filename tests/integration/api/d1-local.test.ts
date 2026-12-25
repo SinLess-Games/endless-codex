@@ -5044,6 +5044,201 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(await casts.artificerWorkshop(owner.token, campaign.id, workshop, now)).toEqual(
       workshopResult,
     );
+    // Advance the isolated Artificer to twelve with ledger XP and a single
+    // workshop reagent stack; prove exact-once material spending and repair.
+    const advanceAward = await createCampaignGameplayStore(binding).grantExperience(
+      owner.token,
+      campaign.id,
+      { operationId: crypto.randomUUID(), characterId: art.id, amount: 56000 },
+      now,
+    );
+    expect(advanceAward).toMatchObject({ state: "granted" });
+    let artRevision = 20;
+    for (let level = 6; level <= 12; level++) {
+      expect(
+        await casts.advanceArtificer(
+          owner.token,
+          campaign.id,
+          { ...startArt, operationId: crypto.randomUUID(), expectedRevision: artRevision },
+          now,
+        ),
+      ).toMatchObject({ revision: artRevision + 1, artificer: { level } });
+      artRevision++;
+    }
+    await sql(
+      "INSERT INTO items(id,name) VALUES('ec-artificer-reagent','Original reagent') ON CONFLICT DO NOTHING",
+    ).run();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES('art-reagents',?,'ec-artificer-reagent',100)",
+      art.id,
+    ).run();
+    const construct = {
+      ...workshop,
+      operationId: crypto.randomUUID(),
+      expectedRevision: artRevision,
+      action: "construct-create",
+      gameDay: 3,
+    };
+    const madeConstruct = await Promise.all([
+      casts.artificerWorkshop(owner.token, campaign.id, construct, now),
+      casts.artificerWorkshop(owner.token, campaign.id, construct, now),
+    ]);
+    expect(madeConstruct[0]).toMatchObject({ revision: artRevision + 1, materialSpend: 40 });
+    expect(madeConstruct[1]).toEqual(madeConstruct[0]);
+    expect(
+      await sql("SELECT quantity FROM character_inventory WHERE id='art-reagents'").first(
+        "quantity",
+      ),
+    ).toBe(60);
+    artRevision++;
+    expect(
+      await casts.artificerWorkshop(
+        owner.token,
+        campaign.id,
+        { ...construct, operationId: crypto.randomUUID(), expectedRevision: artRevision },
+        now,
+      ),
+    ).toBeNull();
+    const dmg = {
+      ...construct,
+      operationId: crypto.randomUUID(),
+      expectedRevision: artRevision,
+      action: "track-damage",
+      damage: 15,
+    };
+    expect(await casts.artificerWorkshop(owner.token, campaign.id, dmg, now)).toMatchObject({
+      revision: artRevision + 1,
+    });
+    artRevision++;
+    const fix = {
+      ...construct,
+      operationId: crypto.randomUUID(),
+      expectedRevision: artRevision,
+      action: "construct-repair",
+    };
+    expect(await casts.artificerWorkshop(owner.token, campaign.id, fix, now)).toMatchObject({
+      revision: artRevision + 1,
+      restored: 10,
+      materialSpend: 10,
+    });
+    expect(
+      await sql("SELECT quantity FROM character_inventory WHERE id='art-reagents'").first(
+        "quantity",
+      ),
+    ).toBe(50);
+    expect(await store.readSheet(player.token, campaign.id, art.id, now)).toMatchObject({
+      sheet: { details: { artificer: { construct: { currentHp: 25, maximumHp: 30 } } } },
+    });
+    artRevision++;
+    const constructTarget = await store.createCharacter(
+      owner.token,
+      campaign.id,
+      { name: "Construct combat fixture" },
+      now,
+    );
+    if (!constructTarget) throw Error("missing construct target");
+    expect(
+      await store.saveSheet(
+        owner.token,
+        campaign.id,
+        constructTarget.id,
+        1,
+        {
+          ...base,
+          details: {
+            combat: {
+              hitPoints: { current: 30, maximum: 30 },
+              armorClass: { armor: 1 },
+              initiative: {},
+            },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    let constructDie = 9;
+    const encounterStore = createCampaignEncounterStore(binding, () => ++constructDie);
+    const beforeConstruct = await encounterStore.current(owner.token, campaign.id, now);
+    if (!beforeConstruct) throw Error("missing encounter");
+    let constructEncounter = await encounterStore.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: beforeConstruct.version,
+        participants: [
+          { characterId: art.id, sheetRevision: artRevision },
+          { characterId: constructTarget.id, sheetRevision: 2 },
+        ],
+      },
+      now,
+    );
+    if (!constructEncounter) throw Error("missing construct encounter");
+    if (constructEncounter.order[constructEncounter.turn].characterId !== art.id) {
+      constructEncounter = await encounterStore.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: constructEncounter.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!constructEncounter) throw Error("missing construct turn");
+    }
+    const constructAttack = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      casterId: art.id,
+      casterRevision: artRevision,
+      targetId: constructTarget.id,
+      targetRevision: 2,
+      summonId: construct.operationId,
+      encounterId: constructEncounter.encounterId,
+      encounterVersion: constructEncounter.version,
+    };
+    const companionStore = createCampaignSpellStore(binding, (sides) => (sides === 20 ? 15 : 4));
+    const results = await Promise.all([
+      companionStore.summonAttack(owner.token, campaign.id, constructAttack, now),
+      companionStore.summonAttack(owner.token, campaign.id, constructAttack, now),
+    ]);
+    expect(results[0]).toMatchObject({
+      hit: true,
+      damage: 6,
+      casterRevision: artRevision + 1,
+      targetRevision: 3,
+    });
+    expect(results[1]).toEqual(results[0]);
+    expect(
+      await companionStore.summonAttack(
+        owner.token,
+        campaign.id,
+        {
+          ...constructAttack,
+          operationId: crypto.randomUUID(),
+          casterRevision: artRevision + 1,
+          targetRevision: 3,
+        },
+        now,
+      ),
+    ).toBeNull();
+    await encounterStore.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: constructEncounter.version,
+        action: "end",
+      },
+      now,
+    );
+    expect(await store.readSheet(player.token, campaign.id, art.id, now)).toMatchObject({
+      sheet: { details: { artificer: { construct: { active: true, currentHp: 25 } } } },
+    });
     await sql("DELETE FROM character_inventory WHERE character_id=?", art.id).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", artSpell.id).run();
     await sql("DELETE FROM character_inventory WHERE character_id=?", craftActor.id).run();

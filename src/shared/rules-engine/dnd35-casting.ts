@@ -241,7 +241,14 @@ export function validateClassicCasting(
     !!allowed &&
     !!slot &&
     (slot.base ?? 0) <= allowed.base &&
-    (slot.bonus ?? 0) <= allowed.bonus &&
+    (slot.bonus ?? 0) <=
+      allowed.bonus +
+        (original &&
+        sheet.details.artificer?.discipline === "alchemy" &&
+        sheet.details.artificer.specialty === "alchemist" &&
+        (spellLevel === 1 || (spellLevel === 3 && sheet.details.artificer.level >= 8))
+          ? 1
+          : 0) &&
     (slot.domain ?? 0) <= allowed.domain &&
     (slot.specialist ?? 0) <= (source.specialization ? 1 : 0)
   );

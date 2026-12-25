@@ -143,6 +143,7 @@ export const magicItemCraftSchema = magicItemActivationSchema
     confirmedCraftingDays: z.number().int().min(1).max(365),
     workshopConfirmed: z.literal(true),
     priorDailyPrerequisitesConfirmed: z.literal(true),
+    projectId: z.uuid().optional(),
   });
 export function craftClassicMagicItem(
   raw: unknown,
@@ -215,9 +216,36 @@ export function craftClassicMagicItem(
     verifiedArtificer(sheet)?.masterworkFamily === (potion ? "potion" : "wand")
       ? Math.max(1, Math.ceil(baseDays * 0.8))
       : baseDays;
-  const gp = price / 2,
-    xp = price / 25;
   const artificer = source.sourceId === artificerSource ? verifiedArtificer(sheet) : null;
+  const workshopDay = artificer?.workshopDay ?? 0;
+  const voucher = !!(
+    artificer?.discipline === "arcane" &&
+    artificer.specialty === "alchemist" &&
+    potion &&
+    workshopDay > 0 &&
+    artificer.voucherDay !== workshopDay &&
+    (level === 1 || (level <= 3 && artificer.level >= 8))
+  );
+  const gp = Math.max(
+      0,
+      Math.floor(
+        (price / 2) *
+          (artificer?.specialty === "alchemist" && artificer.level >= 14 && potion ? 0.9 : 1),
+      ) - (voucher ? Math.min(price / 2, 5) : 0),
+    ),
+    xp = price / 25;
+  const project = req.projectId
+    ? artificer?.projects?.find((p) => p.id === req.projectId)
+    : undefined;
+  if (
+    req.projectId &&
+    (!artificer ||
+      !project ||
+      project.status !== "completed" ||
+      project.family !== (potion ? "potion" : "wand") ||
+      project.hours < days * 8)
+  )
+    return null;
   const reserveSpent = Math.min(artificer?.craftExperience ?? 0, xp),
     actualXp = xp - reserveSpent;
   if (req.confirmedCraftingDays < days || gold < gp || !classicCanSpendExperience(sheet, actualXp))
@@ -249,7 +277,20 @@ export function craftClassicMagicItem(
     details: {
       ...d,
       ...(artificer
-        ? { artificer: { ...artificer, craftExperience: artificer.craftExperience - reserveSpent } }
+        ? {
+            artificer: {
+              ...artificer,
+              craftExperience: artificer.craftExperience - reserveSpent,
+              ...(voucher ? { voucherDay: workshopDay } : {}),
+              ...(project
+                ? {
+                    projects: artificer.projects?.map((p) =>
+                      p === project ? { ...p, status: "claimed" } : p,
+                    ),
+                  }
+                : {}),
+            },
+          }
         : {}),
       spellcasting: d.spellcasting?.map((s) =>
         s === source

@@ -163,9 +163,20 @@ once while crediting proportional reserve. Other item origins are not yet
 verified for salvage.
 
 Workshop actions cover recorded appraisal, confirmed day progression,
-temporary owned/equipped rune sockets, runesmith socket transfer, and
-Signature Masterwork time discount for the reviewed recipes. The full
-specialty progression, field restoration of objects, construct creation
-and module abilities, parallel projects, reroll workflow, other crafting
-categories, and relic restoration need further domain transactions.
-Catalog definitions remain reference-only until those mechanics are reviewed.
+temporary owned/equipped rune sockets, runesmith socket transfer, Signature
+Masterwork time discount, portable workshop acquisition, field restoration
+and relic restoration, and an original persistent construct with bounded
+HP, module selection, materials and reserve costs, repair, and basic action
+on the owner's encounter turn. Construct utility modules issue a recorded
+bounded game bonus for DM adjudication. Project records share an eight-hour
+daily budget, allow two parallel projects at level 18, resolve a crafting
+check, allow one slot-funded calibration reroll, and can be claimed once
+through the reviewed potion/wand recipe transaction. Alchemist specialty
+adds prepared rank capacity, a bounded potion voucher or discount, and one
+same-rank conversion per confirmed game day at level 20.
+
+The reviewed runtime is bounded to the current executable potion/wand and
+spell-effect catalog. Arbitrary new enchantments, other recipe families,
+multiclass enrollment, full construct targeting/utility adjudication and
+GM-approved spell acquisition time/cost accounting remain separate
+extensions. No public production activation or UI changes.

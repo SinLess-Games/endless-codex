@@ -1,3 +1,5 @@
+import { campaignCombatEngine } from "./combat-engine";
+import { verifiedArtificer } from "@/shared/rules-engine/original/artificer-runtime";
 import { z } from "zod";
 import { CampaignSystem, characterSheetSchema } from "@/shared/schemas/campaign-persistence";
 import { d20EntitySchema } from "@/shared/d20/entities";
@@ -124,4 +126,88 @@ export function resolveSummonAttack(
     },
   });
   return { casterSheet, targetSheet, hit, critical, roll: n, damage: amount, remainingHp };
+}
+
+// Use the same edition-pinned fantasy combat resolver for the original
+// persistent construct. Its saved state, not the caller, supplies the profile.
+export function resolveArtificerConstructAttack(
+  raw: unknown,
+  target: unknown,
+  command: unknown,
+  roll: (sides: number) => number,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    t = characterSheetSchema.safeParse(target),
+    d = summonActionSchema.safeParse(command);
+  if (
+    !a.success ||
+    !t.success ||
+    !d.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    t.data.system !== CampaignSystem.Dnd35 ||
+    d.data.casterId === d.data.targetId
+  )
+    return null;
+  const state = verifiedArtificer(a.data),
+    c = state?.construct;
+  if (
+    !state ||
+    !c ||
+    !c.active ||
+    c.currentHp <= 0 ||
+    c.id !== d.data.summonId ||
+    (c.lastEncounterId === d.data.encounterId && c.lastActedVersion === d.data.encounterVersion)
+  )
+    return null;
+  const constructSheet = {
+    system: CampaignSystem.Dnd35,
+    sheetVersion: 1,
+    experience: 0,
+    abilityScores: { str: 14, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    skillRankHalves: [],
+    details: {
+      combat: {
+        hitPoints: { current: c.currentHp, maximum: c.maximumHp },
+        attacks: [
+          {
+            id: "construct-strike",
+            label: "Construct strike",
+            mode: "natural",
+            attackBonuses: [6],
+            damage: "1d6+2",
+            damageType: ["bludgeoning"],
+          },
+        ],
+      },
+    },
+  };
+  const resolved = campaignCombatEngine.attack(
+    { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
+    { attacker: constructSheet, target: t.data, attackId: "construct-strike", attackIndex: 0 },
+    roll,
+  );
+  if (!resolved) return null;
+  const casterSheet = characterSheetSchema.parse({
+    ...a.data,
+    details: {
+      ...a.data.details,
+      artificer: {
+        ...state,
+        construct: {
+          ...c,
+          lastEncounterId: d.data.encounterId,
+          lastActedVersion: d.data.encounterVersion,
+        },
+      },
+    },
+  });
+  return {
+    casterSheet,
+    targetSheet: resolved.targetSheet,
+    hit: resolved.hit,
+    critical: resolved.critical,
+    roll: resolved.attackRoll,
+    damage: resolved.damage,
+    remainingHp: resolved.remainingHp,
+  };
 }

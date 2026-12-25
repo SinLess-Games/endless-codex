@@ -289,7 +289,25 @@ export const artificerWorkshopSchema = z.strictObject({
   expectedBranch: z.number().int().nonnegative(),
   characterId: z.string().min(1).max(128),
   expectedRevision: z.number().int().positive(),
-  action: z.enum(["appraise", "socket", "masterwork", "advance-day", "move-socket"]),
+  action: z.enum([
+    "appraise",
+    "socket",
+    "masterwork",
+    "advance-day",
+    "move-socket",
+    "portable-workshop",
+    "construct-create",
+    "construct-module",
+    "construct-repair",
+    "construct-utility",
+    "track-damage",
+    "field-restoration",
+    "relic-restoration",
+    "project-start",
+    "project-work",
+    "calibrate",
+    "alchemy-convert",
+  ]),
   gameDay: z.number().int().positive().max(99999999),
   inventoryEntryId: z.string().min(1).max(128).optional(),
   fromInventoryEntryId: z.string().min(1).max(128).optional(),
@@ -299,11 +317,19 @@ export const artificerWorkshopSchema = z.strictObject({
   slotRank: z.number().int().min(1).max(9).optional(),
   family: z.enum(["potion", "wand"]).optional(),
   workshopConfirmed: z.literal(true),
+  projectId: z.uuid().optional(),
+  hours: z.number().int().min(1).max(8).optional(),
+  requiredHours: z.number().int().min(8).max(8000).optional(),
+  module: z.enum(["scout", "porter", "ward"]).optional(),
+  damage: z.number().int().min(1).max(10000).optional(),
+  itemMaximumHp: z.number().int().min(1).max(10000).optional(),
+  fromSpellId: z.string().min(1).max(128).optional(),
+  toSpellId: z.string().min(1).max(128).optional(),
 });
 export function artificerWorkshop(
   raw: unknown,
   command: unknown,
-  owned: { id: string; itemId: string }[],
+  owned: { id: string; itemId: string; quantity?: number }[],
   casterLevel: number | undefined,
   roll: (sides: number) => number,
 ) {
@@ -329,6 +355,36 @@ export function artificerWorkshop(
   let details = sheet.details;
   const inventory = owned.find((x) => x.id === d.inventoryEntryId);
   let result: Record<string, unknown> = { action: d.action };
+  let materialSpend = 0;
+  const die = (sides: number) => {
+    const n = roll(sides);
+    if (!Number.isInteger(n) || n < 1 || n > sides) throw Error("Invalid workshop die");
+    return n;
+  };
+  const spendSlot = (rank: number) => {
+    const source = details?.spellcasting?.find((x) => x.sourceId === artificerSource);
+    const slot = source?.slots?.find((x) => x.level === rank),
+      sp = source?.spells?.find(
+        (x) => (x.slotLevel ?? x.level) === rank && (x.prepared ?? 0) > (x.expended ?? 0),
+      );
+    if (!source || !slot || !sp || (slot.used ?? 0) >= (slot.base ?? 0) + (slot.bonus ?? 0))
+      return false;
+    details = {
+      ...details,
+      spellcasting: details?.spellcasting?.map((x) =>
+        x === source
+          ? {
+              ...source,
+              slots: source.slots?.map((y) => (y === slot ? { ...y, used: (y.used ?? 0) + 1 } : y)),
+              spells: source.spells?.map((y) =>
+                y === sp ? { ...y, expended: (y.expended ?? 0) + 1 } : y,
+              ),
+            }
+          : x,
+      ),
+    };
+    return true;
+  };
   if (d.action === "advance-day") {
     if (d.gameDay <= (a.workshopDay ?? 0)) return null;
   } else if (d.action === "appraise") {
@@ -365,6 +421,250 @@ export function artificerWorkshop(
   } else if (d.action === "masterwork") {
     if (a.level < 15 || !d.family || a.masterworkFamily) return null;
     state = { ...state, masterworkFamily: d.family };
+  } else if (d.action === "portable-workshop") {
+    if (a.level < 9 || a.portableWorkshop) return null;
+    materialSpend = 10;
+    state = { ...state, portableWorkshop: true };
+  } else if (d.action === "construct-create") {
+    if (a.level < 12 || a.construct || a.craftExperience < 200) return null;
+    materialSpend = 40;
+    state = {
+      ...state,
+      craftExperience: a.craftExperience - 200,
+      construct: { id: d.operationId, currentHp: 30, maximumHp: 30, modules: [], active: true },
+    };
+  } else if (d.action === "construct-module") {
+    const c = a.construct;
+    if (
+      !c ||
+      !c.active ||
+      a.specialty !== "construct-engineer" ||
+      a.level < 12 ||
+      !d.module ||
+      c.modules.includes(d.module) ||
+      c.modules.length >= (a.level >= 14 ? 2 : 1)
+    )
+      return null;
+    materialSpend = 8;
+    state = { ...state, construct: { ...c, modules: [...c.modules, d.module] } };
+  } else if (d.action === "construct-utility") {
+    const c = a.construct;
+    if (
+      !c ||
+      !c.active ||
+      c.currentHp <= 0 ||
+      !d.module ||
+      !c.modules.includes(d.module) ||
+      c.lastUtilityDay === d.gameDay
+    )
+      return null;
+    state = { ...state, construct: { ...c, lastUtilityDay: d.gameDay } };
+    result = { ...result, module: d.module, bonus: d.module === "porter" ? 4 : 2 };
+  } else if (d.action === "construct-repair") {
+    const c = a.construct;
+    if (!c || !c.active || c.currentHp >= c.maximumHp || a.repairedDay === d.gameDay) return null;
+    if (d.slotRank) {
+      if (a.specialty !== "construct-engineer" || a.level < 20 || !spendSlot(d.slotRank))
+        return null;
+    } else materialSpend = a.specialty === "construct-engineer" ? 9 : 10;
+    const restored = Math.min(
+      c.maximumHp - c.currentHp,
+      d.slotRank ? Array.from({ length: d.slotRank }, () => die(6)).reduce((n, x) => n + x, 0) : 10,
+    );
+    state = {
+      ...state,
+      repairedDay: d.gameDay,
+      construct: { ...c, currentHp: c.currentHp + restored },
+    };
+    result = { ...result, restored };
+  } else if (d.action === "track-damage") {
+    if (!d.damage) return null;
+    if (!d.inventoryEntryId && a.construct) {
+      state = {
+        ...state,
+        construct: { ...a.construct, currentHp: Math.max(0, a.construct.currentHp - d.damage) },
+      };
+    } else {
+      if (!inventory || !d.itemMaximumHp) return null;
+      const rows = a.objectHealth ?? [],
+        prior = rows.find((x) => x.inventoryEntryId === inventory.id);
+      if (prior && prior.maximumHp !== d.itemMaximumHp) return null;
+      state = {
+        ...state,
+        objectHealth: [
+          ...rows.filter((x) => x !== prior),
+          {
+            inventoryEntryId: inventory.id,
+            maximumHp: d.itemMaximumHp,
+            currentHp: Math.max(0, (prior?.currentHp ?? d.itemMaximumHp) - d.damage),
+          },
+        ],
+      };
+    }
+  } else if (d.action === "field-restoration" || d.action === "relic-restoration") {
+    if (
+      !inventory ||
+      a.level < (d.action === "field-restoration" ? 2 : 20) ||
+      a.repairedDay === d.gameDay
+    )
+      return null;
+    const rows = a.objectHealth ?? [],
+      prior = rows.find((x) => x.inventoryEntryId === inventory.id);
+    if (!prior || prior.currentHp >= prior.maximumHp || prior.currentHp === 0) return null;
+    let restored = 0;
+    if (d.action === "field-restoration") {
+      if (!d.slotRank || !spendSlot(d.slotRank)) return null;
+      restored = Array.from({ length: d.slotRank }, () => die(6)).reduce((n, x) => n + x, 0);
+    } else {
+      materialSpend = 10;
+      restored = prior.maximumHp - prior.currentHp;
+    }
+    restored = Math.min(restored, prior.maximumHp - prior.currentHp);
+    state = {
+      ...state,
+      repairedDay: d.gameDay,
+      objectHealth: rows.map((x) =>
+        x === prior ? { ...x, currentHp: x.currentHp + restored } : x,
+      ),
+    };
+    result = { ...result, restored };
+  } else if (d.action === "project-start") {
+    if (!d.family || !d.requiredHours || !d.projectId) return null;
+    const rows = a.projects ?? [];
+    if (
+      rows.length >= 32 ||
+      rows.some((x) => x.id === d.projectId) ||
+      rows.filter((x) => x.status === "active" || x.status === "failed").length >=
+        (a.level >= 18 ? 2 : 1)
+    )
+      return null;
+    state = {
+      ...state,
+      projects: [
+        ...rows,
+        {
+          id: d.projectId,
+          family: d.family,
+          requiredHours: d.requiredHours,
+          hours: 0,
+          status: "active",
+        },
+      ],
+    };
+  } else if (d.action === "project-work" || d.action === "calibrate") {
+    const rows = a.projects ?? [],
+      project = rows.find((x) => x.id === d.projectId);
+    if (!project) return null;
+    if (d.action === "calibrate") {
+      if (
+        a.level < 6 ||
+        project.calibrated ||
+        project.status !== "failed" ||
+        !d.slotRank ||
+        !spendSlot(d.slotRank)
+      )
+        return null;
+      const check =
+        die(20) +
+        Math.floor((sheet.abilityScores.int - 10) / 2) +
+        Math.floor(
+          (sheet.skillRankHalves.find(
+            (x) => x.skillId === "craft" || x.skillId === "srd35-skill-craft",
+          )?.halves ?? 0) / 2,
+        );
+      const success = check >= 15;
+      state = {
+        ...state,
+        projects: rows.map((x) =>
+          x === project ? { ...x, calibrated: true, status: success ? "completed" : "failed" } : x,
+        ),
+      };
+      result = { ...result, check, success };
+    } else {
+      const hours = a.projectHoursDay === d.gameDay ? (a.projectHoursUsed ?? 0) : 0;
+      if (
+        project.status !== "active" ||
+        !d.hours ||
+        hours + d.hours > 8 ||
+        project.hours + d.hours > project.requiredHours
+      )
+        return null;
+      const worked = project.hours + d.hours;
+      const complete = worked === project.requiredHours;
+      const check = complete
+        ? die(20) +
+          Math.floor((sheet.abilityScores.int - 10) / 2) +
+          Math.floor(
+            (sheet.skillRankHalves.find(
+              (x) => x.skillId === "craft" || x.skillId === "srd35-skill-craft",
+            )?.halves ?? 0) / 2,
+          )
+        : null;
+      state = {
+        ...state,
+        projectHoursDay: d.gameDay,
+        projectHoursUsed: hours + d.hours,
+        projects: rows.map((x) =>
+          x === project
+            ? {
+                ...x,
+                hours: worked,
+                status: complete ? ((check ?? 0) >= 15 ? "completed" : "failed") : "active",
+              }
+            : x,
+        ),
+      };
+      result = { ...result, worked, check };
+    }
+  } else if (d.action === "alchemy-convert") {
+    if (
+      a.discipline !== "alchemy" ||
+      a.specialty !== "alchemist" ||
+      a.level < 20 ||
+      a.alchemyConvertedDay === d.gameDay ||
+      !d.fromSpellId ||
+      !d.toSpellId ||
+      d.fromSpellId === d.toSpellId
+    )
+      return null;
+    const source = details?.spellcasting?.find((x) => x.sourceId === artificerSource);
+    const from = source?.spells?.find(
+        (x) => x.spellId === d.fromSpellId && (x.prepared ?? 0) > (x.expended ?? 0),
+      ),
+      to = source?.spells?.find((x) => x.spellId === d.toSpellId && x.known);
+    if (
+      !source ||
+      !from ||
+      !to ||
+      from.level !== to.level ||
+      (from.slotLevel ?? from.level) !== from.level ||
+      from.metamagicFeatIds?.length ||
+      to.metamagicFeatIds?.length
+    )
+      return null;
+    details = {
+      ...details,
+      spellcasting: details?.spellcasting?.map((x) =>
+        x === source
+          ? {
+              ...source,
+              spells: source.spells?.map((y) =>
+                y === from
+                  ? { ...y, prepared: (y.prepared ?? 0) - 1 }
+                  : y === to
+                    ? {
+                        ...y,
+                        prepared: (y.prepared ?? 0) + 1,
+                        slotLevel: y.level,
+                        expended: y.expended ?? 0,
+                      }
+                    : y,
+              ),
+            }
+          : x,
+      ),
+    };
+    state = { ...state, alchemyConvertedDay: d.gameDay };
   } else if (d.action === "move-socket") {
     if (
       a.specialty !== "runesmith" ||
@@ -440,9 +740,19 @@ export function artificerWorkshop(
       ),
     };
   }
+  const stacks = owned.filter((x) => x.itemId === artificerReagentId);
+  if (materialSpend > 0 && (stacks.length !== 1 || (stacks[0].quantity ?? 0) < materialSpend))
+    return null;
   const next = characterSheetSchema.safeParse({
     ...sheet,
     details: { ...details, artificer: state },
   });
-  return next.success ? { sheet: next.data, result } : null;
+  return next.success
+    ? {
+        sheet: next.data,
+        result: { ...result, materialSpend },
+        materialSpend,
+        materialEntryId: materialSpend ? stacks[0].id : undefined,
+      }
+    : null;
 }

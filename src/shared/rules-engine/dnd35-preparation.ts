@@ -81,6 +81,14 @@ export function prepareClassicSpells(
   if (source.castingMode === "spontaneous" && d.preparations.length) return null;
   const slots = profile.slots.map((s) => ({
     ...s,
+    bonus:
+      s.bonus +
+      (d.sourceId === artificerSource &&
+      details.artificer?.discipline === "alchemy" &&
+      details.artificer.specialty === "alchemist" &&
+      (s.level === 1 || (s.level === 3 && details.artificer.level >= 8))
+        ? 1
+        : 0),
     used: 0,
     domainUsed: 0,
     ...(source.specialization ? { specialist: 1, specialistUsed: 0 } : {}),
@@ -183,6 +191,15 @@ export function prepareClassicSpells(
     ...sheet,
     details: {
       ...details,
+      ...(d.sourceId === artificerSource && details.artificer
+        ? {
+            artificer: {
+              ...details.artificer,
+              workshopDay: Math.max(details.artificer.workshopDay ?? 0, d.day),
+              sockets: (details.artificer.sockets ?? []).filter((s) => s.expiresDay > d.day),
+            },
+          }
+        : {}),
       spellcasting: details.spellcasting?.map((s) =>
         s === source
           ? { ...s, casterLevel: profile.casterLevel, slots, spells, lastPreparationDay: d.day }

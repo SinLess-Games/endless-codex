@@ -50,6 +50,7 @@ import {
 import {
   summonActionSchema,
   resolveSummonAttack,
+  resolveArtificerConstructAttack,
 } from "@/shared/rules-engine/dnd35-summon-actions";
 import {
   magicItemActivationSchema,
@@ -387,7 +388,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       ] as const;
       const row = await primary()
         .prepare(
-          "SELECT a.sheet,(SELECT json_group_array(json_object('id',iv.id,'itemId',iv.item_id)) FROM character_inventory iv WHERE iv.character_id=ch.id ORDER BY iv.id) AS inventory," +
+          "SELECT a.sheet,(SELECT json_group_array(json_object('id',iv.id,'itemId',iv.item_id,'quantity',iv.quantity)) FROM character_inventory iv WHERE iv.character_id=ch.id ORDER BY iv.id) AS inventory," +
             encounter +
             " AS clock" +
             scope +
@@ -397,7 +398,11 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         .bind(...params)
         .first<{ sheet: string; clock: string | null; inventory: string }>();
       if (!row) return null;
-      const inventory = JSON.parse(row.inventory) as { id: string; itemId: string }[];
+      const inventory = JSON.parse(row.inventory) as {
+        id: string;
+        itemId: string;
+        quantity: number;
+      }[];
       const item = inventory.find((x) => x.id === d.inventoryEntryId);
       let casterLevel: number | undefined;
       if (d.action === "appraise" && item) {
@@ -412,6 +417,27 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           if (q.success && (q.data.kind === "magic-item" || q.data.kind === "consumable"))
             casterLevel = q.data.data.casterLevel;
         }
+      }
+      if (
+        ["track-damage", "field-restoration", "relic-restoration"].includes(d.action) &&
+        d.inventoryEntryId
+      ) {
+        if (!item) return null;
+        const current = await primary()
+          .prepare(
+            "SELECT document FROM d20_catalog_entities WHERE system='dnd-3.5' AND ruleset_version=1 AND sheet_version=1 AND kind IN ('magic-item','armor','weapon') AND entity_id=? ORDER BY revision DESC LIMIT 1",
+          )
+          .bind(item.itemId)
+          .first<{ document: string }>();
+        if (!current) return null;
+        const def = d20EntitySchema.safeParse(JSON.parse(current.document));
+        if (
+          !def.success ||
+          (def.data.kind === "magic-item" &&
+            (["artifact", "cursed", "legacy"].includes(def.data.data.category ?? "") ||
+              def.data.data.unique))
+        )
+          return null;
       }
       // Sockets require exact owned equipment; prevent equipping a spell or potion.
       if (d.action === "socket" || d.action === "move-socket") {
@@ -443,7 +469,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               scope +
               joins +
               gate +
-              " AND a.sheet=? AND (SELECT json_group_array(json_object('id',iv.id,'itemId',iv.item_id)) FROM character_inventory iv WHERE iv.character_id=ch.id ORDER BY iv.id)=? AND " +
+              " AND a.sheet=? AND (SELECT json_group_array(json_object('id',iv.id,'itemId',iv.item_id,'quantity',iv.quantity)) FROM character_inventory iv WHERE iv.character_id=ch.id ORDER BY iv.id)=? AND " +
               encounter +
               " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT DO NOTHING",
           )
@@ -472,6 +498,36 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.operationId,
             commit,
           ),
+        ...(evaluated.materialSpend > 0 && evaluated.materialEntryId
+          ? [
+              p
+                .prepare(
+                  "DELETE FROM character_inventory WHERE character_id=? AND id=? AND quantity=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+                )
+                .bind(
+                  d.characterId,
+                  evaluated.materialEntryId,
+                  evaluated.materialSpend,
+                  campaignId,
+                  d.operationId,
+                  commit,
+                ),
+              p
+                .prepare(
+                  "UPDATE character_inventory SET quantity=quantity-?,updated_at=? WHERE character_id=? AND id=? AND quantity>? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+                )
+                .bind(
+                  evaluated.materialSpend,
+                  args[1],
+                  d.characterId,
+                  evaluated.materialEntryId,
+                  evaluated.materialSpend,
+                  campaignId,
+                  d.operationId,
+                  commit,
+                ),
+            ]
+          : []),
       ]);
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;
@@ -1731,46 +1787,52 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const caster = characterSheetSchema.safeParse(JSON.parse(row.caster));
       if (!caster.success || caster.data.system !== CampaignSystem.Dnd35) return null;
       const summon = caster.data.details?.summonedCreatures?.find((x) => x.summonId === d.summonId);
-      if (!summon) return null;
-      const pin = {
-        system: row.system,
-        rulesetVersion: row.rulesetVersion,
-        sheetVersion: row.sheetVersion,
-      };
-      const f = await primary()
-        .prepare(
-          "SELECT fingerprint FROM d20_catalog_entities WHERE system=? AND ruleset_version=? AND sheet_version=? AND kind='creature' AND entity_id=? AND revision=?",
-        )
-        .bind(
-          pin.system,
-          pin.rulesetVersion,
-          pin.sheetVersion,
-          summon.creatureId,
-          summon.creatureRevision,
-        )
-        .first<{ fingerprint: string }>();
-      if (!f) return null;
-      const creature = await createD20CatalogStore(db).resolveMatch(
-        {
-          kind: "creature",
-          id: summon.creatureId,
-          revision: summon.creatureRevision,
-          ...pin,
-          fingerprint: f.fingerprint,
-          visibility: "catalog",
-        },
-        f.fingerprint,
-        pin,
-      );
-      if (!creature) return null;
-      const resolved = resolveSummonAttack(
-        caster.data,
-        JSON.parse(row.target),
-        creature,
-        d,
-        JSON.parse(row.clock).round,
-        roll,
-      );
+      let resolved;
+      if (!summon) {
+        if (row.system !== "dnd-3.5" || row.rulesetVersion !== 1 || row.sheetVersion !== 1)
+          return null;
+        resolved = resolveArtificerConstructAttack(caster.data, JSON.parse(row.target), d, roll);
+      } else {
+        const pin = {
+          system: row.system,
+          rulesetVersion: row.rulesetVersion,
+          sheetVersion: row.sheetVersion,
+        };
+        const f = await primary()
+          .prepare(
+            "SELECT fingerprint FROM d20_catalog_entities WHERE system=? AND ruleset_version=? AND sheet_version=? AND kind='creature' AND entity_id=? AND revision=?",
+          )
+          .bind(
+            pin.system,
+            pin.rulesetVersion,
+            pin.sheetVersion,
+            summon.creatureId,
+            summon.creatureRevision,
+          )
+          .first<{ fingerprint: string }>();
+        if (!f) return null;
+        const creature = await createD20CatalogStore(db).resolveMatch(
+          {
+            kind: "creature",
+            id: summon.creatureId,
+            revision: summon.creatureRevision,
+            ...pin,
+            fingerprint: f.fingerprint,
+            visibility: "catalog",
+          },
+          f.fingerprint,
+          pin,
+        );
+        if (!creature) return null;
+        resolved = resolveSummonAttack(
+          caster.data,
+          JSON.parse(row.target),
+          creature,
+          d,
+          JSON.parse(row.clock).round,
+          roll,
+        );
+      }
       if (!resolved) return null;
       const { casterSheet, targetSheet, ...out } = resolved,
         commit = crypto.randomUUID(),

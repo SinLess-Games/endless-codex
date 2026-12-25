@@ -156,3 +156,391 @@ it("records appraisal, day expiry and rune investment against owned equipped gam
     ),
   ).toMatchObject({ sheet: { details: { artificer: { sockets: [] } } } });
 });
+
+it("construct and restoration operations spend verified resources, enforce daily limits and preserve ownership", () => {
+  const raw = {
+    ...newBuiltInSheet(CampaignSystem.Dnd35),
+    abilityScores: { str: 10, dex: 10, con: 10, int: 16, wis: 10, cha: 10 },
+  };
+  const command = {
+    operationId: "00000000-0000-4000-8000-000000000009",
+    expectedBranch: 0,
+    characterId: "hero",
+    expectedRevision: 1,
+    discipline: "arcane",
+    specialty: "construct-engineer",
+  };
+  let sheet = advanceArtificer(raw, command);
+  if (!sheet || sheet.system !== CampaignSystem.Dnd35) throw Error("fixture");
+  sheet = { ...sheet, experience: 190000 };
+  for (let n = 2; n <= 20; n++) {
+    sheet = advanceArtificer(sheet, command);
+    if (!sheet || sheet.system !== CampaignSystem.Dnd35) throw Error("advance");
+  }
+  const owned = [
+    { id: "reagents", itemId: "ec-artificer-reagent", quantity: 100 },
+    { id: "relic", itemId: "fixture", quantity: 1 },
+  ];
+  const work = { ...command, gameDay: 1, workshopConfirmed: true };
+  const run = (s: unknown, action: string, extra: object = {}) =>
+    artificerWorkshop(
+      s,
+      {
+        operationId: work.operationId,
+        expectedBranch: 0,
+        characterId: "hero",
+        expectedRevision: 1,
+        gameDay: 1,
+        workshopConfirmed: true,
+        action,
+        ...extra,
+      },
+      owned,
+      1,
+      () => 4,
+    );
+  expect(run(sheet, "construct-create")).toMatchObject({
+    materialSpend: 40,
+    sheet: {
+      details: { artificer: { construct: { currentHp: 30, maximumHp: 30, active: true } } },
+    },
+  });
+  const c = run(sheet, "construct-create");
+  expect(run(c?.sheet, "construct-create")).toBeNull();
+  const m = run(c?.sheet, "construct-module", { module: "scout" });
+  expect(m).toMatchObject({ materialSpend: 8 });
+  const util = run(m?.sheet, "construct-utility", { module: "scout" });
+  expect(util).toMatchObject({ result: { bonus: 2 } });
+  expect(run(util?.sheet, "construct-utility", { module: "scout" })).toBeNull();
+  const damaged = run(util?.sheet, "track-damage", { damage: 15 });
+  const repair = run(damaged?.sheet, "construct-repair");
+  expect(repair).toMatchObject({
+    materialSpend: 9,
+    result: { restored: 10 },
+    sheet: { details: { artificer: { construct: { currentHp: 25 } } } },
+  });
+  expect(run(repair?.sheet, "construct-repair")).toBeNull();
+  const object = run(repair?.sheet, "track-damage", {
+    inventoryEntryId: "relic",
+    itemMaximumHp: 20,
+    damage: 9,
+  });
+  expect(run(object?.sheet, "relic-restoration", { inventoryEntryId: "relic" })).toBeNull();
+  expect(
+    run(object?.sheet, "relic-restoration", { inventoryEntryId: "relic", gameDay: 2 }),
+  ).toBeNull();
+  const day = run(object?.sheet, "advance-day", { gameDay: 2 });
+  expect(
+    run(day?.sheet, "relic-restoration", { inventoryEntryId: "relic", gameDay: 2 }),
+  ).toMatchObject({ materialSpend: 10, result: { restored: 9 } });
+  expect(run(sheet, "portable-workshop")).toMatchObject({
+    materialSpend: 10,
+    sheet: { details: { artificer: { portableWorkshop: true } } },
+  });
+});
+it("parallel projects share one eight-hour daily budget and a failed project uses one calibration", () => {
+  const raw = {
+    ...newBuiltInSheet(CampaignSystem.Dnd35),
+    abilityScores: { str: 10, dex: 10, con: 10, int: 16, wis: 10, cha: 10 },
+  };
+  const cmd = {
+    operationId: "00000000-0000-4000-8000-000000000003",
+    expectedBranch: 0,
+    characterId: "hero",
+    expectedRevision: 1,
+    discipline: "arcane",
+    specialty: "runesmith",
+  };
+  let sheet = advanceArtificer(raw, cmd);
+  if (!sheet || sheet.system !== CampaignSystem.Dnd35) throw Error("fixture");
+  sheet = { ...sheet, experience: 190000 };
+  for (let n = 2; n <= 18; n++) {
+    sheet = advanceArtificer(sheet, cmd);
+    if (!sheet || sheet.system !== CampaignSystem.Dnd35) throw Error("advance");
+  }
+  const casting = sheet.details?.spellcasting?.[0];
+  const prepared = {
+    ...sheet,
+    details: {
+      ...sheet.details,
+      spellcasting: [
+        {
+          ...casting,
+          slots: [{ level: 1, base: 2, used: 0 }],
+          spells: [{ spellId: "fixture", known: true, level: 1, prepared: 2, expended: 0 }],
+        },
+      ],
+    },
+  };
+  const request = {
+    operationId: cmd.operationId,
+    expectedBranch: 0,
+    characterId: "hero",
+    expectedRevision: 1,
+    gameDay: 1,
+    workshopConfirmed: true,
+  };
+  const id1 = "00000000-0000-4000-8000-000000000004",
+    id2 = "00000000-0000-4000-8000-000000000005";
+  const start = (s: unknown, id: string) =>
+    artificerWorkshop(
+      s,
+      { ...request, action: "project-start", projectId: id, family: "wand", requiredHours: 8 },
+      [],
+      undefined,
+      () => 10,
+    );
+  const a = start(prepared, id1),
+    b = start(a?.sheet, id2);
+  const work = artificerWorkshop(
+    b?.sheet,
+    { ...request, action: "project-work", projectId: id1, hours: 8 },
+    [],
+    undefined,
+    () => 1,
+  );
+  expect(work).toMatchObject({
+    sheet: { details: { artificer: { projects: [{ status: "failed" }, { status: "active" }] } } },
+  });
+  expect(
+    artificerWorkshop(
+      work?.sheet,
+      { ...request, action: "project-work", projectId: id2, hours: 1 },
+      [],
+      undefined,
+      () => 20,
+    ),
+  ).toBeNull();
+  const reroll = artificerWorkshop(
+    work?.sheet,
+    { ...request, action: "calibrate", projectId: id1, slotRank: 1 },
+    [],
+    undefined,
+    () => 20,
+  );
+  expect(reroll).toMatchObject({
+    result: { success: true },
+    sheet: {
+      details: {
+        artificer: { projects: [{ status: "completed", calibrated: true }, { status: "active" }] },
+      },
+    },
+  });
+  expect(
+    artificerWorkshop(
+      reroll?.sheet,
+      { ...request, action: "calibrate", projectId: id1, slotRank: 1 },
+      [],
+      undefined,
+      () => 20,
+    ),
+  ).toBeNull();
+});
+
+it("refuses unsupported or stale specialty operations and verifies conversion limits", () => {
+  const raw = {
+    ...newBuiltInSheet(CampaignSystem.Dnd35),
+    abilityScores: { str: 10, dex: 10, con: 10, int: 16, wis: 10, cha: 10 },
+  };
+  const cmd = {
+    operationId: "00000000-0000-4000-8000-000000000008",
+    expectedBranch: 0,
+    characterId: "hero",
+    expectedRevision: 1,
+    discipline: "alchemy",
+    specialty: "alchemist",
+  };
+  let s = advanceArtificer(raw, cmd);
+  if (!s || s.system !== CampaignSystem.Dnd35) throw Error("fixture");
+  const first = s;
+  s = { ...s, experience: 190000 };
+  for (let i = 2; i <= 20; i++) {
+    s = advanceArtificer(s, cmd);
+    if (!s || s.system !== CampaignSystem.Dnd35) throw Error("advance");
+  }
+  expect(advanceArtificer(s, cmd)).toBeNull();
+  expect(advanceArtificer(s, { ...cmd, specialty: "runesmith" })).toBeNull();
+  expect(advanceArtificer({ ...raw, experience: 100 }, cmd)).toBeNull();
+  const owned = [
+    { id: "r", itemId: "ec-artificer-reagent", quantity: 100 },
+    { id: "a", itemId: "armor" },
+    { id: "b", itemId: "armor2" },
+  ];
+  const request = {
+    operationId: cmd.operationId,
+    expectedBranch: 0,
+    characterId: "hero",
+    expectedRevision: 1,
+    gameDay: 1,
+    workshopConfirmed: true,
+  };
+  const run = (sheet: unknown, action: string, extra: object = {}, inventory = owned) =>
+    artificerWorkshop(sheet, { ...request, action, ...extra }, inventory, 1, () => 20);
+  for (const action of [
+    "portable-workshop",
+    "construct-create",
+    "construct-module",
+    "construct-repair",
+    "construct-utility",
+    "field-restoration",
+    "relic-restoration",
+    "move-socket",
+    "masterwork",
+    "alchemy-convert",
+    "calibrate",
+    "project-work",
+    "project-start",
+  ])
+    expect(run(first, action)).toBeNull();
+  for (const action of ["construct-create", "portable-workshop"])
+    expect(run(s, action, {}, [])).toBeNull();
+  expect(run(s, "construct-module", { module: "porter" })).toBeNull();
+  expect(run(s, "track-damage", {})).toBeNull();
+  expect(
+    run(s, "track-damage", { damage: 4, inventoryEntryId: "missing", itemMaximumHp: 10 }),
+  ).toBeNull();
+  const damaged = run(s, "track-damage", { damage: 4, inventoryEntryId: "a", itemMaximumHp: 10 });
+  expect(
+    run(damaged?.sheet, "track-damage", { damage: 2, inventoryEntryId: "a", itemMaximumHp: 11 }),
+  ).toBeNull();
+  expect(
+    run(damaged?.sheet, "field-restoration", { inventoryEntryId: "a", slotRank: 1 }),
+  ).toBeNull();
+  expect(run(damaged?.sheet, "relic-restoration", { inventoryEntryId: "a" }, [])).toBeNull();
+  expect(run(s, "masterwork", { family: "wand" })).toMatchObject({
+    sheet: { details: { artificer: { masterworkFamily: "wand" } } },
+  });
+  expect(
+    run(run(s, "masterwork", { family: "wand" })?.sheet, "masterwork", { family: "potion" }),
+  ).toBeNull();
+  expect(run(damaged?.sheet, "advance-day", { gameDay: 1 })).toBeNull();
+  expect(run(damaged?.sheet, "appraise", { inventoryEntryId: "a" })).toBeNull(); // untrained
+  const source = s.details?.spellcasting?.[0];
+  const ready = {
+    ...s,
+    skillRankHalves: [{ skillId: "spellcraft", halves: 8 }],
+    details: {
+      ...s.details,
+      spellcasting: [
+        {
+          ...source,
+          slots: [{ level: 1, base: 2, used: 0 }],
+          spells: [
+            { spellId: "one", known: true, level: 1, prepared: 2, expended: 0 },
+            { spellId: "two", known: true, level: 1 },
+            { spellId: "three", known: true, level: 2 },
+          ],
+        },
+      ],
+    },
+  };
+  const attempt = run(ready, "appraise", { inventoryEntryId: "a" });
+  expect(attempt).toMatchObject({ result: { success: true } });
+  expect(run(attempt?.sheet, "appraise", { inventoryEntryId: "a" })).toBeNull();
+  expect(run(ready, "alchemy-convert", { fromSpellId: "one", toSpellId: "three" })).toBeNull();
+  expect(run(ready, "alchemy-convert", { fromSpellId: "missing", toSpellId: "two" })).toBeNull();
+  expect(run(ready, "alchemy-convert", { fromSpellId: "one", toSpellId: "one" })).toBeNull();
+  const conversion = run(ready, "alchemy-convert", { fromSpellId: "one", toSpellId: "two" });
+  expect(conversion).toMatchObject({
+    sheet: {
+      details: { spellcasting: [{ spells: [{ prepared: 1 }, { prepared: 1 }, { known: true }] }] },
+    },
+  });
+  expect(
+    run(conversion?.sheet, "alchemy-convert", { fromSpellId: "one", toSpellId: "two" }),
+  ).toBeNull();
+});
+
+it("enforces repair materials, modular caps and field restoration slot spending", () => {
+  const base = {
+    ...newBuiltInSheet(CampaignSystem.Dnd35),
+    abilityScores: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 },
+  };
+  const cmd = {
+    operationId: "00000000-0000-4000-8000-000000000009",
+    expectedBranch: 0,
+    characterId: "hero",
+    expectedRevision: 1,
+    discipline: "arcane",
+    specialty: "construct-engineer",
+  };
+  let sheet = advanceArtificer(base, cmd);
+  if (!sheet || sheet.system !== CampaignSystem.Dnd35) throw Error("fixture");
+  sheet = { ...sheet, experience: 190000 };
+  for (let i = 2; i <= 20; i++) {
+    sheet = advanceArtificer(sheet, cmd);
+    if (!sheet || sheet.system !== CampaignSystem.Dnd35) throw Error("advance");
+  }
+  const source = sheet.details?.spellcasting?.[0];
+  const ready = {
+    ...sheet,
+    details: {
+      ...sheet.details,
+      spellcasting: [
+        {
+          ...source,
+          slots: [{ level: 1, base: 3, used: 0 }],
+          spells: [{ spellId: "one", known: true, level: 1, prepared: 3, expended: 0 }],
+        },
+      ],
+    },
+  };
+  const own = [
+    { id: "r", itemId: "ec-artificer-reagent", quantity: 100 },
+    { id: "a", itemId: "armor" },
+  ];
+  const request = {
+    operationId: cmd.operationId,
+    expectedBranch: 0,
+    characterId: "hero",
+    expectedRevision: 1,
+    gameDay: 1,
+    workshopConfirmed: true,
+  };
+  const run = (s: unknown, action: string, extra: object = {}, inventory = own) =>
+    artificerWorkshop(s, { ...request, action, ...extra }, inventory, 1, () => 4);
+  const c = run(ready, "construct-create");
+  expect(run(c?.sheet, "construct-repair")).toBeNull();
+  expect(run(c?.sheet, "construct-module")).toBeNull();
+  const m = run(c?.sheet, "construct-module", { module: "porter" });
+  expect(run(m?.sheet, "construct-module", { module: "porter" })).toBeNull();
+  const m2 = run(m?.sheet, "construct-module", { module: "ward" });
+  expect(m2).toMatchObject({
+    sheet: { details: { artificer: { construct: { modules: ["porter", "ward"] } } } },
+  });
+  expect(run(m2?.sheet, "construct-module", { module: "scout" })).toBeNull();
+  expect(run(m2?.sheet, "construct-utility", { module: "scout" })).toBeNull();
+  expect(run(m2?.sheet, "construct-utility", { module: "porter" })).toMatchObject({
+    result: { bonus: 4 },
+  });
+  const d = run(m2?.sheet, "track-damage", { damage: 100 });
+  expect(run(d?.sheet, "construct-utility", { module: "porter" })).toBeNull();
+  if (!d?.sheet || d.sheet.system !== CampaignSystem.Dnd35) throw Error("fixture");
+  expect(run(d.sheet, "construct-repair", { slotRank: 1 })).toMatchObject({
+    result: { restored: 4 },
+    sheet: { details: { spellcasting: [{ slots: [{ used: 1 }] }] } },
+  });
+  expect(run(d.sheet, "construct-repair", {}, [])).toBeNull();
+  const object = run(ready, "track-damage", {
+    inventoryEntryId: "a",
+    itemMaximumHp: 10,
+    damage: 5,
+  });
+  expect(
+    run(object?.sheet, "field-restoration", { inventoryEntryId: "a", slotRank: 1 }),
+  ).toMatchObject({
+    result: { restored: 4 },
+    sheet: { details: { artificer: { objectHealth: [{ currentHp: 9 }] } } },
+  });
+  const destroyed = run(ready, "track-damage", {
+    inventoryEntryId: "a",
+    itemMaximumHp: 10,
+    damage: 10,
+  });
+  expect(
+    run(destroyed?.sheet, "field-restoration", { inventoryEntryId: "a", slotRank: 1 }),
+  ).toBeNull();
+  expect(
+    run(ready, "construct-create", {}, [{ id: "r", itemId: "ec-artificer-reagent", quantity: 39 }]),
+  ).toBeNull();
+});
