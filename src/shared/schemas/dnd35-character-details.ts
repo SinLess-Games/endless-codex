@@ -1,3 +1,4 @@
+import { fighterStateSchema } from "./dnd35-fighter";
 import { rangerStateSchema } from "./dnd35-ranger";
 import { paladinStateSchema } from "./dnd35-paladin";
 import { monkStateSchema } from "./dnd35-monk";
@@ -59,6 +60,7 @@ const attack = z.strictObject({
   id: ref,
   label,
   inventoryEntryId: ref.optional(),
+  weaponDefinitionId: ref.optional(),
   mode: z.enum(["melee", "ranged", "natural", "touch", "other"]),
   attackBonuses: z.array(signed).max(20).optional(),
   damage: z.string().max(96).optional(),
@@ -135,6 +137,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   monk: monkStateSchema.optional(),
   paladin: paladinStateSchema.optional(),
   ranger: rangerStateSchema.optional(),
+  fighter: fighterStateSchema.optional(),
   paladinMountCommand: z
     .strictObject({
       command: z.enum(["approach", "drop", "fall", "flee", "halt"]),

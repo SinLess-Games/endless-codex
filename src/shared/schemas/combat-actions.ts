@@ -20,6 +20,7 @@ export const combatAttackSchema = z
     rangerStyle: z.enum(["rapid-shot", "manyshot", "two-weapon"]).optional(),
     rangerOffhandId: id.optional(),
     rangerArrowCount: z.number().int().min(2).max(4).optional(),
+    targetEngagedInMelee: z.boolean().optional(),
     coverBonus: z.union([z.literal(0), z.literal(4), z.literal(8)]).optional(),
     concealmentPercent: z.union([z.literal(0), z.literal(20), z.literal(50)]).optional(),
     monkFlurryWeapons: z.array(id).min(2).max(5).optional(),

@@ -1,3 +1,10 @@
+import {
+  fighterWeaponBonuses,
+  fighterHasFeat,
+  fighterWeaponDefinition,
+  fighterFeatEligibility,
+  verifiedFighter,
+} from "./dnd35-fighter";
 import { rangerFavoredEnemy, rangerStyleFeats } from "./dnd35-ranger";
 import { activePaladin, paladinMountPenalty } from "./dnd35-paladin";
 import { clericStrengthBonus } from "./dnd35-cleric";
@@ -36,6 +43,8 @@ type Input = {
   rangerStyle?: "rapid-shot" | "manyshot" | "two-weapon";
   rangerOffhandId?: string;
   rangerArrowCount?: number;
+  targetEngagedInMelee?: boolean;
+  pointBlankDistanceFeet?: number;
   coverBonus?: 0 | 4 | 8;
   concealmentPercent?: 0 | 20 | 50;
   rangerStep?: { attackBonus: number; attackId: string; damageScale?: number };
@@ -177,7 +186,17 @@ export const classicCombat: CombatPlugin = {
     const storedBonus = input.rangerStep?.attackBonus ?? attack.attackBonuses[input.attackIndex];
     let rangePenalty = 0;
     if (attack.mode === "ranged") {
-      const range = attack.rangeIncrementFeet,
+      const range =
+          attack.rangeIncrementFeet === undefined
+            ? undefined
+            : Math.floor(
+                attack.rangeIncrementFeet *
+                  (fighterHasFeat(attacker, "far-shot")
+                    ? attack.rangeKind === "thrown"
+                      ? 2
+                      : 1.5
+                    : 1),
+              ),
         distance = input.distanceFeet;
       if (
         !range ||
@@ -206,10 +225,27 @@ export const classicCombat: CombatPlugin = {
     const mountPenalty = paladin
       ? paladinMountPenalty(attacker, Math.max(paladin.lastRecoveryDay, paladin.mountLossDay ?? 0))
       : 0;
+    const fighterBonus = fighterWeaponBonuses(
+      attacker,
+      attack.weaponDefinitionId?.replace(/^srd35-weapon-/, ""),
+      input.attackId,
+    );
     const bonus =
       storedBonus === undefined
         ? undefined
         : storedBonus +
+          fighterBonus.attack +
+          (attack.mode === "ranged" &&
+          input.distanceFeet !== undefined &&
+          input.distanceFeet <= 30 &&
+          fighterHasFeat(attacker, "point-blank-shot")
+            ? 1
+            : 0) -
+          (attack.mode === "ranged" &&
+          input.targetEngagedInMelee &&
+          !fighterHasFeat(attacker, "precise-shot")
+            ? 4
+            : 0) +
           rangePenalty -
           mountPenalty +
           (input.clericSmite ? 4 : 0) +
@@ -245,7 +281,9 @@ export const classicCombat: CombatPlugin = {
     )?.value;
     if (baseAc === undefined || !Number.isSafeInteger(baseAc)) return null;
     const precise =
-      attack.mode === "ranged" && rangerStyleFeats(attacker).includes("improved-precise-shot");
+      attack.mode === "ranged" &&
+      (rangerStyleFeats(attacker).includes("improved-precise-shot") ||
+        fighterHasFeat(attacker, "improved-precise-shot"));
     if (
       (input.coverBonus !== undefined || input.concealmentPercent !== undefined) &&
       attack.mode !== "ranged"
@@ -280,7 +318,14 @@ export const classicCombat: CombatPlugin = {
                 actorState.concealment,
                 precise && input.concealmentPercent === 20 ? 0 : (input.concealmentPercent ?? 0),
               )));
-    const threat = attack.criticalThreatMinimum ?? 20,
+    const originalThreat = attack.criticalThreatMinimum ?? 20,
+      baseThreat = attack.weaponDefinitionId
+        ? fighterWeaponDefinition(attack.weaponDefinitionId)?.critical?.threatMinimum
+        : undefined;
+    const threat =
+        fighterBonus.critical && baseThreat === originalThreat
+          ? 21 - 2 * (21 - originalThreat)
+          : originalThreat,
       mult = attack.criticalMultiplier ?? 2;
     if (mult > 4) return null;
     const confirmation = coup ? null : hit && attackRoll >= threat ? checked(20) : null;
@@ -293,6 +338,13 @@ export const classicCombat: CombatPlugin = {
           formula.modifier +
           actorState.damagePenalty -
           mountPenalty +
+          fighterBonus.damage +
+          (attack.mode === "ranged" &&
+          input.distanceFeet !== undefined &&
+          input.distanceFeet <= 30 &&
+          fighterHasFeat(attacker, "point-blank-shot")
+            ? 1
+            : 0) +
           powerDamage +
           (input.clericSmite ?? 0) +
           (input.paladinSmite?.damage ?? 0) +
@@ -433,7 +485,23 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
           )
             return null;
           const s = a.data,
-            style = rangerStyleFeats(s),
+            style = [
+              ...new Set([
+                ...rangerStyleFeats(s),
+                ...[
+                  "rapid-shot",
+                  "manyshot",
+                  "improved-precise-shot",
+                  "two-weapon-fighting",
+                  "improved-two-weapon-fighting",
+                  "greater-two-weapon-fighting",
+                ].filter(
+                  (f) =>
+                    fighterHasFeat(s, f) &&
+                    (!verifiedFighter(s) || fighterFeatEligibility(s, f).status === "met"),
+                ),
+              ]),
+            ],
             profiles = s.details?.combat?.attacks ?? [],
             p = profiles.find((x) => x.id === input.attackId),
             bab = s.details?.combat?.baseAttackBonus;

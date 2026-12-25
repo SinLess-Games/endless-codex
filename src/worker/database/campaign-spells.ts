@@ -1,3 +1,4 @@
+import { fighterCommandSchema, updateFighter } from "@/shared/rules-engine/dnd35-fighter";
 import { rangerCommandSchema, updateRanger } from "@/shared/rules-engine/dnd35-ranger";
 import {
   paladinCommandSchema,
@@ -1007,6 +1008,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;
     },
+    async fighterAction(token: string, campaignId: string, raw: unknown, now: Date) {
+      return this.monkAction(token, campaignId, raw, now, "fighter");
+    },
     async rangerAction(token: string, campaignId: string, raw: unknown, now: Date) {
       return this.monkAction(token, campaignId, raw, now, "ranger");
     },
@@ -1021,14 +1025,16 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       campaignId: string,
       raw: unknown,
       now: Date,
-      kind: "monk" | "paladin" | "ranger" = "monk",
+      kind: "monk" | "paladin" | "ranger" | "fighter" = "monk",
     ) {
       const parsed = (
-          kind === "ranger"
-            ? rangerCommandSchema
-            : kind === "paladin"
-              ? paladinCommandSchema
-              : monkCommandSchema
+          kind === "fighter"
+            ? fighterCommandSchema
+            : kind === "ranger"
+              ? rangerCommandSchema
+              : kind === "paladin"
+                ? paladinCommandSchema
+                : monkCommandSchema
         ).safeParse(raw),
         args = await sessionArgs(token, now);
       if (!parsed.success || !args) return null;
@@ -1091,7 +1097,13 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         .first<{ sheet: string; clock: string | null }>();
       if (!row) return null;
       const updated = (
-        kind === "ranger" ? updateRanger : kind === "paladin" ? updatePaladin : updateMonk
+        kind === "fighter"
+          ? updateFighter
+          : kind === "ranger"
+            ? updateRanger
+            : kind === "paladin"
+              ? updatePaladin
+              : updateMonk
       )(JSON.parse(row.sheet), d, row.clock ? JSON.parse(row.clock) : undefined, roll);
       if (!updated || updated.system !== CampaignSystem.Dnd35) return null;
       const result = {

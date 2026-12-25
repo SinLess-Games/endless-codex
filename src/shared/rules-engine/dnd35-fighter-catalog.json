@@ -1,0 +1,619 @@
+{
+  "feats": [
+    "blind-fight",
+    "cleave",
+    "combat-expertise",
+    "combat-reflexes",
+    "deflect-arrows",
+    "dodge",
+    "exotic-weapon-proficiency",
+    "far-shot",
+    "great-cleave",
+    "greater-two-weapon-fighting",
+    "greater-weapon-focus",
+    "greater-weapon-specialization",
+    "improved-bull-rush",
+    "improved-critical",
+    "improved-disarm",
+    "improved-feint",
+    "improved-grapple",
+    "improved-initiative",
+    "improved-overrun",
+    "improved-precise-shot",
+    "improved-shield-bash",
+    "improved-sunder",
+    "improved-trip",
+    "improved-two-weapon-fighting",
+    "improved-unarmed-strike",
+    "manyshot",
+    "mobility",
+    "mounted-archery",
+    "mounted-combat",
+    "point-blank-shot",
+    "power-attack",
+    "precise-shot",
+    "quick-draw",
+    "rapid-reload",
+    "rapid-shot",
+    "ride-by-attack",
+    "shot-on-the-run",
+    "snatch-arrows",
+    "spirited-charge",
+    "spring-attack",
+    "stunning-fist",
+    "trample",
+    "two-weapon-defense",
+    "two-weapon-fighting",
+    "weapon-finesse",
+    "weapon-focus",
+    "weapon-specialization",
+    "whirlwind-attack"
+  ],
+  "weapons": {
+    "gauntlet": {
+      "category": "simple-weapons",
+      "handling": "unarmed-attacks",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "dagger": {
+      "category": "simple-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 19,
+        "multiplier": 2
+      }
+    },
+    "dagger-punching": {
+      "category": "simple-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "gauntlet-spiked": {
+      "category": "simple-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "mace-light": {
+      "category": "simple-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "sickle": {
+      "category": "simple-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "club": {
+      "category": "simple-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "mace-heavy": {
+      "category": "simple-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "morningstar": {
+      "category": "simple-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "shortspear": {
+      "category": "simple-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "longspear": {
+      "category": "simple-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "quarterstaff": {
+      "category": "simple-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "spear": {
+      "category": "simple-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "crossbow-heavy": {
+      "category": "simple-weapons",
+      "handling": "ranged-weapons",
+      "critical": {
+        "threatMinimum": 19,
+        "multiplier": 2
+      }
+    },
+    "crossbow-light": {
+      "category": "simple-weapons",
+      "handling": "ranged-weapons",
+      "critical": {
+        "threatMinimum": 19,
+        "multiplier": 2
+      }
+    },
+    "dart": {
+      "category": "simple-weapons",
+      "handling": "ranged-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "javelin": {
+      "category": "simple-weapons",
+      "handling": "ranged-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "sling": {
+      "category": "simple-weapons",
+      "handling": "ranged-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "axe-throwing": {
+      "category": "martial-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "hammer-light": {
+      "category": "martial-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "handaxe": {
+      "category": "martial-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "kukri": {
+      "category": "martial-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 18,
+        "multiplier": 2
+      }
+    },
+    "pick-light": {
+      "category": "martial-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 4
+      }
+    },
+    "sap": {
+      "category": "martial-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "shield-light": {
+      "category": "martial-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "spiked-armor": {
+      "category": "martial-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "spiked-shield-light": {
+      "category": "martial-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "sword-short": {
+      "category": "martial-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 19,
+        "multiplier": 2
+      }
+    },
+    "battleaxe": {
+      "category": "martial-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "flail": {
+      "category": "martial-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "longsword": {
+      "category": "martial-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 19,
+        "multiplier": 2
+      }
+    },
+    "pick-heavy": {
+      "category": "martial-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 4
+      }
+    },
+    "rapier": {
+      "category": "martial-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 18,
+        "multiplier": 2
+      }
+    },
+    "scimitar": {
+      "category": "martial-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 18,
+        "multiplier": 2
+      }
+    },
+    "shield-heavy": {
+      "category": "martial-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "spiked-shield-heavy": {
+      "category": "martial-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "trident": {
+      "category": "martial-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "warhammer": {
+      "category": "martial-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "falchion": {
+      "category": "martial-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 18,
+        "multiplier": 2
+      }
+    },
+    "glaive": {
+      "category": "martial-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "greataxe": {
+      "category": "martial-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "greatclub": {
+      "category": "martial-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "flail-heavy": {
+      "category": "martial-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 19,
+        "multiplier": 2
+      }
+    },
+    "greatsword": {
+      "category": "martial-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 19,
+        "multiplier": 2
+      }
+    },
+    "guisarme": {
+      "category": "martial-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "halberd": {
+      "category": "martial-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "lance": {
+      "category": "martial-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "ranseur": {
+      "category": "martial-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "scythe": {
+      "category": "martial-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 4
+      }
+    },
+    "longbow": {
+      "category": "martial-weapons",
+      "handling": "ranged-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "longbow-composite": {
+      "category": "martial-weapons",
+      "handling": "ranged-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "shortbow": {
+      "category": "martial-weapons",
+      "handling": "ranged-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "shortbow-composite": {
+      "category": "martial-weapons",
+      "handling": "ranged-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "kama": {
+      "category": "exotic-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "nunchaku": {
+      "category": "exotic-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "sai": {
+      "category": "exotic-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "siangham": {
+      "category": "exotic-weapons",
+      "handling": "light-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "sword-bastard": {
+      "category": "exotic-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 19,
+        "multiplier": 2
+      }
+    },
+    "waraxe-dwarven": {
+      "category": "exotic-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "whip": {
+      "category": "exotic-weapons",
+      "handling": "one-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "axe-orc-double": {
+      "category": "exotic-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "chain-spiked": {
+      "category": "exotic-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "flail-dire": {
+      "category": "exotic-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "hammer-gnome-hooked": {
+      "category": "exotic-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": null
+    },
+    "sword-two-bladed": {
+      "category": "exotic-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 19,
+        "multiplier": 2
+      }
+    },
+    "urgrosh-dwarven": {
+      "category": "exotic-weapons",
+      "handling": "two-handed-melee-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 3
+      }
+    },
+    "bolas": {
+      "category": "exotic-weapons",
+      "handling": "ranged-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    },
+    "crossbow-hand": {
+      "category": "exotic-weapons",
+      "handling": "ranged-weapons",
+      "critical": {
+        "threatMinimum": 19,
+        "multiplier": 2
+      }
+    },
+    "crossbow-repeating-heavy": {
+      "category": "exotic-weapons",
+      "handling": "ranged-weapons",
+      "critical": {
+        "threatMinimum": 19,
+        "multiplier": 2
+      }
+    },
+    "crossbow-repeating-light": {
+      "category": "exotic-weapons",
+      "handling": "ranged-weapons",
+      "critical": {
+        "threatMinimum": 19,
+        "multiplier": 2
+      }
+    },
+    "shuriken-5": {
+      "category": "exotic-weapons",
+      "handling": "ranged-weapons",
+      "critical": {
+        "threatMinimum": 20,
+        "multiplier": 2
+      }
+    }
+  }
+}

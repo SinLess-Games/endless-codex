@@ -1,3 +1,4 @@
+import { fighterFeatEligibility, verifiedFighter } from "./dnd35-fighter";
 import { rangerStyleFeats } from "./dnd35-ranger";
 import type { CampaignSystem, CharacterSheet } from "@/shared/schemas/campaign-persistence";
 
@@ -122,7 +123,8 @@ export function classicFeatEligibility(
       missing.push("recorded-skill-choice");
     return { status: missing.length ? "unmet" : "met", missing };
   }
-  return check(coreId(rawId), new Set(), choice);
+  const f = verifiedFighter(sheet) ? fighterFeatEligibility(sheet, rawId, choice) : null;
+  return f && f.status !== "unknown" ? f : check(coreId(rawId), new Set(), choice);
 }
 export function classicFeatBonuses(sheet: Classic, statistic: string): Record<string, number> {
   const parts: Record<string, number> = {};

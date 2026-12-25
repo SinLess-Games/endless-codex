@@ -223,6 +223,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           rangerOffhandId: d.rangerOffhandId,
           rangerArrowCount: d.rangerArrowCount,
           coverBonus: d.coverBonus,
+          targetEngagedInMelee: d.targetEngagedInMelee,
           concealmentPercent: d.concealmentPercent,
         },
         roll,

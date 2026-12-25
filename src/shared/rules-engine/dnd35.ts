@@ -1,3 +1,4 @@
+import { verifiedFighter, fighterProfile } from "./dnd35-fighter";
 import { verifiedRanger, rangerStyleFeats, rangerProfile } from "./dnd35-ranger";
 import {
   paladinGrace,
@@ -300,6 +301,15 @@ export const dnd35Rules: RulesetPlugin = {
           ),
         }),
       );
+    const fighter = verifiedFighter(sheet);
+    if (fighter) {
+      const p = fighterProfile(fighter.level)!;
+      statistics.push(
+        statistic("fighter.bonus-feats.remaining", {
+          remaining: p.bonusFeats.length - fighter.bonusChoices.length,
+        }),
+      );
+    }
     const ranger = verifiedRanger(sheet);
     if (ranger) {
       statistics.push(

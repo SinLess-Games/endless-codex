@@ -7013,6 +7013,162 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       now,
     );
     expect(rngEnd?.status).toBe("ended");
+    const fig = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Fighter fixture" },
+      now,
+    );
+    if (!fig) throw Error("Fighter fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        fig.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, str: 16, dex: 14, int: 13 },
+          details: {
+            identity: { creatureTypeId: "humanoid" },
+            combat: {
+              armorClass: {},
+              hitPoints: { current: 10, maximum: 10 },
+              attacks: [
+                {
+                  id: "fighter-sword",
+                  label: "Test longsword",
+                  weaponDefinitionId: "srd35-weapon-longsword",
+                  mode: "melee",
+                  damage: "1d8+1",
+                  damageType: ["slashing"],
+                  attackBonuses: [20],
+                },
+              ],
+            },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const figEnroll = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      expectedRevision: 2,
+      characterId: fig.id,
+      action: "advance",
+    };
+    expect(await casts.fighterAction(player.token, campaign.id, figEnroll, now)).toBeNull();
+    const figEnrolls = await Promise.all([
+      casts.fighterAction(owner.token, campaign.id, figEnroll, now),
+      casts.fighterAction(owner.token, campaign.id, figEnroll, now),
+    ]);
+    expect(figEnrolls[0]).toMatchObject({ revision: 3, fighter: { level: 1, bonusChoices: [] } });
+    expect(figEnrolls[1]).toEqual(figEnrolls[0]);
+    const figFocus = {
+      ...figEnroll,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 3,
+      action: "choose-feat",
+      bonusLevel: 1,
+      featId: "weapon-focus",
+      choice: "longsword",
+    };
+    const figFoci = await Promise.all([
+      casts.fighterAction(owner.token, campaign.id, figFocus, now),
+      casts.fighterAction(owner.token, campaign.id, figFocus, now),
+    ]);
+    expect(figFoci[0]).toMatchObject({
+      revision: 4,
+      fighter: { bonusChoices: [{ level: 1, featId: "weapon-focus", choice: "longsword" }] },
+    });
+    expect(figFoci[1]).toEqual(figFoci[0]);
+    expect(
+      await casts.fighterAction(
+        owner.token,
+        campaign.id,
+        {
+          ...figFocus,
+          operationId: crypto.randomUUID(),
+          expectedRevision: 4,
+          featId: "power-attack",
+          choice: undefined,
+        },
+        now,
+      ),
+    ).toBeNull();
+    expect(
+      await createCampaignGameplayStore(binding).grantExperience(
+        owner.token,
+        campaign.id,
+        { operationId: crypto.randomUUID(), characterId: fig.id, amount: 6000 },
+        now,
+      ),
+    ).toMatchObject({ state: "granted" });
+    let figRev = 5;
+    for (let level = 2; level <= 4; level++) {
+      expect(
+        await casts.fighterAction(
+          owner.token,
+          campaign.id,
+          { ...figEnroll, operationId: crypto.randomUUID(), expectedRevision: figRev },
+          now,
+        ),
+      ).toMatchObject({ revision: ++figRev, fighter: { level } });
+    }
+    expect(
+      await casts.fighterAction(
+        owner.token,
+        campaign.id,
+        {
+          ...figFocus,
+          operationId: crypto.randomUUID(),
+          expectedRevision: figRev,
+          bonusLevel: 4,
+          featId: "weapon-specialization",
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: ++figRev });
+    const figTarget = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Fighter target fixture" },
+      now,
+    );
+    if (!figTarget) throw Error("Fighter target");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        figTarget.id,
+        1,
+        {
+          ...base,
+          details: {
+            identity: { creatureTypeId: "humanoid" },
+            combat: { armorClass: {}, hitPoints: { current: 50, maximum: 50 } },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const figAttack = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      attackerId: fig.id,
+      targetId: figTarget.id,
+      attackerRevision: figRev,
+      targetRevision: 2,
+      attackId: "fighter-sword",
+    };
+    const figCombat = createCampaignCombatStore(binding, () => 2);
+    const figHits = await Promise.all([
+      figCombat.attack(owner.token, campaign.id, figAttack, now),
+      figCombat.attack(owner.token, campaign.id, figAttack, now),
+    ]);
+    expect(figHits[0]).toMatchObject({ attackBonus: 21, damage: 5, targetRevision: 3 });
+    expect(figHits[1]).toEqual(figHits[0]);
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");
