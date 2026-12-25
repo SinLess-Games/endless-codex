@@ -1,3 +1,4 @@
+import { rangerStateSchema } from "./dnd35-ranger";
 import { paladinStateSchema } from "./dnd35-paladin";
 import { monkStateSchema } from "./dnd35-monk";
 import { druidStateSchema } from "./dnd35-druid";
@@ -133,6 +134,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   druid: druidStateSchema.optional(),
   monk: monkStateSchema.optional(),
   paladin: paladinStateSchema.optional(),
+  ranger: rangerStateSchema.optional(),
   paladinMountCommand: z
     .strictObject({
       command: z.enum(["approach", "drop", "fall", "flee", "halt"]),

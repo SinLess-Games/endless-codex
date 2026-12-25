@@ -17,6 +17,10 @@ export const combatAttackSchema = z
     fullAttack: z.literal(true).optional(),
     monkStrike: monkStrikeSchema.optional(),
     paladinSmite: z.literal(true).optional(),
+    rangerStyle: z.enum(["rapid-shot", "manyshot", "two-weapon"]).optional(),
+    rangerOffhandId: id.optional(),
+    coverBonus: z.union([z.literal(0), z.literal(4), z.literal(8)]).optional(),
+    concealmentPercent: z.union([z.literal(0), z.literal(20), z.literal(50)]).optional(),
     monkFlurryWeapons: z.array(id).min(2).max(5).optional(),
     deflect: z
       .strictObject({ aware: z.boolean(), freeHand: z.boolean(), ordinaryProjectile: z.boolean() })

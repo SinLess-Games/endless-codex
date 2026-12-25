@@ -1,3 +1,4 @@
+import { verifiedRanger, rangerTerrain, rangerFavoredSkill } from "./dnd35-ranger";
 import { verifiedDruid } from "./dnd35-druid";
 import { skillEffectTargetSchema } from "./dnd35-skill-effects";
 import { z } from "zod";
@@ -33,6 +34,11 @@ export const classicSkillActionSchema = z.strictObject({
       animalKind: z.enum(["animal", "magical-beast"]).optional(),
       animalIntelligence: z.number().int().min(1).max(2).optional(),
       standingJump: z.boolean().optional(),
+      naturalTerrain: z.boolean().optional(),
+      magicalTerrain: z.boolean().optional(),
+      observed: z.boolean().optional(),
+      cover: z.boolean().optional(),
+      trackingSpeed: z.enum(["half", "normal", "double"]).optional(),
       toolQuality: z.enum(["ordinary", "masterwork", "improvised"]).optional(),
       specialtyMatched: z.boolean().optional(),
     })
@@ -265,10 +271,10 @@ export function resolveClassicSkillAction(
     return null;
   const d = q.data;
   if (d.skillId === "wild-empathy") {
-    const druid = verifiedDruid(a.data);
+    const druid = verifiedDruid(a.data),
+      ranger = verifiedRanger(a.data);
     if (
-      !druid ||
-      druid.exDruid ||
+      (!ranger && (!druid || druid.exDruid)) ||
       d.task !== "influence-attitude" ||
       d.mode !== "roll" ||
       d.opponent ||
@@ -316,6 +322,21 @@ export function resolveClassicSkillAction(
     ?.statistics.find((x) => x.key === "skill." + s.key);
   if (!stat || stat.components.some((c) => c.key === "conditionCheckBlocked")) return null;
   let modifier = stat.value;
+  const terrain = rangerTerrain(a.data, d.context);
+  if (s.key === "survival" && d.task === "track") modifier += terrain.trackingPenalty;
+  if (
+    s.key === "hide" &&
+    d.task === "conceal" &&
+    (d.context.cover !== undefined || d.context.observed !== undefined) &&
+    !terrain.hideAllowed
+  )
+    return null;
+  if (other && d.opponent) {
+    const target = characterSheetSchema.safeParse(other);
+    if (target.success && target.data.system === CampaignSystem.Dnd35)
+      modifier += rangerFavoredSkill(a.data, s.key, target.data);
+  }
+
   if (task.tools && d.context.toolQuality)
     modifier +=
       d.context.toolQuality === "masterwork" ? 2 : d.context.toolQuality === "improvised" ? -2 : 0;
@@ -373,7 +394,12 @@ export function resolveClassicSkillAction(
       : null;
   }
   if (
-    d.opponent ||
+    (d.opponent &&
+      !(
+        verifiedRanger(a.data) &&
+        ["bluff", "listen", "sense-motive", "spot", "survival"].includes(s.key) &&
+        other
+      )) ||
     (d.mode !== "roll" && task.take10 === false) ||
     (d.mode === "take-20" && !task.retry)
   )

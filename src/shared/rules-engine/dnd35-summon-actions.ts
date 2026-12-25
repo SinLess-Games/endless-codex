@@ -1,3 +1,4 @@
+import { verifiedRanger } from "./dnd35-ranger";
 import { activePaladin, paladinMountActive, paladinMountStats } from "./dnd35-paladin";
 import { verifiedDruid, druidCompanionProfile } from "./dnd35-druid";
 import { barbarianDamageReduction } from "./dnd35-barbarian";
@@ -235,12 +236,13 @@ export function resolveDruidCompanionAttack(
   )
     return null;
   const state = verifiedDruid(a.data),
+    ranger = verifiedRanger(a.data),
     paladin = activePaladin(a.data),
     mount = paladinMountActive(a.data),
-    c = state?.companion ?? mount,
+    c = state?.companion ?? ranger?.companion ?? mount,
     d = q.data;
   if (
-    (state ? state.exDruid : !paladin || !mount) ||
+    (state ? state.exDruid : !ranger && (!paladin || !mount)) ||
     !c ||
     !c.currentHp ||
     c.id !== d.summonId ||
@@ -249,9 +251,11 @@ export function resolveDruidCompanionAttack(
     return null;
   const p = state?.companion
       ? druidCompanionProfile(state.level, state.companion.creatureId, true)
-      : paladin && mount
-        ? paladinMountStats(paladin.level, mount.kind)
-        : null,
+      : ranger?.companion
+        ? druidCompanionProfile(Math.floor(ranger.level / 2), ranger.companion.creatureId, true)
+        : paladin && mount
+          ? paladinMountStats(paladin.level, mount.kind)
+          : null,
     attack = p?.attack;
   if (!p || !attack) return null;
   const damageType = /bite|gore/i.test(attack.label)
@@ -311,12 +315,27 @@ export function resolveDruidCompanionAttack(
               },
             },
           }
-        : {
-            paladin: {
-              ...paladin,
-              mount: { ...c, lastEncounterId: d.encounterId, lastActedVersion: d.encounterVersion },
-            },
-          }),
+        : ranger
+          ? {
+              ranger: {
+                ...ranger,
+                companion: {
+                  ...c,
+                  lastEncounterId: d.encounterId,
+                  lastActedVersion: d.encounterVersion,
+                },
+              },
+            }
+          : {
+              paladin: {
+                ...paladin,
+                mount: {
+                  ...c,
+                  lastEncounterId: d.encounterId,
+                  lastActedVersion: d.encounterVersion,
+                },
+              },
+            }),
     },
   });
   return {

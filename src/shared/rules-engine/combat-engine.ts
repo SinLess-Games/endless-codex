@@ -1,3 +1,4 @@
+import { rangerFavoredEnemy, rangerStyleFeats } from "./dnd35-ranger";
 import { activePaladin, paladinMountPenalty } from "./dnd35-paladin";
 import { clericStrengthBonus } from "./dnd35-cleric";
 import {
@@ -32,6 +33,11 @@ type Input = {
   monkFlurryStep?: true;
   monkFlurryWeapons?: string[];
   monkMixedIndex?: number;
+  rangerStyle?: "rapid-shot" | "manyshot" | "two-weapon";
+  rangerOffhandId?: string;
+  coverBonus?: 0 | 4 | 8;
+  concealmentPercent?: 0 | 20 | 50;
+  rangerStep?: { attackBonus: number; attackId: string; damageScale?: number };
 };
 type Result = {
   attackRoll: number;
@@ -167,7 +173,7 @@ export const classicCombat: CombatPlugin = {
         ? 0
         : power * (attack.wielding === "two-handed" ? 2 : 1);
     const formula = diceExpression(attack.damage);
-    const storedBonus = attack.attackBonuses[input.attackIndex];
+    const storedBonus = input.rangerStep?.attackBonus ?? attack.attackBonuses[input.attackIndex];
     let rangePenalty = 0;
     if (attack.mode === "ranged") {
       const range = attack.rangeIncrementFeet,
@@ -237,8 +243,16 @@ export const classicCombat: CombatPlugin = {
       (x) => x.key === (attack.mode === "touch" ? "armorClass.touch" : "armorClass.normal"),
     )?.value;
     if (baseAc === undefined || !Number.isSafeInteger(baseAc)) return null;
+    const precise =
+      attack.mode === "ranged" && rangerStyleFeats(attacker).includes("improved-precise-shot");
+    if (
+      (input.coverBonus !== undefined || input.concealmentPercent !== undefined) &&
+      attack.mode !== "ranged"
+    )
+      return null;
     const armorClass =
       baseAc +
+      (precise ? 0 : (input.coverBonus ?? 0)) +
       (targetState.prone
         ? attack.mode === "ranged"
           ? 4
@@ -256,7 +270,15 @@ export const classicCombat: CombatPlugin = {
       hit =
         coup ||
         (hits(attackRoll) &&
-          (actorState.concealment === 0 || checked(100) > actorState.concealment));
+          (Math.max(
+            actorState.concealment,
+            precise && input.concealmentPercent === 20 ? 0 : (input.concealmentPercent ?? 0),
+          ) === 0 ||
+            checked(100) >
+              Math.max(
+                actorState.concealment,
+                precise && input.concealmentPercent === 20 ? 0 : (input.concealmentPercent ?? 0),
+              )));
     const threat = attack.criticalThreatMinimum ?? 20,
       mult = attack.criticalMultiplier ?? 2;
     if (mult > 4) return null;
@@ -264,7 +286,7 @@ export const classicCombat: CombatPlugin = {
     const critical = coup || (confirmation !== null && hits(confirmation));
     let damage = 0;
     if (hit) {
-      for (let i = 0; i < (critical ? mult : 1); i++) {
+      for (let i = 0; i < (critical ? mult : 1) + (input.rangerStep?.damageScale ?? 1) - 1; i++) {
         let sum =
           formula.modifier +
           actorState.damagePenalty -
@@ -272,6 +294,7 @@ export const classicCombat: CombatPlugin = {
           powerDamage +
           (input.clericSmite ?? 0) +
           (input.paladinSmite?.damage ?? 0) +
+          rangerFavoredEnemy(attacker, td.identity?.creatureTypeId, td.identity?.subtypeIds) +
           (attack.mode === "melee" || attack.mode === "natural"
             ? Math.floor(clericStrengthBonus(attacker) / 2)
             : 0) +
@@ -387,6 +410,135 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
       );
       if (!plugin) return null;
       try {
+        if (input.rangerStep) return null;
+        if (input.rangerStyle) {
+          const a = characterSheetSchema.safeParse(input.attacker);
+          if (
+            !a.success ||
+            a.data.system !== CampaignSystem.Dnd35 ||
+            input.attackIndex !== 0 ||
+            input.coupDeGrace ||
+            input.monkFlurryWeapons ||
+            input.paladinSmite ||
+            input.clericSmite
+          )
+            return null;
+          const s = a.data,
+            style = rangerStyleFeats(s),
+            profiles = s.details?.combat?.attacks ?? [],
+            p = profiles.find((x) => x.id === input.attackId),
+            bab = s.details?.combat?.baseAttackBonus;
+          if (!p || bab === undefined || !p.attackBonuses?.length) return null;
+          const first = p.attackBonuses[0];
+          if (input.rangerStyle === "manyshot") {
+            if (
+              !style.includes("manyshot") ||
+              input.fullAttack ||
+              p.mode !== "ranged" ||
+              p.rangeKind !== "projectile" ||
+              !input.distanceFeet ||
+              input.distanceFeet > 30 ||
+              bab < 6 ||
+              input.rangerOffhandId
+            )
+              return null;
+            const victim = characterSheetSchema.safeParse(input.target);
+            if (
+              !victim.success ||
+              victim.data.system !== CampaignSystem.Dnd35 ||
+              victim.data.details?.combat?.physicalDamageReduction?.length ||
+              barbarianDamageReduction(victim.data) ||
+              monkDamageReduction(victim.data, new Set(p.damageBypassTags ?? []))
+            )
+              return null;
+            const arrows = Math.min(4, 2 + Math.floor((bab - 6) / 5));
+            return plugin.attack(
+              {
+                ...input,
+                rangerStyle: undefined,
+                rangerStep: {
+                  attackId: p.id,
+                  attackBonus: first - 2 * arrows,
+                  damageScale: arrows,
+                },
+              },
+              roll,
+            );
+          }
+          if (!input.fullAttack) return null;
+          const iterative = Array.from(
+            { length: Math.min(4, Math.max(1, Math.ceil(bab / 5))) },
+            (_, i) => first - i * 5,
+          );
+          let steps: { attackId: string; attackBonus: number }[];
+          if (input.rangerStyle === "rapid-shot") {
+            if (!style.includes("rapid-shot") || p.mode !== "ranged" || input.rangerOffhandId)
+              return null;
+            steps = [first, ...iterative].map((n) => ({ attackId: p.id, attackBonus: n - 2 }));
+          } else {
+            const off = profiles.find((x) => x.id === input.rangerOffhandId);
+            if (
+              !style.includes("two-weapon-fighting") ||
+              p.mode !== "melee" ||
+              !off ||
+              off.id === p.id ||
+              off.mode !== "melee" ||
+              !off.attackBonuses?.length ||
+              off.wielding !== "light" ||
+              !["light", "one-handed"].includes(p.wielding ?? "")
+            )
+              return null;
+            const count = style.includes("greater-two-weapon-fighting")
+              ? 3
+              : style.includes("improved-two-weapon-fighting")
+                ? 2
+                : 1;
+            steps = [
+              ...iterative.map((n) => ({ attackId: p.id, attackBonus: n - 2 })),
+              ...Array.from({ length: count }, (_, i) => ({
+                attackId: off.id,
+                attackBonus: off.attackBonuses![0] - 2 - i * 5,
+              })),
+            ];
+          }
+          let target = input.target,
+            final: Result | null = null;
+          const results: Omit<Result, "targetSheet" | "fullAttack">[] = [];
+          for (const step of steps) {
+            final = plugin.attack(
+              {
+                ...input,
+                fullAttack: undefined,
+                rangerStyle: undefined,
+                rangerStep: step,
+                attackId: step.attackId,
+                attackIndex: 0,
+                target,
+              },
+              roll,
+            );
+            if (!final) return null;
+            const { targetSheet, fullAttack: _nested, ...out } = final;
+            results.push(out);
+            target = targetSheet;
+            if (final.remainingHp <= -10) break;
+          }
+          if (!final) return null;
+          return {
+            ...final,
+            fullAttack: results,
+            damage: results.reduce((n, x) => n + x.damage, 0),
+            previousHp: results[0].previousHp,
+            temporaryAbsorbed: results.reduce((n, x) => n + x.temporaryAbsorbed, 0),
+            hit: results.some((x) => x.hit),
+            ...(results.some((x) => x.nonlethalDamage !== undefined)
+              ? { nonlethalDamage: results.reduce((n, x) => n + (x.nonlethalDamage ?? 0), 0) }
+              : {}),
+            ...(results.some((x) => x.damageReduced !== undefined)
+              ? { damageReduced: results.reduce((n, x) => n + (x.damageReduced ?? 0), 0) }
+              : {}),
+          };
+        }
         if (!input.fullAttack) return input.monkFlurryWeapons ? null : plugin.attack(input, roll);
         if (input.coupDeGrace) return null;
         const actor = characterSheetSchema.safeParse(input.attacker);

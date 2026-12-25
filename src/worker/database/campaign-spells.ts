@@ -1,3 +1,4 @@
+import { rangerCommandSchema, updateRanger } from "@/shared/rules-engine/dnd35-ranger";
 import {
   paladinCommandSchema,
   updatePaladin,
@@ -1006,6 +1007,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;
     },
+    async rangerAction(token: string, campaignId: string, raw: unknown, now: Date) {
+      return this.monkAction(token, campaignId, raw, now, "ranger");
+    },
     async paladinAction(token: string, campaignId: string, raw: unknown, now: Date) {
       return this.monkAction(token, campaignId, raw, now, "paladin");
     },
@@ -1017,9 +1021,15 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       campaignId: string,
       raw: unknown,
       now: Date,
-      kind: "monk" | "paladin" = "monk",
+      kind: "monk" | "paladin" | "ranger" = "monk",
     ) {
-      const parsed = (kind === "paladin" ? paladinCommandSchema : monkCommandSchema).safeParse(raw),
+      const parsed = (
+          kind === "ranger"
+            ? rangerCommandSchema
+            : kind === "paladin"
+              ? paladinCommandSchema
+              : monkCommandSchema
+        ).safeParse(raw),
         args = await sessionArgs(token, now);
       if (!parsed.success || !args) return null;
       const d = parsed.data,
@@ -1027,6 +1037,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         request = JSON.stringify({
           [kind + "Action"]: true,
           ...([
+            "companion-distance",
+            "companion-damage",
             "mount-distance",
             "mount-time",
             "mount-injury",
@@ -1076,12 +1088,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         .bind(...params)
         .first<{ sheet: string; clock: string | null }>();
       if (!row) return null;
-      const updated = (kind === "paladin" ? updatePaladin : updateMonk)(
-        JSON.parse(row.sheet),
-        d,
-        row.clock ? JSON.parse(row.clock) : undefined,
-        roll,
-      );
+      const updated = (
+        kind === "ranger" ? updateRanger : kind === "paladin" ? updatePaladin : updateMonk
+      )(JSON.parse(row.sheet), d, row.clock ? JSON.parse(row.clock) : undefined, roll);
       if (!updated || updated.system !== CampaignSystem.Dnd35) return null;
       const result = {
         operationId: d.operationId,
@@ -1100,6 +1109,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const actionGate =
         d.encounterId &&
         ![
+          "companion-distance",
+          "companion-damage",
           "mount-distance",
           "mount-time",
           "mount-injury",

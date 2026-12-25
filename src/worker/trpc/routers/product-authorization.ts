@@ -1,3 +1,4 @@
+import { rangerCommandSchema } from "@/shared/rules-engine/dnd35-ranger";
 import { paladinCommandSchema, paladinPowerSchema } from "@/shared/rules-engine/dnd35-paladin";
 import { monkCommandSchema, monkPalmReleaseSchema } from "@/shared/rules-engine/dnd35-monk";
 import { druidCommandSchema } from "@/shared/rules-engine/dnd35-druid";
@@ -282,6 +283,16 @@ export const campaignProductRouter = router({
       const { campaignId, ...draft } = input;
       return result(
         await createCampaignSpellStore(db).monkPalmRelease(token, campaignId, draft, new Date()),
+      );
+    }),
+  rangerAction: publicProcedure
+    .input(scope.extend(rangerCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).rangerAction(token, campaignId, draft, new Date()),
       );
     }),
   paladinAction: publicProcedure

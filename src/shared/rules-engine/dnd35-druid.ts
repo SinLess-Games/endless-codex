@@ -842,8 +842,9 @@ export function expireDruidSharedEffects(
   const a = characterSheetSchema.safeParse(raw);
   if (!a.success || a.data.system !== CampaignSystem.Dnd35) return null;
   const b = verifiedDruid(a.data),
-    c = b?.companion;
-  if (!b || !c) return expirePaladinSharedEffects(raw, encounterId, round, ended);
+    r = a.data.details?.ranger,
+    c = b?.companion ?? r?.companion;
+  if ((!b && !r) || !c) return expirePaladinSharedEffects(raw, encounterId, round, ended);
   const keep = c.sharedEffects.filter(
     (e) =>
       !(encounterId === null || e.encounterId === encounterId) ||
@@ -858,8 +859,8 @@ export function expireDruidSharedEffects(
     ...a.data,
     details: {
       ...a.data.details,
-      druid: {
-        ...b,
+      [b ? "druid" : "ranger"]: {
+        ...(b ?? r),
         companion: { ...c, sharedEffects: keep, temporaryHp: Math.max(0, c.temporaryHp - removed) },
       },
     },

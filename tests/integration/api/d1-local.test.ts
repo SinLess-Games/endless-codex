@@ -6759,6 +6759,198 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toBeNull();
+    const rng = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Ranger fixture" },
+      now,
+    );
+    if (!rng) throw Error("Ranger fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        rng.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, wis: 16 },
+          details: {
+            identity: { alignment: "ng", creatureTypeId: "humanoid" },
+            combat: {
+              armorClass: {},
+              initiative: { base: 100 },
+              hitPoints: { current: 10, maximum: 10 },
+              attacks: [
+                {
+                  id: "ranger-bow",
+                  label: "Test longbow",
+                  mode: "ranged",
+                  rangeKind: "projectile",
+                  rangeIncrementFeet: 100,
+                  damage: "1d8+1",
+                  damageType: ["piercing"],
+                  attackBonuses: [20],
+                },
+              ],
+            },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const rngEnroll = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      expectedRevision: 2,
+      characterId: rng.id,
+      action: "advance",
+      enemy: "undead",
+    };
+    expect(await casts.rangerAction(player.token, campaign.id, rngEnroll, now)).toBeNull();
+    const rngEnrolls = await Promise.all([
+      casts.rangerAction(owner.token, campaign.id, rngEnroll, now),
+      casts.rangerAction(owner.token, campaign.id, rngEnroll, now),
+    ]);
+    expect(rngEnrolls[0]).toMatchObject({
+      revision: 3,
+      ranger: { level: 1, enemies: [{ id: "undead", bonus: 2 }] },
+    });
+    expect(rngEnrolls[1]).toEqual(rngEnrolls[0]);
+    expect(
+      await createCampaignGameplayStore(binding).grantExperience(
+        owner.token,
+        campaign.id,
+        { operationId: crypto.randomUUID(), characterId: rng.id, amount: 6000 },
+        now,
+      ),
+    ).toMatchObject({ state: "granted" });
+    let rngRev = 4;
+    for (let level = 2; level <= 4; level++) {
+      expect(
+        await casts.rangerAction(
+          owner.token,
+          campaign.id,
+          {
+            operationId: crypto.randomUUID(),
+            expectedBranch: 0,
+            characterId: rng.id,
+            expectedRevision: rngRev,
+            action: "advance",
+            ...(level === 2 ? { style: "archery" } : {}),
+          },
+          now,
+        ),
+      ).toMatchObject({ revision: ++rngRev, ranger: { level } });
+    }
+    const rngComp = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      expectedRevision: rngRev,
+      characterId: rng.id,
+      action: "companion",
+      formId: "wolf",
+      ceremonyConfirmed: true,
+    };
+    const rngComps = await Promise.all([
+      casts.rangerAction(owner.token, campaign.id, rngComp, now),
+      casts.rangerAction(owner.token, campaign.id, rngComp, now),
+    ]);
+    expect(rngComps[0]).toMatchObject({
+      revision: ++rngRev,
+      ranger: { companion: { id: rngComp.operationId, creatureId: "wolf", currentHp: 13 } },
+    });
+    expect(rngComps[1]).toEqual(rngComps[0]);
+    expect(
+      await casts.rangerAction(
+        owner.token,
+        campaign.id,
+        { ...rngComp, operationId: crypto.randomUUID(), expectedRevision: rngRev },
+        now,
+      ),
+    ).toBeNull();
+    const rangerTarget = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Ranger undead fixture" },
+      now,
+    );
+    if (!rangerTarget) throw Error("Ranger target fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        rangerTarget.id,
+        1,
+        {
+          ...base,
+          details: {
+            identity: { creatureTypeId: "undead" },
+            combat: {
+              armorClass: {},
+              hitPoints: { current: 100, maximum: 100 },
+              initiative: { base: 0 },
+            },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const rngPrior = await barbClock.current(owner.token, campaign.id, now);
+    if (!rngPrior) throw Error("Ranger clock");
+    const rngClock = await barbClock.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: rngPrior.version,
+        participants: [
+          { characterId: rng.id, sheetRevision: rngRev },
+          { characterId: rangerTarget.id, sheetRevision: 2 },
+        ],
+      },
+      now,
+    );
+    if (!rngClock) throw Error("Ranger start");
+    const rngAttack = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      attackerId: rng.id,
+      targetId: rangerTarget.id,
+      attackerRevision: rngRev,
+      targetRevision: 2,
+      attackId: "ranger-bow",
+      distanceFeet: 20,
+      fullAttack: true,
+      rangerStyle: "rapid-shot",
+      encounterId: rngClock.encounterId,
+      encounterVersion: rngClock.version,
+    };
+    const rngCombat = createCampaignCombatStore(binding, (sides) => (sides === 20 ? 10 : 2));
+    const rngHits = await Promise.all([
+      rngCombat.attack(owner.token, campaign.id, rngAttack, now),
+      rngCombat.attack(owner.token, campaign.id, rngAttack, now),
+    ]);
+    expect(rngHits[0]).toMatchObject({
+      hit: true,
+      damage: 10,
+      targetRevision: 3,
+      fullAttack: [expect.objectContaining({ damage: 5 }), expect.objectContaining({ damage: 5 })],
+    });
+    expect(rngHits[1]).toEqual(rngHits[0]);
+    const rngEnd = await barbClock.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: rngClock.version,
+        action: "end",
+      },
+      now,
+    );
+    expect(rngEnd?.status).toBe("ended");
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

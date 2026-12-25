@@ -1,3 +1,4 @@
+import { rangerStyleFeats } from "./dnd35-ranger";
 import type { CampaignSystem, CharacterSheet } from "@/shared/schemas/campaign-persistence";
 
 type Classic = Extract<CharacterSheet, { system: CampaignSystem.Dnd35 }>;
@@ -87,12 +88,17 @@ export function classicFeatEligibility(
   status: "met" | "unmet" | "unknown";
   missing: string[];
 } {
-  const owned = new Set(sheet.details?.feats?.map((entry) => coreId(entry.featId)));
+  const style = new Set(rangerStyleFeats(sheet));
+  const owned = new Set([
+    ...(sheet.details?.feats?.map((entry) => coreId(entry.featId)) ?? []),
+    ...style,
+  ]);
   function check(
     id: string,
     seen: Set<string>,
     selected?: string,
   ): { status: "met" | "unmet" | "unknown"; missing: string[] } {
+    if (style.has(id)) return { status: "met", missing: [] };
     const rule = reviewedRule(id);
     if (!rule || seen.has(id)) return { status: "unknown", missing: [] };
     const missing: string[] = [];

@@ -40,7 +40,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         request = JSON.stringify(d);
       if (
         d.attackIndex !== 0 ||
-        ((d.fullAttack || d.coupDeGrace || d.monkStrike || d.deflect) &&
+        ((d.fullAttack || d.coupDeGrace || d.monkStrike || d.deflect || d.rangerStyle) &&
           (!d.encounterId || !d.encounterVersion)) ||
         (!!d.monkStrike && (d.fullAttack || d.coupDeGrace || d.deflect)) ||
         (!!d.deflect && (d.fullAttack || d.coupDeGrace))
@@ -211,6 +211,10 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           coupDeGrace: d.coupDeGrace,
           clericSmite: smite ? cleric?.level : undefined,
           paladinSmite: ps ? { attack: ps.attack, damage: ps.damage } : undefined,
+          rangerStyle: d.rangerStyle,
+          rangerOffhandId: d.rangerOffhandId,
+          coverBonus: d.coverBonus,
+          concealmentPercent: d.concealmentPercent,
         },
         roll,
       );

@@ -1,3 +1,4 @@
+import { verifiedRanger, rangerStyleFeats, rangerProfile } from "./dnd35-ranger";
 import {
   paladinGrace,
   activePaladin,
@@ -299,6 +300,18 @@ export const dnd35Rules: RulesetPlugin = {
           ),
         }),
       );
+    const ranger = verifiedRanger(sheet);
+    if (ranger) {
+      statistics.push(
+        statistic("skill.wild-empathy", { classBonus: ranger.level, ability: modifiers.cha }),
+      );
+      const rp = rangerProfile(ranger.level)!;
+      statistics.push(statistic("ranger.companion.level", { level: rp.companionLevel }));
+      for (const f of rangerStyleFeats(sheet))
+        statistics.push(statistic("ranger.style." + f, { active: 1 }));
+      for (const e of ranger.enemies)
+        statistics.push(statistic("ranger.enemy." + e.id, { bonus: e.bonus }));
+    }
     const paladin = activePaladin(sheet);
     if (paladin) {
       statistics.push(statistic("paladin.aura-good", { level: paladin.level }));
