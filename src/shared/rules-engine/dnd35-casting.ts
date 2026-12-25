@@ -1,3 +1,8 @@
+import { artificerDraftProfile } from "@/shared/rules-engine/original/artificer-design";
+import {
+  verifiedArtificer,
+  artificerSource,
+} from "@/shared/rules-engine/original/artificer-runtime";
 import type { CampaignSystem, CharacterSheet } from "@/shared/schemas/campaign-persistence";
 type Classic = Extract<CharacterSheet, { system: CampaignSystem.Dnd35 }>;
 type Source = NonNullable<NonNullable<Classic["details"]>["spellcasting"]>[number];
@@ -131,7 +136,24 @@ const profiles: Readonly<Record<string, Profile>> = {
   ranger: { tradition: "divine", ability: "wis", mode: "prepared", table: halfCaster, half: true },
 };
 export function classicCastingProfile(classId: string, level: number, abilityScore: number) {
-  const p = Object.prototype.hasOwnProperty.call(profiles, classId) ? profiles[classId] : undefined;
+  const original = classId === artificerSource ? artificerDraftProfile(level) : null;
+  const p = original
+    ? {
+        tradition: "arcane" as const,
+        ability: "int" as const,
+        mode: "prepared" as const,
+        table: Array.from(
+          { length: 20 },
+          (_, i) =>
+            artificerDraftProfile(i + 1)
+              ?.spellSlots.map((x) => x.slots)
+              .join("") ?? "",
+        ),
+        half: false,
+      }
+    : Object.prototype.hasOwnProperty.call(profiles, classId)
+      ? profiles[classId]
+      : undefined;
   if (
     !p ||
     !Number.isInteger(level) ||
@@ -188,6 +210,9 @@ export function validateClassicCasting(
   source: Source,
   spellLevel: number,
 ): boolean {
+  const original = source.sourceId === artificerSource;
+  if (original && (!verifiedArtificer(sheet) || sheet.details?.spellRulesMode !== "core-class"))
+    return false;
   if (sheet.details?.spellRulesMode !== "core-class") return true;
   const cls =
     sheet.details.advancement?.classLevels?.filter((c) => c.classId === source.sourceId) ?? [];
@@ -202,7 +227,8 @@ export function validateClassicCasting(
   if (
     !p ||
     !validWizardSpecialization(source) ||
-    source.tradition !== p.tradition ||
+    source.tradition !==
+      (original && sheet.details.artificer?.discipline === "alchemy" ? "other" : p.tradition) ||
     source.castingMode !== p.mode ||
     source.ability !== p.ability ||
     source.casterLevel !== p.casterLevel ||

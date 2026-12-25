@@ -1,3 +1,8 @@
+import {
+  artificerWorkshopSchema,
+  artificerAdvanceSchema,
+  artificerSalvageSchema,
+} from "@/shared/rules-engine/original/artificer-runtime";
 import { campaignProgressionEngine } from "@/shared/rules-engine/dnd35-progression";
 import { classicManeuverSchema } from "@/shared/rules-engine/dnd35-maneuvers";
 import { classicAfflictionCommandSchema } from "@/shared/schemas/dnd35-afflictions";
@@ -197,6 +202,36 @@ export const campaignProductRouter = router({
       const { campaignId, ...draft } = input;
       return result(
         await createCampaignSpellStore(db).condition(token, campaignId, draft, new Date()),
+      );
+    }),
+  advanceArtificer: publicProcedure
+    .input(scope.extend(artificerAdvanceSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).advanceArtificer(token, campaignId, draft, new Date()),
+      );
+    }),
+  artificerWorkshop: publicProcedure
+    .input(scope.extend(artificerWorkshopSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).artificerWorkshop(token, campaignId, draft, new Date()),
+      );
+    }),
+  salvageArtificer: publicProcedure
+    .input(scope.extend(artificerSalvageSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).salvageArtificer(token, campaignId, draft, new Date()),
       );
     }),
   combatManeuver: publicProcedure

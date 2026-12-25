@@ -1,3 +1,7 @@
+import {
+  advanceArtificer,
+  artificerReagentId,
+} from "@/shared/rules-engine/original/artificer-runtime";
 import { expect, it } from "vitest";
 import {
   CampaignSystem,
@@ -890,4 +894,112 @@ it("crafts reviewed potions and wands with exact gold, XP, time, feat and spell 
     },
   };
   expect(craftClassicMagicItem(makeSheet(true), high, { ...cmd, itemId: "wand" }, 5000)).toBeNull();
+});
+
+it("learns divine spells into an original Artificer spellbook and prepares as arcane", () => {
+  const raw = {
+    ...newBuiltInSheet(CampaignSystem.Dnd35),
+    abilityScores: { str: 10, dex: 10, con: 12, int: 16, wis: 10, cha: 10 },
+  };
+  const command = {
+    operationId: "00000000-0000-4000-8000-000000000001",
+    expectedBranch: 0,
+    characterId: "fixture",
+    expectedRevision: 1,
+    discipline: "arcane",
+    specialty: "runesmith",
+  };
+  const s = advanceArtificer(raw, command);
+  expect(s).toMatchObject({
+    details: {
+      artificer: { level: 1, craftExperience: 50 },
+      combat: { hitPoints: { maximum: 9 } },
+      advancement: { unspentSkillPoints: 28 },
+    },
+  });
+  const def = definition("original-heal", "cleric", 1, "healing");
+  const learn = {
+    ...request,
+    sourceId: "ec-artificer",
+    learnOnly: true,
+    preparations: [{ spellId: def.id, level: 1, slotLevel: 1, count: 1 }],
+  };
+  expect(prepareClassicSpells(s, { ...learn, learnOnly: undefined }, [def])).toBeNull();
+  const learned = learnWizardSpells(s, learn, [def]);
+  const prepared = prepareClassicSpells(learned, { ...learn, learnOnly: undefined }, [def]);
+  expect(prepared).toMatchObject({
+    details: { spellcasting: [{ tradition: "arcane", spells: [{ known: true, prepared: 1 }] }] },
+  });
+  const target = caster("cleric");
+  expect(
+    campaignSpellEngine.cast(
+      pin,
+      {
+        caster: prepared,
+        target,
+        definition: def,
+        sourceId: "ec-artificer",
+        spellId: def.id,
+        spellRevision: 1,
+        level: 1,
+        self: false,
+      },
+      () => 4,
+    ),
+  ).toMatchObject({ healing: 4 });
+  expect(advanceArtificer(s, command)).toBeNull();
+});
+it("original alchemy requires a verified reagent and only supports reviewed self extracts", () => {
+  const raw = {
+    ...newBuiltInSheet(CampaignSystem.Dnd35),
+    abilityScores: { str: 10, dex: 10, con: 12, int: 16, wis: 10, cha: 10 },
+    details: { identity: { creatureTypeId: "humanoid" } },
+  };
+  const s = advanceArtificer(raw, {
+    operationId: "00000000-0000-4000-8000-000000000002",
+    expectedBranch: 0,
+    characterId: "fixture",
+    expectedRevision: 1,
+    discipline: "alchemy",
+    specialty: "alchemist",
+  });
+  const def = {
+    ...definition("original-extract", "cleric", 1, "healing"),
+    data: {
+      ...definition("original-extract", "cleric", 1, "healing").data,
+      targeting: { mode: "creature" },
+    },
+  };
+  const learn = {
+    ...request,
+    sourceId: "ec-artificer",
+    learnOnly: true,
+    preparations: [{ spellId: def.id, level: 1, slotLevel: 1, count: 1 }],
+  };
+  const prepared = prepareClassicSpells(
+    learnWizardSpells(s, learn, [def]),
+    { ...learn, learnOnly: undefined },
+    [def],
+  );
+  const input = {
+    caster: prepared,
+    target: prepared,
+    definition: def,
+    sourceId: "ec-artificer",
+    spellId: def.id,
+    spellRevision: 1,
+    level: 1,
+    self: true,
+  };
+  expect(campaignSpellEngine.cast(pin, input, () => 4)).toBeNull();
+  expect(
+    campaignSpellEngine.cast(
+      pin,
+      { ...input, verifiedMaterialIds: [artificerReagentId], self: false },
+      () => 4,
+    ),
+  ).toBeNull();
+  expect(
+    campaignSpellEngine.cast(pin, { ...input, verifiedMaterialIds: [artificerReagentId] }, () => 4),
+  ).not.toBeNull();
 });

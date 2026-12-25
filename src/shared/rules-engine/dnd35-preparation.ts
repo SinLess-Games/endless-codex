@@ -1,3 +1,8 @@
+import {
+  artificerSpellRank,
+  artificerSource,
+  verifiedArtificer,
+} from "@/shared/rules-engine/original/artificer-runtime";
 import { CampaignSystem, characterSheetSchema } from "@/shared/schemas/campaign-persistence";
 import { d20EntitySchema } from "@/shared/d20/entities";
 import { classicCastingProfile, validWizardSpecialization } from "./dnd35-casting";
@@ -67,7 +72,9 @@ export function prepareClassicSpells(
     !profile ||
     !profile.casterLevel ||
     profile.ability !== source.ability ||
-    profile.tradition !== source.tradition ||
+    (d.sourceId === artificerSource && verifiedArtificer(sheet)?.discipline === "alchemy"
+      ? "other"
+      : profile.tradition) !== source.tradition ||
     profile.mode !== source.castingMode
   )
     return null;
@@ -108,14 +115,16 @@ export function prepareClassicSpells(
       def.ruleset.system !== sheet.system ||
       def.ruleset.rulesetVersion !== 1 ||
       def.ruleset.sheetVersion !== 1 ||
-      !def.data.traditions?.includes(source.tradition) ||
+      (d.sourceId !== artificerSource && !def.data.traditions?.includes(source.tradition)) ||
       source.prohibitedSchools?.includes(def.data.school ?? "") ||
-      !def.data.spellLists?.some(
-        (x) =>
-          x.level === entry.level &&
-          x.source.kind === (entry.domainId ? "domain" : "class") &&
-          x.source.id === (entry.domainId ?? d.sourceId),
-      )
+      (d.sourceId === artificerSource
+        ? !!entry.domainId || artificerSpellRank(def) !== entry.level
+        : !def.data.spellLists?.some(
+            (x) =>
+              x.level === entry.level &&
+              x.source.kind === (entry.domainId ? "domain" : "class") &&
+              x.source.id === (entry.domainId ?? d.sourceId),
+          ))
     )
       return null;
     if (entry.specialistSlot) {
@@ -148,8 +157,8 @@ export function prepareClassicSpells(
     // Arcane spellbooks use the saved known-spell list; divine preparation
     // is class-list based. Read Magic is the standard wizard exception.
     if (
-      d.sourceId === "wizard" &&
-      entry.spellId !== "read-magic" &&
+      (d.sourceId === "wizard" || d.sourceId === artificerSource) &&
+      (d.sourceId !== "wizard" || entry.spellId !== "read-magic") &&
       !source.spells?.some((s) => s.spellId === entry.spellId && s.level === entry.level && s.known)
     )
       return null;
@@ -163,7 +172,7 @@ export function prepareClassicSpells(
       ...(entry.metamagicFeatIds?.length ? { metamagicFeatIds: entry.metamagicFeatIds } : {}),
       ...(entry.domainId ? { domainId: entry.domainId } : {}),
       ...(entry.specialistSlot ? { specialistSlot: true } : {}),
-      ...(d.sourceId === "wizard" ? { known: true } : {}),
+      ...(d.sourceId === "wizard" || d.sourceId === artificerSource ? { known: true } : {}),
     });
   }
   const known = (source.spells ?? [])
@@ -195,24 +204,28 @@ export function learnWizardSpells(raw: unknown, request: unknown, definitions: r
     !cmd.success ||
     !cmd.data.learnOnly ||
     cmd.data.authorizeOnly ||
-    cmd.data.sourceId !== "wizard"
+    !["wizard", artificerSource].includes(cmd.data.sourceId)
   )
     return null;
   const sheet = parsed.data,
     details = sheet.details;
   if (details?.spellRulesMode !== "core-class") return null;
-  const sources = details.spellcasting?.filter((s) => s.sourceId === "wizard") ?? [];
+  const sourceId = cmd.data.sourceId,
+    original = sourceId === artificerSource;
+  if (original && !verifiedArtificer(sheet)) return null;
+  const sources = details.spellcasting?.filter((s) => s.sourceId === sourceId) ?? [];
   if (sources.length !== 1 || !validWizardSpecialization(sources[0])) return null;
   const source = sources[0],
-    level = details.advancement?.classLevels?.filter((c) => c.classId === "wizard") ?? [];
+    level = details.advancement?.classLevels?.filter((c) => c.classId === sourceId) ?? [];
   if (
     level.length !== 1 ||
     source.ability !== "int" ||
-    source.tradition !== "arcane" ||
+    source.tradition !==
+      (original && details.artificer?.discipline === "alchemy" ? "other" : "arcane") ||
     source.castingMode !== "prepared"
   )
     return null;
-  const profile = classicCastingProfile("wizard", level[0].level, sheet.abilityScores.int);
+  const profile = classicCastingProfile(sourceId, level[0].level, sheet.abilityScores.int);
   if (!profile || !cmd.data.preparations.length) return null;
   const spells = [...(source.spells ?? [])];
   for (const entry of cmd.data.preparations) {
@@ -227,15 +240,17 @@ export function learnWizardSpells(raw: unknown, request: unknown, definitions: r
       entry.metamagicFeatIds?.length ||
       entry.domainId ||
       entry.specialistSlot ||
-      !profile.slots.some((s) => s.level === entry.level) ||
+      (!original && !profile.slots.some((s) => s.level === entry.level)) ||
       def.metadata.visibility !== "catalog" ||
       def.ruleset.system !== sheet.system ||
       def.ruleset.rulesetVersion !== 1 ||
       def.ruleset.sheetVersion !== 1 ||
       source.prohibitedSchools?.includes(def.data.school ?? "") ||
-      !def.data.spellLists?.some(
-        (x) => x.source.kind === "class" && x.source.id === "wizard" && x.level === entry.level,
-      ) ||
+      (original
+        ? artificerSpellRank(def) !== entry.level
+        : !def.data.spellLists?.some(
+            (x) => x.source.kind === "class" && x.source.id === "wizard" && x.level === entry.level,
+          )) ||
       spells.some((s) => s.spellId === entry.spellId && s.level === entry.level)
     )
       return null;

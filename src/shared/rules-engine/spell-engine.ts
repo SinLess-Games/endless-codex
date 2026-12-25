@@ -1,3 +1,9 @@
+import {
+  artificerReagentId,
+  artificerSource,
+  artificerSpellRank,
+  verifiedArtificer,
+} from "@/shared/rules-engine/original/artificer-runtime";
 import { classicConditionState, reviewedClassicCondition } from "./dnd35-conditions";
 import { concentrationAfterDamage } from "@/shared/rules-engine/concentration";
 import { campaignRulesEngine } from "@/shared/rules-engine";
@@ -226,6 +232,23 @@ export const classicSpells: SpellPlugin = {
     const matching = sources.filter((s) => s.sourceId === input.sourceId);
     if (matching.length !== 1) return null;
     const source = matching[0];
+    const original = source.sourceId === artificerSource;
+    const alchemy = original && verifiedArtificer(caster)?.discipline === "alchemy";
+    if (original && !verifiedArtificer(caster)) return null;
+    // Reviewed self-administered extract path; no remote targeting, area,
+    // summoning, concentration or transfer into inventory.
+    if (
+      alchemy &&
+      (!input.self ||
+        input.areaTargetCount ||
+        !input.verifiedMaterialIds?.includes(artificerReagentId) ||
+        !structured ||
+        !structured.effects.every((e) =>
+          ["healing", "temporary-hit-points", "modifier", "condition"].includes(e.kind),
+        ) ||
+        !["instantaneous", "timed"].includes(rules.persistence?.mode ?? ""))
+    )
+      return null;
     const slotLevel = input.slotLevel ?? input.level;
     if (!validateClassicCasting(caster, source, slotLevel)) return null;
     const conversion = input.conversionSpellId !== undefined;
@@ -352,11 +375,15 @@ export const classicSpells: SpellPlugin = {
       return null;
     if (
       !domainCast &&
-      rules.spellLists?.length &&
-      !rules.spellLists.some(
-        (x) =>
-          x.source.kind === "class" && x.source.id === source.sourceId && x.level === input.level,
-      )
+      (original
+        ? artificerSpellRank(d.data) !== input.level
+        : rules.spellLists?.length &&
+          !rules.spellLists.some(
+            (x) =>
+              x.source.kind === "class" &&
+              x.source.id === source.sourceId &&
+              x.level === input.level,
+          ))
     )
       return null;
     if (
@@ -413,7 +440,7 @@ export const classicSpells: SpellPlugin = {
       (legacy && source.tradition === "arcane" && source.arcaneSpellFailurePercent) ||
       !validWizardSpecialization(source) ||
       source.prohibitedSchools?.includes(d.data.data.school ?? "") ||
-      !d.data.data.traditions?.includes(source.tradition)
+      (!original && !d.data.data.traditions?.includes(source.tradition))
     )
       return null;
     const score = campaignRulesEngine

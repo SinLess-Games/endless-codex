@@ -243,6 +243,20 @@ export const dnd35Rules: RulesetPlugin = {
         statistic(s.key, {
           ...Object.fromEntries(s.components.map((c) => [c.key, c.value])),
           ...classicFeatBonuses(sheet, s.key),
+          ...((d?.artificer?.sockets ?? []).some(
+            (x) =>
+              x.statistic === s.key &&
+              x.expiresDay > (d?.artificer?.workshopDay ?? 0) &&
+              d?.equipment?.equipped?.some((eq) => eq.inventoryEntryId === x.inventoryEntryId),
+          ) &&
+          !(d?.conditions ?? []).some(
+            (c) => c.spellModifier?.statistic === s.key && c.spellModifier.amount > 0,
+          ) &&
+          !s.components.some(
+            (c) => ["equipment", "enhancement", "temporary"].includes(c.key) && c.value > 0,
+          )
+            ? { artificerSocket: 1 }
+            : {}),
           ...((): Record<string, number> => {
             if (s.key.startsWith("save."))
               return state.penalty ? { conditionPenalty: -state.penalty } : {};

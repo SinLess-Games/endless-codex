@@ -10,7 +10,27 @@ type Classic = Extract<CharacterSheet, { system: CampaignSystem.Dnd35 }>;
 type Ability = keyof Classic["abilityScores"];
 type Skill = { ability: Ability | null; trained: boolean; armor: number; source: string };
 const skills = catalog.skills as Record<string, Skill>;
-const classes: Record<string, { points: number; skills: string[] }> = catalog.classes;
+const classes: Record<string, { points: number; skills: string[] }> = {
+  ...catalog.classes,
+  "ec-artificer": {
+    points: 4,
+    skills: [
+      "appraise",
+      "concentration",
+      "craft",
+      "decipher-script",
+      "disable-device",
+      "knowledge-arcana",
+      "knowledge-architecture-and-engineering",
+      "knowledge-the-planes",
+      "open-lock",
+      "profession",
+      "search",
+      "spellcraft",
+      "use-magic-device",
+    ],
+  },
+};
 const normalize = (id: string) => id.replace(/^srd35-skill-/, "");
 const classKey = (id: string) => id.replace(/^srd35-class-/, "");
 const specialties = ["craft", "perform", "profession"];

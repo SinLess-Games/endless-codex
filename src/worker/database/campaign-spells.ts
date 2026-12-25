@@ -1,3 +1,13 @@
+import {
+  artificerWorkshopSchema,
+  artificerWorkshop,
+  artificerReagentId,
+  isArtificerAlchemy,
+  artificerAdvanceSchema,
+  artificerSalvageSchema,
+  advanceArtificer,
+  salvageArtificer,
+} from "@/shared/rules-engine/original/artificer-runtime";
 import { classicManeuverSchema, resolveClassicTrip } from "@/shared/rules-engine/dnd35-maneuvers";
 import { classicAfflictionCommandSchema } from "@/shared/schemas/dnd35-afflictions";
 import { updateClassicAffliction } from "@/shared/rules-engine/dnd35-afflictions";
@@ -236,6 +246,355 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.operationId,
             commit,
           ),
+      ]);
+      const saved = await read();
+      return saved?.request === request ? JSON.parse(saved.result) : null;
+    },
+    async advanceArtificer(token: string, campaignId: string, raw: unknown, now: Date) {
+      const parsed = artificerAdvanceSchema.safeParse(raw),
+        args = await sessionArgs(token, now);
+      if (!parsed.success || !args) return null;
+      const d = parsed.data,
+        request = JSON.stringify({ artificerAdvance: true, ...d });
+      const read = () =>
+        primary()
+          .prepare(
+            "SELECT r.request,r.result" +
+              scope +
+              " JOIN campaign_spell_receipts r ON r.campaign_id=c.id AND r.operation_id=?" +
+              eligible +
+              requireReleaseFlags(characterRelease) +
+              " AND r.actor_id=s.user_id AND r.branch=" +
+              branch,
+          )
+          .bind(campaignId, args[1], d.operationId, ...args, ...characterRelease)
+          .first<{ request: string; result: string }>();
+      const existing = await read();
+      if (existing) return existing.request === request ? JSON.parse(existing.result) : null;
+      const joins =
+        " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters ch ON ch.campaign_id=c.id AND ch.id=? AND ch.deleted_at IS NULL JOIN character_sheets a ON a.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id";
+      const gate =
+        eligible +
+        requireReleaseFlags(characterRelease) +
+        " AND cm.joined_at<=? AND a.revision=? AND a.revision<2147483647 AND " +
+        branch +
+        "=? AND p.system='dnd-3.5' AND p.ruleset_version=1 AND p.sheet_version=1 AND coalesce(json_extract(" +
+        encounter +
+        ",'$.status'),'ended')<>'active'";
+      const params = [
+        campaignId,
+        args[1],
+        d.characterId,
+        ...args,
+        ...characterRelease,
+        args[1],
+        d.expectedRevision,
+        d.expectedBranch,
+      ] as const;
+      const row = await primary()
+        .prepare("SELECT a.sheet," + encounter + " AS clock" + scope + joins + gate)
+        .bind(...params)
+        .first<{ sheet: string; clock: string | null }>();
+      if (!row) return null;
+      const updated = advanceArtificer(JSON.parse(row.sheet), d);
+      if (!updated || updated.system !== CampaignSystem.Dnd35) return null;
+      const result = {
+        operationId: d.operationId,
+        revision: d.expectedRevision + 1,
+        artificer: updated.details?.artificer,
+      };
+      const commit = crypto.randomUUID(),
+        p = primary();
+      await p.batch([
+        p
+          .prepare(
+            "INSERT INTO campaign_spell_receipts(campaign_id,operation_id,actor_id,caster_id,target_id,branch,request,result,commit_id,created_at) SELECT c.id,?,s.user_id,ch.id,ch.id,?,?,?,?,?" +
+              scope +
+              joins +
+              gate +
+              " AND a.sheet=? AND " +
+              encounter +
+              " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT DO NOTHING",
+          )
+          .bind(
+            d.operationId,
+            d.expectedBranch,
+            request,
+            JSON.stringify(result),
+            commit,
+            args[1],
+            ...params,
+            row.sheet,
+            row.clock,
+          ),
+        p
+          .prepare(
+            "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+          )
+          .bind(
+            JSON.stringify(updated),
+            args[1],
+            d.characterId,
+            d.expectedRevision,
+            campaignId,
+            d.operationId,
+            commit,
+          ),
+      ]);
+      const saved = await read();
+      return saved?.request === request ? JSON.parse(saved.result) : null;
+    },
+    async artificerWorkshop(token: string, campaignId: string, raw: unknown, now: Date) {
+      const parsed = artificerWorkshopSchema.safeParse(raw),
+        args = await sessionArgs(token, now);
+      if (!parsed.success || !args) return null;
+      const d = parsed.data,
+        request = JSON.stringify({ artificerWorkshop: true, ...d });
+      const read = () =>
+        primary()
+          .prepare(
+            "SELECT r.request,r.result" +
+              scope +
+              " JOIN campaign_spell_receipts r ON r.campaign_id=c.id AND r.operation_id=?" +
+              eligible +
+              requireReleaseFlags(inventoryRelease) +
+              " AND r.actor_id=s.user_id AND r.branch=" +
+              branch,
+          )
+          .bind(campaignId, args[1], d.operationId, ...args, ...inventoryRelease)
+          .first<{ request: string; result: string }>();
+      const existing = await read();
+      if (existing) return existing.request === request ? JSON.parse(existing.result) : null;
+      const joins =
+        " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters ch ON ch.campaign_id=c.id AND ch.id=? AND ch.deleted_at IS NULL JOIN character_sheets a ON a.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id";
+      const gate =
+        eligible +
+        requireReleaseFlags(inventoryRelease) +
+        " AND cm.joined_at<=? AND a.revision=? AND a.revision<2147483647 AND " +
+        branch +
+        "=? AND p.system='dnd-3.5' AND p.ruleset_version=1 AND p.sheet_version=1 AND coalesce(json_extract(" +
+        encounter +
+        ",'$.status'),'ended')<>'active'";
+      const params = [
+        campaignId,
+        args[1],
+        d.characterId,
+        ...args,
+        ...inventoryRelease,
+        args[1],
+        d.expectedRevision,
+        d.expectedBranch,
+      ] as const;
+      const row = await primary()
+        .prepare(
+          "SELECT a.sheet,(SELECT json_group_array(json_object('id',iv.id,'itemId',iv.item_id)) FROM character_inventory iv WHERE iv.character_id=ch.id ORDER BY iv.id) AS inventory," +
+            encounter +
+            " AS clock" +
+            scope +
+            joins +
+            gate,
+        )
+        .bind(...params)
+        .first<{ sheet: string; clock: string | null; inventory: string }>();
+      if (!row) return null;
+      const inventory = JSON.parse(row.inventory) as { id: string; itemId: string }[];
+      const item = inventory.find((x) => x.id === d.inventoryEntryId);
+      let casterLevel: number | undefined;
+      if (d.action === "appraise" && item) {
+        const entity = await primary()
+          .prepare(
+            "SELECT document FROM d20_catalog_entities WHERE system='dnd-3.5' AND ruleset_version=1 AND sheet_version=1 AND kind IN ('magic-item','consumable') AND entity_id=? ORDER BY revision DESC LIMIT 1",
+          )
+          .bind(item.itemId)
+          .first<{ document: string }>();
+        if (entity) {
+          const q = d20EntitySchema.safeParse(JSON.parse(entity.document));
+          if (q.success && (q.data.kind === "magic-item" || q.data.kind === "consumable"))
+            casterLevel = q.data.data.casterLevel;
+        }
+      }
+      // Sockets require exact owned equipment; prevent equipping a spell or potion.
+      if (d.action === "socket" || d.action === "move-socket") {
+        if (
+          !item ||
+          !(await primary()
+            .prepare(
+              "SELECT 1 AS ok FROM d20_catalog_entities WHERE system='dnd-3.5' AND ruleset_version=1 AND sheet_version=1 AND kind IN ('armor','equipment','magic-item','weapon') AND entity_id=? LIMIT 1",
+            )
+            .bind(item.itemId)
+            .first())
+        )
+          return null;
+      }
+      const evaluated = artificerWorkshop(JSON.parse(row.sheet), d, inventory, casterLevel, roll);
+      if (!evaluated) return null;
+      const updated = evaluated.sheet,
+        result = {
+          operationId: d.operationId,
+          revision: d.expectedRevision + 1,
+          ...evaluated.result,
+        };
+      const commit = crypto.randomUUID(),
+        p = primary();
+      await p.batch([
+        p
+          .prepare(
+            "INSERT INTO campaign_spell_receipts(campaign_id,operation_id,actor_id,caster_id,target_id,branch,request,result,commit_id,created_at) SELECT c.id,?,s.user_id,ch.id,ch.id,?,?,?,?,?" +
+              scope +
+              joins +
+              gate +
+              " AND a.sheet=? AND (SELECT json_group_array(json_object('id',iv.id,'itemId',iv.item_id)) FROM character_inventory iv WHERE iv.character_id=ch.id ORDER BY iv.id)=? AND " +
+              encounter +
+              " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT DO NOTHING",
+          )
+          .bind(
+            d.operationId,
+            d.expectedBranch,
+            request,
+            JSON.stringify(result),
+            commit,
+            args[1],
+            ...params,
+            row.sheet,
+            row.inventory,
+            row.clock,
+          ),
+        p
+          .prepare(
+            "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+          )
+          .bind(
+            JSON.stringify(updated),
+            args[1],
+            d.characterId,
+            d.expectedRevision,
+            campaignId,
+            d.operationId,
+            commit,
+          ),
+      ]);
+      const saved = await read();
+      return saved?.request === request ? JSON.parse(saved.result) : null;
+    },
+    async salvageArtificer(token: string, campaignId: string, raw: unknown, now: Date) {
+      const parsed = artificerSalvageSchema.safeParse(raw),
+        args = await sessionArgs(token, now);
+      if (!parsed.success || !args) return null;
+      const d = parsed.data,
+        request = JSON.stringify({ artificerSalvage: true, ...d });
+      const read = () =>
+        primary()
+          .prepare(
+            "SELECT r.request,r.result" +
+              scope +
+              " JOIN campaign_spell_receipts r ON r.campaign_id=c.id AND r.operation_id=?" +
+              eligible +
+              requireReleaseFlags(inventoryRelease) +
+              " AND r.actor_id=s.user_id AND r.branch=" +
+              branch,
+          )
+          .bind(campaignId, args[1], d.operationId, ...args, ...inventoryRelease)
+          .first<{ request: string; result: string }>();
+      const existing = await read();
+      if (existing) return existing.request === request ? JSON.parse(existing.result) : null;
+      const joins =
+        " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters ch ON ch.campaign_id=c.id AND ch.id=? AND ch.deleted_at IS NULL JOIN character_sheets a ON a.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id JOIN character_inventory iv ON iv.character_id=ch.id AND iv.id=?";
+      const gate =
+        eligible +
+        requireReleaseFlags(inventoryRelease) +
+        " AND cm.joined_at<=? AND a.revision=? AND a.revision<2147483647 AND " +
+        branch +
+        "=? AND p.system='dnd-3.5' AND p.ruleset_version=1 AND p.sheet_version=1 AND coalesce(json_extract(" +
+        encounter +
+        ",'$.status'),'ended')<>'active'";
+      const params = [
+        campaignId,
+        args[1],
+        d.characterId,
+        d.inventoryEntryId,
+        ...args,
+        ...inventoryRelease,
+        args[1],
+        d.expectedRevision,
+        d.expectedBranch,
+      ] as const;
+      const row = await primary()
+        .prepare(
+          "SELECT a.sheet,iv.item_id AS itemId,iv.quantity,iv.updated_at AS itemUpdated," +
+            encounter +
+            " AS clock" +
+            scope +
+            joins +
+            gate,
+        )
+        .bind(...params)
+        .first<{
+          sheet: string;
+          clock: string | null;
+          itemId: string;
+          quantity: number;
+          itemUpdated: number;
+        }>();
+      if (!row) return null;
+      const outcome = salvageArtificer(
+        JSON.parse(row.sheet),
+        d.inventoryEntryId,
+        row.itemId,
+        row.quantity,
+      );
+      if (!outcome) return null;
+      const updated = outcome.sheet;
+      const result = {
+        operationId: d.operationId,
+        revision: d.expectedRevision + 1,
+        recovered: outcome.recovered,
+        reserve: outcome.reserve,
+      };
+      const commit = crypto.randomUUID(),
+        p = primary();
+      await p.batch([
+        p
+          .prepare(
+            "INSERT INTO campaign_spell_receipts(campaign_id,operation_id,actor_id,caster_id,target_id,branch,request,result,commit_id,created_at) SELECT c.id,?,s.user_id,ch.id,ch.id,?,?,?,?,?" +
+              scope +
+              joins +
+              gate +
+              " AND a.sheet=? AND iv.item_id=? AND iv.quantity=? AND iv.updated_at=? AND " +
+              encounter +
+              " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT DO NOTHING",
+          )
+          .bind(
+            d.operationId,
+            d.expectedBranch,
+            request,
+            JSON.stringify(result),
+            commit,
+            args[1],
+            ...params,
+            row.sheet,
+            row.itemId,
+            row.quantity,
+            row.itemUpdated,
+            row.clock,
+          ),
+        p
+          .prepare(
+            "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+          )
+          .bind(
+            JSON.stringify(updated),
+            args[1],
+            d.characterId,
+            d.expectedRevision,
+            campaignId,
+            d.operationId,
+            commit,
+          ),
+        p
+          .prepare(
+            "DELETE FROM character_inventory WHERE id=? AND character_id=? AND quantity=1 AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+          )
+          .bind(d.inventoryEntryId, d.characterId, campaignId, d.operationId, commit),
       ]);
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;
@@ -912,9 +1271,33 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       if (!def) return null;
       const next = craftClassicMagicItem(JSON.parse(row.sheet), def, d, row.balance);
       if (!next) return null;
-      const { sheet, ...paid } = next,
+      const { sheet: baseSheet, ...paid } = next,
         inventoryEntryId = crypto.randomUUID(),
         commit = crypto.randomUUID();
+      const sheet =
+        baseSheet.system === CampaignSystem.Dnd35 &&
+        baseSheet.details?.artificer &&
+        paid.verifiedCraftExperience !== undefined &&
+        paid.maximumCharges !== undefined
+          ? characterSheetSchema.parse({
+              ...baseSheet,
+              details: {
+                ...baseSheet.details,
+                artificer: {
+                  ...baseSheet.details.artificer,
+                  crafted: [
+                    ...baseSheet.details.artificer.crafted,
+                    {
+                      inventoryEntryId,
+                      itemId: d.itemId,
+                      craftExperience: paid.verifiedCraftExperience,
+                      maximumCharges: paid.maximumCharges,
+                    },
+                  ],
+                },
+              },
+            })
+          : baseSheet;
       const result = {
           ...paid,
           inventoryEntryId,
@@ -1900,8 +2283,13 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       );
       if (!definition) return null;
       const verifiedFocusIds = requiredFocusIds(definition);
-      const materials = materialCosts(definition),
-        verifiedMaterialIds = materials.map((m) => m.id);
+      const materials = materialCosts(definition);
+      if (isArtificerAlchemy(JSON.parse(row.caster), d.sourceId)) {
+        const reagent = materials.find((m) => m.id === artificerReagentId);
+        if (reagent) reagent.amount++;
+        else materials.push({ id: artificerReagentId, amount: 1 });
+      }
+      const verifiedMaterialIds = materials.map((m) => m.id);
       const computed = castSpellArea(
         pin,
         {
@@ -2161,8 +2549,13 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         if (!definition) return null;
       } else if (d.summonChoice) return null;
       const verifiedFocusIds = requiredFocusIds(definition);
-      const materials = materialCosts(definition),
-        verifiedMaterialIds = materials.map((m) => m.id);
+      const materials = materialCosts(definition);
+      if (isArtificerAlchemy(JSON.parse(row.caster), d.sourceId)) {
+        const reagent = materials.find((m) => m.id === artificerReagentId);
+        if (reagent) reagent.amount++;
+        else materials.push({ id: artificerReagentId, amount: 1 });
+      }
+      const verifiedMaterialIds = materials.map((m) => m.id);
       const clock = row.encounterState ? JSON.parse(row.encounterState) : null;
       let verifiedSummon:
         { id: string; revision: number; fingerprint: string; hitPoints?: number } | undefined;

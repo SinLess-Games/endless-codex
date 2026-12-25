@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { artificerStateSchema } from "./artificer-state";
 import { afflictionStateSchema } from "./dnd35-afflictions";
 
 // These are original record-field definitions, not a reproduced character sheet,
@@ -108,6 +109,7 @@ const casting = z.strictObject({
   spells: z.array(spell).max(512).optional(),
 });
 export const dnd35CharacterDetailsSchema = z.strictObject({
+  artificer: artificerStateSchema.optional(),
   identity: z
     .strictObject({
       raceId: ref.optional(),

@@ -1,3 +1,7 @@
+import {
+  artificerSource,
+  verifiedArtificer,
+} from "@/shared/rules-engine/original/artificer-runtime";
 import { classicCanSpendExperience } from "./dnd35-progression";
 import { z } from "zod";
 import { validateClassicCasting } from "./dnd35-casting";
@@ -196,17 +200,27 @@ export function craftClassicMagicItem(
     !d.feats?.some((f) => f.featId === featId || f.featId === "srd35-feat-" + featId) ||
     !source.casterLevel ||
     source.casterLevel < Math.max(minimum, spec.data.casterLevel) ||
-    cureClassRanks[source.sourceId]?.[level - 1] !== level ||
+    (source.sourceId === artificerSource
+      ? !verifiedArtificer(sheet)
+      : cureClassRanks[source.sourceId]?.[level - 1] !== level) ||
     (potion && level > 3) ||
     !validateClassicCasting(sheet, source, level)
   )
     return null;
   const price = level * spec.data.casterLevel * (potion ? 50 : 750);
   if (item.data.price?.denomination !== "gp" || item.data.price.amount !== price) return null;
-  const days = potion ? 1 : Math.max(1, Math.ceil(price / 1000));
+  const baseDays = potion ? 1 : Math.max(1, Math.ceil(price / 1000));
+  const days =
+    source.sourceId === artificerSource &&
+    verifiedArtificer(sheet)?.masterworkFamily === (potion ? "potion" : "wand")
+      ? Math.max(1, Math.ceil(baseDays * 0.8))
+      : baseDays;
   const gp = price / 2,
     xp = price / 25;
-  if (req.confirmedCraftingDays < days || gold < gp || !classicCanSpendExperience(sheet, xp))
+  const artificer = source.sourceId === artificerSource ? verifiedArtificer(sheet) : null;
+  const reserveSpent = Math.min(artificer?.craftExperience ?? 0, xp),
+    actualXp = xp - reserveSpent;
+  if (req.confirmedCraftingDays < days || gold < gp || !classicCanSpendExperience(sheet, actualXp))
     return null;
   const slots = source.slots?.filter((s) => s.level === level) ?? [];
   const spells =
@@ -219,7 +233,7 @@ export function craftClassicMagicItem(
         !s.specialistSlot &&
         !s.metamagicFeatIds?.length,
     ) ?? [];
-  if (slots.length !== 1 || spells.length !== 1) return null;
+  if (slots.length !== 1 || spells.length !== 1 || (artificer && !spells[0].known)) return null;
   const slot = slots[0],
     spell = spells[0];
   if (
@@ -231,9 +245,12 @@ export function craftClassicMagicItem(
     return null;
   const next = characterSheetSchema.safeParse({
     ...sheet,
-    experience: sheet.experience - xp,
+    experience: sheet.experience - actualXp,
     details: {
       ...d,
+      ...(artificer
+        ? { artificer: { ...artificer, craftExperience: artificer.craftExperience - reserveSpent } }
+        : {}),
       spellcasting: d.spellcasting?.map((s) =>
         s === source
           ? {
@@ -254,7 +271,14 @@ export function craftClassicMagicItem(
         sheet: next.data,
         goldRemaining: gold - gp,
         goldSpent: gp,
-        experienceSpent: xp,
+        experienceSpent: actualXp,
+        ...(artificer
+          ? {
+              craftReserveSpent: reserveSpent,
+              verifiedCraftExperience: xp,
+              maximumCharges: wand ? 50 : 1,
+            }
+          : {}),
         days,
         quantity: 1,
       }

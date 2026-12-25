@@ -1,3 +1,8 @@
+import {
+  artificerWorkshop,
+  advanceArtificer,
+} from "@/shared/rules-engine/original/artificer-runtime";
+import { CampaignSystem, newBuiltInSheet } from "@/shared/schemas/campaign-persistence";
 import { expect, it } from "vitest";
 import { createD20Catalog, entityReference } from "@/shared/d20/entities";
 import {
@@ -62,4 +67,92 @@ it("uses a capped non-resetting reserve and proportional salvage without creatin
   expect(artificerDraftSalvage(4, 1000, 100, 1, 1)).toBeNull();
   expect(artificerDraftSalvage(4, 0, 100, 0, 10)).toBeNull();
   expect(artificerDraftSalvage(4, 0, 100, 11, 10)).toBeNull();
+});
+
+it("records appraisal, day expiry and rune investment against owned equipped game items", () => {
+  const base = {
+    ...newBuiltInSheet(CampaignSystem.Dnd35),
+    abilityScores: { str: 10, dex: 10, con: 10, int: 16, wis: 10, cha: 10 },
+  };
+  const cmd = {
+    operationId: "00000000-0000-4000-8000-000000000001",
+    expectedBranch: 0,
+    characterId: "hero",
+    expectedRevision: 1,
+    discipline: "arcane",
+    specialty: "runesmith",
+  };
+  const one = advanceArtificer(base, cmd);
+  if (!one || one.system !== CampaignSystem.Dnd35) throw Error("fixture");
+  const a = {
+    ...one,
+    experience: 6000,
+    skillRankHalves: [{ skillId: "spellcraft", halves: 8 }],
+    details: {
+      ...one.details,
+      equipment: { equipped: [{ slot: "body", inventoryEntryId: "armor" }] },
+    },
+  };
+  const two = advanceArtificer(a, cmd),
+    three = advanceArtificer(two, cmd),
+    four = advanceArtificer(three, cmd);
+  if (!four || four.system !== CampaignSystem.Dnd35) throw Error("fixture");
+  const source = four.details?.spellcasting?.[0];
+  const ready = {
+    ...four,
+    details: {
+      ...four.details,
+      spellcasting: [
+        {
+          ...source,
+          slots: [{ level: 1, base: 2, used: 0 }],
+          spells: [{ spellId: "fixture", known: true, level: 1, prepared: 2, expended: 0 }],
+        },
+      ],
+    },
+  };
+  const owned = [{ id: "armor", itemId: "fixture" }];
+  const workshop = {
+    operationId: cmd.operationId,
+    expectedBranch: 0,
+    characterId: "hero",
+    expectedRevision: 1,
+    gameDay: 1,
+    workshopConfirmed: true,
+  };
+  const appraised = artificerWorkshop(
+    ready,
+    { ...workshop, action: "appraise", inventoryEntryId: "armor" },
+    owned,
+    1,
+    () => 20,
+  );
+  expect(appraised).toMatchObject({ result: { success: true } });
+  const socket = {
+    ...workshop,
+    action: "socket",
+    inventoryEntryId: "armor",
+    statistic: "armorClass.normal",
+    slotRank: 1,
+  };
+  expect(artificerWorkshop(appraised?.sheet, socket, [], 1, () => 10)).toBeNull();
+  const socketed = artificerWorkshop(appraised?.sheet, socket, owned, 1, () => 10);
+  expect(socketed).toMatchObject({
+    sheet: {
+      details: {
+        artificer: { sockets: [{ expiresDay: 3 }] },
+        spellcasting: [{ slots: [{ used: 1 }] }],
+      },
+    },
+  });
+  expect(artificerWorkshop(socketed?.sheet, socket, owned, 1, () => 10)).toBeNull();
+  expect(
+    artificerWorkshop(
+      socketed?.sheet,
+      { ...workshop, action: "advance-day", gameDay: 3 },
+      owned,
+      1,
+      () => 10,
+    ),
+  ).toMatchObject({ sheet: { details: { artificer: { sockets: [] } } } });
 });

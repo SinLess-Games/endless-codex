@@ -140,3 +140,32 @@ to active character advancement, casting, or inventory mutation. Class
 skills, grants and spell access require exact catalog definitions and
 transactional integration. No live player can choose the class yet. Review
 balance and confirm spell-rank policy before activation.
+
+## Protected development implementation
+
+The class and its feature records are published as original reference records
+in the development catalog. The protected DM advancement operation enrolls a
+fresh zero-XP character and purchases one level at a time from ledger XP. It
+records HP, base attack, saves, skill budgets, discipline, specialty, class
+features, optional eligible workshop feat choices and Craft XP reserve with
+an exact-once receipt. The initial runtime uses 8 HP at level one and a fixed
+5 HP each subsequent level, plus Constitution modifier (minimum one).
+Imported and multiclass enrollment is deliberately not yet automated.
+
+The existing preparation API now supports original Artificer spellbook
+learning with DM-confirmed study, player-controlled preparations and exact
+catalog rank validation across arcane and divine lists. The arcane path casts
+reviewed effects through the existing engine. The alchemy path supports
+reviewed self-administered extracts and atomically consumes a catalog
+reagent. Healing potion/wand creation spends Craft XP before ordinary XP;
+the verified crafted instance records its cost, and reclamation destroys it
+once while crediting proportional reserve. Other item origins are not yet
+verified for salvage.
+
+Workshop actions cover recorded appraisal, confirmed day progression,
+temporary owned/equipped rune sockets, runesmith socket transfer, and
+Signature Masterwork time discount for the reviewed recipes. The full
+specialty progression, field restoration of objects, construct creation
+and module abilities, parallel projects, reroll workflow, other crafting
+categories, and relic restoration need further domain transactions.
+Catalog definitions remain reference-only until those mechanics are reviewed.

@@ -341,6 +341,40 @@ export function createCampaignPersistenceStore(binding: D1Database) {
         if (previous.sheet.system === "dnd-3.5") {
           const old = previous.sheet.details,
             next = sheet.details;
+          if (
+            old?.artificer &&
+            (previous.sheet.experience !== sheet.experience ||
+              old.combat?.hitPoints?.maximum !== next?.combat?.hitPoints?.maximum ||
+              old.combat?.baseAttackBonus !== next?.combat?.baseAttackBonus ||
+              ((old.artificer.sockets?.length ?? 0) > 0 &&
+                JSON.stringify(old.equipment?.equipped ?? []) !==
+                  JSON.stringify(next?.equipment?.equipped ?? [])) ||
+              JSON.stringify(old.features?.filter((f) => f.sourceId === "ec-artificer") ?? []) !==
+                JSON.stringify(
+                  next?.features?.filter((f) => f.sourceId === "ec-artificer") ?? [],
+                ) ||
+              JSON.stringify(old.feats?.filter((f) => f.sourceId === "ec-artificer") ?? []) !==
+                JSON.stringify(next?.feats?.filter((f) => f.sourceId === "ec-artificer") ?? []) ||
+              JSON.stringify(old.combat?.savingThrows) !==
+                JSON.stringify(next?.combat?.savingThrows) ||
+              JSON.stringify(old.advancement?.classLevels) !==
+                JSON.stringify(next?.advancement?.classLevels))
+          )
+            return { state: "invalid" } as const;
+          if (
+            JSON.stringify(old?.artificer) !== JSON.stringify(next?.artificer) ||
+            JSON.stringify(
+              old?.advancement?.classLevels?.filter((c) => c.classId === "ec-artificer") ?? [],
+            ) !==
+              JSON.stringify(
+                next?.advancement?.classLevels?.filter((c) => c.classId === "ec-artificer") ?? [],
+              ) ||
+            JSON.stringify(
+              old?.spellcasting?.filter((s) => s.sourceId === "ec-artificer") ?? [],
+            ) !==
+              JSON.stringify(next?.spellcasting?.filter((s) => s.sourceId === "ec-artificer") ?? [])
+          )
+            return { state: "invalid" } as const;
           if (JSON.stringify(old?.planarAllies) !== JSON.stringify(next?.planarAllies))
             return { state: "invalid" } as const;
           if (JSON.stringify(old?.summonedCreatures) !== JSON.stringify(next?.summonedCreatures))

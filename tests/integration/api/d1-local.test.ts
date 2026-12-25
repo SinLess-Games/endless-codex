@@ -4758,6 +4758,294 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         details: { spellcasting: [{ slots: [{ used: 1 }], spells: [{ expended: 1 }] }] },
       },
     });
+    const art = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Original Artificer fixture" },
+      now,
+    );
+    if (!art) throw Error("missing Artificer fixture");
+    const artSheet = {
+      ...base,
+      abilityScores: { ...base.abilityScores, int: 16 },
+      details: { feats: [{ featId: "brew-potion" }], identity: { creatureTypeId: "humanoid" } },
+    };
+    expect(
+      await store.saveSheet(player.token, campaign.id, art.id, 1, artSheet, now),
+    ).toMatchObject({ state: "saved" });
+    const startArt = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: art.id,
+      expectedRevision: 2,
+      discipline: "arcane",
+      specialty: "runesmith",
+    };
+    expect(await casts.advanceArtificer(player.token, campaign.id, startArt, now)).toBeNull();
+    const advanced = await Promise.all([
+      casts.advanceArtificer(owner.token, campaign.id, startArt, now),
+      casts.advanceArtificer(owner.token, campaign.id, startArt, now),
+    ]);
+    expect(advanced[0]).toMatchObject({
+      revision: 3,
+      artificer: { level: 1, craftExperience: 50 },
+    });
+    expect(advanced[1]).toEqual(advanced[0]);
+    expect(
+      await casts.advanceArtificer(
+        owner.token,
+        campaign.id,
+        { ...startArt, operationId: crypto.randomUUID(), expectedRevision: 3 },
+        now,
+      ),
+    ).toBeNull();
+    const award = await createCampaignGameplayStore(binding).grantExperience(
+      owner.token,
+      campaign.id,
+      { operationId: crypto.randomUUID(), characterId: art.id, amount: 3000 },
+      now,
+    );
+    expect(award).toMatchObject({ state: "granted" });
+    expect(
+      await casts.advanceArtificer(
+        owner.token,
+        campaign.id,
+        { ...startArt, operationId: crypto.randomUUID(), expectedRevision: 4 },
+        now,
+      ),
+    ).toMatchObject({ revision: 5, artificer: { level: 2, craftExperience: 150 } });
+    expect(
+      await casts.advanceArtificer(
+        owner.token,
+        campaign.id,
+        { ...startArt, operationId: crypto.randomUUID(), expectedRevision: 5 },
+        now,
+      ),
+    ).toMatchObject({ revision: 6, artificer: { level: 3, craftExperience: 300 } });
+    const artCurrent = await store.readSheet(player.token, campaign.id, art.id, now);
+    if (!artCurrent || artCurrent.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("missing Artificer sheet");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        art.id,
+        6,
+        { ...artCurrent.sheet, experience: 999999 },
+        now,
+      ),
+    ).toMatchObject({ state: "invalid" });
+    const artSpell = {
+      ...prepDef,
+      id: "cure-light-wounds",
+      data: {
+        ...prepDef.data,
+        level: 1,
+        traditions: ["divine"],
+        spellLists: [
+          {
+            source: { kind: "class", id: "cleric", ruleset: prepDef.ruleset, revision: 1 },
+            level: 1,
+          },
+        ],
+      },
+    };
+    await createD20CatalogStore(binding).publish(artSpell);
+    const learnArt = {
+      characterId: art.id,
+      expectedRevision: 6,
+      sourceId: "ec-artificer",
+      day: 1,
+      restOrPrayerConfirmed: true,
+      learnOnly: true,
+      preparations: [{ spellId: artSpell.id, level: 1, slotLevel: 1, count: 1 }],
+    };
+    expect(await casts.prepare(owner.token, campaign.id, learnArt, now)).toMatchObject({
+      revision: 7,
+    });
+    expect(
+      await casts.prepare(
+        owner.token,
+        campaign.id,
+        {
+          ...learnArt,
+          expectedRevision: 7,
+          learnOnly: undefined,
+          authorizeOnly: true,
+          preparations: [],
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: 8, authorized: true });
+    expect(
+      await casts.prepare(
+        player.token,
+        campaign.id,
+        { ...learnArt, expectedRevision: 8, learnOnly: undefined },
+        now,
+      ),
+    ).toMatchObject({ revision: 9 });
+    await sql(
+      "INSERT INTO character_coin_balances(character_id,denomination,balance,updated_at) VALUES(?,'gp',100,?)",
+      art.id,
+      at,
+    ).run();
+    const artCraft = {
+      ...craft,
+      operationId: crypto.randomUUID(),
+      characterId: art.id,
+      expectedRevision: 9,
+      sourceId: "ec-artificer",
+    };
+    const artItem = await casts.craftItem(owner.token, campaign.id, artCraft, now);
+    expect(artItem).toMatchObject({
+      revision: 10,
+      experienceSpent: 0,
+      craftReserveSpent: 2,
+      verifiedCraftExperience: 2,
+    });
+    const artCost = await store.readSheet(player.token, campaign.id, art.id, now);
+    expect(artCost).toMatchObject({
+      sheet: { experience: 3000, details: { artificer: { craftExperience: 298 } } },
+    });
+    // A 2-XP potion rounds down below one recoverable XP and cannot be salvaged.
+    expect(
+      await casts.salvageArtificer(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          characterId: art.id,
+          expectedRevision: 10,
+          inventoryEntryId: artItem.inventoryEntryId,
+          confirmedWorkshop: true,
+        },
+        now,
+      ),
+    ).toBeNull();
+    const artWand = {
+      ...wandDef,
+      id: "fixture-artificer-wand",
+      data: { ...wandDef.data, price: { amount: 750, denomination: "gp" } },
+    };
+    await createD20CatalogStore(binding).publish(artWand);
+    await sql("INSERT INTO items(id,name) VALUES(?,?)", artWand.id, artWand.id).run();
+    await sql(
+      "INSERT INTO ruleset_catalog_items(system,ruleset_version,item_id) VALUES('dnd-3.5',1,?)",
+      artWand.id,
+    ).run();
+    // Use the real XP grant ledger, not player sheet writes.
+    await createCampaignGameplayStore(binding).grantExperience(
+      owner.token,
+      campaign.id,
+      { operationId: crypto.randomUUID(), characterId: art.id, amount: 7000 },
+      now,
+    );
+    expect(
+      await casts.advanceArtificer(
+        owner.token,
+        campaign.id,
+        { ...startArt, operationId: crypto.randomUUID(), expectedRevision: 11 },
+        now,
+      ),
+    ).toMatchObject({ revision: 12 });
+    expect(
+      await casts.advanceArtificer(
+        owner.token,
+        campaign.id,
+        { ...startArt, operationId: crypto.randomUUID(), expectedRevision: 12 },
+        now,
+      ),
+    ).toMatchObject({ revision: 13 });
+    const artFeat = await store.readSheet(player.token, campaign.id, art.id, now);
+    if (!artFeat || artFeat.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("missing Artificer feat sheet");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        art.id,
+        13,
+        {
+          ...artFeat.sheet,
+          details: {
+            ...artFeat.sheet.details,
+            feats: [...(artFeat.sheet.details?.feats ?? []), { featId: "craft-wand" }],
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const prepDay = {
+      ...learnArt,
+      day: 2,
+      expectedRevision: 14,
+      learnOnly: undefined,
+      authorizeOnly: true,
+      preparations: [],
+    };
+    expect(await casts.prepare(owner.token, campaign.id, prepDay, now)).toMatchObject({
+      revision: 15,
+    });
+    expect(
+      await casts.prepare(
+        player.token,
+        campaign.id,
+        { ...learnArt, day: 2, expectedRevision: 15, learnOnly: undefined },
+        now,
+      ),
+    ).toMatchObject({ revision: 16 });
+    await sql(
+      "UPDATE character_coin_balances SET balance=1000 WHERE character_id=? AND denomination='gp'",
+      art.id,
+    ).run();
+    const made = await casts.craftItem(
+      owner.token,
+      campaign.id,
+      { ...artCraft, operationId: crypto.randomUUID(), expectedRevision: 16, itemId: artWand.id },
+      now,
+    );
+    expect(made).toMatchObject({ revision: 17, craftReserveSpent: 30, experienceSpent: 0 });
+    const salvage = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: art.id,
+      expectedRevision: 17,
+      inventoryEntryId: made.inventoryEntryId,
+      confirmedWorkshop: true,
+    };
+    expect(await casts.salvageArtificer(player.token, campaign.id, salvage, now)).toBeNull();
+    const recovered = await Promise.all([
+      casts.salvageArtificer(owner.token, campaign.id, salvage, now),
+      casts.salvageArtificer(owner.token, campaign.id, salvage, now),
+    ]);
+    expect(recovered[0]).toMatchObject({ revision: 18, recovered: 12, reserve: 730 });
+    expect(recovered[1]).toEqual(recovered[0]);
+    expect(
+      await sql(
+        "SELECT count(*) n FROM character_inventory WHERE id=?",
+        made.inventoryEntryId,
+      ).first("n"),
+    ).toBe(0);
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", artWand.id).run();
+    const workshop = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: art.id,
+      expectedRevision: 18,
+      action: "advance-day",
+      gameDay: 3,
+      workshopConfirmed: true,
+    };
+    expect(await casts.artificerWorkshop(player.token, campaign.id, workshop, now)).toBeNull();
+    const workshopResult = await casts.artificerWorkshop(owner.token, campaign.id, workshop, now);
+    expect(workshopResult).toMatchObject({ revision: 19, action: "advance-day" });
+    expect(await casts.artificerWorkshop(owner.token, campaign.id, workshop, now)).toEqual(
+      workshopResult,
+    );
+    await sql("DELETE FROM character_inventory WHERE character_id=?", art.id).run();
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", artSpell.id).run();
     await sql("DELETE FROM character_inventory WHERE character_id=?", craftActor.id).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", craftDef.id).run();
     await sql("DELETE FROM character_inventory WHERE id=?", wandDef.id + "-owned").run();
@@ -4785,7 +5073,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         ids[0],
         key,
       ).run();
-  }, 20000);
+  }, 25000);
   it("commits one server-issued gameplay check and memory under concurrent retries, refuses stale and unauthorized actions", async () => {
     const now = new Date(),
       at = now.getTime();
