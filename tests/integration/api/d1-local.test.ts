@@ -2198,6 +2198,142 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toBeNull();
+    // Independent daily preparation fixture uses real D1 and the existing DM gate.
+    const prepChar = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Preparation fixture" },
+      now,
+    );
+    if (!prepChar) throw Error("Missing preparation fixture");
+    const prepDef = {
+      schemaVersion: 1,
+      kind: "spell",
+      id: "synthetic-preparation",
+      revision: 1,
+      ruleset: { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
+      name: "Preparation fixture",
+      metadata: {
+        visibility: "catalog",
+        tags: [],
+        source: { key: "fixture", locator: "test", license: "original", attributionKey: "fixture" },
+      },
+      data: {
+        level: 1,
+        traditions: ["divine"],
+        spellLists: [
+          {
+            source: {
+              kind: "class",
+              id: "cleric",
+              revision: 1,
+              ruleset: { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
+            },
+            level: 1,
+          },
+        ],
+      },
+    };
+    await createD20CatalogStore(binding).publish(prepDef);
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        prepChar.id,
+        1,
+        {
+          ...base,
+          abilityScores: { str: 10, dex: 10, con: 10, int: 10, wis: 14, cha: 10 },
+          details: {
+            spellRulesMode: "core-class",
+            advancement: { classLevels: [{ classId: "cleric", level: 3 }] },
+            spellcasting: [
+              {
+                sourceId: "cleric",
+                tradition: "divine",
+                castingMode: "prepared",
+                ability: "wis",
+                casterLevel: 3,
+                slots: [],
+                spells: [],
+              },
+            ],
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const prep = {
+      characterId: prepChar.id,
+      expectedRevision: 2,
+      sourceId: "cleric",
+      day: 1,
+      restOrPrayerConfirmed: true,
+      preparations: [{ spellId: prepDef.id, level: 1, slotLevel: 1, count: 2 }],
+    };
+    const prepareStore = createCampaignSpellStore(binding);
+    expect(await prepareStore.prepare(player.token, campaign.id, prep, now)).toBeNull();
+    const approval = { ...prep, authorizeOnly: true, preparations: [] };
+    expect(await prepareStore.prepare(player.token, campaign.id, approval, now)).toBeNull();
+    expect(await prepareStore.prepare(owner.token, campaign.id, approval, now)).toEqual({
+      revision: 3,
+      day: 1,
+      authorized: true,
+    });
+    const playerPrep = { ...prep, expectedRevision: 3 };
+    expect(await prepareStore.prepare(outsider.token, campaign.id, playerPrep, now)).toBeNull();
+    const prepared = await Promise.all([
+      prepareStore.prepare(player.token, campaign.id, playerPrep, now),
+      prepareStore.prepare(player.token, campaign.id, playerPrep, now),
+    ]);
+    expect(prepared.filter(Boolean)).toEqual([{ revision: 4, day: 1 }]);
+    expect(
+      await prepareStore.prepare(
+        player.token,
+        campaign.id,
+        { ...playerPrep, expectedRevision: 4 },
+        now,
+      ),
+    ).toBeNull();
+    expect(
+      await prepareStore.prepare(
+        player.token,
+        campaign.id,
+        { ...playerPrep, day: 2, expectedRevision: 4 },
+        now,
+      ),
+    ).toBeNull();
+    const savedPrepared = await store.readSheet(player.token, campaign.id, prepChar.id, now);
+    expect(savedPrepared).toMatchObject({
+      revision: 4,
+      sheet: {
+        details: {
+          spellcasting: [
+            {
+              lastPreparationDay: 1,
+              preparationAuthorizedDay: 1,
+              spells: [{ prepared: 2, expended: 0 }],
+            },
+          ],
+        },
+      },
+    });
+    if (!savedPrepared || savedPrepared.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("Missing prepared");
+    const forged = {
+      ...savedPrepared.sheet,
+      details: {
+        ...savedPrepared.sheet.details,
+        spellcasting: savedPrepared.sheet.details?.spellcasting?.map((s) => ({
+          ...s,
+          preparationAuthorizedDay: 2,
+        })),
+      },
+    };
+    expect(
+      await store.saveSheet(player.token, campaign.id, prepChar.id, 4, forged, now),
+    ).toMatchObject({ state: "invalid" });
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", prepDef.id).run();
     const casterSheet = await store.readSheet(player.token, campaign.id, a.id, now);
     const targetSheet = await store.readSheet(owner.token, campaign.id, t.id, now);
     if (!casterSheet || !targetSheet) throw new Error("Missing saved sheets");

@@ -1,0 +1,161 @@
+import { CampaignSystem, characterSheetSchema } from "@/shared/schemas/campaign-persistence";
+import { d20EntitySchema } from "@/shared/d20/entities";
+import { classicCastingProfile } from "./dnd35-casting";
+import { classicMetamagic } from "./dnd35-metamagic";
+import { z } from "zod";
+
+export const preparationRequestSchema = z.strictObject({
+  characterId: z.string().min(1).max(128),
+  expectedRevision: z.number().int().positive(),
+  sourceId: z.string().min(1).max(128),
+  day: z.number().int().min(1).max(99999999),
+  restOrPrayerConfirmed: z.literal(true),
+  authorizeOnly: z.literal(true).optional(),
+  preparations: z
+    .array(
+      z.strictObject({
+        spellId: z.string().min(1).max(128),
+        level: z.number().int().min(0).max(9),
+        slotLevel: z.number().int().min(0).max(9),
+        count: z.number().int().min(1).max(100),
+        metamagicFeatIds: z.array(z.string()).max(6).optional(),
+        domainId: z.string().min(1).max(128).optional(),
+      }),
+    )
+    .max(128),
+});
+export type PreparationRequest = z.infer<typeof preparationRequestSchema>;
+// The DM confirms a new in-world day and the qualifying rest/study/prayer.
+// Only a new day may reset expended slots; repeat calls for that day fail.
+export function prepareClassicSpells(
+  raw: unknown,
+  request: unknown,
+  definitions: readonly unknown[],
+) {
+  const parsed = characterSheetSchema.safeParse(raw),
+    cmd = preparationRequestSchema.safeParse(request);
+  if (!parsed.success || parsed.data.system !== CampaignSystem.Dnd35 || !cmd.success) return null;
+  const sheet = parsed.data,
+    d = cmd.data,
+    details = sheet.details;
+  if (
+    details?.spellRulesMode !== "core-class" ||
+    details.conditions?.length ||
+    details.combat?.concentration
+  )
+    return null;
+  const sources = details.spellcasting?.filter((s) => s.sourceId === d.sourceId) ?? [];
+  const classes = details.advancement?.classLevels?.filter((c) => c.classId === d.sourceId) ?? [];
+  if (sources.length !== 1 || classes.length !== 1) return null;
+  const source = sources[0];
+  if (!source.ability || (source.lastPreparationDay ?? 0) >= d.day || source.specialization)
+    return null;
+  const score = Math.max(
+    0,
+    sheet.abilityScores[source.ability] +
+      (details.abilities?.inherent?.[source.ability] ?? 0) -
+      (details.abilities?.drain?.[source.ability] ?? 0),
+  );
+  const profile = classicCastingProfile(d.sourceId, classes[0].level, score);
+  if (
+    !profile ||
+    !profile.casterLevel ||
+    profile.ability !== source.ability ||
+    profile.tradition !== source.tradition ||
+    profile.mode !== source.castingMode
+  )
+    return null;
+  if (source.castingMode === "spontaneous" && d.preparations.length) return null;
+  const slots = profile.slots.map((s) => ({ ...s, used: 0, domainUsed: 0 }));
+  const allocated = new Map<number, number>(),
+    domainAllocated = new Set<number>(),
+    keys = new Set<string>();
+  const prepared: NonNullable<typeof source.spells> = [];
+  for (const entry of d.preparations) {
+    const matching = definitions
+      .map((x) => d20EntitySchema.safeParse(x))
+      .filter((x) => x.success && x.data.kind === "spell" && x.data.id === entry.spellId);
+    if (matching.length !== 1 || !matching[0].success || matching[0].data.kind !== "spell")
+      return null;
+    const def = matching[0].data;
+    const meta = classicMetamagic(
+      sheet,
+      entry.level,
+      entry.slotLevel,
+      entry.metamagicFeatIds ?? [],
+    );
+    const slot = slots.find((s) => s.level === entry.slotLevel);
+    const key = entry.spellId + "@" + entry.level + "@" + entry.slotLevel;
+    if (
+      !meta ||
+      !slot ||
+      keys.has(key) ||
+      score < 10 + meta.effectiveLevel ||
+      def.metadata.visibility !== "catalog" ||
+      def.ruleset.system !== sheet.system ||
+      def.ruleset.rulesetVersion !== 1 ||
+      def.ruleset.sheetVersion !== 1 ||
+      !def.data.traditions?.includes(source.tradition) ||
+      source.prohibitedSchools?.includes(def.data.school ?? "") ||
+      !def.data.spellLists?.some(
+        (x) =>
+          x.level === entry.level &&
+          x.source.kind === (entry.domainId ? "domain" : "class") &&
+          x.source.id === (entry.domainId ?? d.sourceId),
+      )
+    )
+      return null;
+    if (entry.domainId) {
+      if (
+        d.sourceId !== "cleric" ||
+        !source.domains?.includes(entry.domainId) ||
+        slot.domain !== 1 ||
+        entry.count !== 1 ||
+        entry.slotLevel !== entry.level ||
+        entry.metamagicFeatIds?.length ||
+        domainAllocated.has(entry.slotLevel)
+      )
+        return null;
+      domainAllocated.add(entry.slotLevel);
+    } else {
+      const used = (allocated.get(entry.slotLevel) ?? 0) + entry.count;
+      if (used > slot.base + slot.bonus) return null;
+      allocated.set(entry.slotLevel, used);
+    }
+    // Arcane spellbooks use the saved known-spell list; divine preparation
+    // is class-list based. Read Magic is the standard wizard exception.
+    if (
+      d.sourceId === "wizard" &&
+      entry.spellId !== "read-magic" &&
+      !source.spells?.some((s) => s.spellId === entry.spellId && s.level === entry.level && s.known)
+    )
+      return null;
+    keys.add(key);
+    prepared.push({
+      spellId: entry.spellId,
+      level: entry.level,
+      slotLevel: entry.slotLevel,
+      prepared: entry.count,
+      expended: 0,
+      ...(entry.metamagicFeatIds?.length ? { metamagicFeatIds: entry.metamagicFeatIds } : {}),
+      ...(entry.domainId ? { domainId: entry.domainId } : {}),
+      ...(d.sourceId === "wizard" ? { known: true } : {}),
+    });
+  }
+  const known = (source.spells ?? [])
+    .filter((s) => s.known && !prepared.some((p) => p.spellId === s.spellId && p.level === s.level))
+    .map((s) => ({ spellId: s.spellId, level: s.level, known: true }));
+  const spells = source.castingMode === "spontaneous" ? known : [...prepared, ...known];
+  const updated = characterSheetSchema.safeParse({
+    ...sheet,
+    details: {
+      ...details,
+      spellcasting: details.spellcasting?.map((s) =>
+        s === source
+          ? { ...s, casterLevel: profile.casterLevel, slots, spells, lastPreparationDay: d.day }
+          : s,
+      ),
+    },
+  });
+  return updated.success ? updated.data : null;
+}

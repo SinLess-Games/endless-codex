@@ -332,6 +332,51 @@ export function createCampaignPersistenceStore(binding: D1Database) {
           sheet = merged.data;
         }
       }
+      // In strict casting mode, ordinary sheet edits cannot forge a recovery
+      // grant, change the last reset day, or replenish allocated/expended slots.
+      if (sheet.system === "dnd-3.5") {
+        const previous = await readSheet(token, campaignId, characterId, now);
+        if (!previous) return { state: "missing" } as const;
+        if (previous.revision !== revision) return { state: "conflict" } as const;
+        if (previous.sheet.system === "dnd-3.5") {
+          const old = previous.sheet.details,
+            next = sheet.details;
+          const oldCore = old?.spellRulesMode === "core-class",
+            nextCore = next?.spellRulesMode === "core-class";
+          if (oldCore || nextCore) {
+            const shape = (d: typeof next) =>
+              (d?.spellcasting ?? []).map((s) => ({
+                sourceId: s.sourceId,
+                lastPreparationDay: s.lastPreparationDay,
+                preparationAuthorizedDay: s.preparationAuthorizedDay,
+                slots: s.slots ?? [],
+                spells: (s.spells ?? []).filter(
+                  (x) =>
+                    x.prepared !== undefined ||
+                    x.expended !== undefined ||
+                    x.slotLevel !== undefined,
+                ),
+              }));
+            const trusted = shape(oldCore ? old : undefined),
+              desired = shape(next);
+            if (oldCore && !nextCore) return { state: "invalid" } as const;
+            for (const source of desired) {
+              const prior = trusted.find((x) => x.sourceId === source.sourceId);
+              if (
+                prior
+                  ? JSON.stringify(prior) !== JSON.stringify(source)
+                  : source.lastPreparationDay !== undefined ||
+                    source.preparationAuthorizedDay !== undefined ||
+                    source.slots.length ||
+                    source.spells.length
+              )
+                return { state: "invalid" } as const;
+            }
+            if (trusted.some((x) => !desired.some((y) => y.sourceId === x.sourceId)))
+              return { state: "invalid" } as const;
+          }
+        }
+      }
       const db = primary();
       const [saved] = await db.batch([
         db

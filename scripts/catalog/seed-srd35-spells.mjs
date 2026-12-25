@@ -9,7 +9,7 @@ import { getPlatformProxy } from "wrangler";
 import { importCoreSpells, pin } from "./srd35-spells.mjs";
 const [mode, sourceDir] = process.argv.slice(2);
 assert.ok(
-  ["--validate", "--run-dev", "--verify-dev", "--reviewed-dev"].includes(mode) &&
+  ["--validate", "--run-dev", "--verify-dev", "--reviewed-dev", "--cure-dev"].includes(mode) &&
     sourceDir &&
     process.argv.length === 4,
 );
@@ -43,10 +43,11 @@ try {
     createPluginEmbedder,
     pluginEmbeddingDimensions,
   } = await import("file://" + file);
-  const raw =
-    mode === "--reviewed-dev"
-      ? reviewedSpellEffects(importCoreSpells(sourceDir))
-      : importCoreSpells(sourceDir);
+  const raw = ["--reviewed-dev", "--cure-dev"].includes(mode)
+    ? reviewedSpellEffects(importCoreSpells(sourceDir)).filter(
+        (r) => mode !== "--cure-dev" || r.id.startsWith("cure-"),
+      )
+    : importCoreSpells(sourceDir);
   const rows = await Promise.all(
     raw.map(async (raw) => {
       const parsed = d20EntitySchema.safeParse(raw);
@@ -116,12 +117,12 @@ try {
       if (prior && (prior.fingerprint !== row.meta.fingerprint || prior.document !== row.document))
         throw Error("Immutable catalog conflict: " + row.entity.id);
       if (
-        mode === "--reviewed-dev" &&
+        ["--reviewed-dev", "--cure-dev"].includes(mode) &&
         existing.some((r) => r.entity_id === row.entity.id && r.revision > row.entity.revision)
       )
         throw Error("Newer catalog revision exists: " + row.entity.id);
     }
-    if (mode === "--run-dev" || mode === "--reviewed-dev") {
+    if (mode === "--run-dev" || mode === "--reviewed-dev" || mode === "--cure-dev") {
       const embed = createPluginEmbedder(proxy.env.RULESET_EMBEDDINGS);
       for (let i = 0; i < rows.length; i += 16) {
         const batch = rows.slice(i, i + 16);
@@ -198,19 +199,18 @@ try {
     console.log("Verified all", rows.length, "authoritative D1 records.");
     const search = entitySearchFromEnv(proxy.env);
     for (let attempt = 0; attempt < 36; attempt++) {
-      const found = await search.search("fireball evocation fire", pin);
+      const query = mode === "--cure-dev" ? "cure light wounds healing" : "fireball evocation fire";
+      const found = await search.search(query, pin);
       if (
         found.some(
           (x) =>
-            x.entity.id === "fireball" && (mode !== "--reviewed-dev" || x.entity.revision === 2),
+            x.entity.id === (mode === "--cure-dev" ? "cure-light-wounds" : "fireball") &&
+            (!["--reviewed-dev", "--cure-dev"].includes(mode) || x.entity.revision === 2),
         )
       ) {
-        assert.deepEqual(
-          await search.search("fireball evocation fire", { ...pin, rulesetVersion: 999 }),
-          [],
-        );
+        assert.deepEqual(await search.search(query, { ...pin, rulesetVersion: 999 }), []);
         console.log(
-          "Semantic search returned exact Fireball and rejected an unknown ruleset version.",
+          "Semantic search returned exact reviewed spell and rejected an unknown ruleset version.",
         );
         break;
       }

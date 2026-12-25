@@ -1,13 +1,71 @@
 // Explicitly reviewed single-target subset, never infer mechanics from spell prose.
 export function reviewedSpellEffects(records) {
+  const cure = {
+    "cure-light-wounds": 1,
+    "cure-moderate-wounds": 2,
+    "cure-serious-wounds": 3,
+    "cure-critical-wounds": 4,
+  };
   const reviewed = {
     "acid-splash": { damageType: "acid", resistance: false },
     "ray-of-frost": { damageType: "cold", resistance: true },
     fireball: { damageType: "fire", resistance: true, area: true },
   };
   return records
-    .filter((r) => Object.hasOwn(reviewed, r.id))
+    .filter((r) => Object.hasOwn(reviewed, r.id) || Object.hasOwn(cure, r.id))
     .map((r) => {
+      if (Object.hasOwn(cure, r.id)) {
+        const level = cure[r.id];
+        if (
+          r.data.school !== "conjuration" ||
+          r.data.subschool !== "healing" ||
+          !r.data.spellLists?.some(
+            (x) => x.source.kind === "class" && x.source.id === "cleric" && x.level === level,
+          )
+        )
+          throw Error("Reviewed cure source changed");
+        return {
+          ...r,
+          revision: 2,
+          data: {
+            ...r.data,
+            components: ["verbal", "somatic"],
+            componentRequirements: [{ kind: "verbal" }, { kind: "somatic" }],
+            targeting: {
+              mode: "touch",
+              willing: true,
+              maximumTargets: 1,
+              eligibleCreatureTypes: ["humanoid"],
+            },
+            casting: { action: "standard" },
+            persistence: { mode: "instantaneous" },
+            resolution: {
+              resistance: false,
+              effects: [
+                {
+                  kind: "healing",
+                  amount: {
+                    kind: "dice",
+                    dice: { count: level, sides: 8 },
+                    scaling: {
+                      basis: "caster-level",
+                      step: 1,
+                      maximum: level * 5,
+                      modifierPerStep: 1,
+                    },
+                  },
+                },
+              ],
+            },
+          },
+          extension: {
+            srd35Source: {
+              ...r.extension.srd35Source,
+              mechanicsStatus: "reviewed-willing-living-cure",
+            },
+          },
+        };
+      }
       const effect = reviewed[r.id];
       if (effect.area) {
         if (

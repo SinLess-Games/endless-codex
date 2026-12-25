@@ -17,7 +17,10 @@
       "Core arcane and divine caster class profiles, daily slots, ability-based bonus slots and caster level",
       "Server-rolled single-target somatic arcane spell failure with slot expenditure",
       "Separate cleric domain slots with exact domain spell-list validation",
-      "Ranged range increments, typed physical damage reduction and nonlethal damage tracking"
+      "Ranged range increments, typed physical damage reduction and nonlethal damage tracking",
+      "DM-confirmed daily preparation and slot resets with exact revision and current catalog validation",
+      "Six reviewed metamagic effects and higher-level prepared slots",
+      "Cleric cure conversion and four executable willing-living Cure Wounds spells"
     ],
     "limitations": [
       "Preserves recorded components by default; derived feat mode excludes already-recorded feat bonuses. Does not adjudicate general stacking, special grants, class progression, conditional effects or unreviewed prerequisites.",

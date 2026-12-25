@@ -3,6 +3,7 @@ import {
   spellCastSchema,
   spellAreaCastSchema,
 } from "@/shared/schemas/spell-actions";
+import { preparationRequestSchema } from "@/shared/rules-engine/dnd35-preparation";
 import { createCampaignSpellStore } from "@/worker/database/campaign-spells";
 import { encounterStartSchema, encounterTransitionSchema } from "@/shared/schemas/combat-encounter";
 import { createCampaignEncounterStore } from "@/worker/database/campaign-encounters";
@@ -164,6 +165,16 @@ export const aiProductRouter = router({
     }),
 });
 export const campaignProductRouter = router({
+  prepareSpells: publicProcedure
+    .input(scope.extend(preparationRequestSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).prepare(token, campaignId, draft, new Date()),
+      );
+    }),
   concentration: publicProcedure
     .input(scope.extend(concentrationCommandSchema.shape))
     .mutation(async ({ ctx, input }) => {

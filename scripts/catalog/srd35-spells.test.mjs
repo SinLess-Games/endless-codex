@@ -87,3 +87,27 @@ test("reviewed spell promotion preserves revision one and verifies source facts"
   assert.equal(promoted.data.resolution.effects[0].damageType, "acid");
   assert.throws(() => reviewedSpellEffects([{ ...spell, data: { ...spell.data, level: 2 } }]));
 });
+
+test("reviewed cures retain exact cleric rank and cap, and refuse altered source", () => {
+  const spell = {
+    id: "cure-moderate-wounds",
+    revision: 1,
+    data: {
+      school: "conjuration",
+      subschool: "healing",
+      spellLists: [{ source: { kind: "class", id: "cleric" }, level: 2 }],
+    },
+    extension: { srd35Source: {} },
+  };
+  const [p] = reviewedSpellEffects([spell]);
+  assert.equal(p.revision, 2);
+  assert.deepEqual(p.data.resolution.effects[0].amount, {
+    kind: "dice",
+    dice: { count: 2, sides: 8 },
+    scaling: { basis: "caster-level", step: 1, maximum: 10, modifierPerStep: 1 },
+  });
+  assert.equal(p.data.targeting.willing, true);
+  assert.throws(() =>
+    reviewedSpellEffects([{ ...spell, data: { ...spell.data, school: "evocation" } }]),
+  );
+});

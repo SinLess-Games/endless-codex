@@ -1,3 +1,7 @@
+import {
+  preparationRequestSchema,
+  prepareClassicSpells,
+} from "@/shared/rules-engine/dnd35-preparation";
 import { characterSheetSchema, CampaignSystem } from "@/shared/schemas/campaign-persistence";
 import {
   concentrationCommandSchema,
@@ -8,7 +12,8 @@ import {
   spellAreaCastResultSchema,
 } from "@/shared/schemas/spell-actions";
 import { campaignSpellEngine, castSpellArea } from "@/shared/rules-engine/spell-engine";
-import { createD20CatalogStore } from "./d20-catalog";
+import { createD20CatalogStore, d20Fingerprint } from "./d20-catalog";
+import { d20EntitySchema } from "@/shared/d20/entities";
 import { authenticated, eligible, sessionArgs } from "./authorization";
 import { characterRelease, requireReleaseFlags } from "./authorization-release";
 import { secureDie } from "./campaign-combat";
@@ -54,6 +59,151 @@ const turnGuard =
 export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
   const primary = () => db.withSession("first-primary");
   return {
+    async prepare(token: string, campaignId: string, raw: unknown, now: Date) {
+      const parsed = preparationRequestSchema.safeParse(raw),
+        args = await sessionArgs(token, now);
+      if (!parsed.success || !args) return null;
+      const d = parsed.data;
+      const prepareScope =
+        authenticated +
+        " JOIN campaigns c ON c.id=? AND c.deleted_at IS NULL JOIN campaign_members m ON m.campaign_id=c.id AND m.user_id=s.user_id AND m.joined_at<=?";
+      const joins =
+        " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters ch ON ch.campaign_id=c.id AND ch.id=? AND ch.deleted_at IS NULL JOIN character_sheets a ON a.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id";
+      const gate =
+        eligible +
+        requireReleaseFlags(characterRelease) +
+        " AND cm.joined_at<=? AND a.revision=? AND a.revision<2147483647 AND p.system='dnd-3.5' AND p.ruleset_version=1 AND p.sheet_version=1 AND coalesce(json_extract(" +
+        encounter +
+        ",'$.status'),'ended')<>'active'" +
+        (d.authorizeOnly
+          ? " AND c.owner_id=s.user_id"
+          : " AND (c.owner_id=s.user_id OR ch.owner_id=s.user_id)");
+      const params = [
+        campaignId,
+        args[1],
+        d.characterId,
+        ...args,
+        ...characterRelease,
+        args[1],
+        d.expectedRevision,
+      ] as const;
+      const row = await primary()
+        .prepare(
+          "SELECT a.sheet," +
+            branch +
+            " AS branch,c.owner_id=s.user_id AS isDM" +
+            prepareScope +
+            joins +
+            gate,
+        )
+        .bind(...params)
+        .first<{ sheet: string; branch: number; isDM: number }>();
+      if (!row) return null;
+      const rawSheet = characterSheetSchema.safeParse(JSON.parse(row.sheet));
+      if (
+        !rawSheet.success ||
+        rawSheet.data.system !== CampaignSystem.Dnd35 ||
+        rawSheet.data.details?.spellRulesMode !== "core-class"
+      )
+        return null;
+      const oldSheet = rawSheet.data,
+        details = oldSheet.details;
+      const source = details?.spellcasting?.filter((s) => s.sourceId === d.sourceId);
+      if (!source || source.length !== 1) return null;
+      if (d.authorizeOnly) {
+        if (
+          !row.isDM ||
+          d.preparations.length ||
+          (source[0].lastPreparationDay ?? 0) >= d.day ||
+          (source[0].preparationAuthorizedDay ?? 0) >= d.day
+        )
+          return null;
+        const next = characterSheetSchema.parse({
+          ...oldSheet,
+          details: {
+            ...details,
+            spellcasting: details?.spellcasting?.map((s) =>
+              s === source[0] ? { ...s, preparationAuthorizedDay: d.day } : s,
+            ),
+          },
+        });
+        const updated = await primary()
+          .prepare(
+            "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND sheet=? AND EXISTS(SELECT 1" +
+              prepareScope +
+              joins +
+              gate +
+              " AND " +
+              branch +
+              "=?)",
+          )
+          .bind(
+            JSON.stringify(next),
+            args[1],
+            d.characterId,
+            d.expectedRevision,
+            row.sheet,
+            ...params,
+            row.branch,
+          )
+          .run();
+        return updated.meta.changes === 1
+          ? { revision: d.expectedRevision + 1, day: d.day, authorized: true }
+          : null;
+      }
+      if (!row.isDM && source[0].preparationAuthorizedDay !== d.day) return null;
+      const wanted = [...new Set(d.preparations.map((x) => x.spellId))];
+      const rows = (
+        await primary()
+          .prepare(
+            "SELECT entity_id AS id,revision,fingerprint,document FROM d20_catalog_entities AS current WHERE system='dnd-3.5' AND ruleset_version=1 AND sheet_version=1 AND kind='spell' AND entity_id IN (SELECT value FROM json_each(?)) AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities newer WHERE newer.system=current.system AND newer.ruleset_version=current.ruleset_version AND newer.sheet_version=current.sheet_version AND newer.kind=current.kind AND newer.entity_id=current.entity_id AND newer.revision>current.revision)",
+          )
+          .bind(JSON.stringify(wanted))
+          .all<{ id: string; revision: number; fingerprint: string; document: string }>()
+      ).results;
+      if (rows.length !== wanted.length) return null;
+      const definitions = await Promise.all(
+        rows.map(async (r) => {
+          const parsed = d20EntitySchema.safeParse(JSON.parse(r.document));
+          if (
+            !parsed.success ||
+            parsed.data.id !== r.id ||
+            parsed.data.revision !== r.revision ||
+            parsed.data.kind !== "spell" ||
+            (await d20Fingerprint(parsed.data)) !== r.fingerprint
+          )
+            return null;
+          return parsed.data;
+        }),
+      );
+      if (definitions.some((x) => x === null)) return null;
+      const sheet = prepareClassicSpells(JSON.parse(row.sheet), d, definitions);
+      if (!sheet) return null;
+      const updated = await primary()
+        .prepare(
+          "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND sheet=? AND EXISTS(SELECT 1" +
+            prepareScope +
+            joins +
+            gate +
+            " AND " +
+            branch +
+            "=?) AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM d20_catalog_entities v WHERE v.system='dnd-3.5' AND v.ruleset_version=1 AND v.sheet_version=1 AND v.kind='spell' AND v.entity_id=json_extract(j.value,'$.id') AND v.revision=json_extract(j.value,'$.revision') AND v.fingerprint=json_extract(j.value,'$.fingerprint') AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities newer WHERE newer.system=v.system AND newer.ruleset_version=v.ruleset_version AND newer.sheet_version=v.sheet_version AND newer.kind=v.kind AND newer.entity_id=v.entity_id AND newer.revision>v.revision)))",
+        )
+        .bind(
+          JSON.stringify(sheet),
+          args[1],
+          d.characterId,
+          d.expectedRevision,
+          row.sheet,
+          ...params,
+          row.branch,
+          JSON.stringify(
+            rows.map(({ id, revision, fingerprint }) => ({ id, revision, fingerprint })),
+          ),
+        )
+        .run();
+      return updated.meta.changes === 1 ? { revision: d.expectedRevision + 1, day: d.day } : null;
+    },
     async concentration(token: string, campaignId: string, raw: unknown, now: Date) {
       const parsed = concentrationCommandSchema.safeParse(raw),
         args = await sessionArgs(token, now);
@@ -355,6 +505,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         const revision = d.targets.find((x) => x.targetId === t.id)?.targetRevision ?? 0;
         const changed =
           out.healing > 0 ||
+          (out.nonlethalHealed ?? 0) > 0 ||
           (out.damage ?? 0) > 0 ||
           (out.temporaryGranted ?? 0) > 0 ||
           !!out.appliedConditions?.length;
@@ -571,6 +722,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const { casterSheet, targetSheet, ...out } = computed;
       const targetChanged =
         out.healing > 0 ||
+        (out.nonlethalHealed ?? 0) > 0 ||
         (out.damage ?? 0) > 0 ||
         (out.temporaryGranted ?? 0) > 0 ||
         !!out.appliedConditions?.length;

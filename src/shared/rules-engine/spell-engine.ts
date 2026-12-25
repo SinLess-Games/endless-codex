@@ -8,6 +8,7 @@ import {
 } from "@/shared/schemas/campaign-persistence";
 import { d20EntitySchema } from "@/shared/d20/entities";
 import type { RulesetPin } from "./engine";
+import { classicMetamagic } from "./dnd35-metamagic";
 import { validateClassicCasting } from "./dnd35-casting";
 type Roller = (sides: number) => number;
 type Input = {
@@ -18,6 +19,9 @@ type Input = {
   spellId: string;
   spellRevision: number;
   level: number;
+  slotLevel?: number;
+  metamagicFeatIds?: string[];
+  conversionSpellId?: string;
   self: boolean;
   encounterId?: string;
   encounterRound?: number;
@@ -28,8 +32,10 @@ type Result = {
   casterSheet: CharacterSheet;
   targetSheet: CharacterSheet;
   slotsUsed: number;
+  slotLevel?: number;
   domainSlotUsed?: boolean;
   healing: number;
+  nonlethalHealed?: number;
   previousHp: number;
   remainingHp: number;
   damage?: number;
@@ -106,7 +112,6 @@ export const classicSpells: SpellPlugin = {
       caster.details?.conditions?.length ||
       caster.details?.combat?.concentration ||
       target.details?.conditions?.some((c) => c.conditionId !== "dazed") ||
-      hp.nonlethal ||
       target.details?.identity?.creatureTypeId !== "humanoid" ||
       (legacy && (target.details?.combat?.spellResistance || target.details?.conditions?.length)) ||
       target.details?.combat?.immunities?.length ||
@@ -149,10 +154,62 @@ export const classicSpells: SpellPlugin = {
     const matching = sources.filter((s) => s.sourceId === input.sourceId);
     if (matching.length !== 1) return null;
     const source = matching[0];
-    if (!validateClassicCasting(caster, source, input.level)) return null;
-    const chosenSpell = source.spells?.filter(
-      (s) => s.spellId === input.spellId && s.level === input.level,
+    const slotLevel = input.slotLevel ?? input.level;
+    if (!validateClassicCasting(caster, source, slotLevel)) return null;
+    const conversion = input.conversionSpellId !== undefined;
+    const requestedMeta = input.metamagicFeatIds ?? [];
+    const chosenSpell = source.spells?.filter((s) =>
+      conversion
+        ? s.spellId === input.conversionSpellId && (s.slotLevel ?? s.level) === slotLevel
+        : s.spellId === input.spellId &&
+          s.level === input.level &&
+          (source.castingMode === "spontaneous" || (s.slotLevel ?? s.level) === slotLevel),
     );
+    if (chosenSpell?.length !== 1) return null;
+    const preparedMeta = chosenSpell[0].metamagicFeatIds ?? [];
+    const meta = classicMetamagic(
+      caster,
+      input.level,
+      slotLevel,
+      source.castingMode === "prepared" ? preparedMeta : requestedMeta,
+    );
+    if (
+      !meta ||
+      (source.castingMode === "spontaneous" &&
+        slotLevel !== input.level &&
+        !requestedMeta.length) ||
+      (source.castingMode === "prepared" &&
+        requestedMeta.length &&
+        JSON.stringify([...requestedMeta].sort()) !== JSON.stringify([...preparedMeta].sort())) ||
+      (source.castingMode === "spontaneous" &&
+        (input.encounterId || input.areaTargetCount) &&
+        requestedMeta.length) ||
+      (source.sourceId === "bard" && meta.silent) ||
+      (legacy && (preparedMeta.length || requestedMeta.length)) ||
+      (meta.extend && rules.persistence?.mode !== "timed") ||
+      ((meta.empower || meta.maximize) &&
+        (!structured ||
+          !structured.effects.some(
+            (e) => "amount" in e && typeof e.amount === "object" && e.amount.kind === "dice",
+          ))) ||
+      (meta.empower && meta.maximize)
+    )
+      return null;
+    if (
+      conversion &&
+      (source.sourceId !== "cleric" ||
+        source.tradition !== "divine" ||
+        source.castingMode !== "prepared" ||
+        source.conversion !== "cure" ||
+        input.conversionSpellId === input.spellId ||
+        !/^cure-(light|moderate|serious|critical)-wounds$/.test(input.spellId) ||
+        chosenSpell[0].domainId ||
+        preparedMeta.length ||
+        requestedMeta.length ||
+        !structured ||
+        !structured.effects.every((e) => e.kind === "healing"))
+    )
+      return null;
     const domainId = chosenSpell?.length === 1 ? chosenSpell[0].domainId : undefined;
     const domainCast = !!domainId;
     if (
@@ -232,9 +289,9 @@ export const classicSpells: SpellPlugin = {
     const score = campaignRulesEngine
       .evaluate(this.pin, caster)
       ?.statistics.find((x) => x.key === "ability." + source.ability + ".effective")?.value;
-    if (score === undefined || score < 10 + input.level) return null;
-    const slots = source.slots.filter((s) => s.level === input.level),
-      spells = source.spells.filter((s) => s.spellId === input.spellId && s.level === input.level);
+    if (score === undefined || score < 10 + meta.effectiveLevel) return null;
+    const slots = source.slots.filter((s) => s.level === slotLevel),
+      spells = chosenSpell;
     if (slots.length !== 1 || spells.length !== 1) return null;
     const slot = slots[0],
       spell = spells[0],
@@ -242,7 +299,7 @@ export const classicSpells: SpellPlugin = {
     if (
       (domainCast && ((slot.domain ?? 0) !== 1 || used >= 1)) ||
       (!domainCast && used >= (slot.base ?? 0) + (slot.bonus ?? 0)) ||
-      spell.metamagicFeatIds?.length
+      (domainCast && (slotLevel !== input.level || preparedMeta.length || requestedMeta.length))
     )
       return null;
     if (
@@ -251,6 +308,7 @@ export const classicSpells: SpellPlugin = {
         : !spell.known
     )
       return null;
+    let nonlethalHealed = 0;
     let remainingHp = hp.current,
       remainingTemporary = hp.temporary ?? 0;
     let rawMagnitude: number | undefined;
@@ -286,6 +344,7 @@ export const classicSpells: SpellPlugin = {
       let amount = e.data.modifier + Math.min(source.casterLevel, e.data.casterLevelCap);
       for (let i = 0; i < e.data.count; i++) amount += checked(e.data.sides);
       remainingHp = Math.min(hp.maximum, hp.current + amount);
+      nonlethalHealed = Math.min(hp.nonlethal ?? 0, amount);
     } else if (structured) {
       const mechanic = structured.effects[0];
       const concentration = rules.persistence?.mode === "concentration";
@@ -304,10 +363,14 @@ export const classicSpells: SpellPlugin = {
         return null;
       if (timed !== (mechanic.kind === "condition" || mechanic.kind === "temporary-hit-points"))
         return null;
-      const duration =
+      const baseDuration =
         mechanic.kind === "condition" || mechanic.kind === "temporary-hit-points"
           ? (mechanic.duration ?? rules.persistence?.duration)
           : undefined;
+      const duration =
+        baseDuration && meta.extend
+          ? { ...baseDuration, value: baseDuration.value * 2 }
+          : baseDuration;
       if (
         timed &&
         (!input.encounterId ||
@@ -339,6 +402,7 @@ export const classicSpells: SpellPlugin = {
         return null;
       let factor = 1;
       const chance =
+        !meta.still &&
         source.tradition === "arcane" &&
         (rules.components?.includes("somatic") ||
           rules.componentRequirements?.some((c) => c.kind === "somatic"))
@@ -400,7 +464,11 @@ export const classicSpells: SpellPlugin = {
         if (modifier === undefined) return null;
         if (factor > 0) {
           const n = checked(20),
-            dc = 10 + input.level + Math.floor((score - 10) / 2) + (source.spellSaveDcMisc ?? 0);
+            dc =
+              10 +
+              meta.effectiveLevel +
+              Math.floor((score - 10) / 2) +
+              (source.spellSaveDcMisc ?? 0);
           const passed = n === 20 || (n !== 1 && n + modifier >= dc);
           save = { roll: n, modifier, dc, success: passed };
           if (passed) factor = success === "half" ? 0.5 : 0;
@@ -449,8 +517,9 @@ export const classicSpells: SpellPlugin = {
             i < count * (critical ? 2 : 1) && (factor > 0 || input.areaTargetCount !== undefined);
             i++
           )
-            amount += checked(magnitude.dice.sides);
+            amount += meta.maximize ? magnitude.dice.sides : checked(magnitude.dice.sides);
           amount = Math.max(0, amount);
+          if (meta.empower) amount = Math.floor(amount * 1.5);
         }
         rawMagnitude = amount;
         amount = Math.floor(amount * factor);
@@ -464,9 +533,10 @@ export const classicSpells: SpellPlugin = {
           temporaryAbsorbed = Math.min(remainingTemporary, damage);
           remainingTemporary -= temporaryAbsorbed;
           remainingHp -= damage - temporaryAbsorbed;
-        } else if (mechanic.kind === "healing")
+        } else if (mechanic.kind === "healing") {
           remainingHp = Math.min(hp.maximum, hp.current + amount);
-        else if (mechanic.kind === "temporary-hit-points") {
+          nonlethalHealed = Math.min(hp.nonlethal ?? 0, amount);
+        } else if (mechanic.kind === "temporary-hit-points") {
           temporaryGranted = amount;
           remainingTemporary += amount;
           if (
@@ -544,6 +614,7 @@ export const classicSpells: SpellPlugin = {
           hitPoints: {
             ...hp,
             current: remainingHp,
+            ...(nonlethalHealed ? { nonlethal: (hp.nonlethal ?? 0) - nonlethalHealed } : {}),
             ...(!legacy ? { temporary: remainingTemporary } : {}),
           },
           ...(concentrationState ? { concentration: concentrationState } : {}),
@@ -554,7 +625,8 @@ export const classicSpells: SpellPlugin = {
                   expiresRound:
                     input.encounterRound! +
                     (structured!.effects[0].kind === "temporary-hit-points"
-                      ? (structured!.effects[0].duration ?? rules.persistence!.duration)!.value
+                      ? (structured!.effects[0].duration ?? rules.persistence!.duration)!.value *
+                        (meta.extend ? 2 : 1)
                       : 0),
                 },
               }
@@ -574,8 +646,10 @@ export const classicSpells: SpellPlugin = {
       targetSheet: concentration.sheet,
       ...(concentration.check ? { concentrationCheck: concentration.check } : {}),
       slotsUsed: used + 1,
+      ...(slotLevel !== input.level ? { slotLevel } : {}),
       ...(domainCast ? { domainSlotUsed: true } : {}),
       healing: Math.max(0, remainingHp - hp.current),
+      ...(nonlethalHealed ? { nonlethalHealed } : {}),
       ...(!legacy
         ? {
             damage,

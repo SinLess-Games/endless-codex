@@ -64,6 +64,7 @@ const spell = z.strictObject({
   spellId: ref,
   level: z.number().int().min(0).max(100),
   known: z.boolean().optional(),
+  slotLevel: z.number().int().min(0).max(9).optional(),
   prepared: whole.optional(),
   expended: whole.optional(),
   metamagicFeatIds: z.array(ref).max(12).optional(),
@@ -82,6 +83,9 @@ const casting = z.strictObject({
   arcaneSpellFailurePercent: z.number().int().min(0).max(100).optional(),
   domains: z.array(ref).max(32).optional(),
   specialization: ref.optional(),
+  conversion: z.enum(["cure", "inflict", "summon-nature-ally"]).optional(),
+  lastPreparationDay: whole.optional(),
+  preparationAuthorizedDay: whole.optional(),
   prohibitedSchools: z.array(ref).max(12).optional(),
   slots: z
     .array(
