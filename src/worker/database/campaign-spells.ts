@@ -1,4 +1,9 @@
 import {
+  skillAllocationRequestSchema,
+  grantClassicSkillPoints,
+  allocateClassicSkillPoints,
+} from "@/shared/rules-engine/dnd35-skills";
+import {
   preparationRequestSchema,
   prepareClassicSpells,
   learnWizardSpells,
@@ -110,6 +115,72 @@ const focusGuard =
 export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
   const primary = () => db.withSession("first-primary");
   return {
+    async skillAllocation(token: string, campaignId: string, raw: unknown, now: Date) {
+      const parsed = skillAllocationRequestSchema.safeParse(raw),
+        args = await sessionArgs(token, now);
+      if (!parsed.success || !args) return null;
+      const d = parsed.data;
+      const member =
+        authenticated +
+        " JOIN campaigns c ON c.id=? AND c.deleted_at IS NULL JOIN campaign_members m ON m.campaign_id=c.id AND m.user_id=s.user_id AND m.joined_at<=?";
+      const joins =
+        " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters ch ON ch.campaign_id=c.id AND ch.id=? AND ch.deleted_at IS NULL JOIN character_sheets a ON a.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id";
+      const gate =
+        eligible +
+        requireReleaseFlags(characterRelease) +
+        " AND cm.joined_at<=? AND a.revision=? AND a.revision<2147483647 AND " +
+        branch +
+        "=? AND p.system='dnd-3.5' AND p.ruleset_version=1 AND p.sheet_version=1 AND coalesce(json_extract(" +
+        encounter +
+        ",'$.status'),'ended')<>'active'" +
+        (d.command.action === "grant"
+          ? " AND c.owner_id=s.user_id"
+          : " AND (c.owner_id=s.user_id OR ch.owner_id=s.user_id)");
+      const params = [
+        campaignId,
+        args[1],
+        d.characterId,
+        ...args,
+        ...characterRelease,
+        args[1],
+        d.expectedRevision,
+        d.expectedBranch,
+      ] as const;
+      const row = await primary()
+        .prepare("SELECT a.sheet" + member + joins + gate)
+        .bind(...params)
+        .first<{ sheet: string }>();
+      if (!row) return null;
+      const { action, ...command } = d.command;
+      const updated =
+        action === "grant"
+          ? grantClassicSkillPoints(JSON.parse(row.sheet), command)
+          : allocateClassicSkillPoints(JSON.parse(row.sheet), command);
+      if (!updated || updated.system !== CampaignSystem.Dnd35) return null;
+      const result = await primary()
+        .prepare(
+          "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND sheet=? AND EXISTS(SELECT 1" +
+            member +
+            joins +
+            gate +
+            ")",
+        )
+        .bind(
+          JSON.stringify(updated),
+          args[1],
+          d.characterId,
+          d.expectedRevision,
+          row.sheet,
+          ...params,
+        )
+        .run();
+      return result.meta.changes === 1
+        ? {
+            revision: d.expectedRevision + 1,
+            unspentSkillPoints: updated.details?.advancement?.unspentSkillPoints ?? 0,
+          }
+        : null;
+    },
     async craftItem(token: string, campaignId: string, raw: unknown, now: Date) {
       const parsed = magicItemCraftSchema.safeParse(raw),
         args = await sessionArgs(token, now);

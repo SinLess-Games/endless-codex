@@ -32,13 +32,17 @@
       "Prepared Quicken with independent encounter action lane and four-level slot adjustment",
       "Typed round-bound magical armor class, save and initiative modifiers with same-type nonstacking",
       "Reviewed healing potion and wand activation with exact inventory or charge consumption",
-      "DM-confirmed Brew Potion and Craft Wand for seven reviewed healing items, with atomic GP, XP and slot expenditure"
+      "DM-confirmed Brew Potion and Craft Wand for seven reviewed healing items, with atomic GP, XP and slot expenditure",
+      "All 36 core skill categories and ten Knowledge specialties; eleven core class skill lists and point progressions",
+      "DM-granted skill budgets and player allocation with class/cross-class half-rank caps, training, armor penalties, and unconditional synergy",
+      "Server-owned skill checks with limited untrained Knowledge and Sleight of Hand DCs"
     ],
     "limitations": [
       "Preserves recorded components by default; derived feat mode excludes already-recorded feat bonuses. Reviewed timed modifiers stack by type; general class progression and unreviewed conditional effects remain open.",
       "Reviewed feat mechanics only; other catalog feats remain reference-only. Combat feat execution, feat slot accounting and class bonus exceptions remain pending.",
       "Summon special abilities, multi-creature combat, complete monster actions, and some incomplete SRD stat fields require manual adjudication.",
-      "Magic-item support covers the reviewed healing potions and wands outside combat only. Scrolls, other effects, custom crafting and additional item-creation feats remain reference-only."
+      "Magic-item support covers the reviewed healing potions and wands outside combat only. Scrolls, other effects, custom crafting and additional item-creation feats remain reference-only.",
+      "Skill budget workflow is first-level core-class opt-in; advancement, language purchases, contextual synergy, full opposed checks and take 10/20 API integration remain pending."
     ],
     "source": "src/shared/rules-engine/dnd35.ts",
     "contentScope": "Original implementation metadata only; licensed rule text is not indexed."

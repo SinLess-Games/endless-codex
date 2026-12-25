@@ -145,6 +145,8 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
       effectiveCharacterLevel: whole.optional(),
       experienceAdjustment: signed.optional(),
       unspentSkillPoints: whole.optional(),
+      skillAllocationLevel: whole.optional(),
+      skillAllocationClassId: ref.optional(),
       unspentFeatChoices: whole.optional(),
       unspentAbilityIncreases: whole.optional(),
     })
@@ -249,6 +251,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         .optional(),
     })
     .optional(),
+  skillRulesMode: z.enum(["recorded", "core-class"]).optional(),
   skills: z
     .strictObject({
       modifiers: z

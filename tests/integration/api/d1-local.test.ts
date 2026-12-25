@@ -3503,6 +3503,115 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(await store.readSheet(owner.token, campaign.id, planarCharacter.id, now)).toMatchObject({
       sheet: { experience: 900, details: { planarAllies: [{ status: "agreed" }] } },
     });
+    // Skill allocation is DM-granted once, then player-owned, revision guarded.
+    const skillChar = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Skill fixture" },
+      now,
+    );
+    if (!skillChar) throw Error("missing skill fixture");
+    const skillSheet = {
+      ...base,
+      abilityScores: { str: 14, dex: 12, con: 10, int: 14, wis: 10, cha: 10 },
+      details: {
+        identity: { raceId: "human" },
+        advancement: { classLevels: [{ classId: "rogue", level: 1 }] },
+        skills: { armorCheckPenalty: -2 },
+      },
+    };
+    expect(
+      await store.saveSheet(player.token, campaign.id, skillChar.id, 1, skillSheet, now),
+    ).toMatchObject({ state: "saved" });
+    const grantSkills = {
+      characterId: skillChar.id,
+      expectedRevision: 2,
+      expectedBranch: 0,
+      command: { action: "grant", classId: "rogue" },
+    };
+    expect(await casts.skillAllocation(player.token, campaign.id, grantSkills, now)).toBeNull();
+    expect(await casts.skillAllocation(outsider.token, campaign.id, grantSkills, now)).toBeNull();
+    expect(await casts.skillAllocation(owner.token, campaign.id, grantSkills, now)).toMatchObject({
+      revision: 3,
+      unspentSkillPoints: 44,
+    });
+    const purchase = {
+      ...grantSkills,
+      expectedRevision: 3,
+      command: {
+        action: "allocate",
+        classId: "rogue",
+        purchases: [
+          { skillId: "climb", points: 4 },
+          { skillId: "spellcraft", points: 3 },
+        ],
+      },
+    };
+    expect(await casts.skillAllocation(outsider.token, campaign.id, purchase, now)).toBeNull();
+    const bought = await Promise.all([
+      casts.skillAllocation(player.token, campaign.id, purchase, now),
+      casts.skillAllocation(player.token, campaign.id, purchase, now),
+    ]);
+    expect(bought.filter(Boolean)).toEqual([{ revision: 4, unspentSkillPoints: 37 }]);
+    const ranked = await store.readSheet(player.token, campaign.id, skillChar.id, now);
+    if (!ranked || ranked.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("missing ranked sheet");
+    expect(ranked.sheet.skillRankHalves).toEqual([
+      { skillId: "climb", halves: 8 },
+      { skillId: "spellcraft", halves: 3 },
+    ]);
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        skillChar.id,
+        ranked.revision,
+        { ...ranked.sheet, skillRankHalves: [{ skillId: "climb", halves: 20 }] },
+        now,
+      ),
+    ).toMatchObject({ state: "invalid" });
+    expect(
+      await casts.skillAllocation(
+        owner.token,
+        campaign.id,
+        { ...grantSkills, expectedRevision: 4 },
+        now,
+      ),
+    ).toBeNull();
+    const skillChecks = createCampaignActionChecks(binding, () => 10);
+    const skillDraft = {
+      operationId: crypto.randomUUID(),
+      characterId: skillChar.id,
+      expectedBranch: 0,
+      expectedRevision: 4,
+      statistic: "skill.climb",
+      action: "Climb fictional practice wall",
+    };
+    expect(
+      await skillChecks.submit(
+        player.token,
+        campaign.id,
+        { ...skillDraft, statistic: "skill.disable-device" },
+        now,
+      ),
+    ).toBeNull();
+    expect(await skillChecks.submit(player.token, campaign.id, skillDraft, now)).not.toBeNull();
+    expect(
+      await skillChecks.approve(
+        owner.token,
+        campaign.id,
+        { operationId: skillDraft.operationId, difficulty: 14 },
+        now,
+      ),
+    ).not.toBeNull();
+    expect(
+      await skillChecks.resolve(
+        player.token,
+        campaign.id,
+        { operationId: skillDraft.operationId },
+        now,
+      ),
+    ).toMatchObject({ roll: 10, modifier: 4, total: 14, outcome: "success" });
     // Reviewed potion and wand activation: independent inventory and charge receipts.
     await sql(
       "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) SELECT 'inventory',coalesce(max(revision),0)+1,1,?,'Synthetic activation test' FROM feature_flag_changes WHERE key='inventory'",

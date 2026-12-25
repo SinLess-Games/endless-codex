@@ -57,7 +57,10 @@ export function createCheckEngine(plugins: readonly CheckPlugin[]) {
       )
         return null;
       const plugin = plugins.find((p) => same(p.pin, evaluation.ruleset));
-      const value = evaluation.statistics.find((s) => s.key === statistic)?.value;
+      const entry = evaluation.statistics.find((s) => s.key === statistic);
+      const value = entry?.value;
+      if (entry?.components.some((c) => c.key === "untrainedDcLimit10") && difficulty > 10)
+        return null;
       if (!plugin || value === undefined || !Number.isSafeInteger(value)) return null;
       const outcome = plugin.resolve(roll, value, difficulty, statistic);
       return outcome ? { roll, modifier: value, total: roll + value, difficulty, outcome } : null;

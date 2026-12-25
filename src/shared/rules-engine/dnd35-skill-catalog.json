@@ -1,0 +1,474 @@
+{
+  "skills": {
+    "appraise": {
+      "ability": "int",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsI"
+    },
+    "balance": {
+      "ability": "dex",
+      "trained": false,
+      "armor": 1,
+      "source": "SkillsI"
+    },
+    "bluff": {
+      "ability": "cha",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsI"
+    },
+    "climb": {
+      "ability": "str",
+      "trained": false,
+      "armor": 1,
+      "source": "SkillsI"
+    },
+    "concentration": {
+      "ability": "con",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsI"
+    },
+    "craft": {
+      "ability": "int",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsI"
+    },
+    "decipher-script": {
+      "ability": "int",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsI"
+    },
+    "diplomacy": {
+      "ability": "cha",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsI"
+    },
+    "disable-device": {
+      "ability": "int",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsI"
+    },
+    "disguise": {
+      "ability": "cha",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsI"
+    },
+    "escape-artist": {
+      "ability": "dex",
+      "trained": false,
+      "armor": 1,
+      "source": "SkillsI"
+    },
+    "forgery": {
+      "ability": "int",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsI"
+    },
+    "gather-information": {
+      "ability": "cha",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsI"
+    },
+    "handle-animal": {
+      "ability": "cha",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsI"
+    },
+    "heal": {
+      "ability": "wis",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "hide": {
+      "ability": "dex",
+      "trained": false,
+      "armor": 1,
+      "source": "SkillsII"
+    },
+    "intimidate": {
+      "ability": "cha",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "jump": {
+      "ability": "str",
+      "trained": false,
+      "armor": 1,
+      "source": "SkillsII"
+    },
+    "knowledge": {
+      "ability": "int",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "listen": {
+      "ability": "wis",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "move-silently": {
+      "ability": "dex",
+      "trained": false,
+      "armor": 1,
+      "source": "SkillsII"
+    },
+    "open-lock": {
+      "ability": "dex",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "perform": {
+      "ability": "cha",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "profession": {
+      "ability": "wis",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "ride": {
+      "ability": "dex",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "search": {
+      "ability": "int",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "sense-motive": {
+      "ability": "wis",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "sleight-of-hand": {
+      "ability": "dex",
+      "trained": true,
+      "armor": 1,
+      "source": "SkillsII"
+    },
+    "speak-language": {
+      "ability": null,
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "spellcraft": {
+      "ability": "int",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "spot": {
+      "ability": "wis",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "survival": {
+      "ability": "wis",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "swim": {
+      "ability": "str",
+      "trained": false,
+      "armor": 2,
+      "source": "SkillsII"
+    },
+    "tumble": {
+      "ability": "dex",
+      "trained": true,
+      "armor": 1,
+      "source": "SkillsII"
+    },
+    "use-magic-device": {
+      "ability": "cha",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "use-rope": {
+      "ability": "dex",
+      "trained": false,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "knowledge-arcana": {
+      "ability": "int",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "knowledge-architecture-and-engineering": {
+      "ability": "int",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "knowledge-dungeoneering": {
+      "ability": "int",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "knowledge-geography": {
+      "ability": "int",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "knowledge-history": {
+      "ability": "int",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "knowledge-local": {
+      "ability": "int",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "knowledge-nature": {
+      "ability": "int",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "knowledge-nobility-and-royalty": {
+      "ability": "int",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "knowledge-religion": {
+      "ability": "int",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsII"
+    },
+    "knowledge-the-planes": {
+      "ability": "int",
+      "trained": true,
+      "armor": 0,
+      "source": "SkillsII"
+    }
+  },
+  "classes": {
+    "barbarian": {
+      "points": 4,
+      "skills": [
+        "climb",
+        "craft",
+        "handle-animal",
+        "intimidate",
+        "jump",
+        "listen",
+        "ride",
+        "survival",
+        "swim"
+      ]
+    },
+    "bard": {
+      "points": 6,
+      "skills": [
+        "appraise",
+        "balance",
+        "bluff",
+        "climb",
+        "concentration",
+        "craft",
+        "decipher-script",
+        "diplomacy",
+        "disguise",
+        "escape-artist",
+        "gather-information",
+        "hide",
+        "jump",
+        "knowledge",
+        "listen",
+        "move-silently",
+        "perform",
+        "profession",
+        "sense-motive",
+        "sleight-of-hand",
+        "speak-language",
+        "spellcraft",
+        "swim",
+        "tumble",
+        "use-magic-device"
+      ]
+    },
+    "cleric": {
+      "points": 2,
+      "skills": [
+        "concentration",
+        "craft",
+        "diplomacy",
+        "heal",
+        "knowledge-arcana",
+        "knowledge-history",
+        "knowledge-religion",
+        "knowledge-the-planes",
+        "profession",
+        "spellcraft"
+      ]
+    },
+    "druid": {
+      "points": 4,
+      "skills": [
+        "concentration",
+        "craft",
+        "diplomacy",
+        "handle-animal",
+        "heal",
+        "knowledge-nature",
+        "listen",
+        "profession",
+        "ride",
+        "spellcraft",
+        "spot",
+        "survival",
+        "swim"
+      ]
+    },
+    "fighter": {
+      "points": 2,
+      "skills": ["climb", "craft", "handle-animal", "intimidate", "jump", "ride", "swim"]
+    },
+    "monk": {
+      "points": 4,
+      "skills": [
+        "balance",
+        "climb",
+        "concentration",
+        "craft",
+        "diplomacy",
+        "escape-artist",
+        "hide",
+        "jump",
+        "knowledge-arcana",
+        "knowledge-religion",
+        "listen",
+        "move-silently",
+        "perform",
+        "profession",
+        "sense-motive",
+        "spot",
+        "swim",
+        "tumble"
+      ]
+    },
+    "paladin": {
+      "points": 2,
+      "skills": [
+        "concentration",
+        "craft",
+        "diplomacy",
+        "handle-animal",
+        "heal",
+        "knowledge-nobility-and-royalty",
+        "knowledge-religion",
+        "profession",
+        "ride",
+        "sense-motive"
+      ]
+    },
+    "ranger": {
+      "points": 6,
+      "skills": [
+        "climb",
+        "concentration",
+        "craft",
+        "handle-animal",
+        "heal",
+        "hide",
+        "jump",
+        "knowledge-dungeoneering",
+        "knowledge-geography",
+        "knowledge-nature",
+        "listen",
+        "move-silently",
+        "profession",
+        "ride",
+        "search",
+        "spot",
+        "survival",
+        "swim",
+        "use-rope"
+      ]
+    },
+    "rogue": {
+      "points": 8,
+      "skills": [
+        "appraise",
+        "balance",
+        "bluff",
+        "climb",
+        "craft",
+        "decipher-script",
+        "diplomacy",
+        "disable-device",
+        "disguise",
+        "escape-artist",
+        "forgery",
+        "gather-information",
+        "hide",
+        "intimidate",
+        "jump",
+        "knowledge-local",
+        "listen",
+        "move-silently",
+        "open-lock",
+        "perform",
+        "profession",
+        "search",
+        "sense-motive",
+        "sleight-of-hand",
+        "spot",
+        "swim",
+        "tumble",
+        "use-magic-device",
+        "use-rope"
+      ]
+    },
+    "sorcerer": {
+      "points": 2,
+      "skills": ["bluff", "concentration", "craft", "knowledge-arcana", "profession", "spellcraft"]
+    },
+    "wizard": {
+      "points": 2,
+      "skills": [
+        "concentration",
+        "craft",
+        "decipher-script",
+        "knowledge",
+        "profession",
+        "spellcraft"
+      ]
+    }
+  }
+}

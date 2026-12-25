@@ -360,6 +360,20 @@ export function createCampaignPersistenceStore(binding: D1Database) {
             JSON.stringify(next?.equipment?.itemUses ?? [])
           )
             return { state: "invalid" } as const;
+          if (old?.skillRulesMode === "core-class" || next?.skillRulesMode === "core-class") {
+            if (
+              old?.skillRulesMode !== next?.skillRulesMode ||
+              JSON.stringify(previous.sheet.skillRankHalves) !==
+                JSON.stringify(sheet.skillRankHalves) ||
+              old?.advancement?.unspentSkillPoints !== next?.advancement?.unspentSkillPoints ||
+              old?.advancement?.skillAllocationLevel !== next?.advancement?.skillAllocationLevel ||
+              old?.advancement?.skillAllocationClassId !==
+                next?.advancement?.skillAllocationClassId ||
+              JSON.stringify(old?.advancement?.classLevels) !==
+                JSON.stringify(next?.advancement?.classLevels)
+            )
+              return { state: "invalid" } as const;
+          }
           const oldCore = old?.spellRulesMode === "core-class",
             nextCore = next?.spellRulesMode === "core-class";
           if (oldCore || nextCore) {

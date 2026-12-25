@@ -1,4 +1,5 @@
 import { CampaignSystem, characterSheetSchema } from "@/shared/schemas/campaign-persistence";
+import { classicSkillStatistics } from "./dnd35-skills";
 import { classicFeatBonuses } from "./dnd35-feats";
 import { statistic, type RulesetPlugin, type RuleStatistic } from "./engine";
 
@@ -168,19 +169,22 @@ export const dnd35Rules: RulesetPlugin = {
     }
     // Only calculate a skill when the record names its key ability. No
     // inference from an unverified catalog ID or arbitrary text.
-    for (const skill of sheet.skillRankHalves) {
-      const extra = d?.skills?.modifiers?.find((x) => x.skillId === skill.skillId);
-      if (!extra?.ability) continue;
-      statistics.push(
-        statistic("skill." + skill.skillId, {
-          ranks: Math.floor(skill.halves / 2),
-          ability: modifiers[extra.ability],
-          miscellaneous: extra.miscellaneous ?? 0,
-          temporary: extra.temporary ?? 0,
-          armorCheckPenalty: extra.armorCheckPenalty ?? 0,
-        }),
-      );
-    }
+    if (d?.skillRulesMode === "core-class")
+      statistics.push(...classicSkillStatistics(sheet, modifiers));
+    else
+      for (const skill of sheet.skillRankHalves) {
+        const extra = d?.skills?.modifiers?.find((x) => x.skillId === skill.skillId);
+        if (!extra?.ability) continue;
+        statistics.push(
+          statistic("skill." + skill.skillId, {
+            ranks: Math.floor(skill.halves / 2),
+            ability: modifiers[extra.ability],
+            miscellaneous: extra.miscellaneous ?? 0,
+            temporary: extra.temporary ?? 0,
+            armorCheckPenalty: extra.armorCheckPenalty ?? 0,
+          }),
+        );
+      }
     return {
       statistics: statistics.map((s) =>
         statistic(s.key, {

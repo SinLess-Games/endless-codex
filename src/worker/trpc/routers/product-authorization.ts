@@ -1,3 +1,4 @@
+import { skillAllocationRequestSchema } from "@/shared/rules-engine/dnd35-skills";
 import {
   concentrationCommandSchema,
   spellCastSchema,
@@ -171,6 +172,16 @@ export const aiProductRouter = router({
     }),
 });
 export const campaignProductRouter = router({
+  allocateSkills: publicProcedure
+    .input(scope.extend(skillAllocationRequestSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).skillAllocation(token, campaignId, draft, new Date()),
+      );
+    }),
   craftMagicItem: publicProcedure
     .input(scope.extend(magicItemCraftSchema.shape))
     .mutation(async ({ ctx, input }) => {
