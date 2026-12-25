@@ -1,3 +1,4 @@
+import { familiarMasterBonus } from "./dnd35-sorcerer";
 import {
   verifiedRanger,
   rangerTerrain,
@@ -46,6 +47,7 @@ export const classicSkillActionSchema = z.strictObject({
       cover: z.boolean().optional(),
       trackingSpeed: z.enum(["half", "normal", "double"]).optional(),
       trail: rangerTrackContextSchema.optional(),
+      light: z.enum(["bright", "shadow"]).optional(),
       toolQuality: z.enum(["ordinary", "masterwork", "improvised"]).optional(),
       specialtyMatched: z.boolean().optional(),
     })
@@ -329,6 +331,10 @@ export function resolveClassicSkillAction(
     ?.statistics.find((x) => x.key === "skill." + s.key);
   if (!stat || stat.components.some((c) => c.key === "conditionCheckBlocked")) return null;
   let modifier = stat.value;
+  if (d.context.light && s.key === "spot")
+    modifier +=
+      familiarMasterBonus(a.data, "skill.spot", d.context.light) -
+      familiarMasterBonus(a.data, "skill.spot");
   const terrain = rangerTerrain(a.data, d.context);
   if (s.key === "survival" && d.task === "track") modifier += terrain.trackingPenalty;
   if (

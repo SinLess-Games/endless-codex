@@ -61,6 +61,9 @@ describe("versioned ruleset plugin retrieval", () => {
       sheetVersion: 1,
       embeddingModel: pluginEmbeddingModel,
     });
+    expect(batch[0].metadata.documentFingerprint).toBe(await pluginVectorId(catalog[0]));
+    expect(new TextEncoder().encode(JSON.stringify(batch[0].metadata)).length).toBeLessThan(1024);
+    expect(h.embed.mock.calls[0][0][0]).toContain("Sorcerer");
     await h.service.indexCatalog();
     expect(h.upsert.mock.calls[1][0]).toEqual(batch);
   });

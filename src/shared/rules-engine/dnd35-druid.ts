@@ -1,3 +1,4 @@
+import { expireFamiliarEffects } from "./dnd35-sorcerer";
 import { expirePaladinSharedEffects } from "./dnd35-paladin";
 import { z } from "zod";
 import {
@@ -844,14 +845,21 @@ export function expireDruidSharedEffects(
   const b = verifiedDruid(a.data),
     r = a.data.details?.ranger,
     c = b?.companion ?? r?.companion;
-  if ((!b && !r) || !c) return expirePaladinSharedEffects(raw, encounterId, round, ended);
+  if ((!b && !r) || !c)
+    return (
+      expirePaladinSharedEffects(raw, encounterId, round, ended) ??
+      expireFamiliarEffects(raw, encounterId, round, ended)
+    );
   const keep = c.sharedEffects.filter(
     (e) =>
       !(encounterId === null || e.encounterId === encounterId) ||
       (!ended && e.expiresRound > round),
   );
   if (keep.length === c.sharedEffects.length)
-    return expirePaladinSharedEffects(raw, encounterId, round, ended);
+    return (
+      expirePaladinSharedEffects(raw, encounterId, round, ended) ??
+      expireFamiliarEffects(raw, encounterId, round, ended)
+    );
   const removed = c.sharedEffects
     .filter((e) => !keep.includes(e))
     .reduce((n, e) => n + (e.temporaryHp ?? 0), 0);
@@ -865,5 +873,6 @@ export function expireDruidSharedEffects(
       },
     },
   });
-  return expirePaladinSharedEffects(next, encounterId, round, ended) ?? next;
+  const result = expirePaladinSharedEffects(next, encounterId, round, ended) ?? next;
+  return expireFamiliarEffects(result, encounterId, round, ended) ?? result;
 }

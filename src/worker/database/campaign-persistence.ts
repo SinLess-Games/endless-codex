@@ -401,6 +401,26 @@ export function createCampaignPersistenceStore(binding: D1Database) {
           )
             return { state: "invalid" } as const;
           if (
+            JSON.stringify(old?.sorcerer) !== JSON.stringify(next?.sorcerer) ||
+            (old?.sorcerer &&
+              JSON.stringify(old.advancement?.classLevels) !==
+                JSON.stringify(next?.advancement?.classLevels)) ||
+            (old?.sorcerer &&
+              (previous.sheet.experience !== sheet.experience ||
+                old.identity?.alignment !== next?.identity?.alignment ||
+                old.identity?.creatureTypeId !== next?.identity?.creatureTypeId ||
+                JSON.stringify(old.feats?.filter((f) => f.sourceId === "sorcerer")) !==
+                  JSON.stringify(next?.feats?.filter((f) => f.sourceId === "sorcerer")) ||
+                JSON.stringify(old.proficiencies) !== JSON.stringify(next?.proficiencies) ||
+                JSON.stringify(old.combat?.attacks) !== JSON.stringify(next?.combat?.attacks) ||
+                old.combat?.baseAttackBonus !== next?.combat?.baseAttackBonus ||
+                old.combat?.hitPoints?.maximum !== next?.combat?.hitPoints?.maximum ||
+                JSON.stringify(old.combat?.savingThrows) !==
+                  JSON.stringify(next?.combat?.savingThrows) ||
+                JSON.stringify(old.spellcasting) !== JSON.stringify(next?.spellcasting)))
+          )
+            return { state: "invalid" } as const;
+          if (
             JSON.stringify(old?.fighter) !== JSON.stringify(next?.fighter) ||
             (old?.fighter &&
               JSON.stringify(old.advancement?.classLevels) !==

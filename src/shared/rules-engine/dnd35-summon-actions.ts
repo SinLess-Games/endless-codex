@@ -1,3 +1,4 @@
+import { verifiedSorcerer, sorcererFamiliar, sorcererFamiliarProfile } from "./dnd35-sorcerer";
 import { companionCombatProfile } from "./dnd35-companion-combat";
 import { verifiedRanger } from "./dnd35-ranger";
 import { activePaladin, paladinMountActive, paladinMountStats } from "./dnd35-paladin";
@@ -242,10 +243,12 @@ export function resolveDruidCompanionAttack(
     ranger = verifiedRanger(a.data),
     paladin = activePaladin(a.data),
     mount = paladinMountActive(a.data),
-    c = state?.companion ?? ranger?.companion ?? mount,
+    sorcerer = verifiedSorcerer(a.data),
+    familiar = sorcererFamiliar(a.data),
+    c = state?.companion ?? ranger?.companion ?? mount ?? familiar,
     d = q.data;
   if (
-    (state ? state.exDruid : !ranger && (!paladin || !mount)) ||
+    (state ? state.exDruid : !ranger && (!paladin || !mount) && !familiar) ||
     !c ||
     !c.currentHp ||
     c.id !== d.summonId ||
@@ -258,7 +261,9 @@ export function resolveDruidCompanionAttack(
         ? druidCompanionProfile(Math.floor(ranger.level / 2), ranger.companion.creatureId, true)
         : paladin && mount
           ? paladinMountStats(paladin.level, mount.kind)
-          : null,
+          : familiar
+            ? sorcererFamiliarProfile(a.data, familiar.creatureId)
+            : null,
     attack = p?.attack;
   if (!p) return null;
   const natural = ranger?.companion
@@ -353,16 +358,27 @@ export function resolveDruidCompanionAttack(
                 },
               },
             }
-          : {
-              paladin: {
-                ...paladin,
-                mount: {
-                  ...c,
-                  lastEncounterId: d.encounterId,
-                  lastActedVersion: d.encounterVersion,
+          : familiar && sorcerer
+            ? {
+                sorcerer: {
+                  ...sorcerer,
+                  familiar: {
+                    ...c,
+                    lastEncounterId: d.encounterId,
+                    lastActedVersion: d.encounterVersion,
+                  },
                 },
-              },
-            }),
+              }
+            : {
+                paladin: {
+                  ...paladin,
+                  mount: {
+                    ...c,
+                    lastEncounterId: d.encounterId,
+                    lastActedVersion: d.encounterVersion,
+                  },
+                },
+              }),
     },
   });
   return {

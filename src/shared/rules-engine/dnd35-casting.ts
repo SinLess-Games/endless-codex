@@ -1,3 +1,4 @@
+import { verifiedSorcerer, sorcererProfile } from "./dnd35-sorcerer";
 import { activePaladin } from "./dnd35-paladin";
 import { artificerDraftProfile } from "@/shared/rules-engine/original/artificer-design";
 import {
@@ -212,6 +213,19 @@ export function validateClassicCasting(
   spellLevel: number,
 ): boolean {
   const original = source.sourceId === artificerSource;
+  if (source.sourceId === "sorcerer" && sheet.details?.sorcerer) {
+    const b = verifiedSorcerer(sheet),
+      p = b && sorcererProfile(b.level),
+      known = source.spells?.filter((x) => x.known) ?? [];
+    if (
+      !p ||
+      known.some(
+        (x) => known.filter((y) => y.level === x.level).length > (p.known[x.level] ?? 0),
+      ) ||
+      new Set(known.map((x) => x.spellId)).size !== known.length
+    )
+      return false;
+  }
   if (original && (!verifiedArtificer(sheet) || sheet.details?.spellRulesMode !== "core-class"))
     return false;
   if (source.sourceId === "paladin" && sheet.details?.paladin && !activePaladin(sheet))

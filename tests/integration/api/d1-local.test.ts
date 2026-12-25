@@ -7169,6 +7169,133 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     ]);
     expect(figHits[0]).toMatchObject({ attackBonus: 21, damage: 5, targetRevision: 3 });
     expect(figHits[1]).toEqual(figHits[0]);
+    const sor = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Sorcerer fixture" },
+      now,
+    );
+    if (!sor) throw Error("Sorcerer fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        sor.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, cha: 18, con: 12 },
+          details: {
+            identity: { creatureTypeId: "humanoid", alignment: "ng" },
+            combat: { armorClass: {}, hitPoints: { current: 1, maximum: 10 } },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const sorEnroll = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      expectedRevision: 2,
+      characterId: sor.id,
+      action: "advance",
+    };
+    expect(await casts.sorcererAction(player.token, campaign.id, sorEnroll, now)).toBeNull();
+    const sorEnrolls = await Promise.all([
+      casts.sorcererAction(owner.token, campaign.id, sorEnroll, now),
+      casts.sorcererAction(owner.token, campaign.id, sorEnroll, now),
+    ]);
+    expect(sorEnrolls[0]).toMatchObject({ revision: 3, sorcerer: { level: 1 } });
+    expect(sorEnrolls[1]).toEqual(sorEnrolls[0]);
+    const sorDef = {
+      ...shareDef,
+      id: "synthetic-sorcerer-known",
+      data: {
+        ...shareDef.data,
+        traditions: ["arcane"],
+        spellLists: [
+          {
+            source: { kind: "class", id: "sorcerer", revision: 1, ruleset: definition.ruleset },
+            level: 1,
+          },
+        ],
+      },
+    };
+    await createD20CatalogStore(binding).publish(sorDef);
+    const sorLearn = {
+      characterId: sor.id,
+      expectedRevision: 3,
+      sourceId: "sorcerer",
+      day: 1,
+      restOrPrayerConfirmed: true,
+      learnOnly: true,
+      preparations: [{ spellId: sorDef.id, level: 1, slotLevel: 1, count: 1 }],
+    };
+    expect(await casts.prepare(owner.token, campaign.id, sorLearn, now)).toMatchObject({
+      revision: 4,
+    });
+    const famCall = {
+      ...sorEnroll,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 4,
+      action: "familiar",
+      familiarKind: "cat",
+      confirmed: true,
+      gameDay: 1,
+      ceremonyHours: 24,
+    };
+    expect(await casts.sorcererAction(owner.token, campaign.id, famCall, now)).toBeNull();
+    await sql(
+      "INSERT INTO character_coin_balances(character_id,denomination,balance,updated_at) VALUES(?,'gp',90,?),(?,'pp',1,?)",
+    )
+      .bind(sor.id, now.toISOString(), sor.id, now.toISOString())
+      .run();
+    const famCalls = await Promise.all([
+      casts.sorcererAction(owner.token, campaign.id, famCall, now),
+      casts.sorcererAction(owner.token, campaign.id, famCall, now),
+    ]);
+    expect(famCalls[0]).toMatchObject({
+      revision: 5,
+      sorcerer: { familiar: { id: famCall.operationId, creatureId: "cat" } },
+      wallet: { gp: 0, pp: 0, sp: 0, cp: 0 },
+    });
+    expect(famCalls[1]).toEqual(famCalls[0]);
+    const famInjury = {
+      ...famCall,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 5,
+      action: "familiar-injury",
+      amount: 4,
+    };
+    expect(await casts.sorcererAction(owner.token, campaign.id, famInjury, now)).toMatchObject({
+      revision: 6,
+      sorcerer: { familiar: { currentHp: 3 } },
+    });
+    const famCast = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      casterId: sor.id,
+      targetId: sor.id,
+      casterRevision: 6,
+      targetRevision: 6,
+      sourceId: "sorcerer",
+      spellId: sorDef.id,
+      spellRevision: 1,
+      level: 1,
+      shareCompanion: { companionId: famCall.operationId, mode: "both", distanceFeet: 0 },
+    };
+    const famCasts = await Promise.all([
+      casts.cast(owner.token, campaign.id, famCast, now),
+      casts.cast(owner.token, campaign.id, famCast, now),
+    ]);
+    expect(famCasts[0]).toMatchObject({
+      casterRevision: 7,
+      targetRevision: 7,
+      slotsUsed: 1,
+      sharedCompanion: { healing: 4, remainingHp: 7 },
+    });
+    expect(famCasts[1]).toEqual(famCasts[0]);
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?").bind(sorDef.id).run();
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

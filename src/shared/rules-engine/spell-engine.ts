@@ -1,3 +1,4 @@
+import { verifiedSorcerer, sorcererFamiliar, sorcererFamiliarProfile } from "./dnd35-sorcerer";
 import { rangerEvasion, verifiedRanger } from "./dnd35-ranger";
 import {
   activePaladin,
@@ -1170,7 +1171,7 @@ function castSharedCompanion(plugin: SpellPlugin, input: Input, roll: Roller): R
     def.data.kind !== "spell" ||
     !input.self ||
     input.areaTargetCount ||
-    !["druid", "paladin", "ranger"].includes(input.sourceId) ||
+    !["druid", "paladin", "ranger", "sorcerer"].includes(input.sourceId) ||
     q.distanceFeet < 0 ||
     q.distanceFeet > 5 ||
     !Number.isInteger(q.distanceFeet)
@@ -1179,26 +1180,32 @@ function castSharedCompanion(plugin: SpellPlugin, input: Input, roll: Roller): R
   const caster = a.data,
     b = verifiedDruid(caster),
     ranger = verifiedRanger(caster),
+    sorcerer = verifiedSorcerer(caster),
+    familiar = input.sourceId === "sorcerer" ? sorcererFamiliar(caster) : null,
     paladin = activePaladin(caster),
     mount = input.sourceId === "paladin" ? paladinMountActive(caster) : null,
     c =
       input.sourceId === "paladin"
         ? mount
-        : input.sourceId === "ranger"
-          ? ranger?.companion
-          : b?.companion,
+        : input.sourceId === "sorcerer"
+          ? familiar
+          : input.sourceId === "ranger"
+            ? ranger?.companion
+            : b?.companion,
     spell = def.data.data,
     r = spell.resolution;
   if (
     (input.sourceId === "druid"
       ? !b || b.exDruid
-      : input.sourceId === "ranger"
-        ? !ranger || !ranger.companion
-        : !paladin ||
-          !mount ||
-          input.gameMinute === undefined ||
-          Math.floor(input.gameMinute / 60) >= mount.expiresHour ||
-          Math.floor(input.gameMinute / 60) < paladin.gameHour) ||
+      : input.sourceId === "sorcerer"
+        ? !sorcerer || !familiar
+        : input.sourceId === "ranger"
+          ? !ranger || !ranger.companion
+          : !paladin ||
+            !mount ||
+            input.gameMinute === undefined ||
+            Math.floor(input.gameMinute / 60) >= mount.expiresHour ||
+            Math.floor(input.gameMinute / 60) < paladin.gameHour) ||
     !c ||
     c.id !== q.companionId ||
     !c.currentHp ||
@@ -1224,18 +1231,22 @@ function castSharedCompanion(plugin: SpellPlugin, input: Input, roll: Roller): R
     ? mount.kind === "warpony"
       ? "pony-war"
       : "warhorse-heavy"
-    : input.sourceId === "ranger"
-      ? ranger?.companion?.creatureId
-      : b?.companion?.creatureId;
+    : familiar
+      ? familiar.creatureId
+      : input.sourceId === "ranger"
+        ? ranger?.companion?.creatureId
+        : b?.companion?.creatureId;
   if (!creatureId) return null;
   const profile =
       mount && paladin
         ? paladinMountStats(paladin.level, mount.kind)
-        : ranger && input.sourceId === "ranger"
-          ? druidCompanionProfile(Math.floor(ranger.level / 2), creatureId, true)
-          : b
-            ? druidCompanionProfile(b.level, creatureId, true)
-            : null,
+        : familiar
+          ? sorcererFamiliarProfile(caster, familiar.creatureId)
+          : ranger && input.sourceId === "ranger"
+            ? druidCompanionProfile(Math.floor(ranger.level / 2), creatureId, true)
+            : b
+              ? druidCompanionProfile(b.level, creatureId, true)
+              : null,
     form = druidForms[creatureId];
   if (!profile || !form) return null;
   const virtual = {
@@ -1252,7 +1263,7 @@ function castSharedCompanion(plugin: SpellPlugin, input: Input, roll: Roller): R
     },
     skillRankHalves: [],
     details: {
-      identity: { creatureTypeId: mount ? "magical-beast" : "animal" },
+      identity: { creatureTypeId: mount || familiar ? "magical-beast" : "animal" },
       combat: {
         hitPoints: { current: c.currentHp, maximum: c.maximumHp, temporary: c.temporaryHp },
       },
@@ -1334,9 +1345,11 @@ function castSharedCompanion(plugin: SpellPlugin, input: Input, roll: Roller): R
       ...result.casterSheet.details,
       ...(mount
         ? { paladin: { ...paladin, mount: next } }
-        : ranger && input.sourceId === "ranger"
-          ? { ranger: { ...ranger, companion: next } }
-          : { druid: { ...b, companion: next } }),
+        : familiar && sorcerer
+          ? { sorcerer: { ...sorcerer, familiar: next } }
+          : ranger && input.sourceId === "ranger"
+            ? { ranger: { ...ranger, companion: next } }
+            : { druid: { ...b, companion: next } }),
     },
   });
   if (!casterSheet.success) return null;

@@ -1,3 +1,4 @@
+import { sorcererCommandSchema, updateSorcerer } from "@/shared/rules-engine/dnd35-sorcerer";
 import { fighterCommandSchema, updateFighter } from "@/shared/rules-engine/dnd35-fighter";
 import { rangerCommandSchema, updateRanger } from "@/shared/rules-engine/dnd35-ranger";
 import {
@@ -1008,6 +1009,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;
     },
+    async sorcererAction(token: string, campaignId: string, raw: unknown, now: Date) {
+      return this.monkAction(token, campaignId, raw, now, "sorcerer");
+    },
     async fighterAction(token: string, campaignId: string, raw: unknown, now: Date) {
       return this.monkAction(token, campaignId, raw, now, "fighter");
     },
@@ -1025,16 +1029,18 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       campaignId: string,
       raw: unknown,
       now: Date,
-      kind: "monk" | "paladin" | "ranger" | "fighter" = "monk",
+      kind: "monk" | "paladin" | "ranger" | "fighter" | "sorcerer" = "monk",
     ) {
       const parsed = (
-          kind === "fighter"
-            ? fighterCommandSchema
-            : kind === "ranger"
-              ? rangerCommandSchema
-              : kind === "paladin"
-                ? paladinCommandSchema
-                : monkCommandSchema
+          kind === "sorcerer"
+            ? sorcererCommandSchema
+            : kind === "fighter"
+              ? fighterCommandSchema
+              : kind === "ranger"
+                ? rangerCommandSchema
+                : kind === "paladin"
+                  ? paladinCommandSchema
+                  : monkCommandSchema
         ).safeParse(raw),
         args = await sessionArgs(token, now);
       if (!parsed.success || !args) return null;
@@ -1043,6 +1049,10 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         request = JSON.stringify({
           [kind + "Action"]: true,
           ...([
+            "familiar-distance",
+            "familiar-injury",
+            "familiar-save",
+            "lose-familiar",
             "companion-distance",
             "companion-damage",
             "companion-save",
@@ -1096,20 +1106,51 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         .bind(...params)
         .first<{ sheet: string; clock: string | null }>();
       if (!row) return null;
-      const updated = (
-        kind === "fighter"
-          ? updateFighter
-          : kind === "ranger"
-            ? updateRanger
-            : kind === "paladin"
-              ? updatePaladin
-              : updateMonk
-      )(JSON.parse(row.sheet), d, row.clock ? JSON.parse(row.clock) : undefined, roll);
+      const rawSheet = JSON.parse(row.sheet),
+        clock = row.clock ? JSON.parse(row.clock) : undefined;
+      const purchase = kind === "sorcerer" && d.action === "familiar";
+      const coins = ["cp", "sp", "gp", "pp"] as const;
+      const walletColumns = coins
+        .map(
+          (unit) =>
+            "coalesce((SELECT balance FROM character_coin_balances WHERE character_id=? AND denomination='" +
+            unit +
+            "'),0) AS " +
+            unit,
+        )
+        .join(",");
+      const wallet = purchase
+        ? await primary()
+            .prepare("SELECT " + walletColumns)
+            .bind(...coins.map(() => d.characterId))
+            .first<{ cp: number; sp: number; gp: number; pp: number }>()
+        : undefined;
+      const fortitude =
+        kind === "sorcerer"
+          ? campaignRulesEngine
+              .evaluate({ system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 }, rawSheet)
+              ?.statistics.find((x) => x.key === "save.fortitude")?.value
+          : undefined;
+      const sorcerer =
+        kind === "sorcerer"
+          ? updateSorcerer(rawSheet, d, clock, roll, fortitude, wallet ?? undefined)
+          : null;
+      const updated =
+        kind === "sorcerer"
+          ? sorcerer?.sheet
+          : (kind === "fighter"
+              ? updateFighter
+              : kind === "ranger"
+                ? updateRanger
+                : kind === "paladin"
+                  ? updatePaladin
+                  : updateMonk)(rawSheet, d, clock, roll);
       if (!updated || updated.system !== CampaignSystem.Dnd35) return null;
       const result = {
         operationId: d.operationId,
         revision: d.expectedRevision + 1,
         [kind]: updated.details?.[kind],
+        ...(purchase && sorcerer?.wallet ? { wallet: sorcerer.wallet } : {}),
       };
       const moveGuard =
         (kind === "paladin" &&
@@ -1123,9 +1164,24 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           branch +
           " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=? AND json_extract(r.request,'$.fullAttack')=1)"
         : "";
+      const walletGuard =
+        purchase && wallet
+          ? coins
+              .map(
+                (unit) =>
+                  " AND coalesce((SELECT balance FROM character_coin_balances WHERE character_id=ch.id AND denomination='" +
+                  unit +
+                  "'),0)=?",
+              )
+              .join("")
+          : "";
       const actionGate =
         d.encounterId &&
         ![
+          "familiar-distance",
+          "familiar-injury",
+          "familiar-save",
+          "lose-familiar",
           "companion-distance",
           "companion-damage",
           "companion-save",
@@ -1160,6 +1216,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000" +
               actionGate +
               moveGate +
+              walletGuard +
               " ON CONFLICT DO NOTHING",
           )
           .bind(
@@ -1174,6 +1231,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             row.clock,
             ...actionArgs,
             ...(moveGuard ? [d.encounterId, d.encounterVersion] : []),
+            ...(walletGuard && wallet ? coins.map((unit) => wallet[unit]) : []),
           ),
         p
           .prepare(
@@ -1188,6 +1246,15 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.operationId,
             commit,
           ),
+        ...(purchase && sorcerer?.wallet
+          ? Object.entries(sorcerer.wallet).map(([unit, balance]) =>
+              p
+                .prepare(
+                  "INSERT INTO character_coin_balances(character_id,denomination,balance,updated_at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?) ON CONFLICT(character_id,denomination) DO UPDATE SET balance=excluded.balance,updated_at=excluded.updated_at",
+                )
+                .bind(d.characterId, unit, balance, args[1], campaignId, d.operationId, commit),
+            )
+          : []),
       ]);
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;

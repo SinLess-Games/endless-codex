@@ -1,3 +1,4 @@
+import { sorcererCommandSchema } from "@/shared/rules-engine/dnd35-sorcerer";
 import { fighterCommandSchema } from "@/shared/rules-engine/dnd35-fighter";
 import { rangerCommandSchema } from "@/shared/rules-engine/dnd35-ranger";
 import { paladinCommandSchema, paladinPowerSchema } from "@/shared/rules-engine/dnd35-paladin";
@@ -284,6 +285,16 @@ export const campaignProductRouter = router({
       const { campaignId, ...draft } = input;
       return result(
         await createCampaignSpellStore(db).monkPalmRelease(token, campaignId, draft, new Date()),
+      );
+    }),
+  sorcererAction: publicProcedure
+    .input(scope.extend(sorcererCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).sorcererAction(token, campaignId, draft, new Date()),
       );
     }),
   fighterAction: publicProcedure

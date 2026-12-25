@@ -1,3 +1,4 @@
+import { learnSorcererSpells } from "./dnd35-sorcerer";
 import { activePaladin } from "./dnd35-paladin";
 import { druidMagicAllowed } from "./dnd35-druid";
 import { clericSpellAllowed } from "./dnd35-cleric";
@@ -230,6 +231,13 @@ export function prepareClassicSpells(
 // transcription time/cost. The engine verifies identity, school and usable rank.
 export function learnWizardSpells(raw: unknown, request: unknown, definitions: readonly unknown[]) {
   const bard = preparationRequestSchema.safeParse(request);
+  if (
+    bard.success &&
+    bard.data.learnOnly &&
+    !bard.data.authorizeOnly &&
+    bard.data.sourceId === "sorcerer"
+  )
+    return learnSorcererSpells(raw, bard.data, definitions);
   if (
     bard.success &&
     bard.data.learnOnly &&

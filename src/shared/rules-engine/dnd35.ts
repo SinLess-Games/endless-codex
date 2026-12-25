@@ -1,3 +1,10 @@
+import {
+  verifiedSorcerer,
+  sorcererProfile,
+  sorcererFamiliarProfile,
+  sorcererFamiliar,
+  familiarMasterBonus,
+} from "./dnd35-sorcerer";
 import { verifiedFighter, fighterProfile } from "./dnd35-fighter";
 import { verifiedRanger, rangerStyleFeats, rangerProfile } from "./dnd35-ranger";
 import {
@@ -301,6 +308,31 @@ export const dnd35Rules: RulesetPlugin = {
           ),
         }),
       );
+    const sorcerer = verifiedSorcerer(sheet);
+    if (sorcerer) {
+      const p = sorcererProfile(sorcerer.level)!;
+      p.known.forEach((n, k) =>
+        statistics.push(
+          statistic("sorcerer.known.remaining." + k, {
+            remaining: Math.max(
+              0,
+              n -
+                (d?.spellcasting
+                  ?.find((x) => x.sourceId === "sorcerer")
+                  ?.spells?.filter((x) => x.level === k && x.known).length ?? 0),
+            ),
+          }),
+        ),
+      );
+      const f = sorcererFamiliar(sheet),
+        fp = f && sorcererFamiliarProfile(sheet, f.creatureId);
+      if (f && fp)
+        statistics.push(
+          statistic("familiar.health", { current: f.currentHp }),
+          statistic("familiar.intelligence", { score: fp.int }),
+          statistic("familiar.spellResistance", { resistance: fp.spellResistance }),
+        );
+    }
     const fighter = verifiedFighter(sheet);
     if (fighter) {
       const p = fighterProfile(fighter.level)!;
@@ -450,6 +482,10 @@ export const dnd35Rules: RulesetPlugin = {
                 ...(!state.canCheck("") ? { conditionCheckBlocked: 0 } : {}),
               };
             return {};
+          })(),
+          ...((): Record<string, number> => {
+            const familiar = familiarMasterBonus(sheet, s.key);
+            return familiar ? { familiarBonus: familiar } : {};
           })(),
           ...((): Record<string, number> => {
             const spellActive = (d?.conditions ?? []).flatMap((c) =>
