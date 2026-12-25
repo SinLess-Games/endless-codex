@@ -1,3 +1,4 @@
+import { isMindBlade, verifiedSoulknife } from "@/shared/rules-engine/dnd35-soulknife";
 import { verifiedRanger } from "@/shared/rules-engine/dnd35-ranger";
 import { paladinSmite, paladinMountActive } from "@/shared/rules-engine/dnd35-paladin";
 import { verifiedCleric } from "@/shared/rules-engine/dnd35-cleric";
@@ -163,6 +164,33 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           ))
       )
         return null;
+      if (isMindBlade(d.attackId)) {
+        if (
+          !d.encounterId ||
+          !clock ||
+          !actor.success ||
+          actor.data.system !== CampaignSystem.Dnd35 ||
+          !verifiedSoulknife(actor.data) ||
+          d.deflect ||
+          d.monkStrike ||
+          (d.rangerStyle && d.rangerStyle !== "two-weapon") ||
+          d.coupDeGrace ||
+          d.paladinSmite
+        )
+          return null;
+        const sk = verifiedSoulknife(actor.data);
+        if (
+          sk?.nullField?.encounterId === clock.encounterId &&
+          (!sk?.nullField?.success || sk?.nullField.expiresRound <= clock.round)
+        )
+          return null;
+        if (
+          d.fullAttack &&
+          sk?.lastMoveAction?.encounterId === clock.encounterId &&
+          sk?.lastMoveAction?.version === clock.version
+        )
+          return null;
+      }
       if (d.fullAttack && actor.success && actor.data.system === CampaignSystem.Dnd35) {
         const m = paladinMountActive(actor.data);
         const r = verifiedRanger(actor.data)?.lastMove;
@@ -229,8 +257,9 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         roll,
       );
       if (!computed) return null;
-      let { targetSheet, ...out } = computed;
-      let attackerSheet: unknown = ps?.sheet,
+      const { attackerSheet: computedActor, ...computedOutcome } = computed;
+      let { targetSheet, ...out } = computedOutcome;
+      let attackerSheet: unknown = computedActor ?? ps?.sheet,
         strikeResult: unknown,
         deflected = false;
       if (smite && cleric && actor.success && actor.data.system === CampaignSystem.Dnd35)

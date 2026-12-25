@@ -8311,6 +8311,211 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ state: "invalid" });
+    const knife = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Soulknife fixture" },
+      now,
+    );
+    if (!knife) throw Error("knife fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        knife.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, str: 16, dex: 14, wis: 14 },
+          details: { identity: { raceId: "human", size: "medium", creatureTypeId: "humanoid" } },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const knifeStart = {
+      operationId: crypto.randomUUID(),
+      characterId: knife.id,
+      expectedRevision: 2,
+      expectedBranch: 0,
+      action: "advance",
+    };
+    expect(await casts.soulknifeAction(player.token, campaign.id, knifeStart, now)).toBeNull();
+    const knifePair = await Promise.all([
+      casts.soulknifeAction(owner.token, campaign.id, knifeStart, now),
+      casts.soulknifeAction(owner.token, campaign.id, knifeStart, now),
+    ]);
+    expect(knifePair[0]).toMatchObject({ revision: 3, soulknife: { level: 1 } });
+    expect(knifePair[1]).toEqual(knifePair[0]);
+    expect(
+      await createCampaignGameplayStore(binding).grantExperience(
+        owner.token,
+        campaign.id,
+        { operationId: crypto.randomUUID(), characterId: knife.id, amount: 36000 },
+        now,
+      ),
+    ).toMatchObject({ state: "granted" });
+    let knifeRev = 4;
+    const knifeAction = async (action: string, extra: Record<string, unknown> = {}) =>
+      casts.soulknifeAction(
+        owner.token,
+        campaign.id,
+        {
+          ...knifeStart,
+          operationId: crypto.randomUUID(),
+          expectedRevision: knifeRev,
+          action,
+          ...extra,
+        },
+        now,
+      );
+    for (let i = 2; i <= 9; i++)
+      expect(await knifeAction("advance")).toMatchObject({
+        revision: ++knifeRev,
+        soulknife: { level: i },
+      });
+    expect(await knifeAction("draw")).toMatchObject({
+      revision: ++knifeRev,
+      soulknife: { manifested: true },
+    });
+    expect(await knifeAction("charge")).toMatchObject({
+      revision: ++knifeRev,
+      soulknife: { charge: { dice: 2 } },
+    });
+    const knifePrior = await barbClock.current(owner.token, campaign.id, now);
+    if (!knifePrior) throw Error("knife prior");
+    const knifeVictim = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Knife target fixture" },
+      now,
+    );
+    if (!knifeVictim) throw Error("knife target");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        knifeVictim.id,
+        1,
+        {
+          ...base,
+          details: {
+            identity: { creatureTypeId: "humanoid" },
+            combat: { armorClass: {}, hitPoints: { maximum: 100, current: 100 } },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    let knifeClock = await createCampaignEncounterStore(
+      binding,
+      (() => {
+        let n = 0;
+        return () => (++n === 1 ? 20 : 1);
+      })(),
+    ).start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: knifePrior.version,
+        participants: [
+          { characterId: knife.id, sheetRevision: knifeRev },
+          { characterId: knifeVictim.id, sheetRevision: 2 },
+        ],
+      },
+      now,
+    );
+    if (!knifeClock) throw Error("knife encounter");
+    if (knifeClock.order[knifeClock.turn].characterId !== knife.id) {
+      knifeClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: knifeClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!knifeClock || knifeClock.order[knifeClock.turn].characterId !== knife.id)
+        throw Error("knife turn");
+    }
+    const knifeAttack = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      attackerId: knife.id,
+      targetId: knifeVictim.id,
+      attackerRevision: knifeRev,
+      targetRevision: 2,
+      encounterId: knifeClock.encounterId,
+      encounterVersion: knifeClock.version,
+      attackId: "mind-blade",
+      attackIndex: 0,
+    };
+    const knifeStore = createCampaignCombatStore(binding, (sides) => (sides === 20 ? 15 : sides));
+    const knifeHit = await Promise.all([
+      knifeStore.attack(owner.token, campaign.id, knifeAttack, now),
+      knifeStore.attack(owner.token, campaign.id, knifeAttack, now),
+    ]);
+    expect(knifeHit[0]).toMatchObject({
+      attackerRevision: ++knifeRev,
+      targetRevision: 3,
+      hit: true,
+      psychicStrike: { dice: 2, damage: 16 },
+    });
+    expect(knifeHit[1]).toEqual(knifeHit[0]);
+    for (let n = 0; n < 2; n++) {
+      knifeClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: knifeClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!knifeClock) throw Error("knife advance");
+    }
+    const knifeVictimState = await store.readSheet(player.token, campaign.id, knifeVictim.id, now);
+    if (!knifeVictimState) throw Error("knife victim state");
+    const wind = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: knife.id,
+      expectedRevision: knifeRev,
+      encounterId: knifeClock.encounterId,
+      encounterVersion: knifeClock.version,
+      confirmed: true,
+      targets: [
+        { characterId: knifeVictim.id, revision: knifeVictimState.revision, distanceFeet: 5 },
+      ],
+    };
+    const windPair = await Promise.all([
+      casts.bladewind(owner.token, campaign.id, wind, now),
+      casts.bladewind(owner.token, campaign.id, wind, now),
+    ]);
+    expect(windPair[0]).toMatchObject({
+      revision: ++knifeRev,
+      targets: [{ characterId: knifeVictim.id }],
+    });
+    expect(windPair[1]).toEqual(windPair[0]);
+    expect(
+      await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: knifeClock.version,
+          action: "end",
+        },
+        now,
+      ),
+    ).toMatchObject({ status: "ended" });
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

@@ -1,3 +1,4 @@
+import { soulknifeStateSchema } from "./dnd35-soulknife";
 import { psychicWarriorStateSchema } from "./dnd35-psychic-warrior";
 import { psionStateSchema } from "./dnd35-psion";
 import { wizardStateSchema } from "./dnd35-wizard";
@@ -144,6 +145,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   fighter: fighterStateSchema.optional(),
   psion: psionStateSchema.optional(),
   psychicWarrior: psychicWarriorStateSchema.optional(),
+  soulknife: soulknifeStateSchema.optional(),
   sorcerer: sorcererStateSchema.optional(),
   wizard: wizardStateSchema.optional(),
   paladinMountCommand: z

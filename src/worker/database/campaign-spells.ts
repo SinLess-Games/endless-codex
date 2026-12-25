@@ -1,3 +1,11 @@
+import { campaignCombatEngine } from "@/shared/rules-engine/combat-engine";
+import {
+  bladewindSchema,
+  verifiedSoulknife,
+  soulknifeAttackProfile,
+  soulknifeCommandSchema,
+  updateSoulknife,
+} from "@/shared/rules-engine/dnd35-soulknife";
 import {
   psychicWarriorCommandSchema,
   updatePsychicWarrior,
@@ -897,6 +905,204 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;
     },
+    async bladewind(token: string, campaignId: string, raw: unknown, now: Date) {
+      const parsed = bladewindSchema.safeParse(raw),
+        args = await sessionArgs(token, now);
+      if (!parsed.success || !args) return null;
+      const d = parsed.data,
+        request = JSON.stringify({
+          bladewind: true,
+          ...d,
+        });
+      const read = () =>
+        primary()
+          .prepare(
+            "SELECT r.request,r.result" +
+              scope +
+              " JOIN campaign_spell_receipts r ON r.campaign_id=c.id AND r.operation_id=?" +
+              eligible +
+              requireReleaseFlags(characterRelease) +
+              " AND r.actor_id=s.user_id AND r.branch=" +
+              branch,
+          )
+          .bind(campaignId, args[1], d.operationId, ...args, ...characterRelease)
+          .first<{ request: string; result: string }>();
+      const existing = await read();
+      if (existing) return existing.request === request ? JSON.parse(existing.result) : null;
+      // GM confirms range, hearing, willingness, safety and the target set.
+      const joins =
+        " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters caster ON caster.campaign_id=c.id AND caster.id=? AND caster.deleted_at IS NULL JOIN character_sheets a ON a.character_id=caster.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=caster.owner_id";
+      const gate =
+        eligible +
+        requireReleaseFlags(characterRelease) +
+        " AND cm.joined_at<=? AND a.revision=? AND a.revision<2147483647 AND " +
+        branch +
+        "=? AND p.system='dnd-3.5' AND p.ruleset_version=1 AND p.sheet_version=1";
+      const params = [
+        campaignId,
+        args[1],
+        d.characterId,
+        ...args,
+        ...characterRelease,
+        args[1],
+        d.expectedRevision,
+        d.expectedBranch,
+      ] as const;
+      const clockQuery = "SELECT a.sheet," + encounter + " AS clock" + scope + joins + gate;
+      const row = await primary()
+        .prepare(clockQuery)
+        .bind(...params)
+        .first<{ sheet: string; clock: string | null }>();
+      if (!row) return null;
+      const targets = (
+        await primary()
+          .prepare(
+            "SELECT ch.id AS characterId,a.sheet,a.revision FROM characters ch JOIN character_sheets a ON ch.id=a.character_id JOIN campaign_members cm ON cm.campaign_id=ch.campaign_id AND cm.user_id=ch.owner_id WHERE ch.campaign_id=? AND ch.deleted_at IS NULL AND cm.joined_at<=? AND a.revision<2147483647 AND ch.id IN(SELECT json_extract(value,'$.characterId') FROM json_each(?))",
+          )
+          .bind(campaignId, args[1], JSON.stringify(d.targets))
+          .all<{ characterId: string; sheet: string; revision: number }>()
+      ).results;
+      if (
+        targets.length !== d.targets.length ||
+        targets.some(
+          (t) =>
+            !d.targets.some((x) => x.characterId === t.characterId && x.revision === t.revision),
+        )
+      )
+        return null;
+      const clock = row.clock ? JSON.parse(row.clock) : undefined;
+      if (
+        clock?.status === "active" &&
+        targets.some(
+          (t) => !clock.order.some((x: { characterId: string }) => x.characterId === t.characterId),
+        )
+      )
+        return null;
+      if (
+        !clock ||
+        clock.status !== "active" ||
+        clock.encounterId !== d.encounterId ||
+        clock.version !== d.encounterVersion ||
+        clock.order[clock.turn]?.characterId !== d.characterId
+      )
+        return null;
+      const actor = characterSheetSchema.safeParse(JSON.parse(row.sheet));
+      if (!actor.success || actor.data.system !== CampaignSystem.Dnd35) return null;
+      const state = verifiedSoulknife(actor.data);
+      if (
+        !state ||
+        state.level < 9 ||
+        !soulknifeAttackProfile(actor.data, "mind-blade") ||
+        (state.lastMoveAction?.encounterId === clock.encounterId &&
+          state.lastMoveAction?.version === clock.version)
+      )
+        return null;
+      let sheet = actor.data;
+      const hitResults = [];
+      const updates = [];
+      for (const t of d.targets) {
+        const record = targets.find((x) => x.characterId === t.characterId);
+        if (!record) return null;
+        const r = campaignCombatEngine.attack(
+          { system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 },
+          {
+            attacker: sheet,
+            target: JSON.parse(record.sheet),
+            attackId: "mind-blade",
+            attackIndex: 0,
+          },
+          roll,
+        );
+        if (!r) return null;
+        if (r.attackerSheet?.system === CampaignSystem.Dnd35) sheet = r.attackerSheet;
+        if (r.hit) updates.push({ characterId: t.characterId, sheet: r.targetSheet });
+        hitResults.push({ characterId: t.characterId, hit: r.hit, damage: r.damage });
+      }
+      const next = { sheet, targets: updates };
+      const result = {
+        operationId: d.operationId,
+        revision: d.expectedRevision + 1,
+        targets: hitResults,
+      };
+      const actionGate =
+        " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+        branch +
+        " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+        branch +
+        " AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)";
+      const actionArgs = actionGate
+        ? [
+            d.encounterId ?? null,
+            d.encounterVersion ?? null,
+            d.encounterId ?? null,
+            d.encounterVersion ?? null,
+          ]
+        : [];
+      const commit = crypto.randomUUID(),
+        p = primary(),
+        proof =
+          " AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)";
+      await p.batch([
+        p
+          .prepare(
+            "INSERT INTO campaign_spell_receipts(campaign_id,operation_id,actor_id,caster_id,target_id,branch,request,result,commit_id,created_at) SELECT c.id,?,s.user_id,caster.id,caster.id,?,?,?,?,?" +
+              scope +
+              joins +
+              gate +
+              " AND a.sheet=? AND " +
+              encounter +
+              " IS ? AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM characters ch JOIN character_sheets sh ON sh.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id WHERE ch.campaign_id=c.id AND ch.deleted_at IS NULL AND cm.joined_at<=? AND ch.id=json_extract(j.value,'$.characterId') AND sh.revision=json_extract(j.value,'$.revision') AND sh.sheet=json_extract(j.value,'$.sheet'))) AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000" +
+              actionGate +
+              " ON CONFLICT DO NOTHING",
+          )
+          .bind(
+            d.operationId,
+            d.expectedBranch,
+            request,
+            JSON.stringify(result),
+            commit,
+            args[1],
+            ...params,
+            row.sheet,
+            row.clock,
+            JSON.stringify(targets),
+            args[1],
+            ...actionArgs,
+          ),
+        p
+          .prepare(
+            "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=?" +
+              proof,
+          )
+          .bind(
+            JSON.stringify(next.sheet),
+            args[1],
+            d.characterId,
+            d.expectedRevision,
+            campaignId,
+            d.operationId,
+            commit,
+          ),
+        ...next.targets.map((t) =>
+          p
+            .prepare(
+              "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=?" +
+                proof,
+            )
+            .bind(
+              JSON.stringify(t.sheet),
+              args[1],
+              t.characterId,
+              targets.find((x) => x.characterId === t.characterId)?.revision ?? 0,
+              campaignId,
+              d.operationId,
+              commit,
+            ),
+        ),
+      ]);
+      const saved = await read();
+      return saved?.request === request ? JSON.parse(saved.result) : null;
+    },
     async monkPalmRelease(token: string, campaignId: string, raw: unknown, now: Date) {
       const parsed = monkPalmReleaseSchema.safeParse(raw),
         args = await sessionArgs(token, now);
@@ -1198,6 +1404,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;
     },
+    async soulknifeAction(token: string, campaignId: string, raw: unknown, now: Date) {
+      return this.monkAction(token, campaignId, raw, now, "soulknife");
+    },
     async psychicWarriorAction(token: string, campaignId: string, raw: unknown, now: Date) {
       return this.monkAction(token, campaignId, raw, now, "psychicWarrior");
     },
@@ -1235,22 +1444,25 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         | "sorcerer"
         | "wizard"
         | "psion"
-        | "psychicWarrior" = "monk",
+        | "psychicWarrior"
+        | "soulknife" = "monk",
     ) {
       const parsed = (
-          kind === "psychicWarrior"
-            ? psychicWarriorCommandSchema
-            : kind === "psion"
-              ? psionCommandSchema
-              : kind === "sorcerer" || kind === "wizard"
-                ? sorcererCommandSchema
-                : kind === "fighter"
-                  ? fighterCommandSchema
-                  : kind === "ranger"
-                    ? rangerCommandSchema
-                    : kind === "paladin"
-                      ? paladinCommandSchema
-                      : monkCommandSchema
+          kind === "soulknife"
+            ? soulknifeCommandSchema
+            : kind === "psychicWarrior"
+              ? psychicWarriorCommandSchema
+              : kind === "psion"
+                ? psionCommandSchema
+                : kind === "sorcerer" || kind === "wizard"
+                  ? sorcererCommandSchema
+                  : kind === "fighter"
+                    ? fighterCommandSchema
+                    : kind === "ranger"
+                      ? rangerCommandSchema
+                      : kind === "paladin"
+                        ? paladinCommandSchema
+                        : monkCommandSchema
         ).safeParse(raw),
         args = await sessionArgs(token, now);
       if (!parsed.success || !args) return null;
@@ -1259,6 +1471,11 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         request = JSON.stringify({
           [kind + "Action"]: true,
           ...([
+            "draw",
+            "dismiss",
+            "charge",
+            "break-blade",
+            "null-field",
             "crystal-save",
             "crystal-resistance",
             "crystal-injury",
@@ -1461,17 +1678,19 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const updated =
         kind === "sorcerer" || kind === "wizard"
           ? sorcerer?.sheet
-          : (kind === "psychicWarrior"
-              ? updatePsychicWarrior
-              : kind === "psion"
-                ? updatePsion
-                : kind === "fighter"
-                  ? updateFighter
-                  : kind === "ranger"
-                    ? updateRanger
-                    : kind === "paladin"
-                      ? updatePaladin
-                      : updateMonk)(rawSheet, d, clock, roll);
+          : (kind === "soulknife"
+              ? updateSoulknife
+              : kind === "psychicWarrior"
+                ? updatePsychicWarrior
+                : kind === "psion"
+                  ? updatePsion
+                  : kind === "fighter"
+                    ? updateFighter
+                    : kind === "ranger"
+                      ? updateRanger
+                      : kind === "paladin"
+                        ? updatePaladin
+                        : updateMonk)(rawSheet, d, clock, roll);
       if (!updated || updated.system !== CampaignSystem.Dnd35) return null;
       const result = {
         operationId: d.operationId,
@@ -1505,6 +1724,11 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const actionGate =
         d.encounterId &&
         ![
+          "draw",
+          "dismiss",
+          "charge",
+          "break-blade",
+          "null-field",
           "crystal-save",
           "crystal-resistance",
           "crystal-injury",

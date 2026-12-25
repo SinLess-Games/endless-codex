@@ -32,6 +32,14 @@ export const combatAttackSchema = z
   })
   .refine((v) => v.attackerId !== v.targetId, "Self attack unsupported");
 const attackOutcome = z.strictObject({
+  psychicStrike: z
+    .strictObject({
+      dice: z.number().int().min(0).max(5),
+      damage: z.number().int().nonnegative(),
+      ability: z.enum(["int", "wis", "cha"]).optional(),
+      abilityDamage: z.number().int().min(0).max(5),
+    })
+    .optional(),
   attackRoll: z.number().int().min(1).max(20),
   attackBonus: z.number().int(),
   armorClass: z.number().int(),

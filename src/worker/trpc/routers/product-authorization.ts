@@ -1,3 +1,4 @@
+import { bladewindSchema, soulknifeCommandSchema } from "@/shared/rules-engine/dnd35-soulknife";
 import { psychicWarriorCommandSchema } from "@/shared/rules-engine/dnd35-psychic-warrior";
 import { crystalDeliverySchema, psionCommandSchema } from "@/shared/rules-engine/dnd35-psion";
 import { sorcererCommandSchema } from "@/shared/rules-engine/dnd35-sorcerer";
@@ -297,6 +298,26 @@ export const campaignProductRouter = router({
       const { campaignId, ...draft } = input;
       return result(
         await createCampaignSpellStore(db).crystalDelivery(token, campaignId, draft, new Date()),
+      );
+    }),
+  bladewind: publicProcedure
+    .input(scope.extend(bladewindSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).bladewind(token, campaignId, draft, new Date()),
+      );
+    }),
+  soulknifeAction: publicProcedure
+    .input(scope.extend(soulknifeCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).soulknifeAction(token, campaignId, draft, new Date()),
       );
     }),
   psychicWarriorAction: publicProcedure

@@ -1,3 +1,4 @@
+import { verifiedSoulknife, soulknifeProfile, soulknifeSpeedBonus } from "./dnd35-soulknife";
 import { verifiedPsychicWarrior, psychicWarriorProfile } from "./dnd35-psychic-warrior";
 import { psicrystalBonuses } from "./dnd35-psion";
 import { verifiedWizard, wizardProfile } from "./dnd35-wizard";
@@ -305,7 +306,10 @@ export const dnd35Rules: RulesetPlugin = {
       statistics.push(
         statistic("movement.land", {
           feet: Math.floor(
-            ((d.combat.speed.land + barbarianFastMovement(sheet) + monkSpeedBonus(sheet)) *
+            ((d.combat.speed.land +
+              barbarianFastMovement(sheet) +
+              monkSpeedBonus(sheet) +
+              soulknifeSpeedBonus(sheet)) *
               state.speedPercent) /
               100,
           ),
@@ -348,6 +352,16 @@ export const dnd35Rules: RulesetPlugin = {
           statistic("familiar.health", { current: f.currentHp }),
           statistic("familiar.intelligence", { score: fp.int }),
           statistic("familiar.spellResistance", { resistance: fp.spellResistance }),
+        );
+    }
+    const sk = verifiedSoulknife(sheet);
+    if (sk) {
+      const p = soulknifeProfile(sk.level);
+      if (p)
+        statistics.push(
+          statistic("soulknife.blade-enhancement", { enhancement: p.enhancement }),
+          statistic("soulknife.psychic-strike-dice", { dice: p.strikeDice }),
+          statistic("psionic.power-points", { current: d?.psionics?.currentPowerPoints ?? 0 }),
         );
     }
     const pw = verifiedPsychicWarrior(sheet);
