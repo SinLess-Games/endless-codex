@@ -246,6 +246,146 @@ const progression = z.strictObject({
     .max(100)
     .optional(),
 });
+// Original generic class contract. Sparse milestones are allowed for
+// reference-only records; executable progression requires plugin validation.
+// Separate class level from total character level and allow epic extensions.
+const classLevel = z.number().int().min(1).max(200);
+const classGrant = z.strictObject({
+  definition: refOf([
+    "feature",
+    "feat",
+    "proficiency",
+    "skill",
+    "spell",
+    "power",
+    "domain",
+    "subclass",
+  ]),
+  quantity: positive.optional(),
+});
+const classChoice = z
+  .strictObject({
+    id,
+    category: id,
+    count: z.number().int().min(1).max(64),
+    options: z.array(d20EntityReferenceSchema).max(128).optional(),
+    selector: id.optional(),
+  })
+  .refine(
+    (v) => !!v.options?.length || !!v.selector,
+    "Class choice needs options or a ruleset selector",
+  );
+const classRequirement = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("ability"), ability, minimum: whole }),
+  z.strictObject({ kind: z.literal("character-level"), minimum: classLevel }),
+  z.strictObject({
+    kind: z.literal("class-level"),
+    definition: refOf(["class", "subclass"]),
+    minimum: classLevel,
+  }),
+  z.strictObject({ kind: z.literal("statistic"), statistic: id, minimum: signed }),
+  z.strictObject({ kind: z.literal("skill-ranks"), skill: refOf(["skill"]), minimumHalves: whole }),
+  z.strictObject({ kind: z.literal("entity"), definition: d20EntityReferenceSchema }),
+  z.strictObject({ kind: z.literal("alignment"), allowed: z.array(id).min(1).max(9) }),
+  z.strictObject({ kind: z.literal("special"), requirement: id }),
+]);
+const classMilestone = z.strictObject({
+  level: classLevel,
+  grants: z.array(d20EntityReferenceSchema).max(64),
+  effects,
+  typedGrants: z.array(classGrant).max(64).optional(),
+  choices: z.array(classChoice).max(32).optional(),
+  statistics: z.record(id, signed).optional(),
+  resources: z
+    .array(z.strictObject({ id, maximum: whole, reset: id.optional() }))
+    .max(32)
+    .optional(),
+  spellSlots: z
+    .array(z.strictObject({ rank: z.number().int().min(0).max(20), slots: whole }))
+    .max(21)
+    .optional(),
+});
+export const d20ClassDefinitionSchema = progression
+  .extend({
+    category: z
+      .enum(["base", "prestige", "archetype", "subclass", "alternate", "npc", "epic"])
+      .optional(),
+    parentClass: refOf(["class"]).optional(),
+    maximumClassLevel: classLevel.optional(),
+    adjudication: z.enum(["reference", "reviewed"]).optional(),
+    requirements: z.array(classRequirement).max(64).optional(),
+    classSkills: z
+      .array(refOf(["skill"]))
+      .max(128)
+      .optional(),
+    startingProficiencies: z
+      .array(refOf(["proficiency"]))
+      .max(64)
+      .optional(),
+    skillPoints: z
+      .strictObject({
+        perLevel: whole,
+        firstLevelMultiplier: positive.optional(),
+        ability: ability.optional(),
+        minimum: whole.optional(),
+      })
+      .optional(),
+    hitPointsPerLevel: whole.optional(),
+    casting: z
+      .array(
+        z.strictObject({
+          tradition: id,
+          ability: ability,
+          mode: id,
+          maximumRank: z.number().int().min(0).max(20),
+          list: refOf(["class", "subclass", "domain"]).optional(),
+          progressionKey: id.optional(),
+        }),
+      )
+      .max(8)
+      .optional(),
+    // Named formula selectors are plugin keys, not executable expressions.
+    statisticProgressions: z.record(id, id).optional(),
+    progression: z.array(classMilestone).max(200).optional(),
+  })
+  .superRefine((v, ctx) => {
+    const rows = v.progression ?? [];
+    const unique = (items: readonly unknown[]) =>
+      new Set(items.map((x) => JSON.stringify(x))).size === items.length;
+    if (
+      rows.some((row, i) => i > 0 && row.level <= rows[i - 1].level) ||
+      rows.some((row) => v.maximumClassLevel !== undefined && row.level > v.maximumClassLevel)
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Class levels must be unique, ordered and within cap",
+      });
+    for (const row of rows) {
+      if (
+        !unique((row.choices ?? []).map((x) => x.id)) ||
+        !unique((row.resources ?? []).map((x) => x.id)) ||
+        !unique((row.spellSlots ?? []).map((x) => x.rank))
+      )
+        ctx.addIssue({
+          code: "custom",
+          message: "Duplicate class level choice, resource or slot rank",
+        });
+      if (row.choices?.some((c) => c.options && (!unique(c.options) || c.count > c.options.length)))
+        ctx.addIssue({ code: "custom", message: "Invalid class choice options" });
+    }
+    if (
+      !unique(v.classSkills ?? []) ||
+      !unique(v.startingProficiencies ?? []) ||
+      !unique(v.keyAbilities ?? [])
+    )
+      ctx.addIssue({ code: "custom", message: "Duplicate class skill, proficiency or ability" });
+    if (v.adjudication === "reviewed" && (!v.maximumClassLevel || !v.category || !rows.length))
+      ctx.addIssue({
+        code: "custom",
+        message: "Reviewed class needs a category, cap and progression",
+      });
+  });
+export type D20ClassDefinition = z.infer<typeof d20ClassDefinitionSchema>;
 const abilityDefinition = z.strictObject({
   prerequisites,
   effects,
@@ -455,8 +595,8 @@ const union = z.discriminatedUnion("kind", [
   shape("ancestry", progression),
   shape("heritage", progression),
   shape("background", abilityDefinition),
-  shape("class", progression),
-  shape("subclass", progression),
+  shape("class", d20ClassDefinitionSchema),
+  shape("subclass", d20ClassDefinitionSchema),
   shape(
     "skill",
     z.strictObject({
@@ -553,6 +693,11 @@ export const d20EntitySchema = z
   .superRefine((entity, ctx) => {
     if (entity.kind === "character-sheet" && entity.metadata.visibility !== "private")
       ctx.addIssue({ code: "custom", message: "Character sheets must be private" });
+    if (
+      (entity.kind === "class" || entity.kind === "subclass") &&
+      entity.data.parentClass?.id === entity.id
+    )
+      ctx.addIssue({ code: "custom", message: "Class cannot be its own parent" });
     const pending: unknown[] = [
       entity.kind === "character-sheet"
         ? { ...entity.data, recordedSheet: undefined }

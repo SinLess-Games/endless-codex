@@ -7,14 +7,15 @@ import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
 import { getPlatformProxy } from "wrangler";
 import process from "node:process";
-assert.deepEqual(process.argv.slice(2), ["--run-dev"]);
+assert.ok(["--run-dev", "--run-dev-class"].includes(process.argv[2]) && process.argv.length === 3);
+const classMode = process.argv[2] === "--run-dev-class";
 const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve("wrangler/package.json"))("esbuild");
 const temp = await mkdtemp(join(tmpdir(), "ec-d20-catalog-live-"));
 let proxy, fingerprint;
 const id = "synthetic-" + randomUUID(),
   pin = { system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 };
-const entity = {
+const spellFixture = {
   schemaVersion: 1,
   kind: "spell",
   id,
@@ -43,6 +44,25 @@ const entity = {
     resolution: { effects: [{ kind: "special", mechanic: "synthetic-image" }] },
   },
 };
+const entity = classMode
+  ? {
+      ...spellFixture,
+      kind: "class",
+      name: "Synthetic silver orchard keeper",
+      summary: "Original invented prestige class fixture for D20 metadata matching.",
+      data: {
+        category: "prestige",
+        maximumClassLevel: 10,
+        keyAbilities: ["wis"],
+        casting: [{ tradition: "divine", ability: "wis", mode: "prepared", maximumRank: 5 }],
+        progression: [{ level: 1, grants: [], statistics: { "base-attack": 1 } }],
+      },
+    }
+  : spellFixture;
+const query = classMode
+  ? "synthetic silver orchard keeper prestige divine prepared"
+  : "silver orchard illusion glamer";
+
 try {
   const configPath = join(temp, "wrangler.json");
   await writeFile(
@@ -92,23 +112,24 @@ try {
   const search = entitySearchFromEnv(env);
   const mutation = await search.publishAndIndex(entity);
   const row = await env.DB.prepare(
-    "SELECT fingerprint FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind='spell' AND entity_id=? AND revision=1",
+    "SELECT fingerprint FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind=? AND entity_id=? AND revision=1",
   )
-    .bind(pin.system, id)
+    .bind(pin.system, entity.kind, id)
     .first();
   assert.match(row.fingerprint, /^[a-f0-9]{64}$/);
   fingerprint = row.fingerprint;
   console.log("Development D1 and Vectorize publication accepted", mutation.mutationId);
   for (let attempt = 0; attempt < 36; attempt++) {
-    const found = await search.search("silver orchard illusion glamer", pin);
+    const found = await search.search(query, pin);
     if (found.some((x) => x.entity.id === id)) {
       assert.deepEqual(found.find((x) => x.entity.id === id).entity, entity);
-      assert.deepEqual(
-        await search.search("silver orchard illusion glamer", {
-          ...pin,
-          system: "pathfinder-2e-remaster",
-        }),
-        [],
+      assert.ok(
+        !(
+          await search.search(query, {
+            ...pin,
+            system: "pathfinder-2e-remaster",
+          })
+        ).some((x) => x.entity.id === id),
       );
       console.log(
         "Verified actual Vectorize metadata joins authoritative D1 entity and rejects different ruleset.",
@@ -124,17 +145,17 @@ try {
       const db = proxy.env.DB;
       const row = await db
         .prepare(
-          "SELECT fingerprint FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind='spell' AND entity_id=? AND revision=1",
+          "SELECT fingerprint FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind=? AND entity_id=? AND revision=1",
         )
-        .bind(pin.system, id)
+        .bind(pin.system, entity.kind, id)
         .first();
       fingerprint ??= row?.fingerprint;
       if (fingerprint) {
         await db
           .prepare(
-            "DELETE FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind='spell' AND entity_id=? AND revision=1 AND fingerprint=?",
+            "DELETE FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind=? AND entity_id=? AND revision=1 AND fingerprint=?",
           )
-          .bind(pin.system, id, fingerprint)
+          .bind(pin.system, entity.kind, id, fingerprint)
           .run();
         await proxy.env.RULESET_PLUGIN_INDEX.deleteByIds([fingerprint]);
         const count = await db

@@ -182,6 +182,46 @@ describe("D20 authoritative metadata and semantic retrieval", () => {
       }),
     ).toBeDefined();
   });
+  it("joins class type, cap, exact references and searchable progression metadata", async () => {
+    const store = createD20CatalogStore(db);
+    const doc = {
+      ...fixture,
+      id: "class-fixture",
+      kind: "class",
+      name: "Original silver keeper",
+      data: {
+        category: "prestige",
+        maximumClassLevel: 10,
+        keyAbilities: ["wis"],
+        casting: [{ tradition: "divine", ability: "wis", mode: "prepared", maximumRank: 5 }],
+        progression: [{ level: 1, grants: [], statistics: { "base-attack": 1 } }],
+      },
+    };
+    const embedded: string[] = [];
+    const index = { upsert: vi.fn(async () => ({})), query: vi.fn() };
+    const search = createD20EntitySearch(store, index, async (texts) => {
+      embedded.push(...texts);
+      return texts.map(() => Array(1024).fill(0.01));
+    });
+    await search.publishAndIndex(doc);
+    expect(embedded[0]).toContain("prestige");
+    expect(embedded[0]).toContain("divine prepared");
+    const meta = await d20VectorMetadata(d20EntitySchema.parse(doc));
+    expect(meta).toMatchObject({ classCategory: "prestige", maximumClassLevel: 10 });
+    for (const bad of [
+      { ...meta, classCategory: "base" },
+      { ...meta, maximumClassLevel: 20 },
+      { ...meta, classCategory: undefined },
+    ])
+      expect(await store.resolveMatch(bad, meta.fingerprint, pin)).toBeNull();
+    index.query.mockResolvedValue({
+      matches: [{ id: meta.fingerprint, score: 0.95, metadata: meta }],
+    });
+    expect(await search.search("divine prestige class", pin)).toEqual([
+      { entity: doc, score: 0.95 },
+    ]);
+    expect(await search.search("divine prestige class", { ...pin, rulesetVersion: 2 })).toEqual([]);
+  });
   it("indexes school and descriptors and resolves the complete typed spell by exact metadata", async () => {
     const spell = {
       ...fixture,

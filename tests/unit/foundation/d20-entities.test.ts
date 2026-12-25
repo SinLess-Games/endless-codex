@@ -379,3 +379,105 @@ it("models original legacy progression without granting protected book content",
   });
   expect(d20EntitySchema.parse(artifact)).toEqual(artifact);
 });
+
+describe("generic class and subclass definitions", () => {
+  const feature = { ...reference, kind: "feature", id: "fixture-feature" };
+  const cls = { ...reference, kind: "class", id: "fixture-base" };
+  const skill = { ...reference, kind: "skill", id: "fixture-skill" };
+  const data = {
+    category: "prestige",
+    maximumClassLevel: 10,
+    adjudication: "reviewed",
+    hitDie: 8,
+    keyAbilities: ["int"],
+    requirements: [
+      { kind: "class-level", definition: cls, minimum: 5 },
+      { kind: "skill-ranks", skill, minimumHalves: 8 },
+    ],
+    classSkills: [skill],
+    skillPoints: { perLevel: 4, firstLevelMultiplier: 4, ability: "int", minimum: 1 },
+    statisticProgressions: { "base-attack": "three-quarter", fortitude: "good" },
+    casting: [{ tradition: "arcane", ability: "int", mode: "prepared", maximumRank: 9, list: cls }],
+    progression: [
+      {
+        level: 1,
+        grants: [feature],
+        statistics: { "base-attack": 0 },
+        typedGrants: [{ definition: feature }],
+        choices: [
+          { id: "feature-choice", category: "bonus-feature", count: 1, options: [feature] },
+        ],
+        resources: [{ id: "points", maximum: 2, reset: "day" }],
+        spellSlots: [{ rank: 1, slots: 2 }],
+      },
+      { level: 10, grants: [feature] },
+    ],
+  };
+  it("preserves exact references, metadata and independent edition-specific progression", () => {
+    const e = entity("class", data);
+    expect(d20EntitySchema.parse(e)).toEqual(e);
+    expect(createD20Catalog([e]).resolve(entityReference(d20EntitySchema.parse(e)))).toEqual(e);
+    const other = { ...pin, system: "alternate-rules" };
+    const alternate = entity(
+      "subclass",
+      {
+        category: "subclass",
+        parentClass: { ...cls, ruleset: other },
+        maximumClassLevel: 200,
+        progression: [
+          {
+            level: 1,
+            grants: [],
+            choices: [
+              { id: "class-feat", category: "feat", count: 1, selector: "eligible-class-feat" },
+            ],
+          },
+          { level: 200, grants: [], statistics: { proficiency: 42 } },
+        ],
+      },
+      { ruleset: other },
+    );
+    expect(d20EntitySchema.safeParse(alternate).success).toBe(true);
+  });
+  it("fails closed on bad progression, duplicate rows, forged pins and invalid choice counts", () => {
+    for (const patch of [
+      { maximumClassLevel: 5 },
+      { progression: [data.progression[1], data.progression[0]] },
+      { progression: [data.progression[0], data.progression[0]] },
+      { classSkills: [skill, skill] },
+      { keyAbilities: ["int", "int"] },
+      { startingProficiencies: [skill] },
+      { adjudication: "reviewed", category: undefined },
+      {
+        requirements: [
+          {
+            kind: "class-level",
+            definition: { ...cls, ruleset: { ...pin, rulesetVersion: 2 } },
+            minimum: 1,
+          },
+        ],
+      },
+      {
+        progression: [
+          {
+            ...data.progression[0],
+            choices: [{ id: "bad", category: "feat", count: 2, options: [feature] }],
+          },
+        ],
+      },
+      {
+        progression: [
+          {
+            ...data.progression[0],
+            spellSlots: [
+              { rank: 1, slots: 1 },
+              { rank: 1, slots: 2 },
+            ],
+          },
+        ],
+      },
+      { parentClass: { ...cls, id: base.id } },
+    ])
+      expect(d20EntitySchema.safeParse(entity("class", { ...data, ...patch })).success).toBe(false);
+  });
+});

@@ -31,7 +31,26 @@ export function entityEmbeddingText(entity: D20Entity) {
           ) ?? []),
         ]
       : [];
-  return [entity.kind, entity.name, ...spellTerms, entity.summary ?? "", ...entity.metadata.tags]
+  const classTerms =
+    entity.kind === "class" || entity.kind === "subclass"
+      ? [
+          entity.data.category ?? "",
+          ...(entity.data.keyAbilities ?? []),
+          ...(entity.data.classSkills?.map((s) => s.id) ?? []),
+          ...(entity.data.casting?.map((c) => c.tradition + " " + c.mode) ?? []),
+          ...(entity.data.statisticProgressions
+            ? Object.keys(entity.data.statisticProgressions)
+            : []),
+        ]
+      : [];
+  return [
+    entity.kind,
+    entity.name,
+    ...spellTerms,
+    ...classTerms,
+    entity.summary ?? "",
+    ...entity.metadata.tags,
+  ]
     .join(" ")
     .slice(0, 500);
 }

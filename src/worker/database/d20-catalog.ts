@@ -35,6 +35,10 @@ const vectorMetadataSchema = d20EntityReferenceSchema.omit({ ruleset: true }).ex
   sheetVersion: z.number().int().positive(),
   fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
   visibility: z.literal("catalog"),
+  classCategory: z
+    .enum(["base", "prestige", "archetype", "subclass", "alternate", "npc", "epic"])
+    .optional(),
+  maximumClassLevel: z.number().int().min(1).max(200).optional(),
   school: z.string().min(1).max(128).optional(),
   subschool: z.string().min(1).max(128).optional(),
 });
@@ -48,6 +52,14 @@ export async function d20VectorMetadata(entity: D20Entity) {
     ...entity.ruleset,
     fingerprint: await d20Fingerprint(entity),
     visibility: "catalog",
+    ...(entity.kind === "class" || entity.kind === "subclass"
+      ? {
+          ...(entity.data.category ? { classCategory: entity.data.category } : {}),
+          ...(entity.data.maximumClassLevel
+            ? { maximumClassLevel: entity.data.maximumClassLevel }
+            : {}),
+        }
+      : {}),
     ...(entity.kind === "spell" || entity.kind === "power"
       ? {
           ...(entity.data.school ? { school: entity.data.school } : {}),
@@ -143,6 +155,10 @@ export function createD20CatalogStore(db: D1Database) {
           (meta.subschool !== undefined &&
             (!(entity.kind === "spell" || entity.kind === "power") ||
               entity.data.subschool !== meta.subschool)) ||
+          (entity.kind === "class" || entity.kind === "subclass"
+            ? entity.data.category !== meta.classCategory ||
+              entity.data.maximumClassLevel !== meta.maximumClassLevel
+            : meta.classCategory !== undefined || meta.maximumClassLevel !== undefined) ||
           (await d20Fingerprint(entity)) !== meta.fingerprint
         )
           return null;
