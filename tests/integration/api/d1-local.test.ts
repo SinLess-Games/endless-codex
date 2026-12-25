@@ -3659,6 +3659,114 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toBeNull();
+    const psi = await store.createCharacter(
+      owner.token,
+      campaign.id,
+      { name: "Psionic skill fixture" },
+      now,
+    );
+    if (!psi) throw Error("missing psionic fixture");
+    const psiSheet = {
+      ...skillSheet,
+      details: {
+        ...skillSheet.details,
+        advancement: { classLevels: [{ classId: "psion", level: 1 }] },
+        psionics: { currentPowerPoints: 2, maximumPowerPoints: 2, disciplines: ["psychokinesis"] },
+      },
+    };
+    expect(await store.saveSheet(owner.token, campaign.id, psi.id, 1, psiSheet, now)).toMatchObject(
+      { state: "saved" },
+    );
+    expect(
+      await casts.skillAllocation(
+        owner.token,
+        campaign.id,
+        { ...grantSkills, characterId: psi.id, command: { action: "grant", classId: "psion" } },
+        now,
+      ),
+    ).toMatchObject({ revision: 3 });
+    expect(
+      await casts.skillAllocation(
+        owner.token,
+        campaign.id,
+        {
+          ...purchase,
+          characterId: psi.id,
+          command: {
+            action: "allocate",
+            classId: "psion",
+            purchases: [
+              { skillId: "concentration", points: 4 },
+              { skillId: "autohypnosis", points: 4 },
+            ],
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: 4 });
+    const psiStore = createCampaignSpellStore(binding, () => 20);
+    const psiFocus = {
+      ...specialized,
+      operationId: crypto.randomUUID(),
+      characterId: psi.id,
+      skillId: "concentration",
+      task: "gain-psionic-focus",
+      mode: "roll",
+    };
+    expect(await psiStore.skillAction(outsider.token, campaign.id, psiFocus, now)).toBeNull();
+    const focusPair = await Promise.all([
+      psiStore.skillAction(owner.token, campaign.id, psiFocus, now),
+      psiStore.skillAction(owner.token, campaign.id, psiFocus, now),
+    ]);
+    expect(focusPair[0]).toMatchObject({ psionicFocus: true, characterRevision: 5, success: true });
+    expect(focusPair[1]).toEqual(focusPair[0]);
+    const focused = await store.readSheet(owner.token, campaign.id, psi.id, now);
+    if (!focused || focused.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("missing focused sheet");
+    expect(focused.sheet.details?.psionics?.psionicFocus).toBe(true);
+    expect(
+      await store.saveSheet(
+        owner.token,
+        campaign.id,
+        psi.id,
+        5,
+        {
+          ...focused.sheet,
+          details: {
+            ...focused.sheet.details,
+            psionics: { ...focused.sheet.details?.psionics, psionicFocus: false },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "invalid" });
+    const spend = {
+      ...psiFocus,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 5,
+      task: "manifest-defensively",
+      context: { powerLevel: 1 },
+      usePsionicFocus: true,
+    };
+    const spent = await Promise.all([
+      psiStore.skillAction(owner.token, campaign.id, spend, now),
+      psiStore.skillAction(owner.token, campaign.id, spend, now),
+    ]);
+    expect(spent[0]).toMatchObject({
+      psionicFocus: false,
+      characterRevision: 6,
+      roll: 15,
+      success: true,
+    });
+    expect(spent[1]).toEqual(spent[0]);
+    expect(
+      await psiStore.skillAction(
+        owner.token,
+        campaign.id,
+        { ...spend, operationId: crypto.randomUUID(), expectedRevision: 6 },
+        now,
+      ),
+    ).toBeNull();
     const opposing = {
       ...specialized,
       operationId: crypto.randomUUID(),

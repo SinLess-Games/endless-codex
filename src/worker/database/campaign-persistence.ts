@@ -626,7 +626,11 @@ export function createCampaignPersistenceStore(binding: D1Database) {
             JSON.stringify(next?.equipment?.itemUses ?? [])
           )
             return { state: "invalid" } as const;
+          if (old?.psionics?.psionicFocus !== next?.psionics?.psionicFocus)
+            return { state: "invalid" } as const;
           if (old?.skillRulesMode === "core-class" || next?.skillRulesMode === "core-class") {
+            if (JSON.stringify(old?.psionics) !== JSON.stringify(next?.psionics))
+              return { state: "invalid" } as const;
             if (
               old?.skillRulesMode !== next?.skillRulesMode ||
               JSON.stringify(previous.sheet.skillRankHalves) !==

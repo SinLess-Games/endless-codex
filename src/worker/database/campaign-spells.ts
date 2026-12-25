@@ -2663,8 +2663,25 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         ];
         if (!unit || unit * item.data.price.amount !== finishedCraft.priceCopper) return null;
       }
+      const focusGained =
+        completed.skillId === "concentration" &&
+        completed.task === "gain-psionic-focus" &&
+        completed.success;
+      const focusChanged = focusGained || d.usePsionicFocus === true;
+      if (focusChanged && (effectTarget || d.opponent || d.expectedRevision >= 2147483647))
+        return null;
+      const actorUpdate = focusChanged
+        ? characterSheetSchema.parse({
+            ...(luck ?? actor.data),
+            details: {
+              ...(luck?.system === CampaignSystem.Dnd35 ? luck.details : actor.data.details),
+              psionics: { ...actor.data.details?.psionics, psionicFocus: focusGained },
+            },
+          })
+        : luck;
       const result = {
-        ...(luck ? { characterRevision: d.expectedRevision + 1 } : {}),
+        ...(actorUpdate ? { characterRevision: d.expectedRevision + 1 } : {}),
+        ...(focusChanged ? { psionicFocus: focusGained } : {}),
         operationId: d.operationId,
         branch: d.expectedBranch,
         characterId: d.characterId,
@@ -2794,7 +2811,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             craft?.fingerprint ?? null,
             craft?.document ?? null,
           ),
-        ...(luck
+        ...(actorUpdate
           ? [
               p
                 .prepare(
@@ -2802,7 +2819,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
                     proof,
                 )
                 .bind(
-                  JSON.stringify(luck),
+                  JSON.stringify(actorUpdate),
                   args[1],
                   d.characterId,
                   d.expectedRevision,

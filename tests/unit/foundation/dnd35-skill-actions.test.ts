@@ -42,7 +42,7 @@ const run = (
   roller = () => 10,
 ) => resolveClassicSkillAction(s, { ...base, ...over }, other, roller);
 it("maps standard task DCs across every rolled skill family and validates input", () => {
-  expect(new Set(classicSkillTasks().map((t) => t.skill)).size).toBe(35);
+  expect(new Set(classicSkillTasks().map((t) => t.skill)).size).toBe(38);
   expect(classicSkillTasks().length).toBeGreaterThan(80);
   expect(run({})).toMatchObject({ difficulty: 15, modifier: 0, total: 10, success: false });
   expect(
@@ -120,4 +120,114 @@ it("resolves an opposed roll only with exact two-character task data", () => {
   expect(run({ ...cmd, opponent: { characterId: "one", revision: 1 } }, sheet, sheet)).toBeNull();
   expect(run(cmd)).toBeNull();
   expect(run({ skillId: "bluff", task: "deceive" })).toBeNull();
+});
+
+it("resolves psionic tasks, synergy, and focus without trusting a client die", () => {
+  const psion = {
+    ...sheet,
+    skillRankHalves: [
+      "autohypnosis",
+      "concentration",
+      "knowledge-psionics",
+      "psicraft",
+      "use-psionic-device",
+    ].map((skillId) => ({ skillId, halves: 10 })),
+    details: {
+      ...sheet.details,
+      advancement: { classLevels: [{ classId: "psion", level: 10 }] },
+      psionics: { currentPowerPoints: 3, maximumPowerPoints: 3, disciplines: ["metacreativity"] },
+      feats: [{ featId: "psionic-affinity" }, { featId: "combat-manifestation" }],
+    },
+  };
+  expect(run({ skillId: "autohypnosis", task: "resist-dying" }, psion)).toMatchObject({
+    difficulty: 20,
+    modifier: 7,
+  });
+  expect(run({ skillId: "knowledge-psionics", task: "basic" }, psion)).toMatchObject({
+    modifier: 9,
+  });
+  expect(
+    run(
+      {
+        skillId: "psicraft",
+        task: "address-power-stone",
+        context: { powerLevel: 3, psionicDiscipline: "metacreativity" },
+      },
+      psion,
+    ),
+  ).toMatchObject({ difficulty: 18, modifier: 15 });
+  expect(
+    run(
+      { skillId: "use-psionic-device", task: "use-power-stone", context: { manifesterLevel: 5 } },
+      psion,
+    ),
+  ).toMatchObject({ difficulty: 25, modifier: 9 });
+  expect(
+    run({ skillId: "use-psionic-device", task: "use-dorje", mode: "take-10", safe: true }, psion),
+  ).toBeNull();
+  expect(run({ skillId: "psicraft", task: "identify-manifestation" }, psion)).toBeNull();
+  expect(
+    run({ skillId: "psicraft", task: "unusual-effect", context: { difficulty: 29 } }, psion),
+  ).toBeNull();
+  expect(
+    run(
+      { skillId: "concentration", task: "manifest-defensively", context: { powerLevel: 3 } },
+      psion,
+    ),
+  ).toMatchObject({ difficulty: 18, modifier: 9 });
+  expect(
+    run(
+      { skillId: "concentration", task: "manifest-injury", context: { damage: 7, powerLevel: 3 } },
+      psion,
+    ),
+  ).toMatchObject({ difficulty: 20 });
+  expect(
+    run(
+      {
+        skillId: "concentration",
+        task: "manifest-continuous-damage",
+        context: { damage: 7, powerLevel: 3 },
+      },
+      psion,
+    ),
+  ).toMatchObject({ difficulty: 16 });
+  expect(
+    run({ skillId: "concentration", task: "gain-psionic-focus" }, psion, null, () => 20),
+  ).toMatchObject({ success: true, difficulty: 20 });
+  expect(run({ skillId: "concentration", task: "gain-psionic-focus" }, sheet)).toBeNull();
+  const focused = {
+    ...psion,
+    details: { ...psion.details, psionics: { ...psion.details.psionics, psionicFocus: true } },
+  };
+  expect(run({ skillId: "concentration", task: "gain-psionic-focus" }, focused)).toBeNull();
+  expect(
+    run(
+      {
+        skillId: "concentration",
+        task: "manifest-defensively",
+        context: { powerLevel: 3 },
+        usePsionicFocus: true,
+      },
+      focused,
+      null,
+      () => {
+        throw Error("no die");
+      },
+    ),
+  ).toMatchObject({ roll: 15, total: 24, success: true });
+  expect(
+    run(
+      {
+        skillId: "concentration",
+        task: "manifest-defensively",
+        context: { powerLevel: 3 },
+        usePsionicFocus: true,
+      },
+      psion,
+    ),
+  ).toBeNull();
+  expect(
+    run({ skillId: "psicraft", task: "identify-tattoo", usePsionicFocus: true }, focused),
+  ).toBeNull();
+  expect(run({ skillId: "autohypnosis", task: "memorize" }, sheet)).toBeNull();
 });

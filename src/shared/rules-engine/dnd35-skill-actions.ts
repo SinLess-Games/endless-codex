@@ -13,6 +13,7 @@ import { CampaignSystem, characterSheetSchema } from "@/shared/schemas/campaign-
 import { campaignRulesEngine } from "./index";
 import {
   classicSkill,
+  classicSkillCap,
   resolveClassicOpposedSkill,
   resolveClassicSkillAttempt,
 } from "./dnd35-skills";
@@ -28,12 +29,26 @@ export const classicSkillActionSchema = z.strictObject({
   task: taskId,
   mode: z.enum(["roll", "take-10", "take-20"]).default("roll"),
   safe: z.boolean().default(false),
+  usePsionicFocus: z.literal(true).optional(),
   luckReroll: z.literal(true).optional(),
   retrySafe: z.boolean().default(false),
   enoughTime: z.boolean().default(false),
   context: z
     .strictObject({
       difficulty: z.number().int().min(0).max(1000).optional(),
+      psionicDiscipline: z
+        .enum([
+          "clairsentience",
+          "metacreativity",
+          "psychokinesis",
+          "psychometabolism",
+          "psychoportation",
+          "telepathy",
+        ])
+        .optional(),
+      powerLevel: z.number().int().min(0).max(9).optional(),
+      manifesterLevel: z.number().int().min(1).max(200).optional(),
+      damage: z.number().int().min(0).max(900).optional(),
       spellLevel: z.number().int().min(0).max(9).optional(),
       casterLevel: z.number().int().min(1).max(100).optional(),
       hitDice: z.number().int().min(1).max(100).optional(),
@@ -77,6 +92,10 @@ const spell = (offset: number, extra: Omit<Task, "formula"> = {}): Task => ({
   formula: (c) => (c.spellLevel === undefined ? undefined : offset + c.spellLevel),
   ...extra,
 });
+const power = (offset: number, extra: Omit<Task, "formula"> = {}): Task => ({
+  formula: (c) => (c.powerLevel === undefined ? undefined : offset + c.powerLevel),
+  ...extra,
+});
 const opposed = (skill: string): Task => ({ opposed: skill, take10: false, retry: false });
 const jump = (factor: number): Task => ({
   formula: (c) =>
@@ -84,6 +103,49 @@ const jump = (factor: number): Task => ({
   retry: false,
 });
 const table: Readonly<Record<string, Readonly<Record<string, Task>>>> = {
+  autohypnosis: {
+    "ignore-wound": fixed(18, { retry: false }),
+    memorize: fixed(15, { retry: true }),
+    recall: fixed(15, { retry: true }),
+    "resist-dying": fixed(20, { retry: false, take10: false }),
+    "resist-fear": ctx({ retry: false, take10: false }),
+    "tolerate-poison": ctx({ retry: false, take10: false }),
+    willpower: fixed(20, { retry: false, take10: false }),
+  },
+  psicraft: {
+    "identify-manifestation": power(15, { retry: false }),
+    "identify-aura": power(15, { retry: false }),
+    "identify-nonpower-aura": {
+      formula: (c) =>
+        c.manifesterLevel === undefined ? undefined : 15 + Math.floor(c.manifesterLevel / 2),
+      retry: false,
+    },
+    "address-power-stone": power(15, { retry: false, synergy: "use-psionic-device" }),
+    "identify-existing-power": power(20, { retry: false }),
+    "identify-psionic-material": power(20, { retry: false }),
+    "identify-targeted-power": power(25, { retry: false }),
+    "identify-tattoo": fixed(25, { retry: false }),
+    "anchor-diagram": fixed(20, { retry: false }),
+    "unusual-effect": {
+      formula: (c) => (c.difficulty === undefined || c.difficulty < 30 ? undefined : c.difficulty),
+      retry: false,
+    },
+  },
+  "use-psionic-device": {
+    "activate-blindly": fixed(25, { take10: false, retry: false }),
+    "address-power-stone": power(25, { take10: false, retry: false, synergy: "psicraft" }),
+    "use-dorje": fixed(20, { take10: false, retry: false }),
+    "use-power-stone": {
+      formula: (c) => (c.manifesterLevel === undefined ? undefined : 20 + c.manifesterLevel),
+      take10: false,
+      retry: false,
+      synergy: "psicraft",
+    },
+    "emulate-ability": power(25, { take10: false, retry: false }),
+    "emulate-class": fixed(20, { take10: false, retry: false }),
+    "emulate-race": fixed(25, { take10: false, retry: false }),
+    "emulate-alignment": fixed(30, { take10: false, retry: false }),
+  },
   appraise: {
     "common-item": fixed(12, { retry: false }),
     "rare-item": ctx({ retry: false }),
@@ -111,6 +173,32 @@ const table: Readonly<Record<string, Readonly<Record<string, Task>>>> = {
   concentration: {
     "cast-defensively": spell(15, { retry: false }),
     distracted: ctx({ retry: false }),
+    "manifest-defensively": power(15, { retry: false, take10: false }),
+    "manifest-without-display": power(15, { retry: false }),
+    "manifest-entangled": power(15, { retry: false }),
+    "manifest-grappled": power(20, { retry: false }),
+    "manifest-injury": {
+      formula: (c) =>
+        c.powerLevel === undefined || c.damage === undefined
+          ? undefined
+          : 10 + c.damage + c.powerLevel,
+      retry: false,
+    },
+    "manifest-continuous-damage": {
+      formula: (c) =>
+        c.powerLevel === undefined || c.damage === undefined
+          ? undefined
+          : 10 + Math.floor(c.damage / 2) + c.powerLevel,
+      retry: false,
+    },
+    "manifest-distraction": {
+      formula: (c) =>
+        c.difficulty === undefined || c.powerLevel === undefined
+          ? undefined
+          : c.difficulty + c.powerLevel,
+      retry: false,
+    },
+    "gain-psionic-focus": fixed(20, { retry: false }),
   },
   craft: { "produce-item": ctx({ tools: true, retry: false }) },
   "decipher-script": {
@@ -280,6 +368,7 @@ export function resolveClassicSkillAction(
     return null;
   const d = q.data;
   if (d.skillId === "wild-empathy") {
+    if (d.usePsionicFocus) return null;
     const druid = verifiedDruid(a.data),
       ranger = verifiedRanger(a.data);
     if (
@@ -331,6 +420,67 @@ export function resolveClassicSkillAction(
     ?.statistics.find((x) => x.key === "skill." + s.key);
   if (!stat || stat.components.some((c) => c.key === "conditionCheckBlocked")) return null;
   let modifier = stat.value;
+  const recordedFeats = a.data.details?.feats;
+  const feat = (name: string) =>
+    recordedFeats?.some((f) => f.featId.replace(/^srd35-feat-/, "") === name);
+  if (["psicraft", "use-psionic-device"].includes(s.key) && feat("psionic-affinity")) modifier += 2;
+  if (
+    s.key === "psicraft" &&
+    d.context.psionicDiscipline &&
+    a.data.details?.advancement?.classLevels?.some(
+      (c) => c.classId.replace(/^srd35-class-/, "") === "psion",
+    ) &&
+    a.data.details?.psionics?.disciplines?.length === 1 &&
+    a.data.details.psionics.disciplines[0].replace(/^srd35-discipline-/, "") ===
+      d.context.psionicDiscipline
+  )
+    modifier += 2;
+  if (
+    s.key === "concentration" &&
+    ["manifest-defensively", "manifest-grappled"].includes(d.task) &&
+    feat("combat-manifestation")
+  )
+    modifier += 4;
+  if (
+    s.key === "concentration" &&
+    d.task === "gain-psionic-focus" &&
+    !(
+      a.data.details?.psionics?.currentPowerPoints && a.data.details.psionics.currentPowerPoints > 0
+    )
+  )
+    return null;
+  if (
+    s.key === "concentration" &&
+    d.task === "gain-psionic-focus" &&
+    a.data.details?.psionics?.psionicFocus
+  )
+    return null;
+  if (
+    d.usePsionicFocus &&
+    (s.key !== "concentration" ||
+      d.task === "gain-psionic-focus" ||
+      d.mode !== "roll" ||
+      d.luckReroll ||
+      d.opponent ||
+      !a.data.details?.psionics?.psionicFocus ||
+      !(a.data.details.psionics.currentPowerPoints ?? 0))
+  )
+    return null;
+  const psionicStoneSynergy = task.synergy && ["psicraft", "use-psionic-device"].includes(s.key);
+  if (
+    psionicStoneSynergy &&
+    task.synergy &&
+    a.data.skillRankHalves.some(
+      (r) =>
+        r.skillId.replace(/^srd35-skill-/, "") === task.synergy &&
+        r.halves >= 10 &&
+        (classicSkillCap(
+          a.data as Extract<typeof a.data, { system: CampaignSystem.Dnd35 }>,
+          r.skillId,
+        ) ?? 0) >= r.halves,
+    )
+  )
+    modifier += 2;
   if (d.context.light && s.key === "spot")
     modifier +=
       familiarMasterBonus(a.data, "skill.spot", d.context.light) -
@@ -353,7 +503,7 @@ export function resolveClassicSkillAction(
   if (task.tools && d.context.toolQuality)
     modifier +=
       d.context.toolQuality === "masterwork" ? 2 : d.context.toolQuality === "improvised" ? -2 : 0;
-  if (task.synergy && d.context.specialtyMatched) {
+  if (task.synergy && d.context.specialtyMatched && !psionicStoneSynergy) {
     const ranks = a.data.skillRankHalves;
     if (
       ranks.some(
@@ -449,7 +599,7 @@ export function resolveClassicSkillAction(
       enoughTime: d.enoughTime,
       skillId: s.key,
     },
-    roll,
+    d.usePsionicFocus ? () => 15 : roll,
   );
   if (!result) return null;
   return { skillId: s.key, task: d.task, mode: d.mode, modifier, difficulty: dc, ...result };

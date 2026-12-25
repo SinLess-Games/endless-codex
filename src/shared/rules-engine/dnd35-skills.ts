@@ -50,6 +50,18 @@ export function isClassicClassSkill(sheet: Classic, classId: string, id: string)
   const matches = (x: string) =>
     sk.key === x || ((x === "knowledge" || specialties.includes(x)) && sk.key.startsWith(x + "-"));
   if (cls.skills.some(matches)) return true;
+  if (classKey(classId) === "psion") {
+    const extra: Record<string, string[]> = {
+      clairsentience: ["gather-information", "listen", "spot"],
+      metacreativity: ["bluff", "disguise", "use-psionic-device"],
+      psychokinesis: ["autohypnosis", "disable-device", "intimidate"],
+      psychometabolism: ["autohypnosis", "balance", "heal"],
+      psychoportation: ["climb", "jump", "ride", "survival", "swim"],
+      telepathy: ["bluff", "diplomacy", "gather-information", "sense-motive"],
+    };
+    const discipline = sheet.details?.psionics?.disciplines?.[0]?.replace(/^srd35-discipline-/, "");
+    return !!discipline && Object.hasOwn(extra, discipline) && extra[discipline].includes(sk.key);
+  }
   if (classKey(classId) !== "cleric") return false;
   const domains = new Set(
     sheet.details?.spellcasting
@@ -87,6 +99,9 @@ export function classicSkillPointBudget(
   return (Math.max(1, cls.points + intModifier) + (human ? 1 : 0)) * (firstLevel ? 4 : 1);
 }
 const synergy: Record<string, string[]> = {
+  autohypnosis: ["concentration"],
+  "knowledge-psionics": ["autohypnosis"],
+  psicraft: ["knowledge-psionics"],
   balance: ["tumble"],
   climb: ["use-rope"],
   diplomacy: ["bluff", "sense-motive", "knowledge-nobility-and-royalty"],
@@ -226,7 +241,10 @@ export function resolveClassicSkillAttempt(
     !classicSkill(input.skillId)?.ability
   )
     return null;
-  if (input.mode !== "roll" && (!input.safe || normalize(input.skillId) === "use-magic-device"))
+  if (
+    input.mode !== "roll" &&
+    (!input.safe || ["use-magic-device", "use-psionic-device"].includes(normalize(input.skillId)))
+  )
     return null;
   if (input.mode === "take-20" && (!input.retrySafe || !input.enoughTime)) return null;
   const die = input.mode === "roll" ? roll() : input.mode === "take-10" ? 10 : 20;

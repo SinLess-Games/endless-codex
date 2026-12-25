@@ -265,3 +265,37 @@ it("purchases language knowledge rather than rolling or storing a skill rank", a
   });
   expect(purchaseClassicLanguages(null, { classId: "rogue", languages: ["elven"] })).toBeNull();
 });
+
+it("allocates psionic base-class skills and discipline-specific access", () => {
+  const s = classic();
+  const psion = {
+    ...s,
+    details: {
+      ...s.details,
+      advancement: { classLevels: [{ classId: "psion", level: 1 }] },
+      psionics: { disciplines: ["psychokinesis"] },
+    },
+  };
+  expect(classicSkillPointBudget("psion", 2, true, true)).toBe(20);
+  expect(isClassicClassSkill(psion, "psion", "autohypnosis")).toBe(true);
+  expect(isClassicClassSkill(psion, "psion", "use-psionic-device")).toBe(false);
+  expect(isClassicClassSkill(psion, "psychic-warrior", "autohypnosis")).toBe(true);
+  expect(isClassicClassSkill(psion, "soulknife", "psicraft")).toBe(false);
+  expect(isClassicClassSkill(psion, "wilder", "psicraft")).toBe(true);
+  expect(classicSkillCap(psion, "autohypnosis")).toBe(8);
+  expect(classicSkillCap(psion, "use-psionic-device")).toBe(4);
+  expect(
+    allocateClassicSkillPoints(grantClassicSkillPoints(psion, { classId: "psion" }), {
+      classId: "psion",
+      purchases: [
+        { skillId: "autohypnosis", points: 4 },
+        { skillId: "use-psionic-device", points: 4 },
+      ],
+    }),
+  ).toMatchObject({
+    skillRankHalves: [
+      { skillId: "autohypnosis", halves: 8 },
+      { skillId: "use-psionic-device", halves: 4 },
+    ],
+  });
+});

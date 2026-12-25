@@ -1,6 +1,16 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitBlobHash, pin, sourceCommit } from "./srd35-spells.mjs";
+const psionicFiles = {
+  PsionicSkills: [
+    "493e1be05fad60bd6c36e719041a764a5af160fe",
+    "d75dff9ea6c8df7a212d84777c31656f671810cf",
+  ],
+  PsionicClasses: [
+    "6d93d3265d0ee8aa02c960c837252d04aa37ba9f",
+    "750bff8275cf25f9800764ab8f481d244378ccad",
+  ],
+};
 const files = {
   SkillsI: ["317e1e8fbba0d2d05f36f14e6f9e64b635d74748", "8a6fce6c470a674a2f626b10888efcfb4bc48668"],
   SkillsII: [
@@ -94,6 +104,86 @@ export function skillReferenceData(dir) {
         Object.keys(classes).length,
     );
   for (const k of knowledge) skills["knowledge-" + k] = { ...skills.knowledge };
+  for (const [stem, [md, rtf]] of Object.entries(psionicFiles)) {
+    const data = readFileSync(join(dir, stem + ".md"));
+    if (
+      gitBlobHash(data) !== md ||
+      gitBlobHash(readFileSync(join(dir, stem + ".rtf"))) !== rtf ||
+      !data.toString().includes("Open Game Content")
+    )
+      throw Error("Psionic skill source hash or license mismatch");
+  }
+  const psionic = readFileSync(join(dir, "PsionicSkills.md"), "utf8");
+  for (const name of ["Autohypnosis", "Psicraft", "Use Psionic Device"]) {
+    const m = new RegExp("^" + name + " \\((Wis|Int|Cha); Trained Only\\)$", "im").exec(psionic);
+    if (!m) throw Error("Missing psionic skill: " + name);
+    skills[slug(name)] = {
+      ability: m[1].toLowerCase(),
+      trained: true,
+      armor: 0,
+      source: "PsionicSkills",
+    };
+  }
+  skills["knowledge-psionics"] = { ...skills.knowledge, source: "PsionicSkills" };
+  // Reviewed base class lists from the pinned PsionicClasses source.
+  classes.psion = {
+    points: 2,
+    skills: ["concentration", "craft", "knowledge", "profession", "psicraft"],
+  };
+  classes["psychic-warrior"] = {
+    points: 2,
+    skills: [
+      "autohypnosis",
+      "climb",
+      "concentration",
+      "craft",
+      "jump",
+      "knowledge-psionics",
+      "profession",
+      "ride",
+      "search",
+      "swim",
+    ],
+  };
+  classes.soulknife = {
+    points: 4,
+    skills: [
+      "autohypnosis",
+      "climb",
+      "concentration",
+      "craft",
+      "hide",
+      "jump",
+      "knowledge-psionics",
+      "listen",
+      "move-silently",
+      "profession",
+      "spot",
+      "tumble",
+    ],
+  };
+  classes.wilder = {
+    points: 4,
+    skills: [
+      "autohypnosis",
+      "balance",
+      "bluff",
+      "climb",
+      "concentration",
+      "craft",
+      "escape-artist",
+      "intimidate",
+      "jump",
+      "knowledge-psionics",
+      "listen",
+      "profession",
+      "psicraft",
+      "sense-motive",
+      "spot",
+      "swim",
+      "tumble",
+    ],
+  };
   return { skills, classes };
 }
 export function skillRecords(dir) {
@@ -109,18 +199,21 @@ export function skillRecords(dir) {
       .map((x) => x[0].toUpperCase() + x.slice(1))
       .join(" "),
     summary:
-      "Core d20 skill reference. " +
+      (s.source === "PsionicSkills"
+        ? "Psionic d20 skill reference. "
+        : "Core d20 skill reference. ") +
       (s.trained ? "Training normally required. " : "") +
       (s.armor ? "Armor check penalty applies. " : ""),
     metadata: {
       visibility: "catalog",
       tags: ["skill", "srd35"],
       source: {
-        key: "revised-srd-35-skills",
+        key:
+          s.source === "PsionicSkills" ? "revised-srd-35-psionic-skills" : "revised-srd-35-skills",
         locator:
           "https://github.com/katekorsaro/dnd3.5e-srd/blob/" +
           sourceCommit +
-          "/04.done/" +
+          (s.source === "PsionicSkills" ? "/02.conversion/" : "/04.done/") +
           s.source +
           ".md",
         license: "ogl-1.0a",
@@ -130,7 +223,7 @@ export function skillRecords(dir) {
     data: { ...(s.ability ? { keyAbility: s.ability } : {}), trainedOnly: s.trained },
     extension: {
       srd35Source: {
-        sourceBlob: files[s.source][0],
+        sourceBlob: (files[s.source] ?? psionicFiles[s.source])[0],
         armorCheckMultiplier: s.armor,
         mechanicsStatus: "core-skill-check",
       },

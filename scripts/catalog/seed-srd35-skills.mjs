@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { getPlatformProxy } from "wrangler";
 import { pin } from "./srd35-spells.mjs";
 import { skillRecords } from "./srd35-skills.mjs";
-const [mode, source] = process.argv.slice(2);
+const [mode, source, subset] = process.argv.slice(2);
 assert.ok(mode === "--run-dev" && source);
 const require = createRequire(import.meta.url),
   { build } = createRequire(require.resolve("wrangler/package.json"))("esbuild");
@@ -37,7 +37,12 @@ try {
     entitySearchFromEnv,
     createPluginEmbedder,
   } = await import("file://" + file);
-  const catalog = { records: skillRecords(source) };
+  const catalog = {
+    records: skillRecords(source).filter(
+      (r) =>
+        subset !== "--psionic-only" || r.metadata.source.key === "revised-srd-35-psionic-skills",
+    ),
+  };
   const configPath = join(temp, "wrangler.json");
   await writeFile(
     configPath,
@@ -115,7 +120,9 @@ try {
   }
   console.log("Exact Vectorize verified", records.length);
   const found = await entitySearchFromEnv(proxy.env).search(
-    "climb strength armor check penalty",
+    subset === "--psionic-only"
+      ? "autohypnosis psionic skill"
+      : "climb strength armor check penalty",
     pin,
   );
   console.log(

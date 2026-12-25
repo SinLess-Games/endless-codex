@@ -275,6 +275,30 @@
       "trained": true,
       "armor": 0,
       "source": "SkillsII"
+    },
+    "autohypnosis": {
+      "ability": "wis",
+      "trained": true,
+      "armor": 0,
+      "source": "PsionicSkills"
+    },
+    "psicraft": {
+      "ability": "int",
+      "trained": true,
+      "armor": 0,
+      "source": "PsionicSkills"
+    },
+    "use-psionic-device": {
+      "ability": "cha",
+      "trained": true,
+      "armor": 0,
+      "source": "PsionicSkills"
+    },
+    "knowledge-psionics": {
+      "ability": "int",
+      "trained": true,
+      "armor": 0,
+      "source": "PsionicSkills"
     }
   },
   "classes": {
@@ -468,6 +492,64 @@
         "knowledge",
         "profession",
         "spellcraft"
+      ]
+    },
+    "psion": {
+      "points": 2,
+      "skills": ["concentration", "craft", "knowledge", "profession", "psicraft"]
+    },
+    "psychic-warrior": {
+      "points": 2,
+      "skills": [
+        "autohypnosis",
+        "climb",
+        "concentration",
+        "craft",
+        "jump",
+        "knowledge-psionics",
+        "profession",
+        "ride",
+        "search",
+        "swim"
+      ]
+    },
+    "soulknife": {
+      "points": 4,
+      "skills": [
+        "autohypnosis",
+        "climb",
+        "concentration",
+        "craft",
+        "hide",
+        "jump",
+        "knowledge-psionics",
+        "listen",
+        "move-silently",
+        "profession",
+        "spot",
+        "tumble"
+      ]
+    },
+    "wilder": {
+      "points": 4,
+      "skills": [
+        "autohypnosis",
+        "balance",
+        "bluff",
+        "climb",
+        "concentration",
+        "craft",
+        "escape-artist",
+        "intimidate",
+        "jump",
+        "knowledge-psionics",
+        "listen",
+        "profession",
+        "psicraft",
+        "sense-motive",
+        "spot",
+        "swim",
+        "tumble"
       ]
     }
   }
