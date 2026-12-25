@@ -1,3 +1,4 @@
+import { verifiedWizard, wizardProfile } from "./dnd35-wizard";
 import {
   verifiedSorcerer,
   sorcererProfile,
@@ -324,6 +325,20 @@ export const dnd35Rules: RulesetPlugin = {
           }),
         ),
       );
+    }
+    const wizard = verifiedWizard(sheet);
+    if (wizard) {
+      statistics.push(
+        statistic("wizard.bonus-feats.remaining", {
+          remaining:
+            (wizardProfile(wizard.level)?.bonusFeats.length ?? 0) - wizard.bonusChoices.length,
+        }),
+        statistic("wizard.spellbook.free-choices", {
+          remaining: wizard.freeSpells.reduce((n, x) => n + x.remaining, 0),
+        }),
+      );
+    }
+    if (sorcerer || wizard) {
       const f = sorcererFamiliar(sheet),
         fp = f && sorcererFamiliarProfile(sheet, f.creatureId);
       if (f && fp)

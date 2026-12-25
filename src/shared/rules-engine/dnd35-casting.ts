@@ -1,3 +1,4 @@
+import { verifiedWizard } from "./dnd35-wizard";
 import { verifiedSorcerer, sorcererProfile } from "./dnd35-sorcerer";
 import { activePaladin } from "./dnd35-paladin";
 import { artificerDraftProfile } from "@/shared/rules-engine/original/artificer-design";
@@ -213,6 +214,15 @@ export function validateClassicCasting(
   spellLevel: number,
 ): boolean {
   const original = source.sourceId === artificerSource;
+  if (source.sourceId === "wizard" && sheet.details?.wizard) {
+    const w = verifiedWizard(sheet);
+    if (
+      !w ||
+      w.specialization !== source.specialization ||
+      JSON.stringify(w.prohibitedSchools) !== JSON.stringify(source.prohibitedSchools ?? [])
+    )
+      return false;
+  }
   if (source.sourceId === "sorcerer" && sheet.details?.sorcerer) {
     const b = verifiedSorcerer(sheet),
       p = b && sorcererProfile(b.level),

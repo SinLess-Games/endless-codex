@@ -287,6 +287,16 @@ export const campaignProductRouter = router({
         await createCampaignSpellStore(db).monkPalmRelease(token, campaignId, draft, new Date()),
       );
     }),
+  wizardAction: publicProcedure
+    .input(scope.extend(sorcererCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).wizardAction(token, campaignId, draft, new Date()),
+      );
+    }),
   sorcererAction: publicProcedure
     .input(scope.extend(sorcererCommandSchema.shape))
     .mutation(async ({ ctx, input }) => {

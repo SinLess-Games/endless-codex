@@ -1023,6 +1023,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;
     },
+    async wizardAction(token: string, campaignId: string, raw: unknown, now: Date) {
+      return this.monkAction(token, campaignId, raw, now, "wizard");
+    },
     async sorcererAction(token: string, campaignId: string, raw: unknown, now: Date) {
       return this.monkAction(token, campaignId, raw, now, "sorcerer");
     },
@@ -1043,10 +1046,10 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       campaignId: string,
       raw: unknown,
       now: Date,
-      kind: "monk" | "paladin" | "ranger" | "fighter" | "sorcerer" = "monk",
+      kind: "monk" | "paladin" | "ranger" | "fighter" | "sorcerer" | "wizard" = "monk",
     ) {
       const parsed = (
-          kind === "sorcerer"
+          kind === "sorcerer" || kind === "wizard"
             ? sorcererCommandSchema
             : kind === "fighter"
               ? fighterCommandSchema
@@ -1129,7 +1132,38 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       if (!row) return null;
       const rawSheet = JSON.parse(row.sheet),
         clock = row.clock ? JSON.parse(row.clock) : undefined;
-      const purchase = kind === "sorcerer" && d.action === "familiar";
+      const copy = kind === "wizard" && d.action === "copy-spell";
+      const purchase =
+        ((kind === "sorcerer" || kind === "wizard") && d.action === "familiar") || copy;
+      const wizardCmd = sorcererCommandSchema.safeParse(d);
+      let spellDef: unknown, spellFingerprint: string | undefined;
+      if (copy) {
+        if (!wizardCmd.success || !wizardCmd.data.copySpellId || !wizardCmd.data.copySpellRevision)
+          return null;
+        const match = await primary()
+          .prepare(
+            "SELECT fingerprint FROM d20_catalog_entities WHERE system='dnd-3.5' AND ruleset_version=1 AND sheet_version=1 AND kind='spell' AND entity_id=? AND revision=? AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=d20_catalog_entities.system AND n.ruleset_version=d20_catalog_entities.ruleset_version AND n.sheet_version=d20_catalog_entities.sheet_version AND n.kind=d20_catalog_entities.kind AND n.entity_id=d20_catalog_entities.entity_id AND n.revision>d20_catalog_entities.revision)",
+          )
+          .bind(wizardCmd.data.copySpellId, wizardCmd.data.copySpellRevision)
+          .first<{ fingerprint: string }>();
+        if (!match) return null;
+        spellFingerprint = match.fingerprint;
+        spellDef = await createD20CatalogStore(db).resolveMatch(
+          {
+            kind: "spell",
+            id: wizardCmd.data.copySpellId,
+            revision: wizardCmd.data.copySpellRevision,
+            system: "dnd-3.5",
+            rulesetVersion: 1,
+            sheetVersion: 1,
+            fingerprint: match.fingerprint,
+            visibility: "catalog",
+          },
+          match.fingerprint,
+          { system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 },
+        );
+        if (!spellDef) return null;
+      }
       const coins = ["cp", "sp", "gp", "pp"] as const;
       const walletColumns = coins
         .map(
@@ -1147,17 +1181,17 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             .first<{ cp: number; sp: number; gp: number; pp: number }>()
         : undefined;
       const fortitude =
-        kind === "sorcerer"
+        kind === "sorcerer" || kind === "wizard"
           ? campaignRulesEngine
               .evaluate({ system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 }, rawSheet)
               ?.statistics.find((x) => x.key === "save.fortitude")?.value
           : undefined;
       const sorcerer =
-        kind === "sorcerer"
-          ? updateSorcerer(rawSheet, d, clock, roll, fortitude, wallet ?? undefined)
+        kind === "sorcerer" || kind === "wizard"
+          ? updateSorcerer(rawSheet, d, clock, roll, fortitude, wallet ?? undefined, kind, spellDef)
           : null;
       const updated =
-        kind === "sorcerer"
+        kind === "sorcerer" || kind === "wizard"
           ? sorcerer?.sheet
           : (kind === "fighter"
               ? updateFighter
@@ -1245,6 +1279,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               actionGate +
               moveGate +
               walletGuard +
+              (copy
+                ? " AND EXISTS(SELECT 1 FROM d20_catalog_entities v WHERE v.system=p.system AND v.ruleset_version=p.ruleset_version AND v.sheet_version=p.sheet_version AND v.kind='spell' AND v.entity_id=? AND v.revision=? AND v.fingerprint=? AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=v.system AND n.ruleset_version=v.ruleset_version AND n.sheet_version=v.sheet_version AND n.kind=v.kind AND n.entity_id=v.entity_id AND n.revision>v.revision))"
+                : "") +
               " ON CONFLICT DO NOTHING",
           )
           .bind(
@@ -1260,6 +1297,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             ...actionArgs,
             ...(moveGuard ? [d.encounterId, d.encounterVersion] : []),
             ...(walletGuard && wallet ? coins.map((unit) => wallet[unit]) : []),
+            ...(copy && wizardCmd.success
+              ? [wizardCmd.data.copySpellId!, wizardCmd.data.copySpellRevision!, spellFingerprint!]
+              : []),
           ),
         p
           .prepare(
@@ -3364,7 +3404,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         (summon ||
           (!caster.data.details?.ranger?.companion &&
             !caster.data.details?.druid?.companion &&
-            !caster.data.details?.sorcerer?.familiar))
+            !caster.data.details?.sorcerer?.familiar &&
+            !caster.data.details?.wizard?.familiar))
       )
         return null;
       let resolved;
@@ -4405,6 +4446,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               spellcasting: casterSheet.details?.spellcasting,
               resources: casterSheet.details?.resources,
               sorcerer: casterSheet.details?.sorcerer,
+              wizard: casterSheet.details?.wizard,
             },
           });
           targetSheet = characterSheetSchema.parse(JSON.parse(row.target));

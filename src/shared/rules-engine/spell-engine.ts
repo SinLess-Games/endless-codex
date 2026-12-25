@@ -1,5 +1,6 @@
 import {
-  verifiedSorcerer,
+  familiarOwnerState,
+  familiarOwner,
   sorcererFamiliar,
   sorcererFamiliarProfile,
   familiarGridDistance,
@@ -45,6 +46,7 @@ type Input = {
   spellRevision: number;
   level: number;
   slotLevel?: number;
+  specialistSlot?: true;
   metamagicFeatIds?: string[];
   conversionSpellId?: string;
   quickened?: boolean;
@@ -169,13 +171,14 @@ export const classicSpells: SpellPlugin = {
     const structured = rules.resolution;
     const touch = input.familiarTouch,
       holding = sorcererFamiliar(caster),
-      sorcerer = verifiedSorcerer(caster),
+      sorcerer = familiarOwnerState(caster),
+      owner = familiarOwner(caster),
       charge = touch?.mode === "charge",
       deliver = touch?.mode === "deliver",
       held = holding?.heldTouch;
     if (
       touch &&
-      (input.sourceId !== "sorcerer" ||
+      (input.sourceId !== owner ||
         !sorcerer ||
         sorcerer.level < 3 ||
         !holding ||
@@ -358,13 +361,34 @@ export const classicSpells: SpellPlugin = {
     if (!deliver && !validateClassicCasting(caster, source, slotLevel)) return null;
     const conversion = input.conversionSpellId !== undefined;
     const requestedMeta = input.metamagicFeatIds ?? [];
-    const chosenSpell = source.spells?.filter((s) =>
-      conversion
-        ? s.spellId === input.conversionSpellId && (s.slotLevel ?? s.level) === slotLevel
-        : s.spellId === input.spellId &&
-          s.level === input.level &&
-          (source.castingMode === "spontaneous" || (s.slotLevel ?? s.level) === slotLevel),
-    );
+    const chosenSpell: typeof source.spells = deliver
+      ? [
+          {
+            spellId: input.spellId,
+            level: input.level,
+            known: true,
+            prepared: 1,
+            expended: 0,
+            slotLevel: input.level,
+          },
+        ]
+      : source.spells?.filter((s) =>
+          conversion
+            ? s.spellId === input.conversionSpellId && (s.slotLevel ?? s.level) === slotLevel
+            : s.spellId === input.spellId &&
+              s.level === input.level &&
+              (input.specialistSlot
+                ? !!s.specialistSlot
+                : !s.specialistSlot ||
+                  !source.spells?.some(
+                    (x) =>
+                      x.spellId === input.spellId &&
+                      x.level === input.level &&
+                      (x.slotLevel ?? x.level) === slotLevel &&
+                      !x.specialistSlot,
+                  )) &&
+              (source.castingMode === "spontaneous" || (s.slotLevel ?? s.level) === slotLevel),
+        );
     if (chosenSpell?.length !== 1) return null;
     const preparedMeta = chosenSpell[0].metamagicFeatIds ?? [];
     const meta = classicMetamagic(
@@ -580,7 +604,7 @@ export const classicSpells: SpellPlugin = {
         : (slot.used ?? 0);
     if (
       (domainCast && ((slot.domain ?? 0) !== 1 || used >= 1)) ||
-      (specialistCast && used >= 1) ||
+      (!deliver && specialistCast && used >= 1) ||
       (!deliver &&
         !domainCast &&
         !specialistCast &&
@@ -1151,7 +1175,9 @@ export const classicSpells: SpellPlugin = {
       details: {
         ...caster.details,
         spellcasting: sources.map((s) => (s === source ? sourceNext : s)),
-        ...(nextFamiliar && sorcerer ? { sorcerer: { ...sorcerer, familiar: nextFamiliar } } : {}),
+        ...(nextFamiliar && sorcerer && owner
+          ? { [owner]: { ...sorcerer, familiar: nextFamiliar } }
+          : {}),
         ...(summoned && input.encounterId
           ? {
               summonedCreatures: [
@@ -1292,7 +1318,7 @@ function castSharedCompanion(plugin: SpellPlugin, input: Input, roll: Roller): R
     def.data.kind !== "spell" ||
     !input.self ||
     input.areaTargetCount ||
-    !["druid", "paladin", "ranger", "sorcerer"].includes(input.sourceId) ||
+    !["druid", "paladin", "ranger", "sorcerer", "wizard"].includes(input.sourceId) ||
     q.distanceFeet < 0 ||
     q.distanceFeet > 5 ||
     !Number.isInteger(q.distanceFeet)
@@ -1301,14 +1327,15 @@ function castSharedCompanion(plugin: SpellPlugin, input: Input, roll: Roller): R
   const caster = a.data,
     b = verifiedDruid(caster),
     ranger = verifiedRanger(caster),
-    sorcerer = verifiedSorcerer(caster),
-    familiar = input.sourceId === "sorcerer" ? sorcererFamiliar(caster) : null,
+    sorcerer = familiarOwnerState(caster),
+    owner = familiarOwner(caster),
+    familiar = input.sourceId === owner ? sorcererFamiliar(caster) : null,
     paladin = activePaladin(caster),
     mount = input.sourceId === "paladin" ? paladinMountActive(caster) : null,
     c =
       input.sourceId === "paladin"
         ? mount
-        : input.sourceId === "sorcerer"
+        : input.sourceId === owner
           ? familiar
           : input.sourceId === "ranger"
             ? ranger?.companion
@@ -1318,7 +1345,7 @@ function castSharedCompanion(plugin: SpellPlugin, input: Input, roll: Roller): R
   if (
     (input.sourceId === "druid"
       ? !b || b.exDruid
-      : input.sourceId === "sorcerer"
+      : input.sourceId === owner
         ? !sorcerer || !familiar
         : input.sourceId === "ranger"
           ? !ranger || !ranger.companion
@@ -1466,8 +1493,8 @@ function castSharedCompanion(plugin: SpellPlugin, input: Input, roll: Roller): R
       ...result.casterSheet.details,
       ...(mount
         ? { paladin: { ...paladin, mount: next } }
-        : familiar && sorcerer
-          ? { sorcerer: { ...sorcerer, familiar: next } }
+        : familiar && sorcerer && owner
+          ? { [owner]: { ...sorcerer, familiar: next } }
           : ranger && input.sourceId === "ranger"
             ? { ranger: { ...ranger, companion: next } }
             : { druid: { ...b, companion: next } }),

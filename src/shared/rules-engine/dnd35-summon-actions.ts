@@ -2,7 +2,8 @@ import { concentrationAfterDamage } from "./concentration";
 import { updateClassicAffliction } from "./dnd35-afflictions";
 import { familiarPointSchema } from "@/shared/schemas/dnd35-sorcerer";
 import {
-  verifiedSorcerer,
+  familiarOwnerState,
+  familiarOwner,
   sorcererFamiliar,
   sorcererFamiliarProfile,
   familiarNaturalRoutine,
@@ -254,7 +255,8 @@ export function resolveDruidCompanionAttack(
     ranger = verifiedRanger(a.data),
     paladin = activePaladin(a.data),
     mount = paladinMountActive(a.data),
-    sorcerer = verifiedSorcerer(a.data),
+    sorcerer = familiarOwnerState(a.data),
+    owner = familiarOwner(a.data),
     familiar = sorcererFamiliar(a.data),
     c = state?.companion ?? ranger?.companion ?? mount ?? familiar,
     d = q.data;
@@ -343,7 +345,7 @@ export function resolveDruidCompanionAttack(
   let targetSheet: unknown = t.data,
     resolved: ReturnType<typeof campaignCombatEngine.attack> = null;
   const outcomes = [];
-  if (attached && familiar && sorcerer) {
+  if (attached && familiar && sorcerer && owner) {
     const hp = t.data.details?.combat?.hitPoints;
     if (
       !hp ||
@@ -375,7 +377,7 @@ export function resolveDruidCompanionAttack(
       ...a.data,
       details: {
         ...a.data.details,
-        sorcerer: {
+        [owner]: {
           ...sorcerer,
           familiar: {
             ...familiar,
@@ -471,9 +473,9 @@ export function resolveDruidCompanionAttack(
                 },
               },
             }
-          : familiar && sorcerer
+          : familiar && sorcerer && owner
             ? {
-                sorcerer: {
+                [owner]: {
                   ...sorcerer,
                   familiar: {
                     ...c,

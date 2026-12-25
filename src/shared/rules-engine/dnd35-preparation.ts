@@ -1,3 +1,4 @@
+import { verifiedWizard, consumeWizardFreeSpells } from "./dnd35-wizard";
 import { learnSorcererSpells } from "./dnd35-sorcerer";
 import { activePaladin } from "./dnd35-paladin";
 import { druidMagicAllowed } from "./dnd35-druid";
@@ -21,6 +22,7 @@ export const preparationRequestSchema = z.strictObject({
   day: z.number().int().min(1).max(99999999),
   restOrPrayerConfirmed: z.literal(true),
   authorizeOnly: z.literal(true).optional(),
+  withoutSpellbook: z.literal(true).optional(),
   learnOnly: z.literal(true).optional(),
   replaceSpellId: z.string().min(1).max(128).optional(),
   preparations: z
@@ -69,7 +71,17 @@ export function prepareClassicSpells(
   if (d.sourceId === "paladin" && details.paladin && !activePaladin(sheet)) return null;
   if (d.sourceId === "cleric" && details.cleric?.exCleric) return null;
   if (sources.length !== 1 || classes.length !== 1) return null;
-  const source = sources[0];
+  const source = sources[0],
+    wizard = verifiedWizard(sheet);
+  if (
+    d.withoutSpellbook &&
+    (!wizard ||
+      d.sourceId !== "wizard" ||
+      d.preparations.some(
+        (x) => x.spellId !== "read-magic" && !wizard.spellMastery.includes(x.spellId),
+      ))
+  )
+    return null;
   if (
     !source.ability ||
     (source.lastPreparationDay ?? 0) >= d.day ||
@@ -127,7 +139,13 @@ export function prepareClassicSpells(
       entry.metamagicFeatIds ?? [],
     );
     const slot = slots.find((s) => s.level === entry.slotLevel);
-    const key = entry.spellId + "@" + entry.level + "@" + entry.slotLevel;
+    const key =
+      entry.spellId +
+      "@" +
+      entry.level +
+      "@" +
+      entry.slotLevel +
+      (entry.specialistSlot ? "@specialist" : "");
     if (
       (d.sourceId === "druid" && !druidMagicAllowed(sheet, def.data.descriptors ?? [])) ||
       (d.sourceId === "cleric" && !clericSpellAllowed(sheet, def.data.descriptors ?? [])) ||
@@ -305,10 +323,16 @@ export function learnWizardSpells(raw: unknown, request: unknown, definitions: r
       return null;
     spells.push({ spellId: entry.spellId, level: entry.level, known: true });
   }
+  const wizard =
+    sourceId === "wizard" && details.wizard
+      ? consumeWizardFreeSpells(sheet, cmd.data.preparations)
+      : undefined;
+  if (sourceId === "wizard" && details.wizard && !wizard) return null;
   const next = characterSheetSchema.safeParse({
     ...sheet,
     details: {
       ...details,
+      ...(wizard ? { wizard } : {}),
       spellcasting: details.spellcasting?.map((s) => (s === source ? { ...s, spells } : s)),
     },
   });

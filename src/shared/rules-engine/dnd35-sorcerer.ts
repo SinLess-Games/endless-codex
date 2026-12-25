@@ -1,3 +1,5 @@
+import { verifiedWizard, adjustWizard } from "./dnd35-wizard";
+import { wizardSchools } from "@/shared/schemas/dnd35-wizard";
 import { paladinPathFeet } from "./dnd35-paladin";
 import { classicSkill } from "./dnd35-skills";
 import { classicSpellModifierTotal } from "./dnd35";
@@ -54,8 +56,18 @@ export function verifiedSorcerer(s: Classic) {
     rows = s.details?.advancement?.classLevels?.filter((c) => c.classId === "sorcerer") ?? [];
   return b && rows.length === 1 && rows[0].level === b.level ? b : null;
 }
+export function familiarOwner(s: Classic) {
+  return verifiedSorcerer(s)
+    ? ("sorcerer" as const)
+    : verifiedWizard(s)
+      ? ("wizard" as const)
+      : null;
+}
+export function familiarOwnerState(s: Classic) {
+  return verifiedSorcerer(s) ?? verifiedWizard(s);
+}
 export function sorcererFamiliar(s: Classic) {
-  const f = verifiedSorcerer(s)?.familiar;
+  const f = familiarOwnerState(s)?.familiar;
   return f && f.currentHp > 0 ? f : null;
 }
 export function familiarProfile(
@@ -136,17 +148,14 @@ export function familiarProfile(
   };
 }
 export function sorcererFamiliarProfile(s: Classic, kind: string) {
-  const b = verifiedSorcerer(s),
+  const b = familiarOwnerState(s),
     c = s.details?.combat;
   if (!b || !c?.hitPoints?.maximum) return null;
   const profile = familiarProfile(
     b.level,
     kind,
     c.hitPoints.maximum -
-      (s.details?.sorcerer?.familiar?.creatureId === "toad" &&
-      s.details.sorcerer.familiar.distanceFeet <= 5280
-        ? 3
-        : 0),
+      (b.familiar?.creatureId === "toad" && b.familiar.distanceFeet <= 5280 ? 3 : 0),
     c.baseAttackBonus ?? 0,
     {
       fortitude: c.savingThrows?.fortitude?.base ?? 0,
@@ -323,6 +332,8 @@ export const sorcererCommandSchema = z.strictObject({
   expectedRevision: z.number().int().positive(),
   action: z.enum([
     "advance",
+    "claim-feat",
+    "copy-spell",
     "gear",
     "familiar",
     "dismiss-familiar",
@@ -341,6 +352,14 @@ export const sorcererCommandSchema = z.strictObject({
     "familiar-move",
     "familiar-detach",
   ]),
+  specialization: z.enum(wizardSchools).optional(),
+  prohibitedSchools: z.array(z.enum(wizardSchools)).max(2).optional(),
+  bonusLevel: z.number().int().min(1).max(20).optional(),
+  featId: id.optional(),
+  masteredSpells: z.array(id).max(100).optional(),
+  copySpellId: id.optional(),
+  copySpellRevision: z.number().int().positive().optional(),
+  studyHours: z.number().int().min(1).max(1000).optional(),
   position: familiarPointSchema.optional(),
   masterPosition: familiarPointSchema.optional(),
   path: z.array(familiarPointSchema).min(1).max(60).optional(),
@@ -387,15 +406,23 @@ export function updateSorcerer(
   roll?: (sides: number) => number,
   fortitude?: number,
   wallet?: CraftingWallet,
+  classId: "sorcerer" | "wizard" = "sorcerer",
+  definition?: unknown,
 ) {
   const a = characterSheetSchema.safeParse(raw),
     q = sorcererCommandSchema.safeParse(command);
   if (!a.success || a.data.system !== CampaignSystem.Dnd35 || !q.success) return null;
   const s = a.data,
     d = s.details,
-    b = verifiedSorcerer(s),
+    b = classId === "wizard" ? verifiedWizard(s) : verifiedSorcerer(s),
     c = q.data;
-  if (!d || (d.sorcerer && !b)) return null;
+  if (
+    !d ||
+    (d[classId] && !b) ||
+    (classId === "sorcerer" && d.wizard) ||
+    (classId === "wizard" && d.sorcerer)
+  )
+    return null;
   if (
     clock?.status === "active"
       ? ![
@@ -417,6 +444,8 @@ export function updateSorcerer(
       : !!c.encounterId || !!c.encounterVersion
   )
     return null;
+  if (classId === "wizard" && ["advance", "claim-feat", "copy-spell"].includes(c.action))
+    return adjustWizard(s, c, definition, roll, wallet);
   if (c.action === "advance") {
     if (
       d.conditions?.length ||
@@ -578,7 +607,7 @@ export function updateSorcerer(
     details = {
       ...d,
       spellcasting: d.spellcasting?.map((x) =>
-        x.sourceId === "sorcerer"
+        x.sourceId === classId
           ? { ...x, arcaneSpellFailurePercent: Math.min(100, c.armorFailure! + c.shieldFailure!) }
           : x,
       ),
@@ -862,7 +891,7 @@ export function updateSorcerer(
   const out = characterSheetSchema.safeParse({
     ...s,
     experience,
-    details: { ...details, sorcerer: next },
+    details: { ...details, [classId]: next },
   });
   return out.success ? { sheet: out.data, wallet: paid } : null;
 }
@@ -1029,9 +1058,10 @@ export function expireFamiliarEffects(
 ) {
   const q = characterSheetSchema.safeParse(raw);
   if (!q.success || q.data.system !== CampaignSystem.Dnd35) return null;
-  const b = verifiedSorcerer(q.data),
+  const b = familiarOwnerState(q.data),
+    owner = familiarOwner(q.data),
     f = b?.familiar;
-  if (!b || !f) return null;
+  if (!b || !f || !owner) return null;
   const keep = f.sharedEffects.filter(
     (e) =>
       (encounterId !== null && e.encounterId !== encounterId) || (!ended && e.expiresRound > round),
@@ -1046,7 +1076,7 @@ export function expireFamiliarEffects(
     ...q.data,
     details: {
       ...q.data.details,
-      sorcerer: {
+      [owner]: {
         ...b,
         familiar: {
           ...f,

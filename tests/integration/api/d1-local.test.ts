@@ -7449,6 +7449,183 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(endFam).toMatchObject({ status: "ended" });
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?").bind(touchDef.id).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?").bind(sorDef.id).run();
+    const wiz = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Wizard fixture" },
+      now,
+    );
+    if (!wiz) throw Error("wizard fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        wiz.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, int: 18, con: 12 },
+          details: {
+            identity: { creatureTypeId: "humanoid", alignment: "ng" },
+            combat: { armorClass: {}, hitPoints: { current: 10, maximum: 10 } },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const wizStart = {
+      ...sorEnroll,
+      characterId: wiz.id,
+      operationId: crypto.randomUUID(),
+      specialization: "evocation",
+      prohibitedSchools: ["illusion", "necromancy"],
+    };
+    expect(await casts.wizardAction(player.token, campaign.id, wizStart, now)).toBeNull();
+    const wizStarts = await Promise.all([
+      casts.wizardAction(owner.token, campaign.id, wizStart, now),
+      casts.wizardAction(owner.token, campaign.id, wizStart, now),
+    ]);
+    expect(wizStarts[0]).toMatchObject({
+      revision: 3,
+      wizard: { level: 1, specialization: "evocation", freeSpells: [{ remaining: 7 }] },
+    });
+    expect(wizStarts[1]).toEqual(wizStarts[0]);
+    const wizDef = {
+      ...shareDef,
+      id: "synthetic-wizard-known",
+      data: {
+        ...shareDef.data,
+        school: "evocation",
+        traditions: ["arcane"],
+        spellLists: [
+          {
+            source: { kind: "class", id: "wizard", revision: 1, ruleset: definition.ruleset },
+            level: 1,
+          },
+        ],
+      },
+    };
+    const wizCopyDef = { ...wizDef, id: "synthetic-wizard-copy" };
+    await createD20CatalogStore(binding).publish(wizDef);
+    await createD20CatalogStore(binding).publish(wizCopyDef);
+    const wizLearn = {
+      ...sorLearn,
+      characterId: wiz.id,
+      expectedRevision: 3,
+      sourceId: "wizard",
+      preparations: [{ spellId: wizDef.id, level: 1, slotLevel: 1, count: 1 }],
+    };
+    expect(await casts.prepare(owner.token, campaign.id, wizLearn, now)).toMatchObject({
+      revision: 4,
+    });
+    expect(
+      await casts.skillAllocation(
+        player.token,
+        campaign.id,
+        {
+          characterId: wiz.id,
+          expectedBranch: 0,
+          expectedRevision: 4,
+          command: {
+            action: "allocate",
+            classId: "wizard",
+            purchases: [{ skillId: "spellcraft", points: 4 }],
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: 5 });
+    await sql(
+      "INSERT INTO character_coin_balances(character_id,denomination,balance,updated_at) VALUES(?,'gp',190,?),(?,'pp',1,?)",
+    )
+      .bind(wiz.id, now.toISOString(), wiz.id, now.toISOString())
+      .run();
+    const copy = {
+      ...sorEnroll,
+      characterId: wiz.id,
+      expectedRevision: 5,
+      operationId: crypto.randomUUID(),
+      action: "copy-spell",
+      confirmed: true,
+      copySpellId: wizCopyDef.id,
+      copySpellRevision: 1,
+      gameDay: 1,
+      studyHours: 24,
+    };
+    const wizStore = createCampaignSpellStore(binding, () => 20);
+    const copies = await Promise.all([
+      wizStore.wizardAction(owner.token, campaign.id, copy, now),
+      wizStore.wizardAction(owner.token, campaign.id, copy, now),
+    ]);
+    expect(copies[0]).toMatchObject({
+      revision: 6,
+      wizard: { lastCopy: { success: true } },
+      wallet: { cp: 0, sp: 0, gp: 90, pp: 1 },
+    });
+    expect(copies[1]).toEqual(copies[0]);
+    const wizFam = {
+      ...famCall,
+      characterId: wiz.id,
+      expectedRevision: 6,
+      operationId: crypto.randomUUID(),
+    };
+    const wizFams = await Promise.all([
+      casts.wizardAction(owner.token, campaign.id, wizFam, now),
+      casts.wizardAction(owner.token, campaign.id, wizFam, now),
+    ]);
+    expect(wizFams[0]).toMatchObject({
+      revision: 7,
+      wizard: { familiar: { id: wizFam.operationId } },
+      wallet: { cp: 0, sp: 0, gp: 0, pp: 0 },
+    });
+    expect(wizFams[1]).toEqual(wizFams[0]);
+    const wizPrep = {
+      ...wizLearn,
+      expectedRevision: 7,
+      learnOnly: undefined,
+      authorizeOnly: true,
+      preparations: [],
+    };
+    expect(await casts.prepare(owner.token, campaign.id, wizPrep, now)).toMatchObject({
+      revision: 8,
+      authorized: true,
+    });
+    const prepWizard = {
+      ...wizPrep,
+      expectedRevision: 8,
+      authorizeOnly: undefined,
+      preparations: [
+        { spellId: wizDef.id, level: 1, slotLevel: 1, count: 1 },
+        { spellId: wizDef.id, level: 1, slotLevel: 1, count: 1, specialistSlot: true },
+      ],
+    };
+    expect(await casts.prepare(player.token, campaign.id, prepWizard, now)).toMatchObject({
+      revision: 9,
+    });
+    const wizCast = {
+      ...famCast,
+      operationId: crypto.randomUUID(),
+      casterId: wiz.id,
+      targetId: wiz.id,
+      casterRevision: 9,
+      targetRevision: 9,
+      sourceId: "wizard",
+      spellId: wizDef.id,
+      shareCompanion: { mode: "both", companionId: wizFam.operationId, distanceFeet: 0 },
+      specialistSlot: true,
+    };
+    const wizCasts = await Promise.all([
+      casts.cast(owner.token, campaign.id, wizCast, now),
+      casts.cast(owner.token, campaign.id, wizCast, now),
+    ]);
+    expect(wizCasts[0]).toMatchObject({
+      casterRevision: 10,
+      specialistSlotUsed: true,
+      sharedCompanion: { companionId: wizFam.operationId },
+    });
+    expect(wizCasts[1]).toEqual(wizCasts[0]);
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?").bind(wizDef.id).run();
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?").bind(wizCopyDef.id).run();
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

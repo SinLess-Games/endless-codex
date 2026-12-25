@@ -13,6 +13,7 @@ export const spellCastSchema = z.strictObject({
   spellRevision: z.number().int().positive(),
   level: z.number().int().min(0).max(9),
   slotLevel: z.number().int().min(0).max(9).optional(),
+  specialistSlot: z.literal(true).optional(),
   metamagicFeatIds: z.array(id).max(6).optional(),
   conversionSpellId: id.optional(),
   quickened: z.boolean().optional(),
