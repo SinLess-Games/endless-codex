@@ -1,3 +1,4 @@
+import { concentrationAfterDamage } from "@/shared/rules-engine/concentration";
 import {
   characterSheetSchema,
   CampaignSystem,
@@ -20,6 +21,7 @@ type Result = {
   remainingHp: number;
   remainingTemporary: number;
   targetSheet: CharacterSheet;
+  concentrationCheck?: { roll: number; dc: number; success: boolean };
 };
 export interface CombatPlugin {
   pin: RulesetPin;
@@ -76,6 +78,7 @@ export const classicCombat: CombatPlugin = {
       td.combat.immunities?.length ||
       td.combat.vulnerabilities?.length ||
       ad.conditions?.length ||
+      ad.combat.concentration ||
       td.conditions?.some((c) => c.conditionId !== "dazed") ||
       hp.nonlethal
     )
@@ -130,6 +133,8 @@ export const classicCombat: CombatPlugin = {
       },
     });
     if (!next.success) return null;
+    const concentration = concentrationAfterDamage(next.data, damage, roll);
+    if (!concentration) return null;
     return {
       attackRoll,
       attackBonus: bonus,
@@ -141,8 +146,12 @@ export const classicCombat: CombatPlugin = {
       temporaryAbsorbed,
       previousHp: hp.current,
       remainingHp,
-      remainingTemporary,
-      targetSheet: hit ? next.data : target,
+      remainingTemporary:
+        concentration.sheet.system === CampaignSystem.Dnd35
+          ? (concentration.sheet.details?.combat?.hitPoints?.temporary ?? remainingTemporary)
+          : remainingTemporary,
+      targetSheet: hit ? concentration.sheet : target,
+      ...(concentration.check ? { concentrationCheck: concentration.check } : {}),
     };
   },
 };

@@ -156,6 +156,17 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
           nonlethal: whole.optional(),
         })
         .optional(),
+      concentration: z
+        .strictObject({
+          encounterId: z.uuid(),
+          sourceId: ref,
+          spellId: ref,
+          level: z.number().int().min(0).max(9),
+          lastMaintainedRound: whole,
+          maximumRound: whole,
+          modifier: signed,
+        })
+        .optional(),
       temporarySpellHp: z.strictObject({ encounterId: z.uuid(), expiresRound: whole }).optional(),
       hitDice: z.string().max(96).optional(),
       initiative: breakdown.optional(),

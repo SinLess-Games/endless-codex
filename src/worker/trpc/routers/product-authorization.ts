@@ -1,4 +1,8 @@
-import { spellCastSchema } from "@/shared/schemas/spell-actions";
+import {
+  concentrationCommandSchema,
+  spellCastSchema,
+  spellAreaCastSchema,
+} from "@/shared/schemas/spell-actions";
 import { createCampaignSpellStore } from "@/worker/database/campaign-spells";
 import { encounterStartSchema, encounterTransitionSchema } from "@/shared/schemas/combat-encounter";
 import { createCampaignEncounterStore } from "@/worker/database/campaign-encounters";
@@ -160,6 +164,26 @@ export const aiProductRouter = router({
     }),
 });
 export const campaignProductRouter = router({
+  concentration: publicProcedure
+    .input(scope.extend(concentrationCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).concentration(token, campaignId, draft, new Date()),
+      );
+    }),
+  castAreaSpell: publicProcedure
+    .input(scope.extend(spellAreaCastSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).castArea(token, campaignId, draft, new Date()),
+      );
+    }),
   castSpell: publicProcedure
     .input(scope.extend(spellCastSchema.shape))
     .mutation(async ({ ctx, input }) => {

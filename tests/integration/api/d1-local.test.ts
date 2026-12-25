@@ -2533,6 +2533,283 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       revision: beforeTarget.revision + 2,
       sheet: { details: { combat: { hitPoints: { temporary: 0 } } } },
     });
+    const areaId = "synthetic-area-effect";
+    await createD20CatalogStore(binding).publish({
+      ...definition,
+      id: areaId,
+      data: {
+        level: 1,
+        traditions: ["divine"],
+        targeting: {
+          mode: "area",
+          maximumTargets: 3,
+          area: { shape: "burst", size: { value: 20, unit: "feet" } },
+        },
+        persistence: { mode: "instantaneous" },
+        resolution: {
+          save: {
+            statistic: "save.reflex",
+            outcomes: [
+              { degree: "success", result: "half" },
+              { degree: "failure", result: "full" },
+            ],
+          },
+          effects: [
+            {
+              kind: "damage",
+              damageType: "fire",
+              amount: { kind: "dice", dice: { count: 2, sides: 6 } },
+            },
+          ],
+        },
+      },
+      extension: undefined,
+    });
+    const areaCaster = await store.readSheet(player.token, campaign.id, a.id, now);
+    const areaTarget = await store.readSheet(owner.token, campaign.id, t.id, now);
+    if (!areaCaster || !areaTarget) throw Error("Missing area sheets");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        a.id,
+        areaCaster.revision,
+        {
+          ...base,
+          abilityScores: { str: 10, dex: 10, con: 10, int: 10, wis: 14, cha: 10 },
+          details: {
+            identity: { creatureTypeId: "humanoid" },
+            combat: {
+              hitPoints: { current: 20, maximum: 20 },
+              savingThrows: { reflex: { base: 0 } },
+            },
+            spellcasting: [
+              {
+                sourceId: "cleric",
+                tradition: "divine",
+                castingMode: "spontaneous",
+                ability: "wis",
+                casterLevel: 3,
+                slots: [{ level: 1, base: 2 }],
+                spells: [{ spellId: areaId, level: 1, known: true }],
+              },
+            ],
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    expect(
+      await store.saveSheet(
+        owner.token,
+        campaign.id,
+        t.id,
+        areaTarget.revision,
+        {
+          ...base,
+          details: {
+            identity: { creatureTypeId: "humanoid" },
+            combat: {
+              hitPoints: { current: 20, maximum: 20 },
+              savingThrows: { reflex: { base: 0 } },
+            },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    clock = await timedStore.current(owner.token, campaign.id, now);
+    if (!clock?.encounter) throw Error("Missing area turn");
+    if (clock.encounter.order[clock.encounter.turn].characterId !== a.id) {
+      await timedStore.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: clock.version,
+          action: "advance",
+        },
+        now,
+      );
+      clock = await timedStore.current(owner.token, campaign.id, now);
+      if (!clock?.encounter) throw Error("Missing area turn");
+    }
+    const areaDraft = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      casterId: a.id,
+      casterRevision: areaCaster.revision + 1,
+      sourceId: "cleric",
+      spellId: areaId,
+      spellRevision: 1,
+      level: 1,
+      encounterId: clock.encounter.encounterId,
+      encounterVersion: clock.version,
+      targets: [
+        { targetId: a.id, targetRevision: areaCaster.revision + 1 },
+        { targetId: t.id, targetRevision: areaTarget.revision + 1 },
+      ],
+    };
+    const areaStore = createCampaignSpellStore(binding, (sides) => (sides === 20 ? 1 : 4));
+    expect(await areaStore.castArea(player.token, campaign.id, areaDraft, now)).toBeNull();
+    expect(
+      await areaStore.castArea(
+        owner.token,
+        campaign.id,
+        { ...areaDraft, targets: [areaDraft.targets[0], areaDraft.targets[0]] },
+        now,
+      ),
+    ).toBeNull();
+    expect(
+      await areaStore.castArea(
+        owner.token,
+        campaign.id,
+        {
+          ...areaDraft,
+          targets: [areaDraft.targets[0], { ...areaDraft.targets[1], targetRevision: 1 }],
+        },
+        now,
+      ),
+    ).toBeNull();
+    const [areaResult, areaRetry] = await Promise.all([
+      areaStore.castArea(owner.token, campaign.id, areaDraft, now),
+      areaStore.castArea(owner.token, campaign.id, areaDraft, now),
+    ]);
+    expect(areaResult).toMatchObject({
+      slotsUsed: 1,
+      targets: [
+        { damage: 8, remainingHp: 12 },
+        { damage: 8, remainingHp: 12 },
+      ],
+    });
+    expect(areaRetry).toEqual(areaResult);
+    expect(await store.readSheet(player.token, campaign.id, a.id, now)).toMatchObject({
+      revision: areaCaster.revision + 2,
+      sheet: {
+        details: {
+          combat: { hitPoints: { current: 12 } },
+          spellcasting: [{ slots: [{ used: 1 }] }],
+        },
+      },
+    });
+    expect(await store.readSheet(owner.token, campaign.id, t.id, now)).toMatchObject({
+      revision: areaTarget.revision + 2,
+      sheet: { details: { combat: { hitPoints: { current: 12 } } } },
+    });
+    const concId = "synthetic-concentration";
+    await createD20CatalogStore(binding).publish({
+      ...definition,
+      id: concId,
+      data: {
+        level: 1,
+        traditions: ["divine"],
+        targeting: { mode: "self" },
+        casting: { action: "standard", concentration: true },
+        persistence: { mode: "concentration", duration: { value: 5, unit: "round" } },
+        resolution: {
+          effects: [{ kind: "temporary-hit-points", amount: { kind: "fixed", value: 5 } }],
+        },
+      },
+      extension: undefined,
+    });
+    const concBefore = await store.readSheet(player.token, campaign.id, a.id, now);
+    if (!concBefore) throw Error("Missing concentration caster");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        a.id,
+        concBefore.revision,
+        {
+          ...base,
+          abilityScores: { str: 10, dex: 10, con: 10, int: 10, wis: 14, cha: 10 },
+          details: {
+            identity: { creatureTypeId: "humanoid" },
+            combat: { hitPoints: { current: 12, maximum: 20 } },
+            spellcasting: [
+              {
+                sourceId: "cleric",
+                tradition: "divine",
+                castingMode: "spontaneous",
+                ability: "wis",
+                casterLevel: 3,
+                concentrationModifier: 4,
+                slots: [{ level: 1, base: 2 }],
+                spells: [{ spellId: concId, level: 1, known: true }],
+              },
+            ],
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const nextCasterTurn = async () => {
+      for (let j = 0; j < 3; j++) {
+        const current = await timedStore.current(owner.token, campaign.id, now);
+        if (!current?.encounter) throw Error("Missing turn");
+        const advanced = await timedStore.transition(
+          owner.token,
+          campaign.id,
+          {
+            operationId: crypto.randomUUID(),
+            expectedBranch: 0,
+            expectedVersion: current.version,
+            action: "advance",
+          },
+          now,
+        );
+        if (advanced?.order[advanced.turn].characterId === a.id) return advanced;
+      }
+      throw Error("Missing next caster turn");
+    };
+    const concClock = await nextCasterTurn();
+    const concCast = {
+      ...cast,
+      operationId: crypto.randomUUID(),
+      casterId: a.id,
+      targetId: a.id,
+      casterRevision: concBefore.revision + 1,
+      targetRevision: concBefore.revision + 1,
+      spellId: concId,
+      encounterId: concClock.encounterId,
+      encounterVersion: concClock.version,
+    };
+    expect(await casts.cast(owner.token, campaign.id, concCast, now)).toMatchObject({
+      temporaryGranted: 5,
+    });
+    const maintainClock = await nextCasterTurn();
+    const concCommand = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: a.id,
+      expectedRevision: concBefore.revision + 2,
+      encounterId: maintainClock.encounterId,
+      encounterVersion: maintainClock.version,
+      action: "maintain",
+    };
+    expect(await casts.concentration(player.token, campaign.id, concCommand, now)).toBeNull();
+    const maintained = await casts.concentration(owner.token, campaign.id, concCommand, now);
+    expect(maintained).toMatchObject({ maintained: true });
+    expect(await casts.concentration(owner.token, campaign.id, concCommand, now)).toEqual(
+      maintained,
+    );
+    const endClock = await nextCasterTurn();
+    const endCommand = {
+      ...concCommand,
+      operationId: crypto.randomUUID(),
+      expectedRevision: concBefore.revision + 3,
+      encounterVersion: endClock.version,
+      action: "end",
+    };
+    expect(await casts.concentration(owner.token, campaign.id, endCommand, now)).toMatchObject({
+      maintained: false,
+    });
+    expect(await store.readSheet(player.token, campaign.id, a.id, now)).toMatchObject({
+      sheet: { details: { combat: { hitPoints: { temporary: 0 } } } },
+    });
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", concId).run();
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", areaId).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", effectId).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", definition.id).run();
     await sql("DELETE FROM campaign_memories WHERE campaign_id=?", campaign.id).run();

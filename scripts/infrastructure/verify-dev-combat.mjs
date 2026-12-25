@@ -555,6 +555,121 @@ try {
   console.log(
     "Verified actual SRD Acid Splash revision two: server touch attack, acid damage and one slot; reference-only revision refused.",
   );
+  const fireCaster = await q(
+    "SELECT revision FROM character_sheets WHERE character_id=?",
+    hero,
+  ).first();
+  const fireTarget = await q(
+    "SELECT revision FROM character_sheets WHERE character_id=?",
+    target,
+  ).first();
+  const targetBase = {
+    ...base,
+    details: {
+      identity: { creatureTypeId: "humanoid" },
+      combat: { hitPoints: { current: 40, maximum: 40 }, savingThrows: { reflex: { base: 0 } } },
+    },
+  };
+  await db.batch([
+    q(
+      "UPDATE character_sheets SET revision=revision+1,sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...targetBase,
+        abilityScores: { str: 10, dex: 10, con: 10, int: 16, wis: 10, cha: 10 },
+        details: {
+          ...targetBase.details,
+          spellcasting: [
+            {
+              sourceId: "wizard",
+              tradition: "arcane",
+              castingMode: "prepared",
+              ability: "int",
+              casterLevel: 5,
+              slots: [{ level: 3, base: 2 }],
+              spells: [{ spellId: "fireball", level: 3, prepared: 2 }],
+            },
+          ],
+          resources: [{ id: "material-fireball", maximum: 2, used: 0 }],
+        },
+      }),
+      hero,
+    ),
+    q(
+      "UPDATE character_sheets SET revision=revision+1,sheet=? WHERE character_id=?",
+      JSON.stringify(targetBase),
+      target,
+    ),
+  ]);
+  let fireClock = await encounters.current(tokens[0], campaign, now);
+  let fireDie = 0;
+  const fireTurns = createCampaignEncounterStore(db, () => (++fireDie === 1 ? 19 : 1));
+  const fireEncounter = await fireTurns.start(
+    tokens[0],
+    campaign,
+    {
+      operationId: randomUUID(),
+      expectedBranch: 0,
+      expectedVersion: fireClock.version,
+      participants: [
+        { characterId: hero, sheetRevision: fireCaster.revision + 1 },
+        { characterId: target, sheetRevision: fireTarget.revision + 1 },
+      ],
+    },
+    now,
+  );
+  assert.ok(fireEncounter);
+  fireClock = await fireTurns.current(tokens[0], campaign, now);
+  if (fireClock.encounter.order[fireClock.encounter.turn].characterId !== hero) {
+    await fireTurns.transition(
+      tokens[0],
+      campaign,
+      {
+        operationId: randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: fireClock.version,
+        action: "advance",
+      },
+      now,
+    );
+    fireClock = await fireTurns.current(tokens[0], campaign, now);
+  }
+  const fireball = createCampaignSpellStore(db, (sides) => (sides === 20 ? 1 : 4));
+  const fireDraft = {
+    operationId: randomUUID(),
+    expectedBranch: 0,
+    casterId: hero,
+    casterRevision: fireCaster.revision + 1,
+    sourceId: "wizard",
+    spellId: "fireball",
+    spellRevision: 2,
+    level: 3,
+    encounterId: fireClock.encounter.encounterId,
+    encounterVersion: fireClock.version,
+    targets: [
+      { targetId: hero, targetRevision: fireCaster.revision + 1 },
+      { targetId: target, targetRevision: fireTarget.revision + 1 },
+    ],
+  };
+  const [fireResult, fireRetry] = await Promise.all([
+    fireball.castArea(tokens[0], campaign, fireDraft, now),
+    fireball.castArea(tokens[0], campaign, fireDraft, now),
+  ]);
+  assert.deepEqual(fireResult, fireRetry);
+  assert.equal(fireResult.slotsUsed, 1);
+  assert.deepEqual(
+    fireResult.targets.map((t) => t.damage),
+    [20, 20],
+  );
+  const updatedFire = await q(
+    "SELECT sheet,revision FROM character_sheets WHERE character_id=?",
+    hero,
+  ).first();
+  assert.equal(JSON.parse(updatedFire.sheet).details.resources[0].used, 1);
+  assert.equal(JSON.parse(updatedFire.sheet).details.spellcasting[0].slots[0].used, 1);
+  assert.equal(JSON.parse(updatedFire.sheet).details.combat.hitPoints.current, 20);
+  console.log(
+    "Verified live SRD Fireball revision two: five shared damage dice, two targets, one material use and one spell slot, duplicate receipt.",
+  );
   console.log(
     "Verified live development combat: DM authorization, one concurrent receipt, atomic HP and memory, stale revision denial.",
   );

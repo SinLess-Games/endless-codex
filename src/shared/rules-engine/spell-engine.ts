@@ -1,3 +1,4 @@
+import { concentrationAfterDamage } from "@/shared/rules-engine/concentration";
 import { campaignRulesEngine } from "@/shared/rules-engine";
 import { z } from "zod";
 import {
@@ -19,6 +20,8 @@ type Input = {
   self: boolean;
   encounterId?: string;
   encounterRound?: number;
+  areaTargetCount?: number;
+  sharedMagnitude?: number;
 };
 type Result = {
   casterSheet: CharacterSheet;
@@ -38,6 +41,8 @@ type Result = {
   resisted?: boolean;
   save?: { roll: number; modifier: number; dc: number; success: boolean };
   appliedConditions?: string[];
+  rawMagnitude?: number;
+  concentrationCheck?: { roll: number; dc: number; success: boolean };
 };
 export interface SpellPlugin {
   pin: RulesetPin;
@@ -79,7 +84,9 @@ export const classicSpells: SpellPlugin = {
     const e = effect.safeParse(d.data.extension?.["dnd35Cast"]);
     const rules = d.data.data;
     const structured = rules.resolution;
+    const componentCosts = rules.casting?.costs ?? [];
     const legacy = !structured;
+    if (input.areaTargetCount !== undefined && legacy) return null;
     // Reference-only imports never become executable merely by having stat-block data.
     if (d.data.extension?.["srd35Source"] && !structured) return null;
     // Reject mechanics not yet implemented. A DM confirms distance and willingness
@@ -94,6 +101,7 @@ export const classicSpells: SpellPlugin = {
       hp.current > hp.maximum ||
       (caster.details?.combat?.hitPoints?.current ?? 0) <= 0 ||
       caster.details?.conditions?.length ||
+      caster.details?.combat?.concentration ||
       target.details?.conditions?.some((c) => c.conditionId !== "dazed") ||
       hp.nonlethal ||
       target.details?.identity?.creatureTypeId !== "humanoid" ||
@@ -108,8 +116,13 @@ export const classicSpells: SpellPlugin = {
           rules.components?.length ||
           rules.componentRequirements?.length)) ||
       (!legacy &&
-        (rules.components?.some((c) => !["verbal", "somatic"].includes(c)) ||
-          rules.componentRequirements?.some((c) => !["verbal", "somatic"].includes(c.kind)))) ||
+        (rules.components?.some((c) => !["verbal", "somatic", "material"].includes(c)) ||
+          rules.componentRequirements?.some(
+            (c) => !["verbal", "somatic", "material"].includes(c.kind),
+          ) ||
+          (rules.components?.includes("material") && !componentCosts.length) ||
+          (rules.componentRequirements?.some((c) => c.kind === "material") &&
+            !componentCosts.length))) ||
       d.data.data.effects?.length ||
       d.data.data.prerequisites?.length ||
       (legacy &&
@@ -117,6 +130,19 @@ export const classicSpells: SpellPlugin = {
       d.data.data.grants?.length
     )
       return null;
+    const resources = caster.details?.resources ?? [];
+    const costTotals = new Map<string, number>();
+    for (const cost of componentCosts)
+      costTotals.set(cost.resource, (costTotals.get(cost.resource) ?? 0) + cost.amount);
+    for (const [id, amount] of costTotals) {
+      const matches = resources.filter((r) => r.id === id);
+      if (
+        matches.length !== 1 ||
+        matches[0].maximum === undefined ||
+        matches[0].maximum - (matches[0].used ?? 0) < amount
+      )
+        return null;
+    }
     const matching = sources.filter((s) => s.sourceId === input.sourceId);
     if (matching.length !== 1) return null;
     const source = matching[0];
@@ -132,20 +158,37 @@ export const classicSpells: SpellPlugin = {
       !legacy &&
       (!structured ||
         !rules.targeting ||
-        !["self", "touch", "creature"].includes(rules.targeting.mode) ||
+        ![
+          "self",
+          "touch",
+          "creature",
+          ...(input.areaTargetCount ? ["area", "multiple"] : []),
+        ].includes(rules.targeting.mode) ||
         (rules.targeting.mode === "self" && !input.self) ||
-        rules.targeting.area ||
-        (rules.targeting.maximumTargets ?? 1) !== 1 ||
-        (rules.targeting.minimumTargets ?? 1) > 1 ||
+        (!input.areaTargetCount &&
+          (rules.targeting.area ||
+            (rules.targeting.maximumTargets ?? 1) !== 1 ||
+            (rules.targeting.minimumTargets ?? 1) > 1)) ||
+        (input.areaTargetCount !== undefined &&
+          (!["area", "multiple"].includes(rules.targeting.mode) ||
+            input.areaTargetCount < (rules.targeting.minimumTargets ?? 1) ||
+            input.areaTargetCount > (rules.targeting.maximumTargets ?? 20) ||
+            !!structured.attack)) ||
         (rules.targeting.eligibleCreatureTypes?.length &&
           !rules.targeting.eligibleCreatureTypes.includes("humanoid")) ||
         (rules.targeting.willing === false && input.self) ||
-        rules.casting?.costs?.length ||
-        rules.casting?.concentration ||
+        componentCosts.some(
+          (c) =>
+            !c.resource.startsWith("material-") || c.amount < 1 || c.consumed !== true || !!c.item,
+        ) ||
+        (rules.casting?.concentration &&
+          (!input.self ||
+            rules.persistence?.mode !== "concentration" ||
+            !!input.areaTargetCount)) ||
         rules.casting?.ritual ||
         (rules.casting?.action ?? "standard") !== "standard" ||
         !rules.persistence ||
-        !["instantaneous", "timed"].includes(rules.persistence.mode) ||
+        !["instantaneous", "timed", "concentration"].includes(rules.persistence.mode) ||
         rules.persistence.repeat ||
         (structured.attack !== undefined &&
           !["melee-touch", "ranged-touch"].includes(structured.attack)) ||
@@ -190,6 +233,18 @@ export const classicSpells: SpellPlugin = {
       return null;
     let remainingHp = hp.current,
       remainingTemporary = hp.temporary ?? 0;
+    let rawMagnitude: number | undefined;
+    let concentrationState:
+      | {
+          encounterId: string;
+          sourceId: string;
+          spellId: string;
+          level: number;
+          lastMaintainedRound: number;
+          maximumRound: number;
+          modifier: number;
+        }
+      | undefined;
     let damage = 0,
       temporaryAbsorbed = 0,
       temporaryGranted = 0;
@@ -212,7 +267,16 @@ export const classicSpells: SpellPlugin = {
       remainingHp = Math.min(hp.maximum, hp.current + amount);
     } else if (structured) {
       const mechanic = structured.effects[0];
-      const timed = rules.persistence?.mode === "timed";
+      const concentration = rules.persistence?.mode === "concentration";
+      const timed = rules.persistence?.mode === "timed" || concentration;
+      if (
+        concentration &&
+        (!input.self ||
+          input.areaTargetCount ||
+          mechanic.kind !== "temporary-hit-points" ||
+          !rules.casting?.concentration)
+      )
+        return null;
       // Only one typed effect and explicit supported saves. No ongoing damage,
       // summon, concentration, material costs or attack rolls in this slice.
       if (!["damage", "healing", "temporary-hit-points", "condition"].includes(mechanic.kind))
@@ -314,25 +378,44 @@ export const classicSpells: SpellPlugin = {
       ) {
         const magnitude = mechanic.amount;
         let amount = 0;
-        if (magnitude.kind === "fixed") {
+        if (input.sharedMagnitude !== undefined) {
+          amount = input.sharedMagnitude;
+        } else if (magnitude.kind === "fixed") {
           if (magnitude.value > 10000) return null;
           amount = magnitude.value * (critical ? 2 : 1);
         } else {
           const scaling = magnitude.scaling;
-          if (scaling && (scaling.basis !== "caster-level" || scaling.maximum === undefined))
+          if (
+            scaling &&
+            (!["caster-level", "caster-level-minus-one"].includes(scaling.basis) ||
+              scaling.maximum === undefined)
+          )
             return null;
           const steps = scaling
-            ? Math.min(scaling.maximum!, Math.floor(source.casterLevel / scaling.step))
+            ? Math.min(
+                scaling.maximum!,
+                Math.floor(
+                  Math.max(
+                    0,
+                    source.casterLevel - (scaling.basis === "caster-level-minus-one" ? 1 : 0),
+                  ) / scaling.step,
+                ),
+              )
             : 0;
           const count = magnitude.dice.count + steps * (scaling?.dicePerStep ?? 0);
           if (count > 100 || magnitude.dice.sides > 100) return null;
           amount =
             ((magnitude.dice.modifier ?? 0) + steps * (scaling?.modifierPerStep ?? 0)) *
             (critical ? 2 : 1);
-          for (let i = 0; i < count * (critical ? 2 : 1) && factor > 0; i++)
+          for (
+            let i = 0;
+            i < count * (critical ? 2 : 1) && (factor > 0 || input.areaTargetCount !== undefined);
+            i++
+          )
             amount += checked(magnitude.dice.sides);
           amount = Math.max(0, amount);
         }
+        rawMagnitude = amount;
         amount = Math.floor(amount * factor);
         if (mechanic.kind === "damage") {
           const resistances =
@@ -349,6 +432,24 @@ export const classicSpells: SpellPlugin = {
         else if (mechanic.kind === "temporary-hit-points") {
           temporaryGranted = amount;
           remainingTemporary += amount;
+          if (
+            concentration &&
+            amount > 0 &&
+            input.encounterId &&
+            input.encounterRound &&
+            duration
+          ) {
+            if (source.concentrationModifier === undefined) return null;
+            concentrationState = {
+              encounterId: input.encounterId,
+              sourceId: input.sourceId,
+              spellId: input.spellId,
+              level: input.level,
+              lastMaintainedRound: input.encounterRound,
+              maximumRound: input.encounterRound + duration.value,
+              modifier: source.concentrationModifier,
+            };
+          }
         }
       }
       if (
@@ -383,6 +484,15 @@ export const classicSpells: SpellPlugin = {
       details: {
         ...caster.details,
         spellcasting: sources.map((s) => (s === source ? sourceNext : s)),
+        ...(costTotals.size
+          ? {
+              resources: resources.map((r) =>
+                costTotals.has(r.id)
+                  ? { ...r, used: (r.used ?? 0) + (costTotals.get(r.id) ?? 0) }
+                  : r,
+              ),
+            }
+          : {}),
       },
     };
     const heal = (sheet: typeof target) => ({
@@ -397,6 +507,7 @@ export const classicSpells: SpellPlugin = {
             current: remainingHp,
             ...(!legacy ? { temporary: remainingTemporary } : {}),
           },
+          ...(concentrationState ? { concentration: concentrationState } : {}),
           ...(temporaryGranted > 0
             ? {
                 temporarySpellHp: {
@@ -417,14 +528,18 @@ export const classicSpells: SpellPlugin = {
       input.self ? casterSheet.data : heal(target),
     );
     if (!casterSheet.success || !targetSheet.success) return null;
+    const concentration = concentrationAfterDamage(targetSheet.data, damage, roll);
+    if (!concentration) return null;
     return {
-      casterSheet: casterSheet.data,
-      targetSheet: targetSheet.data,
+      casterSheet: input.self ? concentration.sheet : casterSheet.data,
+      targetSheet: concentration.sheet,
+      ...(concentration.check ? { concentrationCheck: concentration.check } : {}),
       slotsUsed: used + 1,
       healing: Math.max(0, remainingHp - hp.current),
       ...(!legacy
         ? {
             damage,
+            ...(input.areaTargetCount !== undefined ? { rawMagnitude } : {}),
             temporaryAbsorbed,
             temporaryGranted,
             ...(attackRoll !== undefined
@@ -464,3 +579,36 @@ export function createSpellEngine(plugins: readonly SpellPlugin[]) {
   };
 }
 export const campaignSpellEngine = createSpellEngine([classicSpells]);
+
+// Area spells share one damage roll and one slot, with independent saves and
+// resistance. Only the DM-supplied, validated target set is resolved.
+export function castSpellArea(
+  pin: RulesetPin,
+  input: Omit<Input, "target" | "self" | "areaTargetCount" | "sharedMagnitude">,
+  targets: readonly { id: string; sheet: unknown; self: boolean }[],
+  roll: Roller,
+) {
+  if (
+    !targets.length ||
+    targets.length > 20 ||
+    new Set(targets.map((t) => t.id)).size !== targets.length
+  )
+    return null;
+  let sharedMagnitude: number | undefined;
+  const results: { id: string; result: Result; self: boolean }[] = [];
+  for (const t of targets) {
+    const result = campaignSpellEngine.cast(
+      pin,
+      { ...input, target: t.sheet, self: t.self, areaTargetCount: targets.length, sharedMagnitude },
+      roll,
+    );
+    if (!result) return null;
+    if (result.rawMagnitude !== undefined) sharedMagnitude = result.rawMagnitude;
+    results.push({ id: t.id, result, self: t.self });
+  }
+  return {
+    casterSheet: results.find((x) => x.self)?.result.casterSheet ?? results[0].result.casterSheet,
+    slotsUsed: results[0].result.slotsUsed,
+    targets: results,
+  };
+}

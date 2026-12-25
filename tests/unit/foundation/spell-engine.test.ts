@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { campaignSpellEngine, classicSpells } from "@/shared/rules-engine/spell-engine";
+import {
+  castSpellArea,
+  campaignSpellEngine,
+  classicSpells,
+} from "@/shared/rules-engine/spell-engine";
 import { CampaignSystem, newBuiltInSheet } from "@/shared/schemas/campaign-persistence";
 const base = newBuiltInSheet(CampaignSystem.Dnd35);
 const pin = classicSpells.pin;
@@ -333,4 +337,178 @@ describe("typed spell effect resolution", () => {
       },
     });
   });
+});
+
+it("area spell shares one damage roll and independently saves each target", () => {
+  const definition = {
+    ...def,
+    extension: undefined,
+    data: {
+      level: 1,
+      traditions: ["divine"],
+      targeting: {
+        mode: "area",
+        maximumTargets: 3,
+        area: { shape: "burst", size: { value: 20, unit: "feet" } },
+      },
+      persistence: { mode: "instantaneous" },
+      resolution: {
+        save: {
+          statistic: "save.reflex",
+          outcomes: [
+            { degree: "success", result: "half" },
+            { degree: "failure", result: "full" },
+          ],
+        },
+        effects: [
+          {
+            kind: "damage",
+            damageType: "fire",
+            amount: { kind: "dice", dice: { count: 2, sides: 6 } },
+          },
+        ],
+      },
+    },
+  };
+  const victim = {
+    ...target,
+    details: {
+      ...target.details,
+      combat: { ...target.details.combat, savingThrows: { reflex: { base: 0 } } },
+    },
+  };
+  const rolls = [20, 4, 4, 1];
+  const result = castSpellArea(
+    pin,
+    { ...input, definition },
+    [
+      { id: "a", sheet: victim, self: false },
+      { id: "b", sheet: victim, self: false },
+    ],
+    () => rolls.shift()!,
+  );
+  expect(result?.slotsUsed).toBe(1);
+  expect(result?.targets.map((t) => [t.result.damage, t.result.save?.success])).toEqual([
+    [4, true],
+    [8, false],
+  ]);
+  expect(rolls).toEqual([]);
+  expect(
+    castSpellArea(
+      pin,
+      { ...input, definition },
+      [
+        { id: "a", sheet: victim, self: false },
+        { id: "a", sheet: victim, self: false },
+      ],
+      () => 10,
+    ),
+  ).toBeNull();
+});
+
+it("starts a self-only supported concentration effect, and refuses second cast", () => {
+  const definition = {
+    ...def,
+    extension: undefined,
+    data: {
+      level: 1,
+      traditions: ["divine"],
+      targeting: { mode: "self" },
+      casting: { action: "standard", concentration: true },
+      persistence: { mode: "concentration", duration: { value: 4, unit: "round" } },
+      resolution: {
+        effects: [{ kind: "temporary-hit-points", amount: { kind: "fixed", value: 5 } }],
+      },
+    },
+  };
+  const current = {
+    ...caster,
+    details: { ...caster.details, spellcasting: [{ ...source, concentrationModifier: 5 }] },
+  };
+  const encounterId = "00000000-0000-4000-8000-000000000001";
+  const cast = campaignSpellEngine.cast(
+    pin,
+    {
+      ...input,
+      caster: current,
+      target: current,
+      self: true,
+      definition,
+      encounterId,
+      encounterRound: 1,
+    },
+    () => 5,
+  );
+  expect(cast?.casterSheet).toMatchObject({
+    details: {
+      combat: {
+        hitPoints: { temporary: 5 },
+        concentration: { lastMaintainedRound: 1, maximumRound: 5, modifier: 5 },
+      },
+    },
+  });
+  expect(
+    campaignSpellEngine.cast(
+      pin,
+      {
+        ...input,
+        caster: cast?.casterSheet,
+        target: current,
+        self: true,
+        definition,
+        encounterId,
+        encounterRound: 2,
+      },
+      () => 5,
+    ),
+  ).toBeNull();
+});
+
+it("atomically spends a declared material-use pool with one spell slot", () => {
+  const definition = {
+    ...def,
+    extension: undefined,
+    data: {
+      level: 1,
+      traditions: ["divine"],
+      components: ["verbal", "somatic", "material"],
+      componentRequirements: [{ kind: "material", quantity: 2, consumed: true }],
+      casting: {
+        action: "standard",
+        costs: [{ resource: "material-fixture", amount: 2, consumed: true }],
+      },
+      targeting: { mode: "creature" },
+      persistence: { mode: "instantaneous" },
+      resolution: { effects: [{ kind: "healing", amount: { kind: "fixed", value: 3 } }] },
+    },
+  };
+  const available = {
+    ...caster,
+    details: { ...caster.details, resources: [{ id: "material-fixture", maximum: 3, used: 0 }] },
+  };
+  expect(
+    campaignSpellEngine.cast(pin, { ...input, caster: available, definition }, () => 3),
+  ).toMatchObject({
+    slotsUsed: 1,
+    healing: 3,
+    casterSheet: { details: { resources: [{ used: 2 }] } },
+  });
+  expect(campaignSpellEngine.cast(pin, { ...input, caster, definition }, () => 3)).toBeNull();
+  expect(
+    campaignSpellEngine.cast(
+      pin,
+      {
+        ...input,
+        caster: {
+          ...available,
+          details: {
+            ...available.details,
+            resources: [{ id: "material-fixture", maximum: 3, used: 2 }],
+          },
+        },
+        definition,
+      },
+      () => 3,
+    ),
+  ).toBeNull();
 });

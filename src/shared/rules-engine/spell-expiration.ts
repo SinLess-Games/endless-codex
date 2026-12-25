@@ -26,11 +26,27 @@ export function expireEncounterSpellEffects(
         ? { ...c, roundsRemaining: Math.max(0, c.spellExpiresRound - round) }
         : c,
     );
-  const expiredTemp = !!temp && expired(temp.encounterId, temp.expiresRound);
-  if (!expiredTemp && JSON.stringify(conditions) === JSON.stringify(nextConditions)) return null;
+  const concentration = combat?.concentration;
+  const concentrationExpired =
+    !!concentration &&
+    (encounterId === null || concentration.encounterId === encounterId) &&
+    (ended || round >= concentration.maximumRound || round > concentration.lastMaintainedRound + 1);
+  const expiredTemp =
+    !!temp && (expired(temp.encounterId, temp.expiresRound) || concentrationExpired);
+  if (
+    !expiredTemp &&
+    !concentrationExpired &&
+    JSON.stringify(conditions) === JSON.stringify(nextConditions)
+  )
+    return null;
   const nextCombat =
-    expiredTemp && combat
-      ? { ...combat, temporarySpellHp: undefined, hitPoints: { ...combat.hitPoints, temporary: 0 } }
+    (expiredTemp || concentrationExpired) && combat
+      ? {
+          ...combat,
+          temporarySpellHp: undefined,
+          ...(concentrationExpired ? { concentration: undefined } : {}),
+          hitPoints: { ...combat.hitPoints, temporary: 0 },
+        }
       : combat;
   return characterSheetSchema.parse({
     ...sheet,

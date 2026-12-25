@@ -940,6 +940,41 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
     await rpc("campaigns.resolveAttack", malformedAttack, "POST", owner.token, 404);
     await rpc("campaigns.resolveAttack", malformedAttack, "POST", visitor.token, 404);
     await rpc(
+      "campaigns.castAreaSpell",
+      {
+        ...scope,
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        casterId: hero.id,
+        casterRevision: 1,
+        sourceId: "wizard",
+        spellId: "unknown",
+        spellRevision: 1,
+        level: 1,
+        targets: [{ targetId: hero.id, targetRevision: 1 }],
+      },
+      "POST",
+      owner.token,
+      404,
+    );
+    await rpc(
+      "campaigns.concentration",
+      {
+        ...scope,
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        characterId: hero.id,
+        expectedRevision: 1,
+        encounterId: crypto.randomUUID(),
+        encounterVersion: 1,
+        action: "maintain",
+      },
+      "POST",
+      owner.token,
+      404,
+    );
+
+    await rpc(
       "campaigns.castSpell",
       {
         ...scope,

@@ -14,6 +14,14 @@ export const spellCastSchema = z.strictObject({
   encounterId: z.uuid().optional(),
   encounterVersion: z.number().int().positive().optional(),
 });
+export const spellAreaCastSchema = spellCastSchema
+  .omit({ targetId: true, targetRevision: true })
+  .extend({
+    targets: z
+      .array(z.strictObject({ targetId: id, targetRevision: z.number().int().positive() }))
+      .min(1)
+      .max(20),
+  });
 export const spellCastResultSchema = z.strictObject({
   operationId: z.uuid(),
   branch: z.number().int().nonnegative(),
@@ -45,6 +53,59 @@ export const spellCastResultSchema = z.strictObject({
     })
     .optional(),
   appliedConditions: z.array(id).max(64).optional(),
+  concentrationCheck: z
+    .strictObject({
+      roll: z.number().int().min(1).max(20),
+      dc: z.number().int(),
+      success: z.boolean(),
+    })
+    .optional(),
   previousHp: z.number().int(),
   remainingHp: z.number().int(),
+});
+
+export const spellAreaCastResultSchema = z.strictObject({
+  operationId: z.uuid(),
+  branch: z.number().int().nonnegative(),
+  casterId: id,
+  casterRevision: z.number().int().positive(),
+  sourceId: id,
+  spellId: id,
+  spellRevision: z.number().int().positive(),
+  level: z.number().int().min(0).max(9),
+  slotsUsed: z.number().int().positive(),
+  targets: z
+    .array(
+      spellCastResultSchema.omit({
+        operationId: true,
+        branch: true,
+        casterId: true,
+        sourceId: true,
+        spellId: true,
+        spellRevision: true,
+        level: true,
+        casterRevision: true,
+        slotsUsed: true,
+      }),
+    )
+    .min(1)
+    .max(20),
+});
+
+export const concentrationCommandSchema = z.strictObject({
+  operationId: z.uuid(),
+  expectedBranch: z.number().int().nonnegative(),
+  characterId: id,
+  expectedRevision: z.number().int().positive(),
+  encounterId: z.uuid(),
+  encounterVersion: z.number().int().positive(),
+  action: z.enum(["maintain", "end"]),
+});
+export const concentrationResultSchema = z.strictObject({
+  operationId: z.uuid(),
+  branch: z.number().int().nonnegative(),
+  characterId: id,
+  revision: z.number().int().positive(),
+  maintained: z.boolean(),
+  round: z.number().int().positive(),
 });

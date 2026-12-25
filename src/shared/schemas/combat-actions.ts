@@ -32,4 +32,11 @@ export const combatAttackResultSchema = z.strictObject({
   remainingHp: z.number().int(),
   remainingTemporary: z.number().int().nonnegative(),
   targetRevision: z.number().int().positive(),
+  concentrationCheck: z
+    .strictObject({
+      roll: z.number().int().min(1).max(20),
+      dc: z.number().int(),
+      success: z.boolean(),
+    })
+    .optional(),
 });

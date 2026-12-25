@@ -198,12 +198,12 @@ try {
     console.log("Verified all", rows.length, "authoritative D1 records.");
     const search = entitySearchFromEnv(proxy.env);
     for (let attempt = 0; attempt < 36; attempt++) {
-      const found = await search.search(
-        mode === "--reviewed-dev" ? "ray of frost cold" : "fireball evocation fire",
-        pin,
-      );
+      const found = await search.search("fireball evocation fire", pin);
       if (
-        found.some((x) => x.entity.id === (mode === "--reviewed-dev" ? "ray-of-frost" : "fireball"))
+        found.some(
+          (x) =>
+            x.entity.id === "fireball" && (mode !== "--reviewed-dev" || x.entity.revision === 2),
+        )
       ) {
         assert.deepEqual(
           await search.search("fireball evocation fire", { ...pin, rulesetVersion: 999 }),
