@@ -1,3 +1,4 @@
+import { activePaladin } from "./dnd35-paladin";
 import { druidMagicAllowed } from "./dnd35-druid";
 import { clericSpellAllowed } from "./dnd35-cleric";
 import { learnBardSpells } from "./dnd35-bard";
@@ -64,6 +65,7 @@ export function prepareClassicSpells(
   const sources = details.spellcasting?.filter((s) => s.sourceId === d.sourceId) ?? [];
   const classes = details.advancement?.classLevels?.filter((c) => c.classId === d.sourceId) ?? [];
   if (d.sourceId === "druid" && !druidMagicAllowed(sheet, [])) return null;
+  if (d.sourceId === "paladin" && details.paladin && !activePaladin(sheet)) return null;
   if (d.sourceId === "cleric" && details.cleric?.exCleric) return null;
   if (sources.length !== 1 || classes.length !== 1) return null;
   const source = sources[0];

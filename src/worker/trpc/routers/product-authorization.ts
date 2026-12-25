@@ -1,3 +1,4 @@
+import { paladinCommandSchema, paladinPowerSchema } from "@/shared/rules-engine/dnd35-paladin";
 import { monkCommandSchema, monkPalmReleaseSchema } from "@/shared/rules-engine/dnd35-monk";
 import { druidCommandSchema } from "@/shared/rules-engine/dnd35-druid";
 import {
@@ -281,6 +282,26 @@ export const campaignProductRouter = router({
       const { campaignId, ...draft } = input;
       return result(
         await createCampaignSpellStore(db).monkPalmRelease(token, campaignId, draft, new Date()),
+      );
+    }),
+  paladinAction: publicProcedure
+    .input(scope.extend(paladinCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).paladinAction(token, campaignId, draft, new Date()),
+      );
+    }),
+  paladinPower: publicProcedure
+    .input(scope.extend(paladinPowerSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).paladinPower(token, campaignId, draft, new Date()),
       );
     }),
   monkAction: publicProcedure

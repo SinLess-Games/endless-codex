@@ -16,6 +16,7 @@ export const combatAttackSchema = z
     distanceFeet: z.number().int().min(1).max(10000).optional(),
     fullAttack: z.literal(true).optional(),
     monkStrike: monkStrikeSchema.optional(),
+    paladinSmite: z.literal(true).optional(),
     monkFlurryWeapons: z.array(id).min(2).max(5).optional(),
     deflect: z
       .strictObject({ aware: z.boolean(), freeHand: z.boolean(), ordinaryProjectile: z.boolean() })

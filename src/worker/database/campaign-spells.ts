@@ -1,4 +1,10 @@
 import {
+  paladinCommandSchema,
+  updatePaladin,
+  paladinPowerSchema,
+  resolvePaladinPower,
+} from "@/shared/rules-engine/dnd35-paladin";
+import {
   monkCommandSchema,
   updateMonk,
   monkPalmReleaseSchema,
@@ -451,14 +457,27 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;
     },
-    async clericPower(token: string, campaignId: string, raw: unknown, now: Date) {
-      const parsed = clericPowerSchema.safeParse(raw),
+    async clericPower(
+      token: string,
+      campaignId: string,
+      raw: unknown,
+      now: Date,
+      kind: "cleric" | "paladin" = "cleric",
+    ) {
+      const parsed = (kind === "paladin" ? paladinPowerSchema : clericPowerSchema).safeParse(raw),
         args = await sessionArgs(token, now);
       if (!parsed.success || !args) return null;
       const d = parsed.data,
         request = JSON.stringify({
-          clericPower: true,
-          ...(["luck", "strength", "travel", "dismiss-command", "destruction"].includes(d.power)
+          [kind + "Power"]: true,
+          ...([
+            "luck",
+            "strength",
+            "travel",
+            "dismiss-command",
+            "destruction",
+            "aura-of-courage",
+          ].includes(d.power)
             ? { conditionAction: true }
             : {}),
           ...d,
@@ -541,14 +560,24 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           ? undefined
           : stat?.value;
       };
-      const next = resolveClericPower(
-        JSON.parse(row.sheet),
-        d,
-        targets[0] ? JSON.parse(targets[0].sheet) : undefined,
-        clock,
-        roll,
-        evaluate,
-      );
+      const next =
+        kind === "paladin"
+          ? resolvePaladinPower(
+              JSON.parse(row.sheet),
+              d,
+              targets[0] ? JSON.parse(targets[0].sheet) : undefined,
+              clock,
+              roll,
+              evaluate,
+            )
+          : resolveClericPower(
+              JSON.parse(row.sheet),
+              d,
+              targets[0] ? JSON.parse(targets[0].sheet) : undefined,
+              clock,
+              roll,
+              evaluate,
+            );
       if (!next) return null;
       const commit = crypto.randomUUID(),
         p = primary(),
@@ -565,7 +594,14 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       };
       const actionGate =
         d.encounterId &&
-        !["luck", "strength", "travel", "dismiss-command", "destruction"].includes(d.power)
+        ![
+          "luck",
+          "strength",
+          "travel",
+          "dismiss-command",
+          "destruction",
+          "aura-of-courage",
+        ].includes(d.power)
           ? " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
             branch +
             " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
@@ -962,13 +998,31 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;
     },
-    async monkAction(token: string, campaignId: string, raw: unknown, now: Date) {
-      const parsed = monkCommandSchema.safeParse(raw),
+    async paladinAction(token: string, campaignId: string, raw: unknown, now: Date) {
+      return this.monkAction(token, campaignId, raw, now, "paladin");
+    },
+    async paladinPower(token: string, campaignId: string, raw: unknown, now: Date) {
+      return this.clericPower(token, campaignId, raw, now, "paladin");
+    },
+    async monkAction(
+      token: string,
+      campaignId: string,
+      raw: unknown,
+      now: Date,
+      kind: "monk" | "paladin" = "monk",
+    ) {
+      const parsed = (kind === "paladin" ? paladinCommandSchema : monkCommandSchema).safeParse(raw),
         args = await sessionArgs(token, now);
       if (!parsed.success || !args) return null;
       const d = parsed.data,
         actionScope = scope,
-        request = JSON.stringify({ monkAction: true, ...d });
+        request = JSON.stringify({
+          [kind + "Action"]: true,
+          ...(["mount-distance", "mount-time", "mount-injury", "dismiss-mount"].includes(d.action)
+            ? { conditionAction: true }
+            : {}),
+          ...d,
+        });
       const read = () =>
         primary()
           .prepare(
@@ -1007,7 +1061,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         .bind(...params)
         .first<{ sheet: string; clock: string | null }>();
       if (!row) return null;
-      const updated = updateMonk(
+      const updated = (kind === "paladin" ? updatePaladin : updateMonk)(
         JSON.parse(row.sheet),
         d,
         row.clock ? JSON.parse(row.clock) : undefined,
@@ -1016,16 +1070,18 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const result = {
         operationId: d.operationId,
         revision: d.expectedRevision + 1,
-        monk: updated.details?.monk,
+        [kind]: updated.details?.[kind],
       };
-      const actionGate = d.encounterId
-        ? " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
-          branch +
-          " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
-          branch +
-          " AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)"
-        : "";
-      const actionArgs = d.encounterId
+      const actionGate =
+        d.encounterId &&
+        !["mount-distance", "mount-time", "mount-injury", "dismiss-mount"].includes(d.action)
+          ? " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+            branch +
+            " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+            branch +
+            " AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)"
+          : "";
+      const actionArgs = actionGate
         ? [d.encounterId, d.encounterVersion, d.encounterId, d.encounterVersion]
         : [];
       const commit = crypto.randomUUID(),

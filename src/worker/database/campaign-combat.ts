@@ -1,3 +1,4 @@
+import { paladinSmite } from "@/shared/rules-engine/dnd35-paladin";
 import { verifiedCleric } from "@/shared/rules-engine/dnd35-cleric";
 import {
   applyMonkStrike,
@@ -173,6 +174,19 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         actor.success &&
         actor.data.system === CampaignSystem.Dnd35 &&
         actor.data.details?.combat?.attacks?.some((x) => x.id === d.attackId && x.mode === "melee");
+      const ps =
+        d.paladinSmite &&
+        actor.success &&
+        victim.success &&
+        actor.data.system === CampaignSystem.Dnd35 &&
+        victim.data.system === CampaignSystem.Dnd35 &&
+        !d.fullAttack &&
+        !d.monkStrike &&
+        !d.coupDeGrace &&
+        !smite
+          ? paladinSmite(actor.data, victim.data, d.attackId)
+          : null;
+      if (d.paladinSmite && !ps) return null;
       const computed = campaignCombatEngine.attack(
         { system: row.system, rulesetVersion: row.rulesetVersion, sheetVersion: row.sheetVersion },
         {
@@ -186,12 +200,13 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           powerAttack: d.powerAttack,
           coupDeGrace: d.coupDeGrace,
           clericSmite: smite ? cleric?.level : undefined,
+          paladinSmite: ps ? { attack: ps.attack, damage: ps.damage } : undefined,
         },
         roll,
       );
       if (!computed) return null;
       let { targetSheet, ...out } = computed;
-      let attackerSheet: unknown,
+      let attackerSheet: unknown = ps?.sheet,
         strikeResult: unknown,
         deflected = false;
       if (smite && cleric && actor.success && actor.data.system === CampaignSystem.Dnd35)

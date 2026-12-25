@@ -380,6 +380,25 @@ export function createCampaignPersistenceStore(binding: D1Database) {
           )
             return { state: "invalid" } as const;
           if (
+            JSON.stringify(old?.paladin) !== JSON.stringify(next?.paladin) ||
+            JSON.stringify(old?.paladinCourage) !== JSON.stringify(next?.paladinCourage) ||
+            (old?.paladin &&
+              JSON.stringify(old.advancement?.classLevels) !==
+                JSON.stringify(next?.advancement?.classLevels)) ||
+            (old?.paladin &&
+              (previous.sheet.experience !== sheet.experience ||
+                old.identity?.alignment !== next?.identity?.alignment ||
+                old.identity?.creatureTypeId !== next?.identity?.creatureTypeId ||
+                JSON.stringify(old.feats?.filter((f) => f.sourceId === "paladin")) !==
+                  JSON.stringify(next?.feats?.filter((f) => f.sourceId === "paladin")) ||
+                old.combat?.baseAttackBonus !== next?.combat?.baseAttackBonus ||
+                old.combat?.hitPoints?.maximum !== next?.combat?.hitPoints?.maximum ||
+                JSON.stringify(old.combat?.savingThrows) !==
+                  JSON.stringify(next?.combat?.savingThrows) ||
+                JSON.stringify(old.spellcasting) !== JSON.stringify(next?.spellcasting)))
+          )
+            return { state: "invalid" } as const;
+          if (
             JSON.stringify(old?.monk) !== JSON.stringify(next?.monk) ||
             (old?.monk &&
               JSON.stringify(old.advancement?.classLevels) !==

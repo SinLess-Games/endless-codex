@@ -1,3 +1,4 @@
+import { expirePaladinSharedEffects } from "./dnd35-paladin";
 import { z } from "zod";
 import {
   CampaignSystem,
@@ -842,17 +843,18 @@ export function expireDruidSharedEffects(
   if (!a.success || a.data.system !== CampaignSystem.Dnd35) return null;
   const b = verifiedDruid(a.data),
     c = b?.companion;
-  if (!b || !c) return null;
+  if (!b || !c) return expirePaladinSharedEffects(raw, encounterId, round, ended);
   const keep = c.sharedEffects.filter(
     (e) =>
       !(encounterId === null || e.encounterId === encounterId) ||
       (!ended && e.expiresRound > round),
   );
-  if (keep.length === c.sharedEffects.length) return null;
+  if (keep.length === c.sharedEffects.length)
+    return expirePaladinSharedEffects(raw, encounterId, round, ended);
   const removed = c.sharedEffects
     .filter((e) => !keep.includes(e))
     .reduce((n, e) => n + (e.temporaryHp ?? 0), 0);
-  return characterSheetSchema.parse({
+  const next = characterSheetSchema.parse({
     ...a.data,
     details: {
       ...a.data.details,
@@ -862,4 +864,5 @@ export function expireDruidSharedEffects(
       },
     },
   });
+  return expirePaladinSharedEffects(next, encounterId, round, ended) ?? next;
 }

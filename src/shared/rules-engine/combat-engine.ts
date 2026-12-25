@@ -1,3 +1,4 @@
+import { activePaladin, paladinMountPenalty } from "./dnd35-paladin";
 import { clericStrengthBonus } from "./dnd35-cleric";
 import {
   monkAttackProfile,
@@ -27,6 +28,7 @@ type Input = {
   fullAttack?: true;
   coupDeGrace?: true;
   clericSmite?: number;
+  paladinSmite?: { attack: number; damage: number };
   monkFlurryStep?: true;
   monkFlurryWeapons?: string[];
   monkMixedIndex?: number;
@@ -193,12 +195,18 @@ export const classicCombat: CombatPlugin = {
     const diff =
       Math.floor((actorState.effectiveAbility(ability, oldScore) - 10) / 2) -
       Math.floor((oldScore - 10) / 2);
+    const paladin = activePaladin(attacker);
+    const mountPenalty = paladin
+      ? paladinMountPenalty(attacker, Math.max(paladin.lastRecoveryDay, paladin.mountLossDay ?? 0))
+      : 0;
     const bonus =
       storedBonus === undefined
         ? undefined
         : storedBonus +
-          rangePenalty +
+          rangePenalty -
+          mountPenalty +
           (input.clericSmite ? 4 : 0) +
+          (input.paladinSmite?.attack ?? 0) +
           (ability === "str" ? Math.floor(clericStrengthBonus(attacker) / 2) : 0) +
           bardEffectModifiers(
             attacker,
@@ -259,9 +267,11 @@ export const classicCombat: CombatPlugin = {
       for (let i = 0; i < (critical ? mult : 1); i++) {
         let sum =
           formula.modifier +
-          actorState.damagePenalty +
+          actorState.damagePenalty -
+          mountPenalty +
           powerDamage +
           (input.clericSmite ?? 0) +
+          (input.paladinSmite?.damage ?? 0) +
           (attack.mode === "melee" || attack.mode === "natural"
             ? Math.floor(clericStrengthBonus(attacker) / 2)
             : 0) +

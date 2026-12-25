@@ -1,3 +1,4 @@
+import { paladinGrace, activePaladin, paladinProfile, paladinCharisma } from "./dnd35-paladin";
 import {
   monkArmorBonus,
   monkSpeedBonus,
@@ -200,6 +201,7 @@ export const dnd35Rules: RulesetPlugin = {
         statistics.push(
           statistic("save." + save, {
             base: s.base,
+            divineGrace: paladinGrace(sheet),
             ability:
               s.ability === undefined
                 ? modifiers[a]
@@ -290,6 +292,22 @@ export const dnd35Rules: RulesetPlugin = {
           ),
         }),
       );
+    const paladin = activePaladin(sheet);
+    if (paladin) {
+      statistics.push(statistic("paladin.aura-good", { level: paladin.level }));
+      const p = paladinProfile(paladin.level)!;
+      statistics.push(
+        statistic("paladin.smite.remaining", {
+          remaining: Math.max(0, p.smite - paladin.smiteUsed),
+        }),
+        statistic("paladin.healing.remaining", {
+          remaining: Math.max(
+            0,
+            paladin.level * Math.max(0, paladinCharisma(sheet)) - paladin.healingUsed,
+          ),
+        }),
+      );
+    }
     const monk = verifiedMonk(sheet);
     if (monk) {
       const p = monkProfile(monk.level, d?.identity?.size ?? "medium");

@@ -1,3 +1,4 @@
+import { paladinFearDiseaseImmune } from "./dnd35-paladin";
 import { clericTravelActive } from "./dnd35-cleric";
 import { bardMusicActive } from "./dnd35-bard";
 import { barbarianAbilityBonus, barbarianRage, barbarianUncannyDodge } from "./dnd35-barbarian";
@@ -69,6 +70,8 @@ export function classicConditionState(sheet: Classic) {
       )
       .map((c) => norm(c.conditionId)),
   );
+  if (paladinFearDiseaseImmune(sheet))
+    for (const fear of ["shaken", "frightened", "panicked", "cowering"]) active.delete(fear);
   const unknown = [...active].filter((x) => !ids.has(x));
   const rage = barbarianRage(sheet);
   const rawAbility = (a: Ability) =>

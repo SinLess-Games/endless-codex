@@ -1,3 +1,4 @@
+import { activePaladin } from "./dnd35-paladin";
 import domainSpells from "./dnd35-cleric-domain-spells.json";
 import { z } from "zod";
 import {
@@ -486,7 +487,21 @@ export function resolveClericTurning(
     return null;
   const s = parsed.data,
     d = s.details,
-    b = verifiedCleric(s),
+    cleric = verifiedCleric(s),
+    paladin = activePaladin(s),
+    b =
+      cleric ??
+      (paladin && paladin.level >= 4
+        ? {
+            level: paladin.level - 3,
+            exCleric: false,
+            conversion: "cure",
+            domains: [] as Domain[],
+            turningUsed: paladin.turningUsed,
+            domainUses: {} as Partial<Record<Domain, number>>,
+            command: [] as NonNullable<ReturnType<typeof verifiedCleric>>["command"],
+          }
+        : null),
     cmd = q.data;
   if (
     !d ||
@@ -514,6 +529,7 @@ export function resolveClericTurning(
     water: "fire",
   };
   const pool = cmd.channel === "undead" ? "undead" : cmd.channel;
+  if (!cleric && (pool !== "undead" || cmd.mode !== "turn" || cmd.greater)) return null;
   if (
     pool === "undead"
       ? b.conversion === "cure"
@@ -686,16 +702,20 @@ export function resolveClericTurning(
     ...s,
     details: {
       ...d,
-      cleric: {
-        ...b,
-        command: commanded,
-        turningUsed: b.turningUsed + (pool === "undead" ? 1 : 0),
-        domainUses: {
-          ...b.domainUses,
-          ...(pool !== "undead" ? { [pool]: used + 1 } : {}),
-          ...(cmd.greater ? { sun: 1 } : {}),
-        },
-      },
+      ...(cleric
+        ? {
+            cleric: {
+              ...cleric,
+              command: commanded,
+              turningUsed: b.turningUsed + (pool === "undead" ? 1 : 0),
+              domainUses: {
+                ...b.domainUses,
+                ...(pool !== "undead" ? { [pool]: used + 1 } : {}),
+                ...(cmd.greater ? { sun: 1 } : {}),
+              },
+            },
+          }
+        : { paladin: { ...paladin, turningUsed: b.turningUsed + 1 } }),
     },
   });
   return updated.success && updated.data.system === CampaignSystem.Dnd35

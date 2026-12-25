@@ -6483,6 +6483,229 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       },
       now,
     );
+    const pal = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Paladin fixture" },
+      now,
+    );
+    if (!pal) throw Error("Paladin fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        pal.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, cha: 16, wis: 14 },
+          details: {
+            identity: { alignment: "lg", size: "medium", creatureTypeId: "humanoid" },
+            combat: {
+              armorClass: {},
+              hitPoints: { current: 1, maximum: 10 },
+              attacks: [
+                {
+                  id: "paladin-test-sword",
+                  label: "Test sword",
+                  mode: "melee",
+                  attackBonuses: [20],
+                  damage: "1d4+1",
+                  damageType: ["slashing"],
+                },
+              ],
+            },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const palEnroll = {
+      operationId: crypto.randomUUID(),
+      expectedRevision: 2,
+      expectedBranch: 0,
+      characterId: pal.id,
+      action: "advance",
+    };
+    expect(await casts.paladinAction(player.token, campaign.id, palEnroll, now)).toBeNull();
+    const palEnrolls = await Promise.all([
+      casts.paladinAction(owner.token, campaign.id, palEnroll, now),
+      casts.paladinAction(owner.token, campaign.id, palEnroll, now),
+    ]);
+    expect(palEnrolls[0]).toMatchObject({ revision: 3, paladin: { level: 1 } });
+    expect(palEnrolls[1]).toEqual(palEnrolls[0]);
+    const palDetect = {
+      operationId: crypto.randomUUID(),
+      expectedRevision: 3,
+      expectedBranch: 0,
+      characterId: pal.id,
+      power: "detect-evil",
+      confirmed: true,
+    };
+    expect(await casts.paladinPower(player.token, campaign.id, palDetect, now)).toBeNull();
+    const palDetects = await Promise.all([
+      casts.paladinPower(owner.token, campaign.id, palDetect, now),
+      casts.paladinPower(owner.token, campaign.id, palDetect, now),
+    ]);
+    expect(palDetects[0]).toMatchObject({ revision: 4, results: { evil: false } });
+    expect(palDetects[1]).toEqual(palDetects[0]);
+    expect(
+      await createCampaignGameplayStore(binding).grantExperience(
+        owner.token,
+        campaign.id,
+        { operationId: crypto.randomUUID(), characterId: pal.id, amount: 1000 },
+        now,
+      ),
+    ).toMatchObject({ state: "granted" });
+    expect(
+      await casts.paladinAction(
+        owner.token,
+        campaign.id,
+        { ...palEnroll, operationId: crypto.randomUUID(), expectedRevision: 5 },
+        now,
+      ),
+    ).toMatchObject({ revision: 6, paladin: { level: 2 } });
+    const palHeal = {
+      ...palDetect,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 6,
+      power: "lay-on-hands",
+      amount: 3,
+    };
+    const palHeals = await Promise.all([
+      casts.paladinPower(owner.token, campaign.id, palHeal, now),
+      casts.paladinPower(owner.token, campaign.id, palHeal, now),
+    ]);
+    expect(palHeals[0]).toMatchObject({ revision: 7, results: { healed: 3 } });
+    expect(palHeals[1]).toEqual(palHeals[0]);
+    expect(await store.readSheet(player.token, campaign.id, pal.id, now)).toMatchObject({
+      sheet: { details: { paladin: { healingUsed: 3 } } },
+    });
+    expect(
+      await casts.paladinPower(
+        owner.token,
+        campaign.id,
+        { ...palHeal, operationId: crypto.randomUUID(), expectedRevision: 7, amount: 4 },
+        now,
+      ),
+    ).toBeNull();
+    const palVictim = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Paladin evil fixture" },
+      now,
+    );
+    if (!palVictim) throw Error("Paladin evil fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        palVictim.id,
+        1,
+        {
+          ...base,
+          details: {
+            identity: { alignment: "ne", creatureTypeId: "humanoid" },
+            combat: { armorClass: {}, hitPoints: { current: 50, maximum: 50 } },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const palSmite = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      attackerId: pal.id,
+      targetId: palVictim.id,
+      attackerRevision: 7,
+      targetRevision: 2,
+      attackId: "paladin-test-sword",
+      paladinSmite: true,
+    };
+    const palCombat = createCampaignCombatStore(binding, () => 2);
+    const palHits = await Promise.all([
+      palCombat.attack(owner.token, campaign.id, palSmite, now),
+      palCombat.attack(owner.token, campaign.id, palSmite, now),
+    ]);
+    expect(palHits[0]).toMatchObject({ hit: true, attackerRevision: 8, damage: 5 });
+    expect(palHits[1]).toEqual(palHits[0]);
+    expect(await store.readSheet(player.token, campaign.id, pal.id, now)).toMatchObject({
+      sheet: { details: { paladin: { smiteUsed: 1 } } },
+    });
+    expect(
+      await palCombat.attack(
+        owner.token,
+        campaign.id,
+        { ...palSmite, operationId: crypto.randomUUID(), attackerRevision: 8, targetRevision: 3 },
+        now,
+      ),
+    ).toBeNull();
+    expect(
+      await createCampaignGameplayStore(binding).grantExperience(
+        owner.token,
+        campaign.id,
+        { operationId: crypto.randomUUID(), characterId: pal.id, amount: 9000 },
+        now,
+      ),
+    ).toMatchObject({ state: "granted" });
+    let palRev = 9;
+    for (let level = 3; level <= 5; level++) {
+      expect(
+        await casts.paladinAction(
+          owner.token,
+          campaign.id,
+          { ...palEnroll, expectedRevision: palRev, operationId: crypto.randomUUID() },
+          now,
+        ),
+      ).toMatchObject({ revision: ++palRev, paladin: { level } });
+    }
+    const mountKey = crypto.randomUUID(),
+      palCall = {
+        ...palEnroll,
+        operationId: crypto.randomUUID(),
+        expectedRevision: palRev,
+        action: "call-mount",
+        confirmed: true,
+        gameDay: 1,
+        gameHour: 0,
+        mountId: mountKey,
+      };
+    const palCalls = await Promise.all([
+      casts.paladinAction(owner.token, campaign.id, palCall, now),
+      casts.paladinAction(owner.token, campaign.id, palCall, now),
+    ]);
+    expect(palCalls[0]).toMatchObject({
+      revision: ++palRev,
+      paladin: { mount: { id: mountKey, currentHp: 46 } },
+    });
+    expect(palCalls[1]).toEqual(palCalls[0]);
+    const mountInjury = {
+      ...palCall,
+      operationId: crypto.randomUUID(),
+      expectedRevision: palRev,
+      action: "mount-injury",
+      amount: 5,
+    };
+    const mountInjuries = await Promise.all([
+      casts.paladinAction(owner.token, campaign.id, mountInjury, now),
+      casts.paladinAction(owner.token, campaign.id, mountInjury, now),
+    ]);
+    expect(mountInjuries[0]).toMatchObject({
+      revision: ++palRev,
+      paladin: { mount: { currentHp: 41 } },
+    });
+    expect(mountInjuries[1]).toEqual(mountInjuries[0]);
+    const mountDistance = {
+      ...palCall,
+      operationId: crypto.randomUUID(),
+      expectedRevision: palRev,
+      action: "mount-distance",
+      distanceFeet: 6,
+    };
+    expect(await casts.paladinAction(owner.token, campaign.id, mountDistance, now)).toMatchObject({
+      revision: ++palRev,
+      paladin: { mount: { distanceFeet: 6 } },
+    });
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

@@ -1,3 +1,4 @@
+import { paladinFearDiseaseImmune } from "./dnd35-paladin";
 import { verifiedMonk } from "./dnd35-monk";
 import { verifiedDruid } from "./dnd35-druid";
 import type { z } from "zod";
@@ -118,6 +119,7 @@ export function updateClassicAffliction(
     const druid = verifiedDruid(sheet);
     const monk = verifiedMonk(sheet);
     if (
+      (profile.kind === "disease" && paladinFearDiseaseImmune(sheet)) ||
       (monk &&
         ((profile.kind === "poison" && monk.level >= 11) ||
           (profile.kind === "disease" && !profile.magical && monk.level >= 5))) ||

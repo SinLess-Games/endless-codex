@@ -1,3 +1,4 @@
+import { paladinCourageBonus } from "./dnd35-paladin";
 import { z } from "zod";
 import {
   CampaignSystem,
@@ -138,7 +139,7 @@ export function bardSituationalSave(
     0,
     ...effects.filter((x) => x.song === "inspire-heroics").map(() => 4),
   );
-  const adjust = Math.max(0, morale - alreadyMorale);
+  const adjust = Math.max(0, Math.max(morale, paladinCourageBonus(sheet, traits)) - alreadyMorale);
   const countersong = traits.some((x) => ["sonic", "language-dependent"].includes(x))
     ? Math.max(0, ...effects.filter((x) => x.song === "countersong").map((x) => x.check ?? 0))
     : 0;

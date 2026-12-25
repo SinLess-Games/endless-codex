@@ -1,3 +1,9 @@
+import {
+  activePaladin,
+  paladinMountActive,
+  paladinMountStats,
+  paladinFearDiseaseImmune,
+} from "./dnd35-paladin";
 import { monkEnchantmentSave, monkEvasion, monkSpellResistance } from "./dnd35-monk";
 import { druidMagicAllowed, verifiedDruid, druidCompanionProfile, druidForms } from "./dnd35-druid";
 import { clericSpellAllowed, clericCasterBonus, consumeDivineWard } from "./dnd35-cleric";
@@ -202,7 +208,10 @@ export const classicSpells: SpellPlugin = {
           (e) => e.kind === "special" && e.mechanic === "targeted-dispel",
         )) ||
       (target.details?.identity?.creatureTypeId !== "humanoid" &&
-        !(input.companionTarget && target.details?.identity?.creatureTypeId === "animal")) ||
+        !(
+          input.companionTarget &&
+          ["animal", "magical-beast"].includes(target.details?.identity?.creatureTypeId ?? "")
+        )) ||
       (legacy && (target.details?.combat?.spellResistance || target.details?.conditions?.length)) ||
       target.details?.combat?.immunities?.length ||
       target.details?.combat?.vulnerabilities?.length ||
@@ -433,7 +442,9 @@ export const classicSpells: SpellPlugin = {
             input.areaTargetCount > (rules.targeting.maximumTargets ?? 20) ||
             !!structured.attack)) ||
         (rules.targeting.eligibleCreatureTypes?.length &&
-          !rules.targeting.eligibleCreatureTypes.includes("humanoid")) ||
+          !rules.targeting.eligibleCreatureTypes.includes(
+            target.details?.identity?.creatureTypeId ?? "humanoid",
+          )) ||
         (rules.targeting.willing === false && input.self) ||
         componentCosts.some(
           (c) => !c.resource.startsWith("material-") || c.amount < 1 || c.consumed !== true,
@@ -978,6 +989,10 @@ export const classicSpells: SpellPlugin = {
       }
       if (
         mechanic.kind === "condition" &&
+        !(
+          paladinFearDiseaseImmune(target) &&
+          ["shaken", "frightened", "panicked", "cowering"].includes(mechanic.condition.id)
+        ) &&
         factor > 0 &&
         !nextConditions?.some((c) => c.conditionId === mechanic.condition.id)
       ) {
@@ -1139,7 +1154,7 @@ export const classicSpells: SpellPlugin = {
   },
 };
 
-function castSharedDruid(plugin: SpellPlugin, input: Input, roll: Roller): Result | null {
+function castSharedCompanion(plugin: SpellPlugin, input: Input, roll: Roller): Result | null {
   const q = input.shareCompanion,
     a = characterSheetSchema.safeParse(input.caster),
     def = d20EntitySchema.safeParse(input.definition);
@@ -1151,7 +1166,7 @@ function castSharedDruid(plugin: SpellPlugin, input: Input, roll: Roller): Resul
     def.data.kind !== "spell" ||
     !input.self ||
     input.areaTargetCount ||
-    input.sourceId !== "druid" ||
+    !["druid", "paladin"].includes(input.sourceId) ||
     q.distanceFeet < 0 ||
     q.distanceFeet > 5 ||
     !Number.isInteger(q.distanceFeet)
@@ -1159,12 +1174,19 @@ function castSharedDruid(plugin: SpellPlugin, input: Input, roll: Roller): Resul
     return null;
   const caster = a.data,
     b = verifiedDruid(caster),
-    c = b?.companion,
+    paladin = activePaladin(caster),
+    mount = input.sourceId === "paladin" ? paladinMountActive(caster) : null,
+    c = input.sourceId === "paladin" ? mount : b?.companion,
     spell = def.data.data,
     r = spell.resolution;
   if (
-    !b ||
-    b.exDruid ||
+    (input.sourceId === "druid"
+      ? !b || b.exDruid
+      : !paladin ||
+        !mount ||
+        input.gameMinute === undefined ||
+        Math.floor(input.gameMinute / 60) >= mount.expiresHour ||
+        Math.floor(input.gameMinute / 60) < paladin.gameHour) ||
     !c ||
     c.id !== q.companionId ||
     !c.currentHp ||
@@ -1186,8 +1208,19 @@ function castSharedDruid(plugin: SpellPlugin, input: Input, roll: Roller): Resul
     return null;
   if (effect.kind === "modifier" && effect.modifier.amount < 0) return null;
   if (effect.kind === "temporary-hit-points" && c.temporaryHp > 0) return null;
-  const profile = druidCompanionProfile(b.level, c.creatureId, true),
-    form = druidForms[c.creatureId];
+  const creatureId = mount
+    ? mount.kind === "warpony"
+      ? "pony-war"
+      : "warhorse-heavy"
+    : b?.companion?.creatureId;
+  if (!creatureId) return null;
+  const profile =
+      mount && paladin
+        ? paladinMountStats(paladin.level, mount.kind)
+        : b
+          ? druidCompanionProfile(b.level, creatureId, true)
+          : null,
+    form = druidForms[creatureId];
   if (!profile || !form) return null;
   const virtual = {
     system: CampaignSystem.Dnd35,
@@ -1203,7 +1236,7 @@ function castSharedDruid(plugin: SpellPlugin, input: Input, roll: Roller): Resul
     },
     skillRankHalves: [],
     details: {
-      identity: { creatureTypeId: "animal" },
+      identity: { creatureTypeId: mount ? "magical-beast" : "animal" },
       combat: {
         hitPoints: { current: c.currentHp, maximum: c.maximumHp, temporary: c.temporaryHp },
       },
@@ -1281,7 +1314,10 @@ function castSharedDruid(plugin: SpellPlugin, input: Input, roll: Roller): Resul
   }
   const casterSheet = characterSheetSchema.safeParse({
     ...result.casterSheet,
-    details: { ...result.casterSheet.details, druid: { ...b, companion: next } },
+    details: {
+      ...result.casterSheet.details,
+      ...(mount ? { paladin: { ...paladin, mount: next } } : { druid: { ...b, companion: next } }),
+    },
   });
   if (!casterSheet.success) return null;
   // Companion-only does not affect the druid; return the druid sheet to the existing self-cast transaction.
@@ -1325,7 +1361,7 @@ export function createSpellEngine(plugins: readonly SpellPlugin[]) {
         return input.companionTarget
           ? null
           : input.shareCompanion
-            ? castSharedDruid(p, input, roll)
+            ? castSharedCompanion(p, input, roll)
             : p.cast(input, roll);
       } catch {
         return null;

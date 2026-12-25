@@ -1,3 +1,4 @@
+import { activePaladin, paladinMountActive, paladinMountStats } from "./dnd35-paladin";
 import { verifiedDruid, druidCompanionProfile } from "./dnd35-druid";
 import { barbarianDamageReduction } from "./dnd35-barbarian";
 import { campaignCombatEngine } from "./combat-engine";
@@ -234,18 +235,23 @@ export function resolveDruidCompanionAttack(
   )
     return null;
   const state = verifiedDruid(a.data),
-    c = state?.companion,
+    paladin = activePaladin(a.data),
+    mount = paladinMountActive(a.data),
+    c = state?.companion ?? mount,
     d = q.data;
   if (
-    !state ||
-    state.exDruid ||
+    (state ? state.exDruid : !paladin || !mount) ||
     !c ||
     !c.currentHp ||
     c.id !== d.summonId ||
     (c.lastEncounterId === d.encounterId && c.lastActedVersion === d.encounterVersion)
   )
     return null;
-  const p = druidCompanionProfile(state.level, c.creatureId, true),
+  const p = state?.companion
+      ? druidCompanionProfile(state.level, state.companion.creatureId, true)
+      : paladin && mount
+        ? paladinMountStats(paladin.level, mount.kind)
+        : null,
     attack = p?.attack;
   if (!p || !attack) return null;
   const damageType = /bite|gore/i.test(attack.label)
@@ -294,10 +300,23 @@ export function resolveDruidCompanionAttack(
     ...a.data,
     details: {
       ...a.data.details,
-      druid: {
-        ...state,
-        companion: { ...c, lastEncounterId: d.encounterId, lastActedVersion: d.encounterVersion },
-      },
+      ...(state
+        ? {
+            druid: {
+              ...state,
+              companion: {
+                ...c,
+                lastEncounterId: d.encounterId,
+                lastActedVersion: d.encounterVersion,
+              },
+            },
+          }
+        : {
+            paladin: {
+              ...paladin,
+              mount: { ...c, lastEncounterId: d.encounterId, lastActedVersion: d.encounterVersion },
+            },
+          }),
     },
   });
   return {
