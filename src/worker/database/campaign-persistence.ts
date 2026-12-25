@@ -369,6 +369,8 @@ export function createCampaignPersistenceStore(binding: D1Database) {
               old?.advancement?.skillAllocationLevel !== next?.advancement?.skillAllocationLevel ||
               old?.advancement?.skillAllocationClassId !==
                 next?.advancement?.skillAllocationClassId ||
+              JSON.stringify(old?.identity?.languages ?? []) !==
+                JSON.stringify(next?.identity?.languages ?? []) ||
               JSON.stringify(old?.advancement?.classLevels) !==
                 JSON.stringify(next?.advancement?.classLevels)
             )

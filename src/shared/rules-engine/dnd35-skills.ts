@@ -301,9 +301,74 @@ export function grantClassicSkillPoints(raw: unknown, command: unknown) {
   });
   return next.success ? next.data : null;
 }
+const languageIds = [
+  "abyssal",
+  "aquan",
+  "auran",
+  "celestial",
+  "common",
+  "draconic",
+  "dwarven",
+  "elven",
+  "giant",
+  "gnome",
+  "goblin",
+  "gnoll",
+  "halfling",
+  "ignan",
+  "infernal",
+  "orc",
+  "sylvan",
+  "terran",
+  "undercommon",
+] as const;
+export const skillLanguageSchema = z.strictObject({
+  classId: z.string().min(1).max(128),
+  languages: z.array(z.enum(languageIds)).min(1).max(19),
+});
+export function purchaseClassicLanguages(raw: unknown, command: unknown) {
+  const a = characterSheetSchema.safeParse(raw),
+    q = skillLanguageSchema.safeParse(command);
+  if (
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !q.success ||
+    a.data.details?.skillRulesMode !== "core-class"
+  )
+    return null;
+  const sheet = a.data,
+    d = sheet.details,
+    adv = d?.advancement,
+    bank = adv?.unspentSkillPoints;
+  if (
+    bank === undefined ||
+    classKey(adv?.skillAllocationClassId ?? "") !== classKey(q.data.classId) ||
+    new Set(q.data.languages).size !== q.data.languages.length
+  )
+    return null;
+  const existing = d?.identity?.languages ?? [];
+  if (
+    q.data.languages.some((l) => existing.includes(l) || existing.includes("srd35-language-" + l))
+  )
+    return null;
+  const cost =
+    q.data.languages.length *
+    (isClassicClassSkill(sheet, q.data.classId, "speak-language") ? 1 : 2);
+  if (cost > bank) return null;
+  const next = characterSheetSchema.safeParse({
+    ...sheet,
+    details: {
+      ...d,
+      identity: { ...d?.identity, languages: [...existing, ...q.data.languages] },
+      advancement: { ...adv, unspentSkillPoints: bank - cost },
+    },
+  });
+  return next.success ? next.data : null;
+}
 export const skillAllocationCommandSchema = z.discriminatedUnion("action", [
   skillGrantSchema.extend({ action: z.literal("grant") }),
   skillPurchaseSchema.extend({ action: z.literal("allocate") }),
+  skillLanguageSchema.extend({ action: z.literal("language") }),
 ]);
 export const skillAllocationRequestSchema = z.strictObject({
   characterId: z.string().min(1).max(128),

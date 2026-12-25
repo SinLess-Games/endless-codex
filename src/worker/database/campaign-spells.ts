@@ -1,7 +1,12 @@
 import {
+  classicSkillActionSchema,
+  resolveClassicSkillAction,
+} from "@/shared/rules-engine/dnd35-skill-actions";
+import {
   skillAllocationRequestSchema,
   grantClassicSkillPoints,
   allocateClassicSkillPoints,
+  purchaseClassicLanguages,
 } from "@/shared/rules-engine/dnd35-skills";
 import {
   preparationRequestSchema,
@@ -115,6 +120,139 @@ const focusGuard =
 export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
   const primary = () => db.withSession("first-primary");
   return {
+    async skillAction(token: string, campaignId: string, raw: unknown, now: Date) {
+      const parsed = classicSkillActionSchema.safeParse(raw),
+        args = await sessionArgs(token, now);
+      if (!parsed.success || !args) return null;
+      const d = parsed.data,
+        request = JSON.stringify({ skillAction: true, ...d });
+      const read = () =>
+        primary()
+          .prepare(
+            "SELECT r.request,r.result" +
+              scope +
+              " JOIN campaign_spell_receipts r ON r.campaign_id=c.id AND r.operation_id=?" +
+              eligible +
+              requireReleaseFlags(characterRelease) +
+              " AND r.actor_id=s.user_id AND r.branch=" +
+              branch,
+          )
+          .bind(campaignId, args[1], d.operationId, ...args, ...characterRelease)
+          .first<{ request: string; result: string }>();
+      const existing = await read();
+      if (existing) return existing.request === request ? JSON.parse(existing.result) : null;
+      const joins =
+        " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters ch ON ch.campaign_id=c.id AND ch.id=? AND ch.deleted_at IS NULL JOIN character_sheets a ON a.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id";
+      const gate =
+        eligible +
+        requireReleaseFlags(characterRelease) +
+        " AND cm.joined_at<=? AND a.revision=? AND " +
+        branch +
+        "=? AND p.system='dnd-3.5' AND p.ruleset_version=1 AND p.sheet_version=1 AND coalesce(json_extract(" +
+        encounter +
+        ",'$.status'),'ended')<>'active'";
+      const params = [
+        campaignId,
+        args[1],
+        d.characterId,
+        ...args,
+        ...characterRelease,
+        args[1],
+        d.expectedRevision,
+        d.expectedBranch,
+      ] as const;
+      const row = await primary()
+        .prepare("SELECT a.sheet" + scope + joins + gate)
+        .bind(...params)
+        .first<{ sheet: string }>();
+      if (!row) return null;
+      const opponent = d.opponent
+        ? await primary()
+            .prepare(
+              "SELECT t.sheet FROM characters opp JOIN character_sheets t ON t.character_id=opp.id JOIN campaign_members om ON om.campaign_id=opp.campaign_id AND om.user_id=opp.owner_id WHERE opp.campaign_id=? AND opp.id=? AND opp.deleted_at IS NULL AND t.revision=? AND om.joined_at<=?",
+            )
+            .bind(campaignId, d.opponent.characterId, d.opponent.revision, args[1])
+            .first<{ sheet: string }>()
+        : null;
+      if (d.opponent && !opponent) return null;
+      const completed = resolveClassicSkillAction(
+        JSON.parse(row.sheet),
+        d,
+        opponent ? JSON.parse(opponent.sheet) : null,
+        () => roll(20),
+      );
+      if (!completed) return null;
+      const result = {
+        operationId: d.operationId,
+        branch: d.expectedBranch,
+        characterId: d.characterId,
+        sheetRevision: d.expectedRevision,
+        ...completed,
+      };
+      const commit = crypto.randomUUID(),
+        p = primary();
+      const memory = campaignMemoryDraftSchema.parse({
+        operationId: d.operationId,
+        expectedBranch: d.expectedBranch,
+        key: "skill-" + d.operationId,
+        kind: "story-event",
+        audience: "party",
+        title: "Confirmed skill attempt",
+        summary:
+          "A skill attempt was resolved: " +
+          completed.skillId +
+          " / " +
+          completed.task +
+          " — " +
+          (completed.success ? "success" : "failure"),
+        characterId: d.characterId,
+      });
+      const document = JSON.stringify(memory),
+        fingerprint = await memoryFingerprint(campaignId, document);
+      await p.batch([
+        p
+          .prepare(
+            "INSERT INTO campaign_spell_receipts(campaign_id,operation_id,actor_id,caster_id,target_id,branch,request,result,commit_id,created_at) SELECT c.id,?,s.user_id,ch.id,coalesce(?,ch.id),?,?,?,?,?" +
+              scope +
+              joins +
+              gate +
+              " AND a.sheet=? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND NOT EXISTS(SELECT 1 FROM campaign_memories WHERE campaign_id=c.id AND operation_id=?) AND (? IS NULL OR EXISTS(SELECT 1 FROM characters opp JOIN character_sheets t ON t.character_id=opp.id JOIN campaign_members om ON om.campaign_id=opp.campaign_id AND om.user_id=opp.owner_id WHERE opp.campaign_id=c.id AND opp.id=? AND opp.deleted_at IS NULL AND t.revision=? AND t.sheet=? AND om.joined_at<=?)) ON CONFLICT DO NOTHING",
+          )
+          .bind(
+            d.operationId,
+            d.opponent?.characterId ?? null,
+            d.expectedBranch,
+            request,
+            JSON.stringify(result),
+            commit,
+            args[1],
+            ...params,
+            row.sheet,
+            d.operationId,
+            d.opponent?.characterId ?? null,
+            d.opponent?.characterId ?? null,
+            d.opponent?.revision ?? null,
+            opponent?.sheet ?? null,
+            args[1],
+          ),
+        p
+          .prepare(
+            "INSERT INTO campaign_memories(campaign_id,operation_id,sequence,branch,memory_key,character_id,audience,fingerprint,document,recorded_at,next_attempt_at) SELECT r.campaign_id,r.operation_id,(SELECT coalesce(max(sequence),0)+1 FROM campaign_memories WHERE campaign_id=r.campaign_id),r.branch,?,r.caster_id,'party',?,?,?,? FROM campaign_spell_receipts r WHERE r.campaign_id=? AND r.operation_id=? AND r.commit_id=?",
+          )
+          .bind(
+            memory.key,
+            fingerprint,
+            document,
+            args[1],
+            args[1],
+            campaignId,
+            d.operationId,
+            commit,
+          ),
+      ]);
+      const saved = await read();
+      return saved?.request === request ? JSON.parse(saved.result) : null;
+    },
     async skillAllocation(token: string, campaignId: string, raw: unknown, now: Date) {
       const parsed = skillAllocationRequestSchema.safeParse(raw),
         args = await sessionArgs(token, now);
@@ -155,7 +293,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const updated =
         action === "grant"
           ? grantClassicSkillPoints(JSON.parse(row.sheet), command)
-          : allocateClassicSkillPoints(JSON.parse(row.sheet), command);
+          : action === "language"
+            ? purchaseClassicLanguages(JSON.parse(row.sheet), command)
+            : allocateClassicSkillPoints(JSON.parse(row.sheet), command);
       if (!updated || updated.system !== CampaignSystem.Dnd35) return null;
       const result = await primary()
         .prepare(

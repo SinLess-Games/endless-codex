@@ -1,3 +1,7 @@
+import {
+  classicSkillActionSchema,
+  classicSkillTasks,
+} from "@/shared/rules-engine/dnd35-skill-actions";
 import { skillAllocationRequestSchema } from "@/shared/rules-engine/dnd35-skills";
 import {
   concentrationCommandSchema,
@@ -172,6 +176,22 @@ export const aiProductRouter = router({
     }),
 });
 export const campaignProductRouter = router({
+  skillTasks: publicProcedure.input(scope).query(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = await productContext(ctx);
+    result(await createCampaignMemoryStore(db).authorized(token, input.campaignId, new Date()));
+    return classicSkillTasks();
+  }),
+  resolveSkillAction: publicProcedure
+    .input(scope.extend(classicSkillActionSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).skillAction(token, campaignId, draft, new Date()),
+      );
+    }),
   allocateSkills: publicProcedure
     .input(scope.extend(skillAllocationRequestSchema.shape))
     .mutation(async ({ ctx, input }) => {

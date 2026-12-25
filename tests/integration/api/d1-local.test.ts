@@ -3612,6 +3612,136 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ roll: 10, modifier: 4, total: 14, outcome: "success" });
+    const specialized = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: skillChar.id,
+      expectedRevision: 4,
+      skillId: "climb",
+      task: "adequate-holds",
+      mode: "take-10",
+      safe: true,
+    };
+    expect(await casts.skillAction(player.token, campaign.id, specialized, now)).toBeNull();
+    expect(await casts.skillAction(outsider.token, campaign.id, specialized, now)).toBeNull();
+    expect(
+      await casts.skillAction(
+        owner.token,
+        campaign.id,
+        { ...specialized, expectedRevision: 3 },
+        now,
+      ),
+    ).toBeNull();
+    const attempts = await Promise.all([
+      casts.skillAction(owner.token, campaign.id, specialized, now),
+      casts.skillAction(owner.token, campaign.id, specialized, now),
+    ]);
+    expect(attempts[0]).toMatchObject({
+      roll: 10,
+      modifier: 4,
+      difficulty: 15,
+      total: 14,
+      success: false,
+    });
+    expect(attempts[1]).toEqual(attempts[0]);
+    expect(
+      await sql(
+        "SELECT count(*) AS n FROM campaign_memories WHERE campaign_id=? AND operation_id=?",
+        campaign.id,
+        specialized.operationId,
+      ).first("n"),
+    ).toBe(1);
+    expect(
+      await casts.skillAction(
+        owner.token,
+        campaign.id,
+        { ...specialized, task: "rough-wall" },
+        now,
+      ),
+    ).toBeNull();
+    const opposing = {
+      ...specialized,
+      operationId: crypto.randomUUID(),
+      skillId: "bluff",
+      task: "deceive",
+      mode: "roll",
+      opponent: { characterId: skillChar.id, revision: 4 },
+    };
+    expect(await casts.skillAction(owner.token, campaign.id, opposing, now)).toBeNull();
+    const opponent = await store.createCharacter(
+      owner.token,
+      campaign.id,
+      { name: "Opposed skill fixture" },
+      now,
+    );
+    if (!opponent) throw Error("missing opponent");
+    const opposedSheet = {
+      ...skillSheet,
+      details: {
+        ...skillSheet.details,
+        advancement: { classLevels: [{ classId: "rogue", level: 1 }] },
+      },
+    };
+    expect(
+      await store.saveSheet(owner.token, campaign.id, opponent.id, 1, opposedSheet, now),
+    ).toMatchObject({ state: "saved" });
+    expect(
+      await casts.skillAllocation(
+        owner.token,
+        campaign.id,
+        { ...grantSkills, characterId: opponent.id },
+        now,
+      ),
+    ).toMatchObject({ revision: 3 });
+    const opposedCommand = { ...opposing, opponent: { characterId: opponent.id, revision: 3 } };
+    const dice = [15, 10];
+    const opposedStore = createCampaignSpellStore(binding, () => dice.shift() ?? 1);
+    expect(
+      await opposedStore.skillAction(owner.token, campaign.id, opposedCommand, now),
+    ).toMatchObject({ success: true, opposed: { roll: 10, skillId: "sense-motive" } });
+    expect(
+      await opposedStore.skillAction(
+        owner.token,
+        campaign.id,
+        {
+          ...opposedCommand,
+          operationId: crypto.randomUUID(),
+          opponent: { characterId: opponent.id, revision: 2 },
+        },
+        now,
+      ),
+    ).toBeNull();
+    const lang = {
+      ...grantSkills,
+      expectedRevision: 4,
+      command: { action: "language", classId: "rogue", languages: ["elven"] },
+    };
+    expect(await casts.skillAllocation(player.token, campaign.id, lang, now)).toMatchObject({
+      revision: 5,
+      unspentSkillPoints: 35,
+    });
+    const learned = await store.readSheet(player.token, campaign.id, skillChar.id, now);
+    if (!learned || learned.sheet.system !== CampaignSystem.Dnd35) throw Error("missing language");
+    expect(learned.sheet.details?.identity?.languages).toEqual(["elven"]);
+    expect(
+      await casts.skillAllocation(player.token, campaign.id, { ...lang, expectedRevision: 5 }, now),
+    ).toBeNull();
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        skillChar.id,
+        5,
+        {
+          ...learned.sheet,
+          details: {
+            ...learned.sheet.details,
+            identity: { ...learned.sheet.details?.identity, languages: ["elven", "draconic"] },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "invalid" });
     // Reviewed potion and wand activation: independent inventory and charge receipts.
     await sql(
       "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) SELECT 'inventory',coalesce(max(revision),0)+1,1,?,'Synthetic activation test' FROM feature_flag_changes WHERE key='inventory'",

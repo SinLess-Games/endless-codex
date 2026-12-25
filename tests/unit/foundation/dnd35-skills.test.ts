@@ -234,3 +234,34 @@ it("adjudicates taking 10/20 and opposed skill ties with server rolls", () => {
   expect(resolveClassicOpposedSkill(2, 2, () => 1)).toBeNull();
   expect(resolveClassicOpposedSkill(2, 2, () => 0)).toBeNull();
 });
+it("purchases language knowledge rather than rolling or storing a skill rank", async () => {
+  const { purchaseClassicLanguages } = await import("@/shared/rules-engine/dnd35-skills");
+  const s = classic(),
+    rogue = grantClassicSkillPoints(s, { classId: "rogue" });
+  const result = purchaseClassicLanguages(rogue, {
+    classId: "rogue",
+    languages: ["elven", "draconic"],
+  });
+  expect(result).toMatchObject({
+    skillRankHalves: [],
+    details: {
+      identity: { languages: ["elven", "draconic"] },
+      advancement: { unspentSkillPoints: 40 },
+    },
+  });
+  expect(purchaseClassicLanguages(result, { classId: "rogue", languages: ["elven"] })).toBeNull();
+  expect(purchaseClassicLanguages(rogue, { classId: "rogue", languages: ["druidic"] })).toBeNull();
+  expect(
+    purchaseClassicLanguages(rogue, { classId: "rogue", languages: ["elven", "elven"] }),
+  ).toBeNull();
+  expect(purchaseClassicLanguages(rogue, { classId: "bard", languages: ["elven"] })).toBeNull();
+  const bard = {
+    ...s,
+    details: { ...s.details, advancement: { classLevels: [{ classId: "bard", level: 1 }] } },
+  };
+  const bank = grantClassicSkillPoints(bard, { classId: "bard" });
+  expect(purchaseClassicLanguages(bank, { classId: "bard", languages: ["elven"] })).toMatchObject({
+    details: { advancement: { unspentSkillPoints: 35 } },
+  });
+  expect(purchaseClassicLanguages(null, { classId: "rogue", languages: ["elven"] })).toBeNull();
+});
