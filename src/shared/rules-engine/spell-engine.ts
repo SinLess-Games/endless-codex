@@ -1,3 +1,4 @@
+import { monkEnchantmentSave, monkEvasion, monkSpellResistance } from "./dnd35-monk";
 import { druidMagicAllowed } from "./dnd35-druid";
 import { clericSpellAllowed, clericCasterBonus } from "./dnd35-cleric";
 import { bardSituationalSave } from "./dnd35-bard";
@@ -733,12 +734,12 @@ export const classicSpells: SpellPlugin = {
       if (
         factor > 0 &&
         structured.resistance === true &&
-        (target.details?.combat?.spellResistance ?? 0) > 0
+        Math.max(target.details?.combat?.spellResistance ?? 0, monkSpellResistance(target)) > 0
       ) {
         resistanceRoll = checked(20);
         resisted =
           resistanceRoll + casterLevel + (source.spellResistanceCheck ?? 0) <
-          (target.details?.combat?.spellResistance ?? 0);
+          Math.max(target.details?.combat?.spellResistance ?? 0, monkSpellResistance(target));
         if (resisted) factor = 0;
       }
       if (structured.save) {
@@ -760,6 +761,7 @@ export const classicSpells: SpellPlugin = {
         if (baseModifier === undefined) return null;
         const modifier =
           baseModifier +
+          monkEnchantmentSave(target, rules.school) +
           (spec.statistic === "save.will" && rules.school === "enchantment"
             ? barbarianEnchantmentSave(target)
             : 0);
@@ -778,7 +780,12 @@ export const classicSpells: SpellPlugin = {
           );
           const passed = n === 20 || (n !== 1 && n + effectiveModifier >= dc);
           save = { roll: n, modifier: effectiveModifier, dc, success: passed };
-          if (passed) factor = success === "half" ? 0.5 : 0;
+          const evasion =
+            spec.statistic === "save.reflex" && success === "half"
+              ? monkEvasion(target, classicConditionState(target).helpless)
+              : 0;
+          if (passed) factor = success === "half" ? (evasion ? 0 : 0.5) : 0;
+          else if (evasion === 2) factor = 0.5;
         }
       }
       if (

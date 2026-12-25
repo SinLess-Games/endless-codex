@@ -24,6 +24,7 @@ export const afflictionProfileSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({
     kind: z.literal("disease"),
+    magical: z.boolean().optional(),
     dc: z.number().int().min(1).max(100),
     incubationDays: z.number().int().min(1).max(30),
     damage: abilityDamageProfileSchema,

@@ -1,3 +1,10 @@
+import {
+  monkArmorBonus,
+  monkSpeedBonus,
+  verifiedMonk,
+  monkProfile,
+  monkSpellResistance,
+} from "./dnd35-monk";
 import { verifiedDruid, druidProfile } from "./dnd35-druid";
 import { clericAura, clericTurningLimit, verifiedCleric } from "./dnd35-cleric";
 import { bardEffectModifiers, bardKnowledgeBonus } from "./dnd35-bard";
@@ -271,10 +278,24 @@ export const dnd35Rules: RulesetPlugin = {
       statistics.push(
         statistic("movement.land", {
           feet: Math.floor(
-            ((d.combat.speed.land + barbarianFastMovement(sheet)) * state.speedPercent) / 100,
+            ((d.combat.speed.land + barbarianFastMovement(sheet) + monkSpeedBonus(sheet)) *
+              state.speedPercent) /
+              100,
           ),
         }),
       );
+    const monk = verifiedMonk(sheet);
+    if (monk) {
+      const p = monkProfile(monk.level, d?.identity?.size ?? "medium");
+      if (p)
+        statistics.push(
+          statistic("monk.slowFall", { feet: p.slowFall ?? 0 }),
+          statistic("monk.spellResistance", { resistance: monkSpellResistance(sheet) }),
+          statistic("monk.healing.remaining", {
+            remaining: Math.max(0, p.healing - monk.healingUsed),
+          }),
+        );
+    }
     const druid = verifiedDruid(sheet);
     if (druid && !druid.exDruid) {
       const profile = druidProfile(druid.level);
@@ -331,6 +352,15 @@ export const dnd35Rules: RulesetPlugin = {
             (c) => ["equipment", "enhancement", "temporary"].includes(c.key) && c.value > 0,
           )
             ? { artificerSocket: 1 }
+            : {}),
+          ...(s.key.startsWith("armorClass.")
+            ? {
+                monkDefense: monkArmorBonus(
+                  sheet,
+                  modifiers.wis,
+                  state.helpless || state.has("pinned", "paralyzed", "petrified"),
+                ),
+              }
             : {}),
           ...((): Record<string, number> => {
             if (s.key.startsWith("save."))

@@ -6018,6 +6018,131 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         details: { combat: { armorClass: { armor: 2 } } },
       },
     });
+
+    const monk = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Monk fixture" },
+      now,
+    );
+    const monkTarget = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Monk target fixture" },
+      now,
+    );
+    if (!monk || !monkTarget) throw Error("Monk fixtures");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        monk.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, str: 16, wis: 16 },
+          details: {
+            identity: { alignment: "ln", size: "medium" },
+            combat: { armorClass: {}, initiative: { base: 100 }, speed: { land: 30 } },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        monkTarget.id,
+        1,
+        {
+          ...base,
+          details: {
+            combat: { armorClass: { armor: 0 }, hitPoints: { current: 100, maximum: 100 } },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const monkAdvance = {
+      operationId: crypto.randomUUID(),
+      characterId: monk.id,
+      expectedBranch: 0,
+      expectedRevision: 2,
+      action: "advance",
+    };
+    expect(await casts.monkAction(player.token, campaign.id, monkAdvance, now)).toBeNull();
+    const monkEnroll = await Promise.all([
+      casts.monkAction(owner.token, campaign.id, monkAdvance, now),
+      casts.monkAction(owner.token, campaign.id, monkAdvance, now),
+    ]);
+    expect(monkEnroll[0]).toMatchObject({ revision: 3, monk: { level: 1 } });
+    expect(monkEnroll[1]).toEqual(monkEnroll[0]);
+    const monkFeat = {
+      ...monkAdvance,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 3,
+      action: "choose-feat",
+      bonusLevel: 1,
+      featId: "stunning-fist",
+    };
+    expect(await casts.monkAction(owner.token, campaign.id, monkFeat, now)).toMatchObject({
+      revision: 4,
+      monk: { bonusChoices: [1] },
+    });
+    const preMonk = await barbClock.current(owner.token, campaign.id, now);
+    if (!preMonk) throw Error("monk encounter");
+    const monkEncounter = await barbClock.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: preMonk.version,
+        participants: [
+          { characterId: monk.id, sheetRevision: 4 },
+          { characterId: monkTarget.id, sheetRevision: 2 },
+        ],
+      },
+      now,
+    );
+    if (!monkEncounter || monkEncounter.order[monkEncounter.turn].characterId !== monk.id)
+      throw Error("monk turn missing");
+    const monkCombat = createCampaignCombatStore(binding, (sides) => sides);
+    const monkFlurry = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      attackerId: monk.id,
+      attackerRevision: 4,
+      targetId: monkTarget.id,
+      targetRevision: 2,
+      attackId: "monk-flurry",
+      attackIndex: 0,
+      fullAttack: true,
+      encounterId: monkEncounter.encounterId,
+      encounterVersion: monkEncounter.version,
+    };
+    const blows = await Promise.all([
+      monkCombat.attack(owner.token, campaign.id, monkFlurry, now),
+      monkCombat.attack(owner.token, campaign.id, monkFlurry, now),
+    ]);
+    expect(blows[0]).toMatchObject({
+      hit: true,
+      targetRevision: 3,
+      fullAttack: [expect.objectContaining({ hit: true }), expect.objectContaining({ hit: true })],
+    });
+    expect(blows[1]).toEqual(blows[0]);
+    await barbClock.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: monkEncounter.version,
+        action: "end",
+      },
+      now,
+    );
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

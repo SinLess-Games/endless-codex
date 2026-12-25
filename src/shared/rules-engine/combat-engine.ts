@@ -1,3 +1,4 @@
+import { monkAttackProfile, monkDamageReduction, verifiedMonk } from "./dnd35-monk";
 import { bardCourageDamage, bardEffectModifiers, bardMusicActive, bardSongs } from "./dnd35-bard";
 import { barbarianAbilityBonus, barbarianDamageReduction } from "./dnd35-barbarian";
 import { classicConditionState } from "./dnd35-conditions";
@@ -19,6 +20,7 @@ type Input = {
   powerAttack?: number;
   fullAttack?: true;
   coupDeGrace?: true;
+  monkFlurryStep?: true;
 };
 type Result = {
   attackRoll: number;
@@ -73,9 +75,14 @@ export const classicCombat: CombatPlugin = {
     if (!ad || !td || !ad.combat || !td.combat) return null;
     const actorState = classicConditionState(attacker),
       targetState = classicConditionState(target);
-    const attack = ad.combat.attacks?.find((x) => x.id === input.attackId),
+    const attack =
+        monkAttackProfile(attacker, input.attackId) ??
+        (!input.attackId.startsWith("monk-")
+          ? ad.combat.attacks?.find((x) => x.id === input.attackId)
+          : undefined),
       hp = td.combat.hitPoints;
     if (
+      (input.attackId.startsWith("monk-flurry") && !input.monkFlurryStep) ||
       !attack ||
       !attack.attackBonuses ||
       !hp ||
@@ -264,6 +271,7 @@ export const classicCombat: CombatPlugin = {
         ? Math.max(
             0,
             barbarianDamageReduction(target),
+            monkDamageReduction(target, tags),
             ...reductions.map((r) => {
               const bypass =
                 r.bypass.length > 0 &&
@@ -322,7 +330,9 @@ export const classicCombat: CombatPlugin = {
       confirmation,
       critical,
       damage,
-      ...(reductions.length || barbarianDamageReduction(target) ? { damageReduced } : {}),
+      ...(reductions.length || barbarianDamageReduction(target) || monkDamageReduction(target, tags)
+        ? { damageReduced }
+        : {}),
       ...(attack.nonlethal ? { nonlethalDamage: nonlethal, remainingNonlethal } : {}),
       temporaryAbsorbed,
       previousHp: hp.current,
@@ -353,18 +363,23 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
         const actor = characterSheetSchema.safeParse(input.attacker);
         if (!actor.success || actor.data.system !== CampaignSystem.Dnd35 || input.attackIndex !== 0)
           return null;
-        const count = actor.data.details?.combat?.attacks?.find((a) => a.id === input.attackId)
-          ?.attackBonuses?.length;
-        if (!count || count < 2 || count > 4) return null;
+        const monkProfile = monkAttackProfile(actor.data, input.attackId);
+        const count = (
+          monkProfile ?? actor.data.details?.combat?.attacks?.find((a) => a.id === input.attackId)
+        )?.attackBonuses?.length;
+        if (!count || count < 2 || count > 5) return null;
         const combat = actor.data.details?.combat;
-        const profile = combat?.attacks?.find((a) => a.id === input.attackId);
+        const profile = monkProfile ?? combat?.attacks?.find((a) => a.id === input.attackId);
         const bab = combat?.baseAttackBonus;
         if (
           bab === undefined ||
           !profile ||
           !["melee", "ranged"].includes(profile.mode) ||
-          count !== Math.min(4, Math.max(1, Math.ceil(bab / 5))) ||
-          !profile.attackBonuses?.every((bonus, i) => bonus === profile.attackBonuses![0] - 5 * i)
+          (!monkProfile &&
+            (count !== Math.min(4, Math.max(1, Math.ceil(bab / 5))) ||
+              !profile.attackBonuses?.every(
+                (bonus, i) => bonus === profile.attackBonuses![0] - 5 * i,
+              )))
         )
           return null;
         let target = input.target;
@@ -372,7 +387,16 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
         let final: Result | null = null;
         for (let i = 0; i < count; i++) {
           const step = plugin.attack(
-            { ...input, fullAttack: undefined, attackIndex: i, target },
+            {
+              ...input,
+              fullAttack: undefined,
+              monkFlurryStep:
+                input.attackId.startsWith("monk-flurry") && verifiedMonk(actor.data)
+                  ? true
+                  : undefined,
+              attackIndex: i,
+              target,
+            },
             roll,
           );
           if (!step) return null;

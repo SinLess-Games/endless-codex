@@ -1,3 +1,4 @@
+import { verifiedMonk } from "./dnd35-monk";
 import { verifiedDruid } from "./dnd35-druid";
 import type { z } from "zod";
 import {
@@ -115,7 +116,11 @@ export function updateClassicAffliction(
   if (d.action === "expose") {
     if (current || rows.length >= 64) return null;
     const druid = verifiedDruid(sheet);
+    const monk = verifiedMonk(sheet);
     if (
+      (monk &&
+        ((profile.kind === "poison" && monk.level >= 11) ||
+          (profile.kind === "disease" && !profile.magical && monk.level >= 5))) ||
       (profile.kind === "poison" && druid && !druid.exDruid && druid.level >= 9) ||
       combat?.immunities?.includes(profile.kind)
     )
