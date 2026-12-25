@@ -238,6 +238,7 @@ export const firstTenCommandSchema = z.strictObject({
     "travel-roll",
     "travel-arrive",
     "travel-mishap",
+    "register-special-attack",
     "grant-feat",
     "body-fuel",
     "blinding-speed",
@@ -257,6 +258,39 @@ export const firstTenCommandSchema = z.strictObject({
   travelOperationId: z.uuid().optional(),
   chosenRoll: z.number().int().min(0).max(1).optional(),
   sourceId: z.string().min(1).max(128).optional(),
+  specialFeature: z
+    .strictObject({
+      featureId: z.string().min(1).max(128),
+      dc: z.number().int().min(1).max(1000),
+      kind: z.enum(["fortitude", "reflex", "will"]),
+      effect: z.discriminatedUnion("kind", [
+        z.strictObject({
+          kind: z.literal("damage"),
+          type: z.enum(["acid", "cold", "electricity", "fire", "sonic", "physical", "untyped"]),
+          count: z.number().int().min(1).max(40),
+          sides: z.number().int().min(2).max(100),
+          halfOnSave: z.boolean(),
+        }),
+        z.strictObject({
+          kind: z.literal("condition"),
+          condition: z.enum([
+            "shaken",
+            "frightened",
+            "stunned",
+            "dazed",
+            "blinded",
+            "deafened",
+            "sickened",
+            "entangled",
+            "paralyzed",
+            "prone",
+          ]),
+          rounds: z.number().int().min(1).max(100),
+        }),
+      ]),
+      uses: z.number().int().min(1).max(100).optional(),
+    })
+    .optional(),
   familiarity: z.enum(["very", "studied", "casual", "once"]).optional(),
   encounterId: z.uuid().optional(),
   encounterVersion: z.number().int().positive().optional(),
@@ -433,6 +467,34 @@ export function updateFirstTen(
         },
       },
       result: { exposure: c.spell },
+    };
+  }
+  if (c.action === "register-special-attack") {
+    const f = c.specialFeature;
+    if (!f) return null;
+    const old = d.features ?? [];
+    if (old.length >= 256 || old.some((x) => x.featureId === f.featureId)) return null;
+    return {
+      sheet: {
+        ...s,
+        details: {
+          ...d,
+          features: [
+            ...old,
+            {
+              featureId: f.featureId,
+              specialAttack: true,
+              sourceId: "dm-confirmed-special-attack",
+              category: "supernatural" as const,
+              specialSave: { dc: f.dc, kind: f.kind, effect: f.effect },
+              ...(f.uses
+                ? { uses: { id: f.featureId, maximum: f.uses, used: 0, reset: "manual" as const } }
+                : {}),
+            },
+          ],
+        },
+      },
+      result: { featureId: f.featureId },
     };
   }
   if (c.action === "travel-mishap") {
@@ -777,6 +839,7 @@ export function resolveSpecialAttack(
     status: string;
     encounterId: string;
     version: number;
+    round?: number;
     order: { characterId: string }[];
     turn: number;
   },
@@ -827,5 +890,86 @@ export function resolveSpecialAttack(
       ),
     },
   });
-  return { sheet, targetSheet: target, result };
+  const effect = f.specialSave.effect;
+  let targetSheet: CharacterSheet = target,
+    damage = 0,
+    condition: string | undefined;
+  if (effect && !result.immune) {
+    if (effect.kind === "damage" && (!result.success || effect.halfOnSave)) {
+      const combat = target.details?.combat,
+        hp = combat?.hitPoints;
+      if (!combat || hp?.current === undefined) return null;
+      let amount = 0;
+      for (let i = 0; i < effect.count; i++) {
+        const n = roll(effect.sides);
+        if (!Number.isInteger(n) || n < 1 || n > effect.sides) return null;
+        amount += n;
+      }
+      if (result.success) amount = Math.floor(amount / 2);
+      const resistance = Math.max(
+        0,
+        ...(combat.energyResistance ?? [])
+          .filter((x) => x.typeId === effect.type)
+          .map((x) => x.amount),
+      );
+      damage = combat.immunities?.some((x) => x === effect.type || x === effect.type + "-damage")
+        ? 0
+        : Math.max(0, amount - resistance);
+      const absorbed = Math.min(damage, hp.temporary ?? 0);
+      if (damage)
+        targetSheet = characterSheetSchema.parse({
+          ...target,
+          details: {
+            ...target.details,
+            combat: {
+              ...combat,
+              hitPoints: {
+                ...hp,
+                current: hp.current - damage + absorbed,
+                temporary: (hp.temporary ?? 0) - absorbed,
+                stable: undefined,
+              },
+            },
+          },
+        });
+    } else if (effect.kind === "condition" && !result.success) {
+      if (!clock.round) return null;
+      if (target.details?.combat?.immunities?.includes(effect.condition))
+        return {
+          sheet,
+          targetSheet: target,
+          result: { ...result, immune: true, damage: 0, targetChanged: false },
+        };
+      const conditions = target.details?.conditions ?? [];
+      if (conditions.length >= 64) return null;
+      condition = effect.condition;
+      targetSheet = characterSheetSchema.parse({
+        ...target,
+        details: {
+          ...target.details,
+          conditions: [
+            ...conditions,
+            {
+              conditionId: condition,
+              managedCondition: true,
+              sourceId: f.featureId,
+              roundsRemaining: effect.rounds,
+              spellEncounterId: clock.encounterId,
+              spellExpiresRound: clock.round + effect.rounds,
+            },
+          ],
+        },
+      });
+    }
+  }
+  return {
+    sheet,
+    targetSheet,
+    result: {
+      ...result,
+      damage,
+      ...(condition ? { condition } : {}),
+      targetChanged: targetSheet !== target,
+    },
+  };
 }

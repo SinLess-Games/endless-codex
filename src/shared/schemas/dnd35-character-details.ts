@@ -449,6 +449,41 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
           .strictObject({
             dc: whole,
             kind: z.enum(["fortitude", "reflex", "will"]),
+            effect: z
+              .discriminatedUnion("kind", [
+                z.strictObject({
+                  kind: z.literal("damage"),
+                  type: z.enum([
+                    "acid",
+                    "cold",
+                    "electricity",
+                    "fire",
+                    "sonic",
+                    "physical",
+                    "untyped",
+                  ]),
+                  count: z.number().int().min(1).max(40),
+                  sides: z.number().int().min(2).max(100),
+                  halfOnSave: z.boolean(),
+                }),
+                z.strictObject({
+                  kind: z.literal("condition"),
+                  condition: z.enum([
+                    "shaken",
+                    "frightened",
+                    "stunned",
+                    "dazed",
+                    "blinded",
+                    "deafened",
+                    "sickened",
+                    "entangled",
+                    "paralyzed",
+                    "prone",
+                  ]),
+                  rounds: z.number().int().min(1).max(100),
+                }),
+              ])
+              .optional(),
           })
           .optional(),
         sourceId: ref.optional(),

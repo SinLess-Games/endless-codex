@@ -8,6 +8,7 @@ import {
   resolvePsionicDispel,
   specialAttackSave,
   resolveSpecialAttack,
+  updateFirstTen,
   armorProficient,
 } from "@/shared/rules-engine/dnd35-feat-first-ten";
 import {
@@ -616,4 +617,87 @@ it("preserves elapsed durations across encounters and advances only confirmed ti
   expect(
     resolveAlchemyCondition(ended, { ...c, encounterId: clock.encounterId }, undefined, () => 1),
   ).toBeNull();
+});
+
+it("registers a protected special attack and applies its save-linked damage or condition", () => {
+  const reg = {
+    operationId: cmd.operationId,
+    expectedBranch: 0,
+    expectedRevision: 1,
+    characterId: "hero",
+    confirmed: true,
+    action: "register-special-attack",
+  };
+  const feature = {
+    featureId: "breath",
+    dc: 15,
+    kind: "reflex",
+    effect: { kind: "damage", type: "fire", count: 2, sides: 6, halfOnSave: true },
+    uses: 2,
+  };
+  const a = updateFirstTen(base, { ...reg, specialFeature: feature })!.sheet as Classic;
+  expect(updateFirstTen(a, { ...reg, specialFeature: feature })).toBeNull();
+  expect(updateFirstTen(base, reg)).toBeNull();
+  const focused = updateFirstTen(a, {
+    ...reg,
+    action: "grant-feat",
+    featId: "ability-focus",
+    choice: "breath",
+  })!.sheet as Classic;
+  const { distanceFeet: _, ...rest } = cmd;
+  const action = { ...rest, featureId: "breath" };
+  const mod = (sheet: Classic, kind: string) =>
+    campaignRulesEngine.evaluate(pin, sheet)?.statistics.find((x) => x.key === "save." + kind)
+      ?.value;
+  const hit = resolveSpecialAttack(focused, base, action, clock, (n) => (n === 20 ? 10 : n), mod)!;
+  expect(hit.result).toMatchObject({ dc: 17, success: false, damage: 12, targetChanged: true });
+  expect(hit.targetSheet.details?.combat?.hitPoints?.current).toBe(38);
+  expect(resolveSpecialAttack(focused, base, action, clock, (n) => n, mod)?.result.damage).toBe(6);
+  const immune = {
+    ...base,
+    details: { ...base.details, combat: { ...base.details?.combat, immunities: ["fire"] } },
+  } as Classic;
+  expect(resolveSpecialAttack(focused, immune, action, clock, (n) => n, mod)?.result.damage).toBe(
+    0,
+  );
+  expect(
+    resolveSpecialAttack(focused, base, action, clock, (n) => (n === 20 ? 1 : 0), mod),
+  ).toBeNull();
+  const condition = updateFirstTen(base, {
+    ...reg,
+    specialFeature: {
+      ...feature,
+      featureId: "daze",
+      effect: { kind: "condition", condition: "dazed", rounds: 2 },
+    },
+  })!.sheet as Classic;
+  const c = resolveSpecialAttack(
+    condition,
+    base,
+    { ...action, featureId: "daze" },
+    clock,
+    () => 1,
+    mod,
+  )!;
+  expect(c.targetSheet.details?.conditions).toMatchObject([
+    { conditionId: "dazed", spellExpiresRound: 3 },
+  ]);
+  expect(
+    resolveSpecialAttack(condition, base, { ...action, featureId: "daze" }, clock, () => 20, mod)
+      ?.result.targetChanged,
+  ).toBe(false);
+  const immuneCondition = {
+    ...base,
+    details: { ...base.details, combat: { ...base.details?.combat, immunities: ["dazed"] } },
+  };
+  expect(
+    resolveSpecialAttack(
+      condition,
+      immuneCondition,
+      { ...action, featureId: "daze" },
+      clock,
+      () => 1,
+      mod,
+    )?.result.immune,
+  ).toBe(true);
 });

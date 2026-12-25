@@ -1825,7 +1825,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const result = {
         operationId: d.operationId,
         revision: d.expectedRevision + 1,
-        targetRevision: d.targetRevision,
+        targetRevision: d.targetRevision + (updated.result.targetChanged ? 1 : 0),
         ...updated.result,
       };
       const channelGate =
@@ -1881,6 +1881,24 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.operationId,
             commit,
           ),
+        ...(updated.result.targetChanged
+          ? [
+              p
+                .prepare(
+                  "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=?" +
+                    proof,
+                )
+                .bind(
+                  JSON.stringify(updated.targetSheet),
+                  args[1],
+                  d.targetId,
+                  d.targetRevision,
+                  campaignId,
+                  d.operationId,
+                  commit,
+                ),
+            ]
+          : []),
       ]);
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;

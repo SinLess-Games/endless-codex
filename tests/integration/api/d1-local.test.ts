@@ -9575,6 +9575,126 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(await store.readSheet(player.token, campaign.id, featHero.id, now)).toMatchObject({
       sheet: { details: { alchemicalEffects: [{ expiresRound: 10 }] } },
     });
+    const registeredAttack = {
+      ...newFeat,
+      operationId: crypto.randomUUID(),
+      expectedRevision: afterEnd.revision + 1,
+      action: "register-special-attack",
+      featId: undefined,
+      choice: undefined,
+      specialFeature: {
+        featureId: "audit-breath",
+        dc: 15,
+        kind: "reflex",
+        effect: { kind: "damage", type: "fire", count: 2, sides: 6, halfOnSave: true },
+        uses: 1,
+      },
+    };
+    expect(await casts.firstTenFeat(player.token, campaign.id, registeredAttack, now)).toBeNull();
+    expect(await casts.firstTenFeat(owner.token, campaign.id, registeredAttack, now)).toMatchObject(
+      { featureId: "audit-breath" },
+    );
+    expect(
+      await casts.firstTenFeat(
+        owner.token,
+        campaign.id,
+        {
+          ...newFeat,
+          operationId: crypto.randomUUID(),
+          expectedRevision: afterEnd.revision + 2,
+          featId: "ability-focus",
+          choice: "audit-breath",
+        },
+        now,
+      ),
+    ).toMatchObject({ featId: "ability-focus" });
+    const specialActor = await store.readSheet(player.token, campaign.id, featHero.id, now),
+      specialVictim = await store.readSheet(player.token, campaign.id, thirdFeat.id, now);
+    if (
+      !specialActor ||
+      specialActor.sheet.system !== CampaignSystem.Dnd35 ||
+      !specialVictim ||
+      specialVictim.sheet.system !== CampaignSystem.Dnd35
+    )
+      throw Error("special fixture");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...specialVictim.sheet,
+        details: {
+          ...specialVictim.sheet.details,
+          combat: { ...specialVictim.sheet.details?.combat, savingThrows: { reflex: { base: 0 } } },
+        },
+      }),
+      thirdFeat.id,
+    ).run();
+    const priorSpecial = await auditEnc.current(owner.token, campaign.id, now);
+    if (!priorSpecial) throw Error("special encounter");
+    let specialClock = await auditEnc.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: priorSpecial.version,
+        participants: [
+          { characterId: featHero.id, sheetRevision: specialActor.revision },
+          { characterId: thirdFeat.id, sheetRevision: specialVictim.revision },
+        ],
+      },
+      now,
+    );
+    if (!specialClock) throw Error("special start");
+    if (specialClock.order[specialClock.turn].characterId !== featHero.id)
+      specialClock = await auditEnc.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: specialClock.version,
+          action: "advance",
+        },
+        now,
+      );
+    if (!specialClock) throw Error("special turn");
+    const specialFresh = await store.readSheet(player.token, campaign.id, featHero.id, now),
+      victimFresh = await store.readSheet(player.token, campaign.id, thirdFeat.id, now);
+    if (!specialFresh || !victimFresh) throw Error("special revisions");
+    const specialAction = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: featHero.id,
+      targetId: thirdFeat.id,
+      expectedRevision: specialFresh.revision,
+      targetRevision: victimFresh.revision,
+      encounterId: specialClock.encounterId,
+      encounterVersion: specialClock.version,
+      confirmed: true,
+      featureId: "audit-breath",
+    };
+    const specialCast = createCampaignSpellStore(binding, (n) => (n === 20 ? 10 : n));
+    const specialPair = await Promise.all([
+      specialCast.specialAttack(owner.token, campaign.id, specialAction, now),
+      specialCast.specialAttack(owner.token, campaign.id, specialAction, now),
+    ]);
+    expect(specialPair[0]).toMatchObject({
+      dc: 17,
+      damage: 12,
+      targetRevision: victimFresh.revision + 1,
+    });
+    expect(specialPair[1]).toEqual(specialPair[0]);
+    await auditEnc.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: specialClock.version,
+        action: "end",
+      },
+      now,
+    );
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

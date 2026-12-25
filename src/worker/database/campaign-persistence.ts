@@ -344,6 +344,12 @@ export function createCampaignPersistenceStore(binding: D1Database) {
             next = sheet.details;
           if (
             !validWearableSlots(sheet) ||
+            JSON.stringify(
+              old?.features?.filter((x) => x.sourceId === "dm-confirmed-special-attack") ?? [],
+            ) !==
+              JSON.stringify(
+                next?.features?.filter((x) => x.sourceId === "dm-confirmed-special-attack") ?? [],
+              ) ||
             JSON.stringify(old?.abilities?.burn) !== JSON.stringify(next?.abilities?.burn) ||
             JSON.stringify(old?.alchemicalEffects) !== JSON.stringify(next?.alchemicalEffects) ||
             JSON.stringify(old?.augmentedAlchemyItems) !==
