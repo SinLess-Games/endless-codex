@@ -15,7 +15,19 @@ const rows = [
 ] as const;
 // Reviewed passive menu choices. Other choices are refused until their action paths exist.
 export const astralMenus = {
-  a: ["buff", "celerity", "deflection", "fly", "swim", "improved-slam"],
+  a: [
+    "buff",
+    "celerity",
+    "deflection",
+    "fly",
+    "swim",
+    "improved-slam",
+    "resistance-acid",
+    "resistance-cold",
+    "resistance-electricity",
+    "resistance-fire",
+    "resistance-sonic",
+  ],
   b: [
     "extra-attack",
     "fast-healing",
@@ -26,6 +38,11 @@ export const astralMenus = {
     "improved-fly",
     "improved-swim",
     "muscle",
+    "energy-touch-acid",
+    "energy-touch-cold",
+    "energy-touch-fire",
+    "energy-touch-electricity",
+    "smite",
   ],
   c: [
     "blindsight",
@@ -33,6 +50,7 @@ export const astralMenus = {
     "extreme-damage-reduction",
     "extreme-deflection",
     "power-resistance",
+    "rend",
   ],
 } as const;
 export const astralChoiceSchema = z.strictObject({
@@ -52,7 +70,8 @@ export function astralConstructProfile(
     !Number.isInteger(level) ||
     !choices.length ||
     new Set(choices.map((x) => x.ability)).size !== choices.length ||
-    choices.some((x) => !(astralMenus[x.menu] as readonly string[]).includes(x.ability))
+    choices.some((x) => !(astralMenus[x.menu] as readonly string[]).includes(x.ability)) ||
+    choices.filter((x) => x.ability.startsWith("energy-touch-")).length > 1
   )
     return null;
   const cap = level <= 3 ? 1 : level <= 6 ? 2 : 4,
@@ -102,6 +121,12 @@ export function astralConstructProfile(
     blindsight: has("blindsight") ? 60 : 0,
     powerResistance: has("power-resistance") ? 10 + hd : 0,
     critical: has("improved-critical") ? 19 : 20,
+    resistances: choices
+      .filter((x) => x.ability.startsWith("resistance-"))
+      .map((x) => x.ability.slice(11)),
+    energyTouch: choices.find((x) => x.ability.startsWith("energy-touch-"))?.ability.slice(13),
+    smite: has("smite"),
+    rend: has("rend"),
   };
 }
 export function createAstralConstruct(

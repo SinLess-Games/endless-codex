@@ -122,7 +122,12 @@ export function blindFight(s: Classic) {
   return activeThirdFeat(s, "blind-fight");
 }
 export function blindsightRange(s: Classic) {
-  return activeThirdFeat(s, "blindsight-5-ft-radius") ? 5 : 0;
+  return Math.max(
+    activeThirdFeat(s, "blindsight-5-ft-radius") ? 5 : 0,
+    ...(s.details?.combat?.senses ?? [])
+      .filter((x) => x.senseId === "blindsight")
+      .map((x) => x.rangeFeet ?? 0),
+  );
 }
 export function concealmentHit(
   s: Classic,

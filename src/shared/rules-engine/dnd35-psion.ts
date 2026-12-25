@@ -1,4 +1,8 @@
-import { astralChoicesSchema, createAstralConstruct } from "./dnd35-astral-construct";
+import {
+  astralChoicesSchema,
+  createAstralConstruct,
+  astralConstructProfile,
+} from "./dnd35-astral-construct";
 import { psionicFeatEligibility, psionicFeatRule, psionicFeatIds } from "./dnd35-psionic-feats";
 import { availablePowerPoints, spendPowerPoints } from "./dnd35-weapon-properties";
 import { paladinPathFeet } from "./dnd35-paladin";
@@ -162,6 +166,9 @@ export const psionCommandSchema = z.strictObject({
     "recover",
     "manifest",
     "astral-construct",
+    "astral-injury",
+    "astral-position",
+    "astral-move",
     "precognition",
     "create-crystal",
     "crystal-distance",
@@ -188,6 +195,21 @@ export const psionCommandSchema = z.strictObject({
   points: z.number().int().min(1).max(100).optional(),
   astralChoices: astralChoicesSchema.optional(),
   boostConstruct: z.literal(true).optional(),
+  astralId: z.uuid().optional(),
+  damageType: z
+    .enum([
+      "bludgeoning",
+      "piercing",
+      "slashing",
+      "fire",
+      "cold",
+      "acid",
+      "electricity",
+      "sonic",
+      "untyped",
+    ])
+    .optional(),
+  magicDamage: z.literal(true).optional(),
   featId: id.optional(),
   bonusLevel: z.number().int().min(1).max(20).optional(),
   confirmed: z.literal(true).optional(),
@@ -235,7 +257,7 @@ export const psionCommandSchema = z.strictObject({
   position: crystalPointSchema.optional(),
   masterPosition: crystalPointSchema.optional(),
   path: z.array(crystalPointSchema).min(1).max(60).optional(),
-  movementMode: z.enum(["walk", "climb", "fly"]).optional(),
+  movementMode: z.enum(["walk", "climb", "fly", "swim"]).optional(),
   difficultTerrain: z.literal(true).optional(),
   shareMode: z.enum(["both", "crystal"]).optional(),
   encounterId: z.uuid().optional(),
@@ -265,6 +287,9 @@ export function updatePsion(
   const active = clock?.status === "active";
   const crystalActions = [
     "astral-construct",
+    "astral-injury",
+    "astral-position",
+    "astral-move",
     "precognition",
     "crystal-save",
     "crystal-resistance",
@@ -293,6 +318,8 @@ export function updatePsion(
       return null;
     if (
       ![
+        "astral-injury",
+        "astral-position",
         "crystal-save",
         "crystal-resistance",
         "crystal-injury",
@@ -562,6 +589,82 @@ export function updatePsion(
       },
     );
   }
+  if (
+    c.action === "astral-injury" ||
+    c.action === "astral-position" ||
+    c.action === "astral-move"
+  ) {
+    const record = d.summonedCreatures?.find((x) => x.summonId === c.astralId);
+    if (
+      !c.confirmed ||
+      !active ||
+      !record?.astral ||
+      record.encounterId !== clock?.encounterId ||
+      record.readyVersion !== undefined ||
+      !record.hitPoints ||
+      !clock?.round ||
+      record.expiresRound <= clock.round
+    )
+      return null;
+    const profile = astralConstructProfile(
+      record.astral.level,
+      record.astral.choices,
+      record.astral.boosted,
+    );
+    if (!profile) return null;
+    let next = record;
+    if (c.action === "astral-injury") {
+      if (c.damage === undefined || !c.damageType) return null;
+      const reduction =
+        !c.magicDamage && ["bludgeoning", "piercing", "slashing"].includes(c.damageType)
+          ? profile.dr
+          : 0;
+      next = {
+        ...record,
+        hitPoints: Math.max(
+          0,
+          record.hitPoints -
+            Math.max(
+              0,
+              c.damage - Math.max(reduction, profile.resistances.includes(c.damageType) ? 5 : 0),
+            ),
+        ),
+      };
+    } else if (c.action === "astral-position") {
+      if (!c.position || record.astral.position) return null;
+      next = { ...record, astral: { ...record.astral, position: c.position } };
+    } else {
+      if (
+        !c.path ||
+        !c.movementMode ||
+        !record.astral.position ||
+        record.astral.moveVersion === clock.version
+      )
+        return null;
+      const speed =
+        c.movementMode === "fly"
+          ? profile.fly
+          : c.movementMode === "walk"
+            ? profile.speed
+            : c.movementMode === "swim"
+              ? profile.swim
+              : 0;
+      const feet = paladinPathFeet(record.astral.position, c.path, !!c.difficultTerrain);
+      if (feet === null || !speed || feet > speed) return null;
+      next = {
+        ...record,
+        astral: {
+          ...record.astral,
+          position: c.path[c.path.length - 1],
+          moveVersion: clock.version,
+        },
+      };
+    }
+    return save({
+      ...d,
+      summonedCreatures: d.summonedCreatures?.map((x) => (x === record ? next : x)),
+    });
+  }
   if (c.action === "precognition") {
     const offensive = c.powerId === "srd35-power-precognition-offensive";
     if (
@@ -821,6 +924,7 @@ export function updatePsion(
       !crystal.masterPosition ||
       !c.path ||
       !c.movementMode ||
+      c.movementMode === "swim" ||
       (crystal.move?.encounterId === clock.encounterId && crystal.move.version === clock.version)
     )
       return null;

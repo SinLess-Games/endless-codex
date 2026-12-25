@@ -23,14 +23,27 @@ export function expireEncounterSpellEffects(
         !(encounterId === null || s.encounterId === encounterId) ||
         (!ended && s.expiresRound > round),
     )
-    .map((s) =>
-      s.encounterId === encounterId &&
-      s.readyVersion !== undefined &&
-      version !== undefined &&
-      version >= s.readyVersion
-        ? { ...s, readyVersion: undefined }
-        : s,
-    );
+    .map((s) => {
+      if (s.encounterId !== encounterId) return s;
+      const next =
+        s.readyVersion !== undefined && version !== undefined && version >= s.readyVersion
+          ? { ...s, readyVersion: undefined }
+          : s;
+      if (
+        !next.astral ||
+        next.readyVersion !== undefined ||
+        !next.hitPoints ||
+        !next.maximumHitPoints ||
+        !next.astral.choices.some((x) => x.ability === "fast-healing") ||
+        (next.astral.lastHealingRound ?? 0) >= round
+      )
+        return next;
+      return {
+        ...next,
+        hitPoints: Math.min(next.maximumHitPoints, next.hitPoints + 2),
+        astral: { ...next.astral, lastHealingRound: round },
+      };
+    });
   const ready = combat?.readiedCounterspell;
   const clearReady =
     !!ready &&

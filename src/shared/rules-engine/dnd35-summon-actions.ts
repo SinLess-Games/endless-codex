@@ -29,6 +29,7 @@ export const summonActionSchema = z.strictObject({
   targetRevision: z.number().int().positive(),
   summonId: z.uuid(),
   fullNaturalAttack: z.literal(true).optional(),
+  astralSmite: z.literal(true).optional(),
   familiarTargetPosition: familiarPointSchema.optional(),
   naturalOption: z.number().int().min(0).max(4).optional(),
   encounterId: z.uuid(),

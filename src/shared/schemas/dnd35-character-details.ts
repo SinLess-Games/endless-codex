@@ -406,6 +406,18 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         })
         .optional(),
       locationId: ref.optional(),
+      tacticalObstacles: z
+        .array(
+          z.strictObject({
+            id: ref,
+            x: z.number().int().min(-10000).max(10000),
+            y: z.number().int().min(-10000).max(10000),
+            hardness: whole,
+            hitPoints: whole,
+          }),
+        )
+        .max(32)
+        .optional(),
       tacticalPosition: z
         .strictObject({
           encounterId: z.uuid(),
@@ -424,6 +436,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         .strictObject({ encounterId: z.uuid(), expiresVersion: whole, hpBonus: whole.optional() })
         .optional(),
       defensiveStanceDay: whole.optional(),
+      bodyFuelRecoveryDay: whole.optional(),
       defensiveStanceUsed: whole.optional(),
       blindingSpeed: z
         .strictObject({
@@ -670,6 +683,15 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
               .min(1)
               .max(9),
             boosted: z.boolean(),
+            lastHealingRound: whole.optional(),
+            position: z
+              .strictObject({
+                x: z.number().int().min(-10000).max(10000),
+                y: z.number().int().min(-10000).max(10000),
+              })
+              .optional(),
+            moveVersion: whole.optional(),
+            smiteUsed: z.boolean().optional(),
           })
           .optional(),
         creatureId: ref,

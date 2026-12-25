@@ -9632,6 +9632,32 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         },
       },
     });
+    const naturalRest = {
+      ...fuel,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 4,
+      action: "recover-burn",
+      units: undefined,
+      gameDay: 1,
+      restHours: 8,
+    };
+    const naturalRestPair = await Promise.all([
+      casts.firstTenFeat(owner.token, campaign.id, naturalRest, now),
+      casts.firstTenFeat(owner.token, campaign.id, naturalRest, now),
+    ]);
+    expect(naturalRestPair[0]).toMatchObject({ revision: 5, burnRecoveredPerAbility: 1 });
+    expect(naturalRestPair[1]).toEqual(naturalRestPair[0]);
+    expect(
+      await casts.firstTenFeat(
+        owner.token,
+        campaign.id,
+        { ...naturalRest, operationId: crypto.randomUUID(), expectedRevision: 5 },
+        now,
+      ),
+    ).toBeNull();
+    expect(await store.readSheet(player.token, campaign.id, thirdFeat.id, now)).toMatchObject({
+      sheet: { details: { abilities: { burn: { str: 1, dex: 1, con: 1 } } } },
+    });
     // Audit fixture: trusted catalog item and a persisted augmented instance, plus exact-once use.
     const auditAlchemy = {
       ...mundane,

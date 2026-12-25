@@ -112,6 +112,7 @@ type Result = {
     success: boolean;
     pushFeet: number;
     position?: { x: number; y: number };
+    collision?: { obstacleId: string; damage: number; obstacleHp: number };
   };
   psychicStrike?: {
     dice: number;
@@ -697,7 +698,7 @@ export const classicCombat: CombatPlugin = {
     damage += strikeDamage;
     const nonlethal = attack.nonlethal ? damage : 0;
     const lethal = attack.nonlethal ? 0 : damage;
-    const temporaryAbsorbed = Math.min(hp.temporary ?? 0, lethal),
+    let temporaryAbsorbed = Math.min(hp.temporary ?? 0, lethal),
       remainingTemporary = (hp.temporary ?? 0) - temporaryAbsorbed;
     let remainingHp = hp.current - (lethal - temporaryAbsorbed);
     let coupDeGraceSave: Result["coupDeGraceSave"];
@@ -716,14 +717,41 @@ export const classicCombat: CombatPlugin = {
     if (awesome && hit && damage > 0) {
       const modifier = evalTarget?.statistics.find((x) => x.key === "save.reflex")?.value;
       if (modifier === undefined) return null;
-      const n = checked(20),
-        success = n === 20 || (n !== 1 && n + modifier >= damage);
+      const dc = damage,
+        n = checked(20),
+        success = n === 20 || (n !== 1 && n + modifier >= dc);
+      let collision: NonNullable<Result["awesomeBlow"]>["collision"];
+      let destination = newPosition;
+      let pushFeet = success ? 0 : 10;
+      if (!success && dir && tp) {
+        for (let i = 1; i <= 2; i++) {
+          const obstacle = td.featContext?.tacticalObstacles?.find(
+            (o) => o.hitPoints > 0 && o.x === tp.x + i * dir.x && o.y === tp.y + i * dir.y,
+          );
+          if (!obstacle) continue;
+          const impact = checked(6);
+          collision = {
+            obstacleId: obstacle.id,
+            damage: impact,
+            obstacleHp: Math.max(0, obstacle.hitPoints - Math.max(0, impact - obstacle.hardness)),
+          };
+          destination = { x: tp.x + (i - 1) * dir.x, y: tp.y + (i - 1) * dir.y };
+          pushFeet = (i - 1) * 5;
+          const absorbed = Math.min(remainingTemporary, impact);
+          temporaryAbsorbed += absorbed;
+          remainingTemporary -= absorbed;
+          remainingHp -= impact - absorbed;
+          damage += impact;
+          break;
+        }
+      }
       awesomeResult = {
         roll: n,
-        dc: damage,
+        dc,
         success,
-        pushFeet: success ? 0 : 10,
-        ...(!success && newPosition ? { position: newPosition } : {}),
+        pushFeet,
+        ...(!success && destination ? { position: destination } : {}),
+        ...(collision ? { collision } : {}),
       };
     }
     const next = characterSheetSchema.safeParse({
@@ -737,6 +765,11 @@ export const classicCombat: CombatPlugin = {
                     featContext: {
                       ...td.featContext,
                       tacticalPosition: { ...tp, ...awesomeResult.position },
+                      tacticalObstacles: td.featContext?.tacticalObstacles?.map((o) =>
+                        o.id === awesomeResult?.collision?.obstacleId
+                          ? { ...o, hitPoints: awesomeResult.collision.obstacleHp }
+                          : o,
+                      ),
                     },
                   }
                 : {}),

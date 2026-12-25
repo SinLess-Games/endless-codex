@@ -534,4 +534,47 @@ it("persists Awesome Blow displacement from confirmed grid positions and rejects
   expect(
     campaignCombatEngine.attack(pin, { ...input, awesomeDirection: { x: -1, y: 0 } }, roll),
   ).toBeNull();
+  const obstacleTarget = {
+    ...target,
+    details: {
+      ...target.details,
+      featContext: {
+        ...target.details?.featContext,
+        tacticalObstacles: [{ id: "wall", x: 2, y: 0, hardness: 2, hitPoints: 20 }],
+      },
+    },
+  };
+  dice = 0;
+  const collision = campaignCombatEngine.attack(
+    pin,
+    { ...input, target: obstacleTarget, awesomeDirection: { x: 1, y: 0 } },
+    roll,
+  );
+  expect(collision).toMatchObject({
+    damage: 17,
+    awesomeBlow: {
+      dc: 11,
+      pushFeet: 0,
+      position: { x: 1, y: 0 },
+      collision: { obstacleId: "wall", damage: 6, obstacleHp: 16 },
+    },
+    targetSheet: {
+      details: { featContext: { tacticalObstacles: [{ id: "wall", hitPoints: 16 }] } },
+    },
+  });
+});
+it("recovers ability burn naturally once per confirmed rest day", () => {
+  const a = {
+    ...base,
+    details: { ...base.details, abilities: { burn: { str: 3, dex: 2, con: 1 } } },
+  };
+  const action = { ...cmd, action: "recover-burn", gameDay: 1, restHours: 8 };
+  const rest = updateFirstTen(a, action);
+  expect(rest).toMatchObject({
+    sheet: { details: { abilities: { burn: { str: 2, dex: 1, con: 0 } } } },
+  });
+  expect(updateFirstTen(rest?.sheet, action)).toBeNull();
+  expect(updateFirstTen(rest?.sheet, { ...action, gameDay: 2, restHours: 24 })).toMatchObject({
+    sheet: { details: { abilities: { burn: { str: 0, dex: 0, con: 0 } } } },
+  });
 });

@@ -363,7 +363,11 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         args = await sessionArgs(token, now);
       if (!parsed.success || !args) return null;
       const d = parsed.data,
-        request = JSON.stringify({ conditionAction: true, firstTenFeat: true, ...d });
+        request = JSON.stringify({
+          conditionAction: !(d.action === "cloak-dance" && d.fullConcealment),
+          firstTenFeat: true,
+          ...d,
+        });
       const read = () =>
         primary()
           .prepare(
@@ -418,6 +422,23 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         revision: d.expectedRevision + 1,
         ...evaluated.result,
       };
+      const usesAction = d.action === "cloak-dance" && !!d.fullConcealment;
+      const actionGate = usesAction
+        ? " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+          branch +
+          " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+          branch +
+          " AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)"
+        : d.action === "cloak-dance" || d.action === "tactical-position"
+          ? " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+            branch +
+            " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=? AND json_extract(r.request,'$.fullAttack')=1)"
+          : "";
+      const actionArgs = usesAction
+        ? [d.encounterId, d.encounterVersion, d.encounterId, d.encounterVersion]
+        : actionGate
+          ? [d.encounterId, d.encounterVersion]
+          : [];
       const commit = crypto.randomUUID(),
         p = primary();
       await p.batch([
@@ -429,7 +450,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               gate +
               " AND a.sheet=? AND " +
               encounter +
-              " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT DO NOTHING",
+              " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000" +
+              actionGate +
+              " ON CONFLICT DO NOTHING",
           )
           .bind(
             d.operationId,
@@ -441,6 +464,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             ...params,
             row.sheet,
             row.clock,
+            ...actionArgs,
           ),
         p
           .prepare(
@@ -2498,6 +2522,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             "charge",
             "break-blade",
             "null-field",
+            "astral-injury",
+            "astral-position",
+            "astral-move",
             "crystal-save",
             "crystal-resistance",
             "crystal-injury",
@@ -2753,6 +2780,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           "charge",
           "break-blade",
           "null-field",
+          "astral-injury",
+          "astral-position",
+          "astral-move",
           "crystal-save",
           "crystal-resistance",
           "crystal-injury",
@@ -5046,6 +5076,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const caster = characterSheetSchema.safeParse(JSON.parse(row.caster));
       if (!caster.success || caster.data.system !== CampaignSystem.Dnd35) return null;
       const summon = caster.data.details?.summonedCreatures?.find((x) => x.summonId === d.summonId);
+      if (d.astralSmite && !summon?.astral) return null;
       if (
         d.fullNaturalAttack &&
         ((summon && !summon.astral) ||

@@ -257,6 +257,11 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           return null;
       }
       if (d.fullAttack && actor.success && actor.data.system === CampaignSystem.Dnd35) {
+        if (
+          actor.data.details?.featContext?.cloakDance?.encounterId === d.encounterId &&
+          actor.data.details?.featContext?.cloakDance?.percent === 20
+        )
+          return null;
         const m = paladinMountActive(actor.data);
         const r = verifiedRanger(actor.data)?.lastMove;
         if (

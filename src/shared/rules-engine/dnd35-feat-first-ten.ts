@@ -244,6 +244,7 @@ export const firstTenCommandSchema = z.strictObject({
     "register-special-attack",
     "grant-feat",
     "body-fuel",
+    "recover-burn",
     "blinding-speed",
     "cloak-dance",
     "defensive-stance",
@@ -254,6 +255,19 @@ export const firstTenCommandSchema = z.strictObject({
   fullConcealment: z.boolean().optional(),
   units: z.number().int().min(1).max(20).optional(),
   gameDay: z.number().int().positive().optional(),
+  restHours: z.number().int().min(8).max(24).optional(),
+  tacticalObstacles: z
+    .array(
+      z.strictObject({
+        id: z.string().min(1).max(128),
+        x: z.number().int().min(-10000).max(10000),
+        y: z.number().int().min(-10000).max(10000),
+        hardness: z.number().int().min(0).max(100),
+        hitPoints: z.number().int().min(0).max(100000),
+      }),
+    )
+    .max(32)
+    .optional(),
   tacticalPosition: z
     .strictObject({
       x: z.number().int().min(-10000).max(10000),
@@ -364,6 +378,7 @@ export function updateFirstTen(
           featContext: {
             ...context,
             tacticalPosition: { encounterId: clock.encounterId, ...c.tacticalPosition },
+            tacticalObstacles: c.tacticalObstacles ?? context.tacticalObstacles,
           },
         },
       },
@@ -457,6 +472,32 @@ export function updateFirstTen(
         },
       },
       result: { stanceUsed: used + 1 },
+    };
+  }
+  if (c.action === "recover-burn") {
+    const burn = d.abilities?.burn;
+    if (
+      !c.gameDay ||
+      !c.restHours ||
+      c.gameDay <= (context.bodyFuelRecoveryDay ?? 0) ||
+      !burn ||
+      !Object.values(burn).some((n) => n > 0)
+    )
+      return null;
+    const recovery = c.restHours === 24 ? 2 : 1;
+    const remaining = Object.fromEntries(
+      Object.entries(burn).map(([key, n]) => [key, Math.max(0, n - recovery)]),
+    );
+    return {
+      sheet: {
+        ...s,
+        details: {
+          ...d,
+          abilities: { ...d.abilities, burn: remaining },
+          featContext: { ...context, bodyFuelRecoveryDay: c.gameDay },
+        },
+      },
+      result: { burnRecoveredPerAbility: recovery },
     };
   }
   if (c.action === "body-fuel") {

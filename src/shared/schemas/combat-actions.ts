@@ -48,6 +48,13 @@ const attackOutcome = z.strictObject({
       dc: z.number().int(),
       success: z.boolean(),
       pushFeet: z.number().int(),
+      collision: z
+        .strictObject({
+          obstacleId: id,
+          damage: z.number().int().nonnegative(),
+          obstacleHp: z.number().int().nonnegative(),
+        })
+        .optional(),
       position: z.strictObject({ x: z.number().int(), y: z.number().int() }).optional(),
     })
     .optional(),

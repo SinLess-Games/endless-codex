@@ -709,3 +709,126 @@ it("applies psionic insight and removes it against a Chaotic Mind opponent", asy
   expect(attack(normal, defensive)?.armorClass).toBe((plain ?? 0) + 2);
   expect(attack(chaotic, defensive)?.armorClass).toBe(plain);
 });
+it("uses astral construct movement, injury, and fast healing with round accounting", async () => {
+  const { expireEncounterSpellEffects } = await import("@/shared/rules-engine/spell-expiration");
+  const advanced = level(10);
+  const shaper = {
+    ...advanced,
+    details: {
+      ...advanced.details,
+      psion: { ...advanced.details?.psion, discipline: "metacreativity" },
+      psionics: { ...advanced.details?.psionics, disciplines: ["metacreativity"] },
+    },
+  };
+  const s = run(shaper, "learn", { powerIds: ["srd35-power-astral-construct"] }) as typeof advanced;
+  const enc = crypto.randomUUID(),
+    clock = {
+      status: "active",
+      encounterId: enc,
+      version: 1,
+      round: 1,
+      order: [{ characterId: "one" }, { characterId: "two" }],
+      turn: 0,
+    };
+  const action = {
+    ...cmd,
+    action: "astral-construct",
+    confirmed: true,
+    points: 9,
+    distanceFeet: 15,
+    astralChoices: [{ menu: "b", ability: "fast-healing" }],
+    encounterId: enc,
+    encounterVersion: 1,
+  };
+  const created = updatePsion(s, action, clock);
+  const ready = expireEncounterSpellEffects(created, enc, 2, false, 3);
+  const doAction = (raw: unknown, action: string, extra: object) =>
+    updatePsion(
+      raw,
+      {
+        ...cmd,
+        action,
+        confirmed: true,
+        astralId: cmd.operationId,
+        encounterId: enc,
+        encounterVersion: 3,
+        ...extra,
+      },
+      { ...clock, version: 3, round: 2 },
+    );
+  const injured = doAction(ready, "astral-injury", { damage: 10, damageType: "slashing" });
+  expect(injured).toMatchObject({ details: { summonedCreatures: [{ hitPoints: 63 }] } });
+  const placed = doAction(injured, "astral-position", { position: { x: 0, y: 0 } });
+  const moved = doAction(placed, "astral-move", { movementMode: "walk", path: [{ x: 1, y: 0 }] });
+  expect(moved).toMatchObject({
+    details: { summonedCreatures: [{ astral: { position: { x: 1, y: 0 } } }] },
+  });
+  expect(
+    doAction(moved, "astral-move", { movementMode: "walk", path: [{ x: 2, y: 0 }] }),
+  ).toBeNull();
+  const healed = expireEncounterSpellEffects(moved, enc, 3, false, 5);
+  expect(healed).toMatchObject({ details: { summonedCreatures: [{ hitPoints: 65 }] } });
+  expect(expireEncounterSpellEffects(healed, enc, 3, false, 6)).toBeNull();
+});
+it("resolves astral energy touch, smite and rend without repeating limited abilities", async () => {
+  const { resolveAstralAttack } = await import("@/shared/rules-engine/dnd35-astral-attack");
+  const s = level(15),
+    enc = crypto.randomUUID(),
+    id = crypto.randomUUID();
+  const victim = {
+    ...base,
+    details: { combat: { armorClass: {}, hitPoints: { current: 200, maximum: 200 } } },
+  };
+  const make = (level: number, choices: { menu: string; ability: string }[], boosted = false) => ({
+    ...s,
+    details: {
+      ...s.details,
+      summonedCreatures: [
+        {
+          summonId: id,
+          creatureId: "astral",
+          creatureRevision: 1,
+          spellId: "srd35-power-astral-construct",
+          encounterId: enc,
+          expiresRound: 20,
+          hitPoints: 100,
+          maximumHitPoints: 100,
+          quantity: 1,
+          astral: { level, choices, boosted },
+        },
+      ],
+    },
+  });
+  const command = {
+    summonId: id,
+    encounterId: enc,
+    encounterVersion: 3,
+    astralSmite: true as const,
+  };
+  const striker = make(
+    5,
+    [
+      { menu: "b", ability: "smite" },
+      { menu: "b", ability: "energy-touch-fire" },
+    ],
+    true,
+  );
+  const hit = resolveAstralAttack(striker, victim, command, 2, (n) => (n === 20 ? 15 : n));
+  expect(hit).toMatchObject({
+    damage: 28,
+    casterSheet: { details: { summonedCreatures: [{ astral: { smiteUsed: true } }] } },
+  });
+  expect(
+    resolveAstralAttack(hit?.casterSheet, victim, { ...command, encounterVersion: 5 }, 3, (n) => n),
+  ).toBeNull();
+  const shred = make(7, [{ menu: "c", ability: "rend" }]);
+  expect(
+    resolveAstralAttack(
+      shred,
+      victim,
+      { summonId: id, encounterId: enc, encounterVersion: 3, fullNaturalAttack: true },
+      2,
+      (n) => (n === 20 ? 15 : n),
+    ),
+  ).toMatchObject({ hit: true, damage: 70 });
+});
