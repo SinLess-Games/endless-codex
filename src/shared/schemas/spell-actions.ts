@@ -34,6 +34,7 @@ export const spellCastResultSchema = z.strictObject({
   casterRevision: z.number().int().positive(),
   targetRevision: z.number().int().positive(),
   slotsUsed: z.number().int().positive(),
+  domainSlotUsed: z.boolean().optional(),
   healing: z.number().int().nonnegative(),
   damage: z.number().int().nonnegative().optional(),
   temporaryAbsorbed: z.number().int().nonnegative().optional(),
@@ -44,6 +45,13 @@ export const spellCastResultSchema = z.strictObject({
   confirmationRoll: z.number().int().min(1).max(20).optional(),
   resistanceRoll: z.number().int().min(1).max(20).optional(),
   resisted: z.boolean().optional(),
+  arcaneFailure: z
+    .strictObject({
+      roll: z.number().int().min(1).max(100),
+      chance: z.number().int().min(1).max(100),
+      failed: z.boolean(),
+    })
+    .optional(),
   save: z
     .strictObject({
       roll: z.number().int().min(1).max(20),

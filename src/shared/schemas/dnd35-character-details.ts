@@ -52,6 +52,9 @@ const attack = z.strictObject({
   criticalThreatMinimum: z.number().int().min(2).max(20).optional(),
   criticalMultiplier: z.number().int().min(1).max(20).optional(),
   rangeIncrementFeet: whole.optional(),
+  rangeKind: z.enum(["projectile", "thrown"]).optional(),
+  nonlethal: z.boolean().optional(),
+  damageBypassTags: z.array(ref).max(16).optional(),
   reachFeet: whole.optional(),
   enhancement: signed.optional(),
   ammunition: whole.optional(),
@@ -87,6 +90,7 @@ const casting = z.strictObject({
         base: whole.optional(),
         bonus: whole.optional(),
         domain: whole.optional(),
+        domainUsed: whole.optional(),
         used: whole.optional(),
       }),
     )
@@ -211,6 +215,16 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
       spaceFeet: z.number().min(0).max(10000).optional(),
       reachFeet: z.number().min(0).max(10000).optional(),
       damageReduction: z.array(text).max(32).optional(),
+      physicalDamageReduction: z
+        .array(
+          z.strictObject({
+            amount: whole,
+            bypass: z.array(ref).max(8),
+            match: z.enum(["any", "all"]),
+          }),
+        )
+        .max(32)
+        .optional(),
       energyResistance: z
         .array(z.strictObject({ typeId: ref, amount: whole }))
         .max(32)
@@ -245,6 +259,8 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
       armorCheckPenalty: signed.optional(),
     })
     .optional(),
+  // Absent or recorded preserves existing sheet totals; derived excludes feat bonuses from recorded modifiers.
+  featRulesMode: z.enum(["recorded", "derived"]).optional(),
   feats: z
     .array(
       z.strictObject({
@@ -314,6 +330,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         .optional(),
     })
     .optional(),
+  spellRulesMode: z.enum(["recorded", "core-class"]).optional(),
   spellcasting: z.array(casting).max(32).optional(),
   psionics: z
     .strictObject({

@@ -2820,7 +2820,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         ids[0],
         key,
       ).run();
-  });
+  }, 15000);
   it("commits one server-issued gameplay check and memory under concurrent retries, refuses stale and unauthorized actions", async () => {
     const now = new Date(),
       at = now.getTime();

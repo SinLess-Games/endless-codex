@@ -11,11 +11,17 @@
       "Fortitude, Reflex and Will saving throws",
       "Initiative",
       "Basic melee and ranged attack bonuses",
-      "Recorded skill totals"
+      "Recorded skill totals",
+      "Opt-in passive bonuses from 20 reviewed core feats, including initiative, saves and Skill Focus",
+      "Standard prerequisite evaluation for 13 additional core combat feats",
+      "Core arcane and divine caster class profiles, daily slots, ability-based bonus slots and caster level",
+      "Server-rolled single-target somatic arcane spell failure with slot expenditure",
+      "Separate cleric domain slots with exact domain spell-list validation",
+      "Ranged range increments, typed physical damage reduction and nonlethal damage tracking"
     ],
     "limitations": [
-      "Uses recorded components; does not adjudicate bonus stacking, prerequisites, class progression, conditional effects or spell effects.",
-      "Catalog-backed adjudication remains pending."
+      "Preserves recorded components by default; derived feat mode excludes already-recorded feat bonuses. Does not adjudicate general stacking, special grants, class progression, conditional effects or unreviewed prerequisites.",
+      "Reviewed feat mechanics only; other catalog feats remain reference-only. Combat feat execution, feat slot accounting and class bonus exceptions remain pending."
     ],
     "source": "src/shared/rules-engine/dnd35.ts",
     "contentScope": "Original implementation metadata only; licensed rule text is not indexed."

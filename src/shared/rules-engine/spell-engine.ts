@@ -8,6 +8,7 @@ import {
 } from "@/shared/schemas/campaign-persistence";
 import { d20EntitySchema } from "@/shared/d20/entities";
 import type { RulesetPin } from "./engine";
+import { validateClassicCasting } from "./dnd35-casting";
 type Roller = (sides: number) => number;
 type Input = {
   caster: unknown;
@@ -27,6 +28,7 @@ type Result = {
   casterSheet: CharacterSheet;
   targetSheet: CharacterSheet;
   slotsUsed: number;
+  domainSlotUsed?: boolean;
   healing: number;
   previousHp: number;
   remainingHp: number;
@@ -39,6 +41,7 @@ type Result = {
   confirmationRoll?: number;
   resistanceRoll?: number;
   resisted?: boolean;
+  arcaneFailure?: { roll: number; chance: number; failed: boolean };
   save?: { roll: number; modifier: number; dc: number; success: boolean };
   appliedConditions?: string[];
   rawMagnitude?: number;
@@ -146,7 +149,26 @@ export const classicSpells: SpellPlugin = {
     const matching = sources.filter((s) => s.sourceId === input.sourceId);
     if (matching.length !== 1) return null;
     const source = matching[0];
+    if (!validateClassicCasting(caster, source, input.level)) return null;
+    const chosenSpell = source.spells?.filter(
+      (s) => s.spellId === input.spellId && s.level === input.level,
+    );
+    const domainId = chosenSpell?.length === 1 ? chosenSpell[0].domainId : undefined;
+    const domainCast = !!domainId;
     if (
+      domainCast &&
+      (source.sourceId !== "cleric" ||
+        source.tradition !== "divine" ||
+        source.castingMode !== "prepared" ||
+        !source.domains?.includes(domainId) ||
+        input.level < 1 ||
+        !rules.spellLists?.some(
+          (x) => x.source.kind === "domain" && x.source.id === domainId && x.level === input.level,
+        ))
+    )
+      return null;
+    if (
+      !domainCast &&
       rules.spellLists?.length &&
       !rules.spellLists.some(
         (x) =>
@@ -201,9 +223,8 @@ export const classicSpells: SpellPlugin = {
       !source.casterLevel ||
       !source.slots ||
       !source.spells ||
-      source.arcaneSpellFailurePercent ||
+      (legacy && source.tradition === "arcane" && source.arcaneSpellFailurePercent) ||
       source.specialization ||
-      source.domains?.length ||
       source.prohibitedSchools?.includes(d.data.data.school ?? "") ||
       !d.data.data.traditions?.includes(source.tradition)
     )
@@ -217,11 +238,10 @@ export const classicSpells: SpellPlugin = {
     if (slots.length !== 1 || spells.length !== 1) return null;
     const slot = slots[0],
       spell = spells[0],
-      used = slot.used ?? 0;
+      used = domainCast ? (slot.domainUsed ?? 0) : (slot.used ?? 0);
     if (
-      slot.domain ||
-      used >= (slot.base ?? 0) + (slot.bonus ?? 0) ||
-      spell.domainId ||
+      (domainCast && ((slot.domain ?? 0) !== 1 || used >= 1)) ||
+      (!domainCast && used >= (slot.base ?? 0) + (slot.bonus ?? 0)) ||
       spell.metamagicFeatIds?.length
     )
       return null;
@@ -252,6 +272,7 @@ export const classicSpells: SpellPlugin = {
     let critical = false,
       confirmationRoll: number | undefined;
     let resistanceRoll: number | undefined, resisted: boolean | undefined;
+    let arcaneFailure: Result["arcaneFailure"];
     let save: Result["save"];
     let appliedConditions: string[] | undefined;
     let nextConditions = target.details?.conditions;
@@ -317,7 +338,21 @@ export const classicSpells: SpellPlugin = {
       )
         return null;
       let factor = 1;
-      if (structured.attack) {
+      const chance =
+        source.tradition === "arcane" &&
+        (rules.components?.includes("somatic") ||
+          rules.componentRequirements?.some((c) => c.kind === "somatic"))
+          ? (source.arcaneSpellFailurePercent ?? 0)
+          : 0;
+      if (chance > 0) {
+        // One casting attempt per receipt. Area failure needs a single shared
+        // percentile roll across all targets; fail closed until supported.
+        if (input.areaTargetCount !== undefined) return null;
+        const n = checked(100);
+        arcaneFailure = { roll: n, chance, failed: n <= chance };
+        if (arcaneFailure.failed) factor = 0;
+      }
+      if (structured.attack && factor > 0) {
         const stats = campaignRulesEngine.evaluate(this.pin, caster)?.statistics;
         const bonus = stats?.find(
           (x) => x.key === "attack." + (structured.attack === "melee-touch" ? "melee" : "ranged"),
@@ -378,7 +413,9 @@ export const classicSpells: SpellPlugin = {
       ) {
         const magnitude = mechanic.amount;
         let amount = 0;
-        if (input.sharedMagnitude !== undefined) {
+        if (arcaneFailure?.failed) {
+          amount = 0;
+        } else if (input.sharedMagnitude !== undefined) {
           amount = input.sharedMagnitude;
         } else if (magnitude.kind === "fixed") {
           if (magnitude.value > 10000) return null;
@@ -472,7 +509,9 @@ export const classicSpells: SpellPlugin = {
     }
     const sourceNext = {
       ...source,
-      slots: source.slots.map((s) => (s === slot ? { ...s, used: used + 1 } : s)),
+      slots: source.slots.map((s) =>
+        s === slot ? { ...s, ...(domainCast ? { domainUsed: used + 1 } : { used: used + 1 }) } : s,
+      ),
       spells: source.spells.map((s) =>
         s === spell && source.castingMode === "prepared"
           ? { ...s, expended: (s.expended ?? 0) + 1 }
@@ -535,6 +574,7 @@ export const classicSpells: SpellPlugin = {
       targetSheet: concentration.sheet,
       ...(concentration.check ? { concentrationCheck: concentration.check } : {}),
       slotsUsed: used + 1,
+      ...(domainCast ? { domainSlotUsed: true } : {}),
       healing: Math.max(0, remainingHp - hp.current),
       ...(!legacy
         ? {
@@ -551,6 +591,7 @@ export const classicSpells: SpellPlugin = {
                 }
               : {}),
             ...(resistanceRoll !== undefined ? { resistanceRoll, resisted } : {}),
+            ...(arcaneFailure ? { arcaneFailure } : {}),
             ...(save ? { save } : {}),
             ...(appliedConditions ? { appliedConditions } : {}),
           }

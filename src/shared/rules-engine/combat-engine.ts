@@ -7,7 +7,13 @@ import {
 import { campaignRulesEngine } from "./index";
 import type { RulesetPin } from "./engine";
 type Roller = (sides: number) => number;
-type Input = { attacker: unknown; target: unknown; attackId: string; attackIndex: number };
+type Input = {
+  attacker: unknown;
+  target: unknown;
+  attackId: string;
+  attackIndex: number;
+  distanceFeet?: number;
+};
 type Result = {
   attackRoll: number;
   attackBonus: number;
@@ -16,6 +22,9 @@ type Result = {
   confirmation: number | null;
   critical: boolean;
   damage: number;
+  damageReduced?: number;
+  nonlethalDamage?: number;
+  remainingNonlethal?: number;
   temporaryAbsorbed: number;
   previousHp: number;
   remainingHp: number;
@@ -65,12 +74,13 @@ export const classicCombat: CombatPlugin = {
       hp.current > hp.maximum ||
       hp.current <= -10 ||
       ad.combat.hitPoints?.current === undefined ||
-      ad.combat.hitPoints.current <= 0
+      ad.combat.hitPoints.current <= 0 ||
+      (ad.combat.hitPoints.nonlethal ?? 0) > ad.combat.hitPoints.current
     )
       return null;
     // Explicitly refuse cases needing yet-unimplemented effect adjudication.
     if (
-      !["melee", "natural", "touch"].includes(attack.mode) ||
+      !["melee", "natural", "touch", "ranged"].includes(attack.mode) ||
       attack.ammunition !== undefined ||
       attack.damageType?.length !== 1 ||
       td.combat.damageReduction?.length ||
@@ -79,12 +89,27 @@ export const classicCombat: CombatPlugin = {
       td.combat.vulnerabilities?.length ||
       ad.conditions?.length ||
       ad.combat.concentration ||
-      td.conditions?.some((c) => c.conditionId !== "dazed") ||
-      hp.nonlethal
+      td.conditions?.some((c) => c.conditionId !== "dazed")
     )
       return null;
-    const formula = diceExpression(attack.damage),
-      bonus = attack.attackBonuses[input.attackIndex];
+    const formula = diceExpression(attack.damage);
+    const storedBonus = attack.attackBonuses[input.attackIndex];
+    let rangePenalty = 0;
+    if (attack.mode === "ranged") {
+      const range = attack.rangeIncrementFeet,
+        distance = input.distanceFeet;
+      if (
+        !range ||
+        !distance ||
+        !Number.isSafeInteger(distance) ||
+        distance < 1 ||
+        !attack.rangeKind ||
+        distance > range * (attack.rangeKind === "thrown" ? 5 : 10)
+      )
+        return null;
+      rangePenalty = -2 * (Math.ceil(distance / range) - 1);
+    } else if (input.distanceFeet !== undefined) return null;
+    const bonus = storedBonus === undefined ? undefined : storedBonus + rangePenalty;
     if (
       !formula ||
       bonus === undefined ||
@@ -118,9 +143,37 @@ export const classicCombat: CombatPlugin = {
         damage += Math.max(1, sum);
       }
     }
-    const temporaryAbsorbed = Math.min(hp.temporary ?? 0, damage),
+    // Only typed, reviewed physical DR; legacy free text remains unsupported.
+    const reductions = td.combat.physicalDamageReduction ?? [];
+    const tags = new Set([
+      ...(attack.damageBypassTags ?? []),
+      ...(attack.damageType ?? []),
+      ...((attack.enhancement ?? 0) >= 1 ? ["magic"] : []),
+      ...((attack.enhancement ?? 0) >= 6 ? ["epic"] : []),
+    ]);
+    const physical = ["bludgeoning", "piercing", "slashing"].includes(attack.damageType?.[0] ?? "");
+    const reduction =
+      physical && attack.mode !== "touch"
+        ? Math.max(
+            0,
+            ...reductions.map((r) => {
+              const bypass =
+                r.bypass.length > 0 &&
+                (r.match === "all"
+                  ? r.bypass.every((t) => tags.has(t))
+                  : r.bypass.some((t) => tags.has(t)));
+              return bypass ? 0 : r.amount;
+            }),
+          )
+        : 0;
+    const damageReduced = Math.min(damage, reduction);
+    damage -= damageReduced;
+    const nonlethal = attack.nonlethal ? damage : 0;
+    const lethal = attack.nonlethal ? 0 : damage;
+    const temporaryAbsorbed = Math.min(hp.temporary ?? 0, lethal),
       remainingTemporary = (hp.temporary ?? 0) - temporaryAbsorbed;
-    const remainingHp = hp.current - (damage - temporaryAbsorbed);
+    const remainingHp = hp.current - (lethal - temporaryAbsorbed);
+    const remainingNonlethal = (hp.nonlethal ?? 0) + nonlethal;
     if (remainingHp < -99999) return null;
     const next = characterSheetSchema.safeParse({
       ...target,
@@ -128,7 +181,12 @@ export const classicCombat: CombatPlugin = {
         ...td,
         combat: {
           ...td.combat,
-          hitPoints: { ...hp, current: remainingHp, temporary: remainingTemporary },
+          hitPoints: {
+            ...hp,
+            current: remainingHp,
+            temporary: remainingTemporary,
+            ...(attack.nonlethal ? { nonlethal: remainingNonlethal } : {}),
+          },
         },
       },
     });
@@ -143,6 +201,8 @@ export const classicCombat: CombatPlugin = {
       confirmation,
       critical,
       damage,
+      ...(reductions.length ? { damageReduced } : {}),
+      ...(attack.nonlethal ? { nonlethalDamage: nonlethal, remainingNonlethal } : {}),
       temporaryAbsorbed,
       previousHp: hp.current,
       remainingHp,

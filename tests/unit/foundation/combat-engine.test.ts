@@ -146,3 +146,97 @@ describe("edition-pinned fantasy combat", () => {
     for (const sides of [1, 101, 2.5]) expect(() => secureDie(sides)).toThrow(RangeError);
   });
 });
+
+describe("expanded 3.5 combat mechanics", () => {
+  const attackWith = (patch: object) => ({
+    ...attacker,
+    details: { combat: { ...attacker.details.combat, attacks: [{ ...profile, ...patch }] } },
+  });
+  const targetWith = (patch: object) => ({
+    ...target,
+    details: { combat: { ...target.details.combat, ...patch } },
+  });
+  const roll = () => vi.fn().mockReturnValueOnce(10).mockReturnValue(4);
+  it("applies only the strongest unbypassed physical reduction, then temporary HP", () => {
+    const protectedTarget = targetWith({
+      physicalDamageReduction: [
+        { amount: 2, bypass: [], match: "any" },
+        { amount: 5, bypass: ["silver", "magic"], match: "all" },
+        { amount: 3, bypass: ["magic"], match: "any" },
+      ],
+    });
+    expect(
+      campaignCombatEngine.attack(pin, { ...input, target: protectedTarget }, roll()),
+    ).toMatchObject({ damage: 1, damageReduced: 5, remainingTemporary: 2, remainingHp: 20 });
+    expect(
+      campaignCombatEngine.attack(
+        pin,
+        {
+          ...input,
+          target: protectedTarget,
+          attacker: attackWith({ enhancement: 1, damageBypassTags: ["silver"] }),
+        },
+        roll(),
+      ),
+    ).toMatchObject({ damage: 4, damageReduced: 2, remainingHp: 19 });
+    expect(
+      campaignCombatEngine.attack(
+        pin,
+        { ...input, target: protectedTarget, attacker: attackWith({ mode: "touch" }) },
+        roll(),
+      ),
+    ).toMatchObject({ damage: 6, damageReduced: 0 });
+  });
+  it("tracks nonlethal separately and prevents attacks from unconscious characters", () => {
+    const result = campaignCombatEngine.attack(
+      pin,
+      { ...input, attacker: attackWith({ nonlethal: true }) },
+      roll(),
+    );
+    expect(result).toMatchObject({
+      damage: 6,
+      nonlethalDamage: 6,
+      remainingNonlethal: 6,
+      remainingHp: 20,
+      remainingTemporary: 3,
+      targetSheet: { details: { combat: { hitPoints: { nonlethal: 6 } } } },
+    });
+    const incapacitated = {
+      ...attacker,
+      details: {
+        combat: {
+          ...attacker.details.combat,
+          hitPoints: { current: 10, maximum: 10, nonlethal: 11 },
+        },
+      },
+    };
+    expect(
+      campaignCombatEngine.attack(pin, { ...input, attacker: incapacitated }, roll()),
+    ).toBeNull();
+  });
+  it("uses DM-confirmed range increments and refuses out-of-range or untracked ammunition", () => {
+    const ranged = attackWith({ mode: "ranged", rangeKind: "projectile", rangeIncrementFeet: 30 });
+    expect(
+      campaignCombatEngine.attack(pin, { ...input, attacker: ranged, distanceFeet: 31 }, roll()),
+    ).toMatchObject({ attackBonus: 3, hit: false });
+    expect(
+      campaignCombatEngine.attack(pin, { ...input, attacker: ranged, distanceFeet: 30 }, roll()),
+    ).toMatchObject({ attackBonus: 5, hit: true });
+    expect(
+      campaignCombatEngine.attack(pin, { ...input, attacker: ranged, distanceFeet: 301 }, roll()),
+    ).toBeNull();
+    expect(campaignCombatEngine.attack(pin, { ...input, attacker: ranged }, roll())).toBeNull();
+    expect(
+      campaignCombatEngine.attack(
+        pin,
+        {
+          ...input,
+          attacker: attackWith({ mode: "ranged", rangeKind: "thrown", rangeIncrementFeet: 10 }),
+          distanceFeet: 51,
+        },
+        roll(),
+      ),
+    ).toBeNull();
+    expect(campaignCombatEngine.attack(pin, { ...input, distanceFeet: 1 }, roll())).toBeNull();
+  });
+});

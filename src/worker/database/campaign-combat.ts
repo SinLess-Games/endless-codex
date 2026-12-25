@@ -128,6 +128,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           target: JSON.parse(row.target),
           attackId: d.attackId,
           attackIndex: d.attackIndex,
+          distanceFeet: d.distanceFeet,
         },
         roll,
       );
