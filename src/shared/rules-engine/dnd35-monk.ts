@@ -151,6 +151,31 @@ export function monkAttackProfile(
     wielding: "one-handed" as const,
   };
 }
+
+export function monkMixedFlurryProfile(s: Classic, attackId: string, index: number) {
+  const b = verifiedMonk(s),
+    p = b && monkProfile(b.level, s.details?.identity?.size ?? "medium");
+  if (!b || !p || !unencumbered(s) || index < 0 || index >= p.flurry.length) return null;
+  if (attackId === "monk-unarmed" || attackId === "monk-unarmed-nonlethal") {
+    const a = monkAttackProfile(s, attackId);
+    if (!a) return null;
+    return { ...a, attackBonuses: [(a.attackBonuses?.[0] ?? 0) - p.baseAttack + p.flurry[index]] };
+  }
+  const a = s.details?.combat?.attacks?.find((x) => x.id === attackId);
+  if (
+    !a ||
+    a.mode !== "melee" ||
+    !["kama", "nunchaku", "quarterstaff", "sai", "siangham"].includes(
+      a.id.replace(/^monk-weapon-/, ""),
+    ) ||
+    !a.damage ||
+    !a.attackBonuses?.length
+  )
+    return null;
+  // DM-confirmed saved profile must already represent one-handed/full Strength damage.
+  if (a.wielding !== "one-handed") return null;
+  return { ...a, attackBonuses: [a.attackBonuses[0] - p.baseAttack + p.flurry[index]] };
+}
 export const monkCommandSchema = z.strictObject({
   operationId: z.uuid(),
   expectedBranch: z.number().int().nonnegative(),
@@ -341,6 +366,7 @@ export function updateMonk(raw: unknown, command: unknown, clock?: Clock) {
     next = {
       ...b,
       healingUsed: 0,
+      stunningUsed: 0,
       stepUsed: false,
       emptyRoundsUsed: 0,
       lastRecoveryDay: cmd.gameDay,
@@ -373,7 +399,7 @@ export function updateMonk(raw: unknown, command: unknown, clock?: Clock) {
       !classicConditionState(s).canAttack
     )
       return null;
-    next = { ...b, stepUsed: true };
+    next = { ...b, stepUsed: true, position: cmd.destination };
   } else if (cmd.action === "empty-body") {
     if (
       !active ||
@@ -508,3 +534,214 @@ export const monkCatalog = [
     },
   }),
 ];
+
+export function monkHasFeat(s: Classic, feat: string) {
+  return !!s.details?.feats?.some((f) => f.featId.replace(/^srd35-feat-/, "") === feat);
+}
+const immuneStrike = (s: Classic) => {
+  const d = s.details,
+    type = d?.identity?.creatureTypeId;
+  return (
+    !type ||
+    ["construct", "ooze", "plant", "undead"].includes(type) ||
+    classicConditionState(s).has("incorporeal") ||
+    d?.combat?.immunities?.some((x) => ["critical-hits", "critical", "stun"].includes(x))
+  );
+};
+const validDie = (roll: (sides: number) => number, sides: number) => {
+  const n = roll(sides);
+  if (!Number.isInteger(n) || n < 1 || n > sides) throw Error("Invalid game die");
+  return n;
+};
+const monkWis = (s: Classic) =>
+  Math.floor(
+    (s.abilityScores.wis +
+      (s.details?.abilities?.inherent?.wis ?? 0) +
+      (s.details?.abilities?.temporary?.wis ?? 0) -
+      (s.details?.abilities?.damage?.wis ?? 0) -
+      (s.details?.abilities?.drain?.wis ?? 0) -
+      10) /
+      2,
+  );
+export const monkStrikeSchema = z.strictObject({
+  kind: z.enum(["stunning-fist", "quivering-palm"]),
+  gameDay: z.number().int().positive(),
+});
+type Strike = z.infer<typeof monkStrikeSchema>;
+export function monkStrikeAdmission(
+  s: Classic,
+  target: Classic,
+  attackId: string,
+  request: Strike,
+  encounterId: string,
+  round: number,
+) {
+  const b = verifiedMonk(s);
+  if (
+    !b ||
+    !attackId.startsWith("monk-unarmed") ||
+    immuneStrike(target) ||
+    !classicConditionState(s).canAttack
+  )
+    return false;
+  if (request.kind === "stunning-fist")
+    return (
+      monkHasFeat(s, "stunning-fist") &&
+      b.stunningUsed < b.level &&
+      !(b.lastStunningRound?.encounterId === encounterId && b.lastStunningRound.round === round)
+    );
+  return b.level >= 15 && (!b.lastPalmDay || request.gameDay >= b.lastPalmDay + 7);
+}
+export function applyMonkStrike(
+  s: Classic,
+  target: Classic,
+  targetId: string,
+  attackId: string,
+  request: Strike,
+  encounterId: string,
+  round: number,
+  hit: boolean,
+  damage: number,
+  fortitude: number | undefined,
+  roll: (sides: number) => number,
+) {
+  if (!monkStrikeAdmission(s, target, attackId, request, encounterId, round)) return null;
+  const b = verifiedMonk(s);
+  if (!b) return null;
+  let next = { ...b },
+    victim = target,
+    save: { roll: number; modifier: number; dc: number; success: boolean } | undefined;
+  const successful = hit && damage > 0;
+  if (request.kind === "stunning-fist") {
+    next = { ...b, stunningUsed: b.stunningUsed + 1, lastStunningRound: { encounterId, round } };
+    if (successful) {
+      if (fortitude === undefined) return null;
+      const n = validDie(roll, 20),
+        dc = 10 + Math.floor(b.level / 2) + monkWis(s),
+        success = n === 20 || (n !== 1 && n + fortitude >= dc);
+      save = { roll: n, modifier: fortitude, dc, success };
+      if (!success)
+        victim = characterSheetSchema.parse({
+          ...target,
+          details: {
+            ...target.details,
+            conditions: [
+              ...(target.details?.conditions ?? []),
+              {
+                conditionId: "stunned",
+                sourceId: "monk-stunning-fist",
+                managedCondition: true,
+                roundsRemaining: 1,
+                spellEncounterId: encounterId,
+                spellExpiresRound: round + 1,
+              },
+            ],
+          },
+        }) as Classic;
+    }
+  } else {
+    next = {
+      ...b,
+      lastPalmDay: request.gameDay,
+      ...(successful ? { palm: { targetId, expiresDay: request.gameDay + b.level } } : {}),
+    };
+  }
+  return {
+    attackerSheet: characterSheetSchema.parse({ ...s, details: { ...s.details, monk: next } }),
+    targetSheet: victim,
+    save,
+    marked: request.kind === "quivering-palm" && successful,
+  };
+}
+export function monkDeflect(
+  s: Classic,
+  request: { aware: boolean; freeHand: boolean; ordinaryProjectile: boolean },
+  encounterId: string,
+  round: number,
+) {
+  const b = verifiedMonk(s),
+    state = classicConditionState(s);
+  if (
+    !b ||
+    !monkHasFeat(s, "deflect-arrows") ||
+    !request.aware ||
+    !request.freeHand ||
+    !request.ordinaryProjectile ||
+    state.has("flat-footed") ||
+    !state.canAttack ||
+    (b.lastDeflection?.encounterId === encounterId && b.lastDeflection.round === round)
+  )
+    return null;
+  return characterSheetSchema.parse({
+    ...s,
+    details: { ...s.details, monk: { ...b, lastDeflection: { encounterId, round } } },
+  });
+}
+export const monkPalmReleaseSchema = z.strictObject({
+  operationId: z.uuid(),
+  expectedBranch: z.number().int().nonnegative(),
+  characterId: id,
+  expectedRevision: z.number().int().positive(),
+  targetId: id,
+  targetRevision: z.number().int().positive(),
+  gameDay: z.number().int().positive(),
+});
+export function releaseMonkPalm(
+  raw: unknown,
+  targetRaw: unknown,
+  request: unknown,
+  fortitude: number | undefined,
+  roll: (sides: number) => number,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    t = characterSheetSchema.safeParse(targetRaw),
+    q = monkPalmReleaseSchema.safeParse(request);
+  if (
+    !a.success ||
+    !t.success ||
+    !q.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    t.data.system !== CampaignSystem.Dnd35 ||
+    q.data.characterId === q.data.targetId
+  )
+    return null;
+  const b = verifiedMonk(a.data),
+    p = b?.palm;
+  if (
+    !b ||
+    !p ||
+    p.targetId !== q.data.targetId ||
+    q.data.gameDay > p.expiresDay ||
+    q.data.gameDay < (b.lastPalmDay ?? 0) ||
+    fortitude === undefined ||
+    immuneStrike(t.data) ||
+    classicConditionState(t.data).has("dead") ||
+    !classicConditionState(a.data).canAttack
+  )
+    return null;
+  const die = validDie(roll, 20),
+    dc = 10 + Math.floor(b.level / 2) + monkWis(a.data),
+    success = die === 20 || (die !== 1 && die + fortitude >= dc);
+  const attackerSheet = characterSheetSchema.parse({
+    ...a.data,
+    details: { ...a.data.details, monk: { ...b, palm: undefined } },
+  });
+  const targetSheet = success
+    ? t.data
+    : characterSheetSchema.parse({
+        ...t.data,
+        details: {
+          ...t.data.details,
+          conditions: [
+            ...(t.data.details?.conditions ?? []),
+            {
+              conditionId: "dead",
+              sourceId: q.data.operationId,
+              permanent: true,
+              managedCondition: true,
+            },
+          ],
+        },
+      });
+  return { attackerSheet, targetSheet, save: { roll: die, modifier: fortitude, dc, success } };
+}

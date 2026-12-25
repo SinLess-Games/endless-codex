@@ -6058,7 +6058,12 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         {
           ...base,
           details: {
-            combat: { armorClass: { armor: 0 }, hitPoints: { current: 100, maximum: 100 } },
+            identity: { creatureTypeId: "humanoid" },
+            combat: {
+              armorClass: { armor: 0 },
+              hitPoints: { current: 1000, maximum: 1000 },
+              savingThrows: { fortitude: { base: 0 } },
+            },
           },
         },
         now,
@@ -6139,6 +6144,145 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         operationId: crypto.randomUUID(),
         expectedBranch: 0,
         expectedVersion: monkEncounter.version,
+        action: "end",
+      },
+      now,
+    );
+
+    const preStun = await barbClock.current(owner.token, campaign.id, now);
+    if (!preStun) throw Error("stun encounter");
+    const stunClock = await barbClock.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: preStun.version,
+        participants: [
+          { characterId: monk.id, sheetRevision: 4 },
+          { characterId: monkTarget.id, sheetRevision: 3 },
+        ],
+      },
+      now,
+    );
+    if (!stunClock) throw Error("stun start");
+    const stunRolls = [20, 20, 6, 6, 1];
+    const stunStore = createCampaignCombatStore(binding, () => stunRolls.shift() ?? 1);
+    const stun = {
+      ...monkFlurry,
+      operationId: crypto.randomUUID(),
+      targetRevision: 3,
+      attackId: "monk-unarmed",
+      fullAttack: undefined,
+      monkStrike: { kind: "stunning-fist", gameDay: 1 },
+      encounterId: stunClock.encounterId,
+      encounterVersion: stunClock.version,
+    };
+    const stunned = await stunStore.attack(owner.token, campaign.id, stun, now);
+    expect(stunned).toMatchObject({
+      attackerRevision: 5,
+      targetRevision: 4,
+      monkStrike: { marked: false, save: { success: false } },
+    });
+    expect(await stunStore.attack(owner.token, campaign.id, stun, now)).toEqual(stunned);
+    expect(await store.readSheet(player.token, campaign.id, monk.id, now)).toMatchObject({
+      sheet: { details: { monk: { stunningUsed: 1 } } },
+    });
+    await barbClock.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: stunClock.version,
+        action: "end",
+      },
+      now,
+    );
+    const palmXp = await createCampaignGameplayStore(binding).grantExperience(
+      owner.token,
+      campaign.id,
+      { operationId: crypto.randomUUID(), characterId: monk.id, amount: 105000 },
+      now,
+    );
+    expect(palmXp).toMatchObject({ state: "granted" });
+    let monkRev = 6;
+    for (let level = 2; level <= 15; level++) {
+      expect(
+        await casts.monkAction(
+          owner.token,
+          campaign.id,
+          { ...monkAdvance, operationId: crypto.randomUUID(), expectedRevision: monkRev },
+          now,
+        ),
+      ).toMatchObject({ revision: monkRev + 1, monk: { level } });
+      monkRev++;
+    }
+    const victimRev = (await store.readSheet(player.token, campaign.id, monkTarget.id, now))
+      ?.revision;
+    const prePalm = await barbClock.current(owner.token, campaign.id, now);
+    if (!prePalm || !victimRev) throw Error("palm start");
+    const palmClock = await barbClock.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: prePalm.version,
+        participants: [
+          { characterId: monk.id, sheetRevision: monkRev },
+          { characterId: monkTarget.id, sheetRevision: victimRev },
+        ],
+      },
+      now,
+    );
+    if (!palmClock) throw Error("palm encounter");
+    const palm = {
+      ...monkFlurry,
+      operationId: crypto.randomUUID(),
+      attackerRevision: monkRev,
+      targetRevision: victimRev,
+      attackId: "monk-unarmed",
+      fullAttack: undefined,
+      monkStrike: { kind: "quivering-palm", gameDay: 2 },
+      encounterId: palmClock.encounterId,
+      encounterVersion: palmClock.version,
+    };
+    expect(await monkCombat.attack(owner.token, campaign.id, palm, now)).toMatchObject({
+      attackerRevision: ++monkRev,
+      targetRevision: victimRev + 1,
+      monkStrike: { marked: true },
+    });
+    const release = {
+      operationId: crypto.randomUUID(),
+      characterId: monk.id,
+      expectedBranch: 0,
+      expectedRevision: monkRev,
+      targetId: monkTarget.id,
+      targetRevision: victimRev + 1,
+      gameDay: 2,
+    };
+    const palmStore = createCampaignSpellStore(binding, () => 1);
+    const releases = await Promise.all([
+      palmStore.monkPalmRelease(owner.token, campaign.id, release, now),
+      palmStore.monkPalmRelease(owner.token, campaign.id, release, now),
+    ]);
+    expect(releases[0]).toMatchObject({
+      revision: monkRev + 1,
+      targetRevision: victimRev + 2,
+      save: { success: false },
+    });
+    expect(releases[1]).toEqual(releases[0]);
+    expect(await store.readSheet(player.token, campaign.id, monkTarget.id, now)).toMatchObject({
+      sheet: { details: { conditions: [{ conditionId: "dead" }] } },
+    });
+    await barbClock.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: palmClock.version,
         action: "end",
       },
       now,

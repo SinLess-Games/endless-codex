@@ -1,3 +1,4 @@
+import { monkStrikeSchema } from "@/shared/rules-engine/dnd35-monk";
 import { z } from "zod";
 const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/);
 export const combatAttackSchema = z
@@ -14,6 +15,11 @@ export const combatAttackSchema = z
     attackIndex: z.number().int().min(0).max(19).default(0),
     distanceFeet: z.number().int().min(1).max(10000).optional(),
     fullAttack: z.literal(true).optional(),
+    monkStrike: monkStrikeSchema.optional(),
+    monkFlurryWeapons: z.array(id).min(2).max(5).optional(),
+    deflect: z
+      .strictObject({ aware: z.boolean(), freeHand: z.boolean(), ordinaryProjectile: z.boolean() })
+      .optional(),
     coupDeGrace: z.literal(true).optional(),
     powerAttack: z.number().int().min(1).max(20).optional(),
   })
@@ -57,5 +63,20 @@ export const combatAttackResultSchema = attackOutcome.extend({
   targetId: id,
   attackId: z.string(),
   targetRevision: z.number().int().positive(),
+  attackerRevision: z.number().int().positive().optional(),
+  monkStrike: z
+    .strictObject({
+      marked: z.boolean(),
+      save: z
+        .strictObject({
+          roll: z.number().int(),
+          modifier: z.number().int(),
+          dc: z.number().int(),
+          success: z.boolean(),
+        })
+        .optional(),
+    })
+    .optional(),
+  deflected: z.literal(true).optional(),
   fullAttack: z.array(attackOutcome).min(1).max(20).optional(),
 });

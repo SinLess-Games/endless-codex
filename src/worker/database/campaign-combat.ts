@@ -1,3 +1,10 @@
+import {
+  applyMonkStrike,
+  monkStrikeAdmission,
+  monkDeflect,
+} from "@/shared/rules-engine/dnd35-monk";
+import { CampaignSystem, characterSheetSchema } from "@/shared/schemas/campaign-persistence";
+import { campaignRulesEngine } from "@/shared/rules-engine";
 import { combatAttackSchema, combatAttackResultSchema } from "@/shared/schemas/combat-actions";
 import { campaignCombatEngine } from "@/shared/rules-engine/combat-engine";
 import { authenticated, eligible, sessionArgs } from "./authorization";
@@ -31,7 +38,10 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         request = JSON.stringify(d);
       if (
         d.attackIndex !== 0 ||
-        ((d.fullAttack || d.coupDeGrace) && (!d.encounterId || !d.encounterVersion))
+        ((d.fullAttack || d.coupDeGrace || d.monkStrike || d.deflect) &&
+          (!d.encounterId || !d.encounterVersion)) ||
+        (!!d.monkStrike && (d.fullAttack || d.coupDeGrace || d.deflect)) ||
+        (!!d.deflect && (d.fullAttack || d.coupDeGrace))
       )
         return null;
       const read = () =>
@@ -92,7 +102,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
       const guard =
         eligible +
         requireReleaseFlags(characterRelease) +
-        " AND a.revision=? AND t.revision=? AND t.revision<2147483647 AND " +
+        " AND a.revision=? AND t.revision=? AND a.revision<2147483647 AND t.revision<2147483647 AND " +
         branch +
         "=? AND am.joined_at<=? AND tm.joined_at<=?" +
         turnGuard;
@@ -112,7 +122,9 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
       ] as const;
       const row = await primary()
         .prepare(
-          "SELECT p.system,p.ruleset_version AS rulesetVersion,p.sheet_version AS sheetVersion,a.sheet AS attacker,t.sheet AS target" +
+          "SELECT p.system,p.ruleset_version AS rulesetVersion,p.sheet_version AS sheetVersion,a.sheet AS attacker,t.sheet AS target," +
+            encounter +
+            " AS clock" +
             scope +
             pair +
             guard,
@@ -124,8 +136,30 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           sheetVersion: number;
           attacker: string;
           target: string;
+          clock: string | null;
         }>();
       if (!row) return null;
+      const actor = characterSheetSchema.safeParse(JSON.parse(row.attacker)),
+        victim = characterSheetSchema.safeParse(JSON.parse(row.target));
+      const clock = row.clock ? JSON.parse(row.clock) : null;
+      if (
+        d.monkStrike &&
+        (!actor.success ||
+          actor.data.system !== CampaignSystem.Dnd35 ||
+          !victim.success ||
+          victim.data.system !== CampaignSystem.Dnd35 ||
+          !d.encounterId ||
+          !clock ||
+          !monkStrikeAdmission(
+            actor.data,
+            victim.data,
+            d.attackId,
+            d.monkStrike,
+            d.encounterId,
+            clock.round,
+          ))
+      )
+        return null;
       const computed = campaignCombatEngine.attack(
         { system: row.system, rulesetVersion: row.rulesetVersion, sheetVersion: row.sheetVersion },
         {
@@ -135,13 +169,81 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           attackIndex: d.attackIndex,
           distanceFeet: d.distanceFeet,
           fullAttack: d.fullAttack,
+          monkFlurryWeapons: d.monkFlurryWeapons,
           powerAttack: d.powerAttack,
           coupDeGrace: d.coupDeGrace,
         },
         roll,
       );
       if (!computed) return null;
-      const { targetSheet, ...out } = computed;
+      let { targetSheet, ...out } = computed;
+      let attackerSheet: unknown,
+        strikeResult: unknown,
+        deflected = false;
+      if (
+        d.monkStrike &&
+        actor.success &&
+        actor.data.system === CampaignSystem.Dnd35 &&
+        targetSheet.system === CampaignSystem.Dnd35 &&
+        d.encounterId
+      ) {
+        const fortitude = campaignRulesEngine
+          .evaluate(
+            {
+              system: row.system,
+              rulesetVersion: row.rulesetVersion,
+              sheetVersion: row.sheetVersion,
+            },
+            targetSheet,
+          )
+          ?.statistics.find((x) => x.key === "save.fortitude")?.value;
+        const effect = applyMonkStrike(
+          actor.data,
+          targetSheet,
+          d.targetId,
+          d.attackId,
+          d.monkStrike,
+          d.encounterId,
+          clock.round,
+          computed.hit,
+          computed.damage,
+          fortitude,
+          roll,
+        );
+        if (!effect) return null;
+        attackerSheet = effect.attackerSheet;
+        targetSheet = effect.targetSheet;
+        strikeResult = { marked: effect.marked, save: effect.save };
+      }
+      if (
+        d.deflect &&
+        computed.hit &&
+        actor.success &&
+        actor.data.system === CampaignSystem.Dnd35 &&
+        victim.success &&
+        victim.data.system === CampaignSystem.Dnd35 &&
+        d.encounterId &&
+        actor.data.details?.combat?.attacks?.find((x) => x.id === d.attackId)?.mode === "ranged"
+      ) {
+        const result = monkDeflect(victim.data, d.deflect, d.encounterId, clock.round);
+        if (result) {
+          targetSheet = result;
+          deflected = true;
+          out = {
+            ...out,
+            damage: 0,
+            critical: false,
+            damageReduced: undefined,
+            concentrationCheck: undefined,
+            nonlethalDamage: undefined,
+            remainingNonlethal: undefined,
+            temporaryAbsorbed: 0,
+            remainingHp: out.previousHp,
+            remainingTemporary: victim.data.details?.combat?.hitPoints?.temporary ?? 0,
+          };
+        }
+      }
+
       const result = combatAttackResultSchema.parse({
         operationId: d.operationId,
         branch: d.expectedBranch,
@@ -150,6 +252,10 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         attackId: d.attackId,
         targetRevision: d.targetRevision + (computed.hit ? 1 : 0),
         ...out,
+        ...(attackerSheet
+          ? { attackerRevision: d.attackerRevision + 1, monkStrike: strikeResult }
+          : {}),
+        ...(deflected ? { deflected: true } : {}),
       });
       const serialized = JSON.stringify(result),
         commitId = crypto.randomUUID();
@@ -204,6 +310,23 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             d.operationId,
             commitId,
           ),
+        ...(attackerSheet
+          ? [
+              p
+                .prepare(
+                  "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_combat_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+                )
+                .bind(
+                  JSON.stringify(attackerSheet),
+                  args[1],
+                  d.attackerId,
+                  d.attackerRevision,
+                  campaignId,
+                  d.operationId,
+                  commitId,
+                ),
+            ]
+          : []),
         p
           .prepare(
             "INSERT INTO campaign_memories(campaign_id,operation_id,sequence,branch,memory_key,character_id,audience,fingerprint,document,recorded_at,next_attempt_at) SELECT r.campaign_id,r.operation_id,(SELECT coalesce(max(sequence),0)+1 FROM campaign_memories WHERE campaign_id=r.campaign_id),r.branch,?,r.target_id,'party',?,?,?,? FROM campaign_combat_receipts r WHERE r.campaign_id=? AND r.operation_id=? AND r.commit_id=?",

@@ -12,6 +12,11 @@ import {
   updateMonk,
   expireMonk,
   verifiedMonk,
+  monkStrikeAdmission,
+  applyMonkStrike,
+  releaseMonkPalm,
+  monkDeflect,
+  monkMixedFlurryProfile,
 } from "@/shared/rules-engine/dnd35-monk";
 import {
   CampaignSystem,
@@ -224,4 +229,195 @@ it("healing, daily recovery, abundant step and timed ethereal state are guarded"
   expect(updateMonk(s, empty)).toBeNull();
   expect(updateMonk(hero(18), empty, clock)).toBeNull();
   expect(updateMonk(s, { ...empty, rounds: 21 }, clock)).toBeNull();
+});
+
+it("Stunning Fist consumes attempts on misses, applies a failed Fortitude save and blocks repeats", () => {
+  const choice = { ...cmd, action: "choose-feat", bonusLevel: 1, featId: "stunning-fist" };
+  const s = updateMonk(hero(15), choice) as Classic,
+    target = hero(1);
+  const request = { kind: "stunning-fist" as const, gameDay: 1 };
+  expect(monkStrikeAdmission(s, target, "monk-unarmed", request, enc, 1)).toBe(true);
+  const result = applyMonkStrike(
+    s,
+    target,
+    "target",
+    "monk-unarmed",
+    request,
+    enc,
+    1,
+    true,
+    5,
+    0,
+    () => 1,
+  );
+  expect(result?.targetSheet.details?.conditions?.[0]).toMatchObject({
+    conditionId: "stunned",
+    spellExpiresRound: 2,
+  });
+  expect(result?.save).toMatchObject({ success: false, dc: 20 });
+  expect(result?.attackerSheet.details?.monk?.stunningUsed).toBe(1);
+  expect(
+    monkStrikeAdmission(result?.attackerSheet as Classic, target, "monk-unarmed", request, enc, 1),
+  ).toBe(false);
+  const miss = applyMonkStrike(
+    s,
+    target,
+    "target",
+    "monk-unarmed",
+    request,
+    enc,
+    1,
+    false,
+    0,
+    0,
+    () => 20,
+  );
+  expect(miss?.attackerSheet.details?.monk?.stunningUsed).toBe(1);
+  expect(miss?.save).toBeUndefined();
+  expect(monkStrikeAdmission(s, target, "club", request, enc, 1)).toBe(false);
+  expect(
+    monkStrikeAdmission(
+      s,
+      { ...target, details: { ...target.details, identity: { creatureTypeId: "undead" } } },
+      "monk-unarmed",
+      request,
+      enc,
+      1,
+    ),
+  ).toBe(false);
+  expect(monkStrikeAdmission(hero(15), target, "monk-unarmed", request, enc, 1)).toBe(false);
+  expect(
+    applyMonkStrike(
+      s,
+      target,
+      "target",
+      "monk-unarmed",
+      request,
+      enc,
+      1,
+      true,
+      5,
+      undefined,
+      () => 1,
+    ),
+  ).toBeNull();
+});
+it("Quivering Palm marks one eligible target per week and resolves a later save exactly once", () => {
+  const s = hero(15),
+    target = hero(1),
+    request = { kind: "quivering-palm" as const, gameDay: 1 };
+  const mark = applyMonkStrike(
+    s,
+    target,
+    "target",
+    "monk-unarmed",
+    request,
+    enc,
+    2,
+    true,
+    4,
+    0,
+    () => 1,
+  );
+  expect(mark?.attackerSheet.details?.monk?.palm).toEqual({ targetId: "target", expiresDay: 16 });
+  expect(
+    monkStrikeAdmission(
+      mark?.attackerSheet as Classic,
+      target,
+      "monk-unarmed",
+      { ...request, gameDay: 7 },
+      enc,
+      2,
+    ),
+  ).toBe(false);
+  expect(monkStrikeAdmission(hero(14), target, "monk-unarmed", request, enc, 2)).toBe(false);
+  const release = {
+    operationId: op,
+    expectedBranch: 0,
+    characterId: "monk",
+    expectedRevision: 1,
+    targetId: "target",
+    targetRevision: 1,
+    gameDay: 3,
+  };
+  const result = releaseMonkPalm(mark?.attackerSheet, target, release, 0, () => 1);
+  expect(result?.targetSheet.details?.conditions?.[0].conditionId).toBe("dead");
+  expect(result?.attackerSheet.details?.monk?.palm).toBeUndefined();
+  expect(releaseMonkPalm(result?.attackerSheet, target, release, 0, () => 1)).toBeNull();
+  expect(
+    releaseMonkPalm(mark?.attackerSheet, target, { ...release, gameDay: 17 }, 0, () => 1),
+  ).toBeNull();
+  expect(
+    releaseMonkPalm(mark?.attackerSheet, target, { ...release, targetId: "wrong" }, 0, () => 1),
+  ).toBeNull();
+  expect(releaseMonkPalm(mark?.attackerSheet, target, release, 0, () => 20)?.save.success).toBe(
+    true,
+  );
+});
+it("Deflect Arrows requires awareness, free hand and ordinary projectile; mixed flurry uses approved weapons", () => {
+  const s = updateMonk(hero(11), {
+    ...cmd,
+    action: "choose-feat",
+    bonusLevel: 2,
+    featId: "deflect-arrows",
+  }) as Classic;
+  const req = { aware: true, freeHand: true, ordinaryProjectile: true };
+  const d = monkDeflect(s, req, enc, 1);
+  expect(d?.details?.monk?.lastDeflection).toEqual({ encounterId: enc, round: 1 });
+  expect(monkDeflect(d as Classic, req, enc, 1)).toBeNull();
+  expect(monkDeflect(d as Classic, req, enc, 2)).not.toBeNull();
+  for (const key of Object.keys(req))
+    expect(monkDeflect(s, { ...req, [key]: false }, enc, 1)).toBeNull();
+  expect(monkDeflect(hero(11), req, enc, 1)).toBeNull();
+  expect(
+    monkDeflect(
+      { ...s, details: { ...s.details, conditions: [{ conditionId: "flat-footed" }] } },
+      req,
+      enc,
+      1,
+    ),
+  ).toBeNull();
+  const armed = {
+    ...s,
+    details: {
+      ...s.details,
+      combat: {
+        ...s.details?.combat,
+        attacks: [
+          {
+            id: "kama",
+            label: "Kama",
+            mode: "melee",
+            attackBonuses: [11],
+            damage: "1d6+3",
+            damageType: ["slashing"],
+            wielding: "one-handed",
+          },
+        ],
+      },
+    },
+  } as Classic;
+  expect(monkMixedFlurryProfile(armed, "kama", 3)?.attackBonuses).toEqual([6]);
+  expect(monkMixedFlurryProfile(armed, "club", 0)).toBeNull();
+  const target = {
+    ...base,
+    details: {
+      ...base.details,
+      combat: { ...base.details.combat, hitPoints: { current: 200, maximum: 200 } },
+    },
+  };
+  const pin = { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 };
+  const result = campaignCombatEngine.attack(
+    pin,
+    {
+      attacker: armed,
+      target,
+      attackId: "monk-flurry",
+      attackIndex: 0,
+      fullAttack: true,
+      monkFlurryWeapons: ["monk-unarmed", "kama", "monk-unarmed", "kama"],
+    },
+    (n) => n,
+  );
+  expect(result?.fullAttack).toHaveLength(4);
 });

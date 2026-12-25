@@ -52,7 +52,8 @@
       "SRD Bard levels 1–20 with Charisma spontaneous casting, learned spell slots, bardic knowledge, equipment failure rules and nine reviewed performance actions with atomic party effects",
       "SRD Cleric 1–20, all 22 core domains and 198 spell associations, alignment/domain selection, conversion, domain caster-level bonuses, daily recovery and atomic turning/rebuking with elemental domain pools",
       "SRD Druid levels 1–20, divine prepared casting and nature summoning conversion, 103 mapped creature forms, daily wild shape and elemental pools, persistent companion progression and reviewed basic attacks",
-      "SRD Monk 1–20, size-based unarmed progression, server-generated flurry up to five strikes, class-specific bonus feats, Wisdom AC, movement, Ki tags, evasion, healing, spell resistance and perfect self"
+      "SRD Monk 1–20, size-based unarmed progression, server-generated flurry up to five strikes, class-specific bonus feats, Wisdom AC, movement, Ki tags, evasion, healing, spell resistance and perfect self",
+      "Reviewed Monk Stunning Fist, Quivering Palm mark/release, Deflect Arrows reactions, mixed melee monk-weapon flurry and confirmed destination persistence"
     ],
     "limitations": [
       "Preserves recorded components by default; derived feat mode excludes already-recorded feat bonuses. Reviewed timed modifiers stack by type; general class progression and unreviewed conditional effects remain open.",
@@ -68,7 +69,7 @@
       "Bard targeted Suggestion proposals, spell-specific Song of Freedom eligibility, ongoing countersong effects, noncombat timing and multiclass interactions require DM adjudication; reviewed performance automation is bounded.",
       "Cleric domain records include all core granted powers; unreviewed activated powers, command/bolster behavior, domain-specific spell exceptions and noncore supplemental domains remain open.",
       "Druid transformation automates reviewed physical ability and primary attack stats, not all creature movement/special abilities or equipment exceptions; companion advanced actions/share spells and terrain geometry are adjudicated.",
-      "Monk Quivering Palm, Stunning Fist, monk-weapon mixed flurry, full ethereal movement and dimension-door position updates remain separate mechanics."
+      "Monk reaction timing uses DM-confirmed awareness/hand/projectile and encounter rounds; full spatial ethereal movement, ranged shuriken flurry and geometry/aging remain adjudicated."
     ],
     "source": "src/shared/rules-engine/dnd35.ts",
     "contentScope": "Original implementation metadata only; licensed rule text is not indexed."

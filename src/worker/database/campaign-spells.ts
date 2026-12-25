@@ -1,4 +1,9 @@
-import { monkCommandSchema, updateMonk } from "@/shared/rules-engine/dnd35-monk";
+import {
+  monkCommandSchema,
+  updateMonk,
+  monkPalmReleaseSchema,
+  releaseMonkPalm,
+} from "@/shared/rules-engine/dnd35-monk";
 import { druidCommandSchema, updateDruid } from "@/shared/rules-engine/dnd35-druid";
 import {
   clericCommandSchema,
@@ -623,6 +628,143 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               commit,
             ),
         ),
+      ]);
+      const saved = await read();
+      return saved?.request === request ? JSON.parse(saved.result) : null;
+    },
+    async monkPalmRelease(token: string, campaignId: string, raw: unknown, now: Date) {
+      const parsed = monkPalmReleaseSchema.safeParse(raw),
+        args = await sessionArgs(token, now);
+      if (!parsed.success || !args) return null;
+      const d = parsed.data,
+        request = JSON.stringify({ monkPalmRelease: true, conditionAction: true, ...d });
+      const read = () =>
+        primary()
+          .prepare(
+            "SELECT r.request,r.result" +
+              scope +
+              " JOIN campaign_spell_receipts r ON r.campaign_id=c.id AND r.operation_id=?" +
+              eligible +
+              requireReleaseFlags(characterRelease) +
+              " AND r.actor_id=s.user_id AND r.branch=" +
+              branch,
+          )
+          .bind(campaignId, args[1], d.operationId, ...args, ...characterRelease)
+          .first<{ request: string; result: string }>();
+      const existing = await read();
+      if (existing) return existing.request === request ? JSON.parse(existing.result) : null;
+      const joins =
+        " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters caster ON caster.campaign_id=c.id AND caster.id=? AND caster.deleted_at IS NULL JOIN character_sheets a ON a.character_id=caster.id JOIN campaign_members am ON am.campaign_id=c.id AND am.user_id=caster.owner_id JOIN characters target ON target.campaign_id=c.id AND target.id=? AND target.deleted_at IS NULL JOIN character_sheets t ON t.character_id=target.id JOIN campaign_members tm ON tm.campaign_id=c.id AND tm.user_id=target.owner_id";
+      const gate =
+        eligible +
+        requireReleaseFlags(characterRelease) +
+        " AND am.joined_at<=? AND tm.joined_at<=? AND a.revision=? AND t.revision=? AND a.revision<2147483647 AND t.revision<2147483647 AND " +
+        branch +
+        "=? AND p.system='dnd-3.5' AND p.ruleset_version=1 AND p.sheet_version=1";
+      const params = [
+        campaignId,
+        args[1],
+        d.characterId,
+        d.targetId,
+        ...args,
+        ...characterRelease,
+        args[1],
+        args[1],
+        d.expectedRevision,
+        d.targetRevision,
+        d.expectedBranch,
+      ] as const;
+      const row = await primary()
+        .prepare(
+          "SELECT a.sheet AS caster,t.sheet AS target," +
+            encounter +
+            " AS clock" +
+            scope +
+            joins +
+            gate,
+        )
+        .bind(...params)
+        .first<{ caster: string; target: string; clock: string | null }>();
+      if (!row) return null;
+      const clock = row.clock ? JSON.parse(row.clock) : null;
+      if (clock?.status === "active" && clock.order[clock.turn]?.characterId !== d.characterId)
+        return null;
+      const fortitude = campaignRulesEngine
+        .evaluate({ system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 }, JSON.parse(row.target))
+        ?.statistics.find((x) => x.key === "save.fortitude")?.value;
+      const updated = releaseMonkPalm(
+        JSON.parse(row.caster),
+        JSON.parse(row.target),
+        d,
+        fortitude,
+        roll,
+      );
+      if (!updated) return null;
+      const result = {
+        operationId: d.operationId,
+        revision: d.expectedRevision + 1,
+        targetRevision: d.targetRevision + (updated.save.success ? 0 : 1),
+        save: updated.save,
+      };
+      const commit = crypto.randomUUID(),
+        p = primary(),
+        proof =
+          " AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)";
+      await p.batch([
+        p
+          .prepare(
+            "INSERT INTO campaign_spell_receipts(campaign_id,operation_id,actor_id,caster_id,target_id,branch,request,result,commit_id,created_at) SELECT c.id,?,s.user_id,caster.id,target.id,?,?,?,?,?" +
+              scope +
+              joins +
+              gate +
+              " AND a.sheet=? AND t.sheet=? AND " +
+              encounter +
+              " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT DO NOTHING",
+          )
+          .bind(
+            d.operationId,
+            d.expectedBranch,
+            request,
+            JSON.stringify(result),
+            commit,
+            args[1],
+            ...params,
+            row.caster,
+            row.target,
+            row.clock,
+          ),
+        p
+          .prepare(
+            "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=?" +
+              proof,
+          )
+          .bind(
+            JSON.stringify(updated.attackerSheet),
+            args[1],
+            d.characterId,
+            d.expectedRevision,
+            campaignId,
+            d.operationId,
+            commit,
+          ),
+        ...(!updated.save.success
+          ? [
+              p
+                .prepare(
+                  "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=?" +
+                    proof,
+                )
+                .bind(
+                  JSON.stringify(updated.targetSheet),
+                  args[1],
+                  d.targetId,
+                  d.targetRevision,
+                  campaignId,
+                  d.operationId,
+                  commit,
+                ),
+            ]
+          : []),
       ]);
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;

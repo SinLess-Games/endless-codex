@@ -1,4 +1,9 @@
-import { monkAttackProfile, monkDamageReduction, verifiedMonk } from "./dnd35-monk";
+import {
+  monkAttackProfile,
+  monkDamageReduction,
+  verifiedMonk,
+  monkMixedFlurryProfile,
+} from "./dnd35-monk";
 import { bardCourageDamage, bardEffectModifiers, bardMusicActive, bardSongs } from "./dnd35-bard";
 import { barbarianAbilityBonus, barbarianDamageReduction } from "./dnd35-barbarian";
 import { classicConditionState } from "./dnd35-conditions";
@@ -21,6 +26,8 @@ type Input = {
   fullAttack?: true;
   coupDeGrace?: true;
   monkFlurryStep?: true;
+  monkFlurryWeapons?: string[];
+  monkMixedIndex?: number;
 };
 type Result = {
   attackRoll: number;
@@ -76,12 +83,16 @@ export const classicCombat: CombatPlugin = {
     const actorState = classicConditionState(attacker),
       targetState = classicConditionState(target);
     const attack =
-        monkAttackProfile(attacker, input.attackId) ??
+        (input.monkMixedIndex !== undefined
+          ? monkMixedFlurryProfile(attacker, input.attackId, input.monkMixedIndex)
+          : monkAttackProfile(attacker, input.attackId)) ??
         (!input.attackId.startsWith("monk-")
           ? ad.combat.attacks?.find((x) => x.id === input.attackId)
           : undefined),
       hp = td.combat.hitPoints;
     if (
+      (input.monkMixedIndex !== undefined &&
+        !monkMixedFlurryProfile(attacker, input.attackId, input.monkMixedIndex)) ||
       (input.attackId.startsWith("monk-flurry") && !input.monkFlurryStep) ||
       !attack ||
       !attack.attackBonuses ||
@@ -358,7 +369,7 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
       );
       if (!plugin) return null;
       try {
-        if (!input.fullAttack) return plugin.attack(input, roll);
+        if (!input.fullAttack) return input.monkFlurryWeapons ? null : plugin.attack(input, roll);
         if (input.coupDeGrace) return null;
         const actor = characterSheetSchema.safeParse(input.attacker);
         if (!actor.success || actor.data.system !== CampaignSystem.Dnd35 || input.attackIndex !== 0)
@@ -382,6 +393,18 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
               )))
         )
           return null;
+        const mixed = input.monkFlurryWeapons;
+        if (
+          mixed &&
+          (!input.attackId.startsWith("monk-flurry") ||
+            mixed.length !== count ||
+            mixed.some(
+              (id, i) =>
+                actor.data.system !== CampaignSystem.Dnd35 ||
+                !monkMixedFlurryProfile(actor.data, id, i),
+            ))
+        )
+          return null;
         let target = input.target;
         const results: Omit<Result, "targetSheet" | "fullAttack">[] = [];
         let final: Result | null = null;
@@ -394,7 +417,8 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
                 input.attackId.startsWith("monk-flurry") && verifiedMonk(actor.data)
                   ? true
                   : undefined,
-              attackIndex: i,
+              ...(mixed ? { attackId: mixed[i], monkMixedIndex: i } : {}),
+              attackIndex: mixed ? 0 : i,
               target,
             },
             roll,
