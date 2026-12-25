@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { afflictionStateSchema } from "./dnd35-afflictions";
 
 // These are original record-field definitions, not a reproduced character sheet,
 // rules text, catalog or automatic rules adjudicator.
@@ -57,6 +58,7 @@ const attack = z.strictObject({
   damageBypassTags: z.array(ref).max(16).optional(),
   reachFeet: whole.optional(),
   enhancement: signed.optional(),
+  wielding: z.enum(["light", "one-handed", "two-handed"]).optional(),
   ammunition: whole.optional(),
   notes: text.optional(),
 });
@@ -162,6 +164,8 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   combat: z
     .strictObject({
       negativeLevels: whole.optional(),
+      afflictions: z.array(afflictionStateSchema).max(64).optional(),
+      afflictionDay: whole.optional(),
       hitPoints: z
         .strictObject({
           maximum: whole.optional(),

@@ -29,6 +29,11 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
       if (!parsed.success || !args) return null;
       const d = parsed.data,
         request = JSON.stringify(d);
+      if (
+        d.attackIndex !== 0 ||
+        ((d.fullAttack || d.coupDeGrace) && (!d.encounterId || !d.encounterVersion))
+      )
+        return null;
       const read = () =>
         primary()
           .prepare(
@@ -129,6 +134,9 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           attackId: d.attackId,
           attackIndex: d.attackIndex,
           distanceFeet: d.distanceFeet,
+          fullAttack: d.fullAttack,
+          powerAttack: d.powerAttack,
+          coupDeGrace: d.coupDeGrace,
         },
         roll,
       );

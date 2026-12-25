@@ -91,7 +91,7 @@ describe("versioned ruleset plugin retrieval", () => {
     expect(h.embed).toHaveBeenCalledWith(["armor class"]);
     expect(h.query).toHaveBeenCalledWith(vector, {
       namespace: pluginNamespace,
-      topK: 10,
+      topK: 100,
       returnMetadata: "none",
       returnValues: false,
     });

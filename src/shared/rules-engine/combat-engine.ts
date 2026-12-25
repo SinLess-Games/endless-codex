@@ -14,6 +14,9 @@ type Input = {
   attackId: string;
   attackIndex: number;
   distanceFeet?: number;
+  powerAttack?: number;
+  fullAttack?: true;
+  coupDeGrace?: true;
 };
 type Result = {
   attackRoll: number;
@@ -31,6 +34,8 @@ type Result = {
   remainingHp: number;
   remainingTemporary: number;
   targetSheet: CharacterSheet;
+  fullAttack?: Omit<Result, "targetSheet" | "fullAttack">[];
+  coupDeGraceSave?: { roll: number; dc: number; modifier: number; success: boolean };
   concentrationCheck?: { roll: number; dc: number; success: boolean };
 };
 export interface CombatPlugin {
@@ -98,6 +103,41 @@ export const classicCombat: CombatPlugin = {
       targetState.unknown.length > 0
     )
       return null;
+    const coup = input.coupDeGrace === true;
+    // Reviewed game action: full-round, explicit helpless target, only the
+    // modeled melee profile; ranged/critical-immune exceptions stay manual.
+    if (
+      coup &&
+      (!targetState.helpless ||
+        input.attackIndex !== 0 ||
+        input.fullAttack ||
+        input.powerAttack !== undefined ||
+        attack.mode !== "melee" ||
+        attack.nonlethal ||
+        actorState.concealment > 0 ||
+        targetState.targetConcealment > 0 ||
+        td.combat.immunities?.length ||
+        td.combat.damageReduction?.length)
+    )
+      return null;
+    const power = input.powerAttack ?? 0;
+    if (power) {
+      const feat = ad.feats?.some((f) => f.featId.replace(/^srd35-feat-/, "") === "power-attack");
+      if (
+        !feat ||
+        actorState.effectiveAbility("str", attacker.abilityScores.str) < 13 ||
+        !Number.isInteger(power) ||
+        power < 1 ||
+        power > (ad.combat.baseAttackBonus ?? 0) ||
+        !["melee", "natural"].includes(attack.mode) ||
+        (attack.mode === "melee" && !attack.wielding)
+      )
+        return null;
+    }
+    const powerDamage =
+      attack.wielding === "light" && attack.mode !== "natural"
+        ? 0
+        : power * (attack.wielding === "two-handed" ? 2 : 1);
     const formula = diceExpression(attack.damage);
     const storedBonus = attack.attackBonuses[input.attackIndex];
     let rangePenalty = 0;
@@ -131,7 +171,8 @@ export const classicCombat: CombatPlugin = {
       storedBonus === undefined
         ? undefined
         : storedBonus +
-          rangePenalty +
+          rangePenalty -
+          power +
           actorState.attackPenalty +
           diff +
           (actorState.prone ? -4 : 0);
@@ -162,18 +203,20 @@ export const classicCombat: CombatPlugin = {
       return v;
     };
     const hits = (n: number) => n === 20 || (n !== 1 && n + bonus >= armorClass);
-    const attackRoll = checked(20),
+    const attackRoll = coup ? 20 : checked(20),
       hit =
-        hits(attackRoll) && (actorState.concealment === 0 || checked(100) > actorState.concealment);
+        coup ||
+        (hits(attackRoll) &&
+          (actorState.concealment === 0 || checked(100) > actorState.concealment));
     const threat = attack.criticalThreatMinimum ?? 20,
       mult = attack.criticalMultiplier ?? 2;
     if (mult > 4) return null;
-    const confirmation = hit && attackRoll >= threat ? checked(20) : null;
-    const critical = confirmation !== null && hits(confirmation);
+    const confirmation = coup ? null : hit && attackRoll >= threat ? checked(20) : null;
+    const critical = coup || (confirmation !== null && hits(confirmation));
     let damage = 0;
     if (hit) {
       for (let i = 0; i < (critical ? mult : 1); i++) {
-        let sum = formula.modifier + actorState.damagePenalty;
+        let sum = formula.modifier + actorState.damagePenalty + powerDamage;
         for (let j = 0; j < formula.count; j++) sum += checked(formula.sides);
         damage += Math.max(1, sum);
       }
@@ -207,7 +250,17 @@ export const classicCombat: CombatPlugin = {
     const lethal = attack.nonlethal ? 0 : damage;
     const temporaryAbsorbed = Math.min(hp.temporary ?? 0, lethal),
       remainingTemporary = (hp.temporary ?? 0) - temporaryAbsorbed;
-    const remainingHp = hp.current - (lethal - temporaryAbsorbed);
+    let remainingHp = hp.current - (lethal - temporaryAbsorbed);
+    let coupDeGraceSave: Result["coupDeGraceSave"];
+    if (coup && remainingHp > -10) {
+      const modifier = evalTarget?.statistics.find((x) => x.key === "save.fortitude")?.value;
+      if (modifier === undefined || !Number.isSafeInteger(modifier)) return null;
+      const dc = 10 + damage,
+        die = checked(20),
+        success = die === 20 || (die !== 1 && die + modifier >= dc);
+      coupDeGraceSave = { roll: die, dc, modifier, success };
+      if (!success) remainingHp = -10;
+    }
     const remainingNonlethal = (hp.nonlethal ?? 0) + nonlethal;
     if (remainingHp < -99999) return null;
     const next = characterSheetSchema.safeParse({
@@ -249,6 +302,7 @@ export const classicCombat: CombatPlugin = {
           ? (concentration.sheet.details?.combat?.hitPoints?.temporary ?? remainingTemporary)
           : remainingTemporary,
       targetSheet: hit ? concentration.sheet : target,
+      ...(coupDeGraceSave ? { coupDeGraceSave } : {}),
       ...(concentration.check ? { concentrationCheck: concentration.check } : {}),
     };
   },
@@ -264,7 +318,59 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
       );
       if (!plugin) return null;
       try {
-        return plugin.attack(input, roll);
+        if (!input.fullAttack) return plugin.attack(input, roll);
+        if (input.coupDeGrace) return null;
+        const actor = characterSheetSchema.safeParse(input.attacker);
+        if (!actor.success || actor.data.system !== CampaignSystem.Dnd35 || input.attackIndex !== 0)
+          return null;
+        const count = actor.data.details?.combat?.attacks?.find((a) => a.id === input.attackId)
+          ?.attackBonuses?.length;
+        if (!count || count < 2 || count > 4) return null;
+        const combat = actor.data.details?.combat;
+        const profile = combat?.attacks?.find((a) => a.id === input.attackId);
+        const bab = combat?.baseAttackBonus;
+        if (
+          bab === undefined ||
+          !profile ||
+          !["melee", "ranged"].includes(profile.mode) ||
+          count !== Math.min(4, Math.max(1, Math.ceil(bab / 5))) ||
+          !profile.attackBonuses?.every((bonus, i) => bonus === profile.attackBonuses![0] - 5 * i)
+        )
+          return null;
+        let target = input.target;
+        const results: Omit<Result, "targetSheet" | "fullAttack">[] = [];
+        let final: Result | null = null;
+        for (let i = 0; i < count; i++) {
+          const step = plugin.attack(
+            { ...input, fullAttack: undefined, attackIndex: i, target },
+            roll,
+          );
+          if (!step) return null;
+          const { targetSheet, fullAttack: _nested, ...out } = step;
+          results.push(out);
+          final = step;
+          target = targetSheet;
+          if (step.remainingHp <= -10) break;
+        }
+        if (!final) return null;
+        return {
+          ...final,
+          attackRoll: results[0].attackRoll,
+          attackBonus: results[0].attackBonus,
+          hit: results.some((r) => r.hit),
+          critical: results.some((r) => r.critical),
+          confirmation: results.find((r) => r.confirmation !== null)?.confirmation ?? null,
+          damage: results.reduce((sum, r) => sum + r.damage, 0),
+          ...(results.some((r) => r.damageReduced !== undefined)
+            ? { damageReduced: results.reduce((sum, r) => sum + (r.damageReduced ?? 0), 0) }
+            : {}),
+          ...(results.some((r) => r.nonlethalDamage !== undefined)
+            ? { nonlethalDamage: results.reduce((sum, r) => sum + (r.nonlethalDamage ?? 0), 0) }
+            : {}),
+          temporaryAbsorbed: results.reduce((sum, r) => sum + r.temporaryAbsorbed, 0),
+          previousHp: results[0].previousHp,
+          fullAttack: results,
+        };
       } catch {
         return null;
       }

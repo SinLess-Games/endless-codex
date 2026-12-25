@@ -80,7 +80,7 @@ export function createPluginSearch(index: Index, embed: Embed) {
       // independently reject stale, unknown, forged and incompatible matches.
       const matches = await index.query(vector, {
         namespace: pluginNamespace,
-        topK: 10,
+        topK: 100,
         returnMetadata: "none",
         returnValues: false,
       });

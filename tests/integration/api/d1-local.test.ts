@@ -4202,6 +4202,338 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       },
       now,
     );
+    const afflicted = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Affliction fixture" },
+      now,
+    );
+    if (!afflicted) throw Error("missing affliction fixture");
+    const affSheet = {
+      ...living,
+      details: { combat: { ...living.details.combat, savingThrows: { fortitude: { base: 2 } } } },
+    };
+    expect(
+      await store.saveSheet(player.token, campaign.id, afflicted.id, 1, affSheet, now),
+    ).toMatchObject({ state: "saved" });
+    const affStore = createCampaignSpellStore(binding, (sides) => (sides === 20 ? 1 : 2));
+    const affId = crypto.randomUUID();
+    const infection = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: afflicted.id,
+      expectedRevision: 2,
+      afflictionId: affId,
+      action: "expose",
+      gameDay: 1,
+      profile: {
+        kind: "disease",
+        dc: 15,
+        incubationDays: 1,
+        damage: { ability: "str", dice: 1, sides: 4 },
+      },
+    };
+    expect(await affStore.affliction(player.token, campaign.id, infection, now)).toBeNull();
+    const infectionResults = await Promise.all([
+      affStore.affliction(owner.token, campaign.id, infection, now),
+      affStore.affliction(owner.token, campaign.id, infection, now),
+    ]);
+    expect(infectionResults[0]).toMatchObject({
+      revision: 3,
+      outcome: "tracked",
+      afflictions: [{ id: affId, nextTick: 2 }],
+    });
+    expect(infectionResults[1]).toEqual(infectionResults[0]);
+    const progression = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: afflicted.id,
+      expectedRevision: 3,
+      afflictionId: affId,
+      action: "advance",
+      gameDay: 2,
+    };
+    expect(
+      await affStore.affliction(owner.token, campaign.id, { ...progression, gameDay: 3 }, now),
+    ).toBeNull();
+    expect(await affStore.affliction(owner.token, campaign.id, progression, now)).toMatchObject({
+      revision: 4,
+      outcome: "ongoing",
+      save: { success: false },
+    });
+    const damaged = await store.readSheet(player.token, campaign.id, afflicted.id, now);
+    expect(damaged).toMatchObject({
+      sheet: {
+        details: { abilities: { damage: { str: 2 } }, combat: { afflictions: [{ nextTick: 3 }] } },
+      },
+    });
+    if (!damaged || damaged.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("missing afflicted sheet");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        afflicted.id,
+        4,
+        {
+          ...damaged.sheet,
+          details: {
+            ...damaged.sheet.details,
+            combat: { ...damaged.sheet.details?.combat, afflictions: [] },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "invalid" });
+    const cure = {
+      ...progression,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 4,
+      action: "cure",
+      gameDay: undefined,
+    };
+    expect(await affStore.affliction(owner.token, campaign.id, cure, now)).toMatchObject({
+      revision: 5,
+      outcome: "cured",
+      afflictions: [],
+    });
+    const fighter = await store.createCharacter(
+      owner.token,
+      campaign.id,
+      { name: "Advanced combat fixture" },
+      now,
+    );
+    const defender = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Advanced defender" },
+      now,
+    );
+    if (!fighter || !defender) throw Error("missing advanced combatants");
+    const fighterSheet = {
+      ...base,
+      abilityScores: { ...base.abilityScores, str: 16, int: 14 },
+      details: {
+        feats: [
+          { featId: "power-attack" },
+          { featId: "combat-expertise" },
+          { featId: "improved-trip" },
+        ],
+        combat: {
+          hitPoints: { current: 40, maximum: 40 },
+          baseAttackBonus: 6,
+          initiative: {},
+          armorClass: {},
+          attacks: [
+            {
+              id: "training",
+              label: "Training attack",
+              mode: "melee",
+              wielding: "two-handed",
+              damage: "1d6+2",
+              damageType: ["bludgeoning"],
+              attackBonuses: [8, 3],
+            },
+          ],
+        },
+      },
+    };
+    const defenderSheet = {
+      ...base,
+      details: {
+        combat: {
+          hitPoints: { current: 40, maximum: 40 },
+          armorClass: { armor: 2 },
+          initiative: {},
+        },
+      },
+    };
+    expect(
+      await store.saveSheet(owner.token, campaign.id, fighter.id, 1, fighterSheet, now),
+    ).toMatchObject({ state: "saved" });
+    expect(
+      await store.saveSheet(player.token, campaign.id, defender.id, 1, defenderSheet, now),
+    ).toMatchObject({ state: "saved" });
+    let advDie = 9;
+    const advClock = createCampaignEncounterStore(binding, () => ++advDie);
+    const advPrevious = await advClock.current(owner.token, campaign.id, now);
+    if (!advPrevious) throw Error("missing advanced clock");
+    const advStart = await advClock.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: advPrevious.version,
+        participants: [
+          { characterId: fighter.id, sheetRevision: 2 },
+          { characterId: defender.id, sheetRevision: 2 },
+        ],
+      },
+      now,
+    );
+    if (!advStart) throw Error("missing advanced encounter");
+    let advNow = advStart;
+    const advanceAdv = async () => {
+      const r = await advClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: advNow.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!r) throw Error("missing advanced turn");
+      advNow = r;
+    };
+    if (advNow.order[advNow.turn].characterId !== fighter.id) await advanceAdv();
+    const full = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      attackerId: fighter.id,
+      targetId: defender.id,
+      attackerRevision: 2,
+      targetRevision: 2,
+      attackId: "training",
+      attackIndex: 0,
+      encounterId: advNow.encounterId,
+      encounterVersion: advNow.version,
+      fullAttack: true,
+      powerAttack: 1,
+    };
+    const fullStore = createCampaignCombatStore(binding, (sides) => (sides === 20 ? 15 : 4));
+    const fullResults = await Promise.all([
+      fullStore.attack(owner.token, campaign.id, full, now),
+      fullStore.attack(owner.token, campaign.id, full, now),
+    ]);
+    expect(fullResults[0]).toMatchObject({
+      hit: true,
+      damage: 16,
+      remainingHp: 24,
+      targetRevision: 3,
+      fullAttack: [{ damage: 8 }, { damage: 8 }],
+    });
+    expect(fullResults[1]).toEqual(fullResults[0]);
+    const trip = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: fighter.id,
+      expectedRevision: 2,
+      targetId: defender.id,
+      targetRevision: 3,
+      encounterId: advNow.encounterId,
+      encounterVersion: advNow.version,
+      maneuver: "improved-trip",
+    };
+    let tripDie = 0;
+    const tripStore = createCampaignSpellStore(binding, () => [15, 18, 3][tripDie++ % 3]);
+    expect(await tripStore.maneuver(owner.token, campaign.id, trip, now)).toBeNull();
+    await advanceAdv();
+    await advanceAdv();
+    const nextTrip = {
+      ...trip,
+      operationId: crypto.randomUUID(),
+      encounterVersion: advNow.version,
+    };
+    expect(await tripStore.maneuver(player.token, campaign.id, nextTrip, now)).toBeNull();
+    expect(await tripStore.maneuver(owner.token, campaign.id, nextTrip, now)).toMatchObject({
+      success: true,
+      targetRevision: 4,
+    });
+    expect(await store.readSheet(player.token, campaign.id, defender.id, now)).toMatchObject({
+      sheet: { details: { conditions: [{ conditionId: "prone" }] } },
+    });
+    expect(
+      await fullStore.attack(
+        owner.token,
+        campaign.id,
+        {
+          ...full,
+          operationId: crypto.randomUUID(),
+          targetRevision: 4,
+          encounterVersion: advNow.version,
+        },
+        now,
+      ),
+    ).toBeNull();
+    await advanceAdv();
+    await advanceAdv();
+    expect(
+      await tripStore.condition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          characterId: defender.id,
+          expectedRevision: 4,
+          conditionId: "helpless",
+          action: "apply",
+          sourceId: "fixture",
+          encounterId: advNow.encounterId,
+          encounterVersion: advNow.version,
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: 5 });
+    const currentDefender = await store.readSheet(player.token, campaign.id, defender.id, now);
+    if (!currentDefender || currentDefender.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("missing helpless fixture");
+    // Recorded Fortitude fixture, then automatic fictional critical and save.
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        defender.id,
+        5,
+        {
+          ...currentDefender.sheet,
+          details: {
+            ...currentDefender.sheet.details,
+            combat: {
+              ...currentDefender.sheet.details?.combat,
+              savingThrows: { fortitude: { base: 2 } },
+            },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const coupStore = createCampaignCombatStore(binding, (sides) => (sides === 20 ? 1 : 4));
+    const coup = {
+      ...full,
+      operationId: crypto.randomUUID(),
+      targetRevision: 6,
+      encounterVersion: advNow.version,
+      fullAttack: undefined,
+      powerAttack: undefined,
+      coupDeGrace: true,
+    };
+    const coupResults = await Promise.all([
+      coupStore.attack(owner.token, campaign.id, coup, now),
+      coupStore.attack(owner.token, campaign.id, coup, now),
+    ]);
+    expect(coupResults[0]).toMatchObject({
+      critical: true,
+      remainingHp: -10,
+      coupDeGraceSave: { success: false },
+      targetRevision: 7,
+    });
+    expect(coupResults[1]).toEqual(coupResults[0]);
+    await advClock.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: advNow.version,
+        action: "end",
+      },
+      now,
+    );
     // Reviewed potion and wand activation: independent inventory and charge receipts.
     await sql(
       "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) SELECT 'inventory',coalesce(max(revision),0)+1,1,?,'Synthetic activation test' FROM feature_flag_changes WHERE key='inventory'",
@@ -4453,7 +4785,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         ids[0],
         key,
       ).run();
-  }, 15000);
+  }, 20000);
   it("commits one server-issued gameplay check and memory under concurrent retries, refuses stale and unauthorized actions", async () => {
     const now = new Date(),
       at = now.getTime();

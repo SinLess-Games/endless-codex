@@ -279,3 +279,101 @@ it("applies condition attack/damage/defense and concealment modifiers", () => {
     ),
   ).toMatchObject({ hit: true, damage: 6 });
 });
+
+it("resolves a full iterative attack in sequence and keeps each individual outcome", () => {
+  const a = {
+    ...attacker,
+    details: {
+      combat: {
+        ...attacker.details.combat,
+        baseAttackBonus: 6,
+        attacks: [{ ...profile, attackBonuses: [8, 3] }],
+      },
+    },
+  };
+  const r = campaignCombatEngine.attack(
+    pin,
+    { ...input, attacker: a, fullAttack: true },
+    vi
+      .fn()
+      .mockReturnValueOnce(10)
+      .mockReturnValueOnce(4)
+      .mockReturnValueOnce(12)
+      .mockReturnValueOnce(3),
+  );
+  expect(r).toMatchObject({
+    hit: true,
+    damage: 11,
+    previousHp: 20,
+    remainingHp: 12,
+    temporaryAbsorbed: 3,
+    fullAttack: [
+      { attackBonus: 8, damage: 6, remainingHp: 17 },
+      { attackBonus: 3, damage: 5, remainingHp: 12 },
+    ],
+  });
+  expect(campaignCombatEngine.attack(pin, { ...input, fullAttack: true }, () => 10)).toBeNull();
+  expect(
+    campaignCombatEngine.attack(
+      pin,
+      { ...input, attacker: a, fullAttack: true, attackIndex: 1 },
+      () => 10,
+    ),
+  ).toBeNull();
+});
+it("validates Power Attack feat, BAB, strength, handedness and damage", () => {
+  const a = {
+    ...attacker,
+    abilityScores: { ...attacker.abilityScores, str: 16 },
+    details: {
+      feats: [{ featId: "power-attack" }],
+      combat: {
+        ...attacker.details.combat,
+        baseAttackBonus: 3,
+        attacks: [{ ...profile, wielding: "two-handed" }],
+      },
+    },
+  };
+  const r = campaignCombatEngine.attack(
+    pin,
+    { ...input, attacker: a, powerAttack: 2 },
+    vi.fn().mockReturnValueOnce(15).mockReturnValueOnce(4),
+  );
+  expect(r).toMatchObject({ attackBonus: 3, damage: 10, remainingHp: 13 });
+  expect(
+    campaignCombatEngine.attack(pin, { ...input, attacker: a, powerAttack: 4 }, () => 10),
+  ).toBeNull();
+  expect(campaignCombatEngine.attack(pin, { ...input, powerAttack: 1 }, () => 10)).toBeNull();
+});
+
+it("supports the fictional coup de grace action only against helpless characters", () => {
+  const helpless = {
+    ...target,
+    details: {
+      ...target.details,
+      conditions: [{ conditionId: "helpless" }],
+      combat: { ...target.details.combat, savingThrows: { fortitude: { base: 2 } } },
+    },
+  };
+  const fail = vi.fn().mockReturnValueOnce(4).mockReturnValueOnce(4).mockReturnValueOnce(1);
+  expect(
+    campaignCombatEngine.attack(pin, { ...input, target: helpless, coupDeGrace: true }, fail),
+  ).toMatchObject({
+    critical: true,
+    damage: 12,
+    remainingHp: -10,
+    coupDeGraceSave: { success: false },
+  });
+  const success = vi.fn().mockReturnValueOnce(4).mockReturnValueOnce(4).mockReturnValueOnce(20);
+  expect(
+    campaignCombatEngine.attack(pin, { ...input, target: helpless, coupDeGrace: true }, success),
+  ).toMatchObject({ critical: true, remainingHp: 11, coupDeGraceSave: { success: true } });
+  expect(campaignCombatEngine.attack(pin, { ...input, coupDeGrace: true }, () => 10)).toBeNull();
+  expect(
+    campaignCombatEngine.attack(
+      pin,
+      { ...input, target: helpless, coupDeGrace: true, fullAttack: true },
+      () => 10,
+    ),
+  ).toBeNull();
+});

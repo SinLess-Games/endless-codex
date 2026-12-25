@@ -1,3 +1,5 @@
+import { classicManeuverSchema } from "@/shared/rules-engine/dnd35-maneuvers";
+import { classicAfflictionCommandSchema } from "@/shared/schemas/dnd35-afflictions";
 import {
   classicConditionCommandSchema,
   classicConditionIds,
@@ -194,6 +196,26 @@ export const campaignProductRouter = router({
       const { campaignId, ...draft } = input;
       return result(
         await createCampaignSpellStore(db).condition(token, campaignId, draft, new Date()),
+      );
+    }),
+  combatManeuver: publicProcedure
+    .input(scope.extend(classicManeuverSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).maneuver(token, campaignId, draft, new Date()),
+      );
+    }),
+  setAffliction: publicProcedure
+    .input(scope.extend(classicAfflictionCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).affliction(token, campaignId, draft, new Date()),
       );
     }),
   skillTasks: publicProcedure.input(scope).query(async ({ ctx, input }) => {

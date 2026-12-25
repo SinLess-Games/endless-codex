@@ -374,6 +374,12 @@ export function createCampaignPersistenceStore(binding: D1Database) {
               return { state: "invalid" } as const;
           }
           if (
+            JSON.stringify(old?.combat?.afflictions ?? []) !==
+              JSON.stringify(next?.combat?.afflictions ?? []) ||
+            old?.combat?.afflictionDay !== next?.combat?.afflictionDay ||
+            (old?.combat?.afflictions !== undefined &&
+              JSON.stringify(old?.abilities?.damage ?? {}) !==
+                JSON.stringify(next?.abilities?.damage ?? {})) ||
             old?.combat?.hitPoints?.stable !== next?.combat?.hitPoints?.stable ||
             old?.combat?.hitPoints?.lastCareDay !== next?.combat?.hitPoints?.lastCareDay ||
             old?.combat?.negativeLevels !== next?.combat?.negativeLevels

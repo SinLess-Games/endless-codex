@@ -13,14 +13,12 @@ export const combatAttackSchema = z
     attackId: z.string().min(1).max(128),
     attackIndex: z.number().int().min(0).max(19).default(0),
     distanceFeet: z.number().int().min(1).max(10000).optional(),
+    fullAttack: z.literal(true).optional(),
+    coupDeGrace: z.literal(true).optional(),
+    powerAttack: z.number().int().min(1).max(20).optional(),
   })
   .refine((v) => v.attackerId !== v.targetId, "Self attack unsupported");
-export const combatAttackResultSchema = z.strictObject({
-  operationId: z.uuid(),
-  branch: z.number().int().nonnegative(),
-  attackerId: id,
-  targetId: id,
-  attackId: z.string(),
+const attackOutcome = z.strictObject({
   attackRoll: z.number().int().min(1).max(20),
   attackBonus: z.number().int(),
   armorClass: z.number().int(),
@@ -35,7 +33,14 @@ export const combatAttackResultSchema = z.strictObject({
   previousHp: z.number().int(),
   remainingHp: z.number().int(),
   remainingTemporary: z.number().int().nonnegative(),
-  targetRevision: z.number().int().positive(),
+  coupDeGraceSave: z
+    .strictObject({
+      roll: z.number().int().min(1).max(20),
+      dc: z.number().int(),
+      modifier: z.number().int(),
+      success: z.boolean(),
+    })
+    .optional(),
   concentrationCheck: z
     .strictObject({
       roll: z.number().int().min(1).max(20),
@@ -43,4 +48,14 @@ export const combatAttackResultSchema = z.strictObject({
       success: z.boolean(),
     })
     .optional(),
+});
+
+export const combatAttackResultSchema = attackOutcome.extend({
+  operationId: z.uuid(),
+  branch: z.number().int().nonnegative(),
+  attackerId: id,
+  targetId: id,
+  attackId: z.string(),
+  targetRevision: z.number().int().positive(),
+  fullAttack: z.array(attackOutcome).min(1).max(20).optional(),
 });
