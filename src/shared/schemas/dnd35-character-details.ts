@@ -1,4 +1,5 @@
 import { soulknifeStateSchema } from "./dnd35-soulknife";
+import { wilderStateSchema } from "./dnd35-wilder";
 import { psychicWarriorStateSchema } from "./dnd35-psychic-warrior";
 import { psionStateSchema } from "./dnd35-psion";
 import { wizardStateSchema } from "./dnd35-wizard";
@@ -145,6 +146,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   fighter: fighterStateSchema.optional(),
   psion: psionStateSchema.optional(),
   psychicWarrior: psychicWarriorStateSchema.optional(),
+  wilder: wilderStateSchema.optional(),
   soulknife: soulknifeStateSchema.optional(),
   weaponPropertyUses: z
     .array(z.strictObject({ key: ref, luckyDay: whole }))

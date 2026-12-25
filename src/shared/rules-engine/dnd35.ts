@@ -1,3 +1,4 @@
+import { verifiedWilder, wilderProfile } from "./dnd35-wilder";
 import { verifiedSoulknife, soulknifeProfile, soulknifeSpeedBonus } from "./dnd35-soulknife";
 import { verifiedPsychicWarrior, psychicWarriorProfile } from "./dnd35-psychic-warrior";
 import { psicrystalBonuses } from "./dnd35-psion";
@@ -371,6 +372,16 @@ export const dnd35Rules: RulesetPlugin = {
           statistic("psionic.power-points", { current: d?.psionics?.currentPowerPoints ?? 0 }),
         );
     }
+    const wild = verifiedWilder(sheet);
+    const wp = wild && wilderProfile(wild.level, sheet.abilityScores.cha);
+    if (wp)
+      statistics.push(
+        statistic("psionic.power-points", { current: d?.psionics?.currentPowerPoints ?? 0 }),
+        statistic("psionic.manifester-level", { level: wp.level }),
+        statistic("psionic.save-dc", { base: 10, ability: modifiers.cha }),
+        statistic("wilder.wild-surge", { maximum: wp.wildSurge }),
+        statistic("wilder.volatile-mind", { cost: wild?.volatileLowered ? 0 : wp.volatileMind }),
+      );
     const pw = verifiedPsychicWarrior(sheet);
     if (pw) {
       const p = psychicWarriorProfile(pw.level, sheet.abilityScores.wis);
@@ -476,106 +487,114 @@ export const dnd35Rules: RulesetPlugin = {
         statistic("barbarian.trapSense", { classBonus: barbarianTrapSense(sheet) }),
         statistic("barbarian.damageReduction", { classBonus: barbarianDamageReduction(sheet) }),
       );
-    return {
-      statistics: statistics.map((s) =>
-        statistic(s.key, {
-          ...Object.fromEntries(s.components.map((c) => [c.key, c.value])),
-          ...classicFeatBonuses(sheet, s.key),
-          ...psicrystalBonuses(sheet, s.key),
-          ...(barbarianRage(sheet) && s.key.startsWith("armorClass.")
-            ? { rageArmorPenalty: -2 }
-            : {}),
-          ...((d?.artificer?.sockets ?? []).some(
-            (x) =>
-              x.statistic === s.key &&
-              x.expiresDay > (d?.artificer?.workshopDay ?? 0) &&
-              d?.equipment?.equipped?.some((eq) => eq.inventoryEntryId === x.inventoryEntryId),
-          ) &&
-          !(d?.conditions ?? []).some(
-            (c) => c.spellModifier?.statistic === s.key && c.spellModifier.amount > 0,
-          ) &&
-          !s.components.some(
-            (c) => ["equipment", "enhancement", "temporary"].includes(c.key) && c.value > 0,
-          )
-            ? { artificerSocket: 1 }
-            : {}),
-          ...(s.key.startsWith("armorClass.")
+    const evaluated = statistics.map((s) =>
+      statistic(s.key, {
+        ...Object.fromEntries(s.components.map((c) => [c.key, c.value])),
+        ...classicFeatBonuses(sheet, s.key),
+        ...psicrystalBonuses(sheet, s.key),
+        ...(barbarianRage(sheet) && s.key.startsWith("armorClass.")
+          ? { rageArmorPenalty: -2 }
+          : {}),
+        ...((d?.artificer?.sockets ?? []).some(
+          (x) =>
+            x.statistic === s.key &&
+            x.expiresDay > (d?.artificer?.workshopDay ?? 0) &&
+            d?.equipment?.equipped?.some((eq) => eq.inventoryEntryId === x.inventoryEntryId),
+        ) &&
+        !(d?.conditions ?? []).some(
+          (c) => c.spellModifier?.statistic === s.key && c.spellModifier.amount > 0,
+        ) &&
+        !s.components.some(
+          (c) => ["equipment", "enhancement", "temporary"].includes(c.key) && c.value > 0,
+        )
+          ? { artificerSocket: 1 }
+          : {}),
+        ...(s.key.startsWith("armorClass.")
+          ? {
+              monkDefense: monkArmorBonus(
+                sheet,
+                modifiers.wis,
+                state.helpless || state.has("pinned", "paralyzed", "petrified"),
+              ),
+            }
+          : {}),
+        ...((): Record<string, number> => {
+          if (s.key.startsWith("save."))
+            return state.penalty ? { conditionPenalty: -state.penalty } : {};
+          if (s.key.startsWith("attack."))
+            return state.attackPenalty ? { conditionPenalty: state.attackPenalty } : {};
+          if (s.key === "initiative")
+            return state.initiativePenalty ? { conditionPenalty: state.initiativePenalty } : {};
+          if (s.key.startsWith("armorClass."))
+            return state.acPenalty ? { conditionPenalty: state.acPenalty } : {};
+          if (s.key.startsWith("skill.")) {
+            const id = s.key.slice(6),
+              ability =
+                classicSkill(id)?.ability ??
+                d?.skills?.modifiers?.find((x) => x.skillId === id)?.ability;
+            const p = state.skillPenalty(id, ability ?? undefined);
+            return {
+              ...(p ? { conditionPenalty: p } : {}),
+              ...(!state.canCheck(id) ? { conditionCheckBlocked: 0 } : {}),
+            };
+          }
+          if (s.key.startsWith("ability.") && s.key.endsWith(".modifier"))
+            return {
+              ...(state.penalty ? { ["abilityCheckPenalty:" + state.penalty]: 0 } : {}),
+              ...(!state.canCheck("") ? { conditionCheckBlocked: 0 } : {}),
+            };
+          return {};
+        })(),
+        ...((): Record<string, number> => {
+          const familiar = familiarMasterBonus(sheet, s.key);
+          return familiar ? { familiarBonus: familiar } : {};
+        })(),
+        ...((): Record<string, number> => {
+          const spellActive = (d?.conditions ?? []).flatMap((c) =>
+            (c.spellModifier?.statistic === s.key ||
+              (s.key === "save.reflex-trap" && c.spellModifier?.statistic === "save.reflex")) &&
+            c.spellEncounterId &&
+            c.spellExpiresRound !== undefined
+              ? [{ ...c.spellModifier, sourceId: c.sourceId }]
+              : [],
+          );
+          const itemActive = (d?.wondrousEnchantments ?? []).flatMap((e) =>
+            d?.equipment?.equipped?.some((x) => x.inventoryEntryId === e.inventoryEntryId)
+              ? e.effects
+                  .filter((x) => x.statistic === s.key)
+                  .map((x) => ({ ...x, sourceId: e.id }))
+              : [],
+          );
+          const rage = barbarianRage(sheet);
+          const active = [
+            ...spellActive,
+            ...itemActive,
+            ...bardEffectModifiers(sheet, s.key),
+            ...(rage && s.key === "save.will"
+              ? [{ type: "morale", amount: rage.willBonus, sourceId: "barbarian-rage" }]
+              : []),
+          ];
+          return active.length
             ? {
-                monkDefense: monkArmorBonus(
-                  sheet,
-                  modifiers.wis,
-                  state.helpless || state.has("pinned", "paralyzed", "petrified"),
+                spellModifiers: classicSpellModifierTotal(
+                  active,
+                  Object.fromEntries(s.components.map((c) => [c.key, c.value])),
                 ),
               }
-            : {}),
-          ...((): Record<string, number> => {
-            if (s.key.startsWith("save."))
-              return state.penalty ? { conditionPenalty: -state.penalty } : {};
-            if (s.key.startsWith("attack."))
-              return state.attackPenalty ? { conditionPenalty: state.attackPenalty } : {};
-            if (s.key === "initiative")
-              return state.initiativePenalty ? { conditionPenalty: state.initiativePenalty } : {};
-            if (s.key.startsWith("armorClass."))
-              return state.acPenalty ? { conditionPenalty: state.acPenalty } : {};
-            if (s.key.startsWith("skill.")) {
-              const id = s.key.slice(6),
-                ability =
-                  classicSkill(id)?.ability ??
-                  d?.skills?.modifiers?.find((x) => x.skillId === id)?.ability;
-              const p = state.skillPenalty(id, ability ?? undefined);
-              return {
-                ...(p ? { conditionPenalty: p } : {}),
-                ...(!state.canCheck(id) ? { conditionCheckBlocked: 0 } : {}),
-              };
-            }
-            if (s.key.startsWith("ability.") && s.key.endsWith(".modifier"))
-              return {
-                ...(state.penalty ? { ["abilityCheckPenalty:" + state.penalty]: 0 } : {}),
-                ...(!state.canCheck("") ? { conditionCheckBlocked: 0 } : {}),
-              };
-            return {};
-          })(),
-          ...((): Record<string, number> => {
-            const familiar = familiarMasterBonus(sheet, s.key);
-            return familiar ? { familiarBonus: familiar } : {};
-          })(),
-          ...((): Record<string, number> => {
-            const spellActive = (d?.conditions ?? []).flatMap((c) =>
-              (c.spellModifier?.statistic === s.key ||
-                (s.key === "save.reflex-trap" && c.spellModifier?.statistic === "save.reflex")) &&
-              c.spellEncounterId &&
-              c.spellExpiresRound !== undefined
-                ? [{ ...c.spellModifier, sourceId: c.sourceId }]
-                : [],
-            );
-            const itemActive = (d?.wondrousEnchantments ?? []).flatMap((e) =>
-              d?.equipment?.equipped?.some((x) => x.inventoryEntryId === e.inventoryEntryId)
-                ? e.effects
-                    .filter((x) => x.statistic === s.key)
-                    .map((x) => ({ ...x, sourceId: e.id }))
-                : [],
-            );
-            const rage = barbarianRage(sheet);
-            const active = [
-              ...spellActive,
-              ...itemActive,
-              ...bardEffectModifiers(sheet, s.key),
-              ...(rage && s.key === "save.will"
-                ? [{ type: "morale", amount: rage.willBonus, sourceId: "barbarian-rage" }]
-                : []),
-            ];
-            return active.length
-              ? {
-                  spellModifiers: classicSpellModifierTotal(
-                    active,
-                    Object.fromEntries(s.components.map((c) => [c.key, c.value])),
-                  ),
-                }
-              : {};
-          })(),
-        }),
-      ),
-      limitations,
-    };
+            : {};
+        })(),
+      }),
+    );
+    const normal = evaluated.find((x) => x.key === "armorClass.normal"),
+      touch = evaluated.find((x) => x.key === "armorClass.touch");
+    if (wp?.eludeTouch && normal && touch) {
+      const bonus = Math.max(0, Math.min(modifiers.cha, normal.value - touch.value));
+      if (bonus)
+        evaluated[evaluated.indexOf(touch)] = statistic(touch.key, {
+          ...Object.fromEntries(touch.components.map((x) => [x.key, x.value])),
+          eludeTouch: bonus,
+        });
+    }
+    return { statistics: evaluated, limitations };
   },
 };

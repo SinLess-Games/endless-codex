@@ -40,6 +40,14 @@ export function expireEncounterSpellEffects(
     id !== undefined &&
     (encounterId === null || id === encounterId) &&
     (ended || (expires !== undefined && expires <= round));
+  const w = details.wilder;
+  const wExpired = (x: { encounterId: string; expiresVersion: number } | undefined) =>
+    !!x &&
+    (encounterId === null || x.encounterId === encounterId) &&
+    (ended || (version !== undefined && version >= x.expiresVersion));
+  const euphoriaExpired = wExpired(w?.euphoria),
+    enervationExpired = wExpired(w?.enervation),
+    volatileExpired = wExpired(w?.volatileLowered);
   const ppExpiry = details.psionics?.temporaryPowerExpiry;
   const ppExpired = !!ppExpiry && expired(ppExpiry.encounterId, ppExpiry.expiresRound);
   const defendingExpired =
@@ -64,6 +72,9 @@ export function expireEncounterSpellEffects(
     !!temp && (expired(temp.encounterId, temp.expiresRound) || concentrationExpired);
   if (
     JSON.stringify(summons) === JSON.stringify(nextSummons) &&
+    !euphoriaExpired &&
+    !enervationExpired &&
+    !volatileExpired &&
     !ppExpired &&
     !defendingExpired &&
     !crystalExpired &&
@@ -88,6 +99,16 @@ export function expireEncounterSpellEffects(
     ...sheet,
     details: {
       ...details,
+      ...(w && (euphoriaExpired || enervationExpired || volatileExpired)
+        ? {
+            wilder: {
+              ...w,
+              ...(euphoriaExpired ? { euphoria: undefined } : {}),
+              ...(enervationExpired ? { enervation: undefined } : {}),
+              ...(volatileExpired ? { volatileLowered: undefined } : {}),
+            },
+          }
+        : {}),
       ...(defendingExpired ? { defendingWeapon: undefined } : {}),
       ...(ppExpired
         ? {

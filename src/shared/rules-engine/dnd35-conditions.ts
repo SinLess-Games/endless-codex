@@ -1,3 +1,4 @@
+import { wilderEnervated } from "./dnd35-wilder";
 import { paladinFearDiseaseImmune } from "./dnd35-paladin";
 import { clericTravelActive } from "./dnd35-cleric";
 import { bardMusicActive } from "./dnd35-bard";
@@ -77,6 +78,7 @@ export function classicConditionState(sheet: Classic) {
     else if (d.paladinMountCommand.command === "halt") active.add("dazed");
     else active.add("confused");
   }
+  if (wilderEnervated(sheet)) active.add("dazed");
   const unknown = [...active].filter((x) => !ids.has(x));
   const rage = barbarianRage(sheet);
   const rawAbility = (a: Ability) =>

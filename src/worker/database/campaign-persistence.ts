@@ -457,6 +457,23 @@ export function createCampaignPersistenceStore(binding: D1Database) {
           )
             return { state: "invalid" } as const;
           if (
+            JSON.stringify(old?.wilder) !== JSON.stringify(next?.wilder) ||
+            (old?.wilder &&
+              (JSON.stringify(old.psionics) !== JSON.stringify(next?.psionics) ||
+                previous.sheet.experience !== sheet.experience ||
+                JSON.stringify(old.advancement?.classLevels) !==
+                  JSON.stringify(next?.advancement?.classLevels) ||
+                JSON.stringify(old.feats?.filter((f) => f.sourceId === "wilder")) !==
+                  JSON.stringify(next?.feats?.filter((f) => f.sourceId === "wilder")) ||
+                JSON.stringify(old.proficiencies) !== JSON.stringify(next?.proficiencies) ||
+                JSON.stringify(old.combat?.attacks) !== JSON.stringify(next?.combat?.attacks) ||
+                old.combat?.baseAttackBonus !== next?.combat?.baseAttackBonus ||
+                old.combat?.hitPoints?.maximum !== next?.combat?.hitPoints?.maximum ||
+                JSON.stringify(old.combat?.savingThrows) !==
+                  JSON.stringify(next?.combat?.savingThrows)))
+          )
+            return { state: "invalid" } as const;
+          if (
             JSON.stringify(old?.psychicWarrior) !== JSON.stringify(next?.psychicWarrior) ||
             (old?.psychicWarrior &&
               (JSON.stringify(old.psionics) !== JSON.stringify(next?.psionics) ||

@@ -1,3 +1,4 @@
+import { wilderCommandSchema } from "@/shared/rules-engine/dnd35-wilder";
 import { bladewindSchema, soulknifeCommandSchema } from "@/shared/rules-engine/dnd35-soulknife";
 import { psychicWarriorCommandSchema } from "@/shared/rules-engine/dnd35-psychic-warrior";
 import { crystalDeliverySchema, psionCommandSchema } from "@/shared/rules-engine/dnd35-psion";
@@ -318,6 +319,16 @@ export const campaignProductRouter = router({
       const { campaignId, ...draft } = input;
       return result(
         await createCampaignSpellStore(db).soulknifeAction(token, campaignId, draft, new Date()),
+      );
+    }),
+  wilderAction: publicProcedure
+    .input(scope.extend(wilderCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).wilderAction(token, campaignId, draft, new Date()),
       );
     }),
   psychicWarriorAction: publicProcedure

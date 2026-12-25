@@ -1,3 +1,4 @@
+import { wilderCommandSchema, updateWilder } from "@/shared/rules-engine/dnd35-wilder";
 import { campaignCombatEngine } from "@/shared/rules-engine/combat-engine";
 import {
   bladewindSchema,
@@ -1408,6 +1409,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
     async soulknifeAction(token: string, campaignId: string, raw: unknown, now: Date) {
       return this.monkAction(token, campaignId, raw, now, "soulknife");
     },
+    async wilderAction(token: string, campaignId: string, raw: unknown, now: Date) {
+      return this.monkAction(token, campaignId, raw, now, "wilder");
+    },
     async psychicWarriorAction(token: string, campaignId: string, raw: unknown, now: Date) {
       return this.monkAction(token, campaignId, raw, now, "psychicWarrior");
     },
@@ -1445,25 +1449,28 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         | "sorcerer"
         | "wizard"
         | "psion"
+        | "wilder"
         | "psychicWarrior"
         | "soulknife" = "monk",
     ) {
       const parsed = (
-          kind === "soulknife"
-            ? soulknifeCommandSchema
-            : kind === "psychicWarrior"
-              ? psychicWarriorCommandSchema
-              : kind === "psion"
-                ? psionCommandSchema
-                : kind === "sorcerer" || kind === "wizard"
-                  ? sorcererCommandSchema
-                  : kind === "fighter"
-                    ? fighterCommandSchema
-                    : kind === "ranger"
-                      ? rangerCommandSchema
-                      : kind === "paladin"
-                        ? paladinCommandSchema
-                        : monkCommandSchema
+          kind === "wilder"
+            ? wilderCommandSchema
+            : kind === "soulknife"
+              ? soulknifeCommandSchema
+              : kind === "psychicWarrior"
+                ? psychicWarriorCommandSchema
+                : kind === "psion"
+                  ? psionCommandSchema
+                  : kind === "sorcerer" || kind === "wizard"
+                    ? sorcererCommandSchema
+                    : kind === "fighter"
+                      ? fighterCommandSchema
+                      : kind === "ranger"
+                        ? rangerCommandSchema
+                        : kind === "paladin"
+                          ? paladinCommandSchema
+                          : monkCommandSchema
         ).safeParse(raw),
         args = await sessionArgs(token, now);
       if (!parsed.success || !args) return null;
@@ -1679,19 +1686,21 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const updated =
         kind === "sorcerer" || kind === "wizard"
           ? sorcerer?.sheet
-          : (kind === "soulknife"
-              ? updateSoulknife
-              : kind === "psychicWarrior"
-                ? updatePsychicWarrior
-                : kind === "psion"
-                  ? updatePsion
-                  : kind === "fighter"
-                    ? updateFighter
-                    : kind === "ranger"
-                      ? updateRanger
-                      : kind === "paladin"
-                        ? updatePaladin
-                        : updateMonk)(rawSheet, d, clock, roll);
+          : (kind === "wilder"
+              ? updateWilder
+              : kind === "soulknife"
+                ? updateSoulknife
+                : kind === "psychicWarrior"
+                  ? updatePsychicWarrior
+                  : kind === "psion"
+                    ? updatePsion
+                    : kind === "fighter"
+                      ? updateFighter
+                      : kind === "ranger"
+                        ? updateRanger
+                        : kind === "paladin"
+                          ? updatePaladin
+                          : updateMonk)(rawSheet, d, clock, roll);
       if (!updated || updated.system !== CampaignSystem.Dnd35) return null;
       const result = {
         operationId: d.operationId,

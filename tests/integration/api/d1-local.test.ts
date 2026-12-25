@@ -8857,6 +8857,140 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     ).toMatchObject({ status: "ended" });
     await sql("DELETE FROM character_inventory WHERE id=?", propertyEntry).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", propertyId).run();
+    const wildHero = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Wilder class fixture" },
+      now,
+    );
+    if (!wildHero) throw Error("wilder fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        wildHero.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, cha: 18, con: 14, dex: 18 },
+          details: { identity: { languages: ["common"] }, combat: { initiative: { base: 20 } } },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const wildAdvance = {
+      operationId: crypto.randomUUID(),
+      characterId: wildHero.id,
+      expectedBranch: 0,
+      expectedRevision: 2,
+      action: "advance",
+    };
+    const wstore = createCampaignSpellStore(binding, (sides) => sides);
+    const wildPair = await Promise.all([
+      wstore.wilderAction(owner.token, campaign.id, wildAdvance, now),
+      wstore.wilderAction(owner.token, campaign.id, wildAdvance, now),
+    ]);
+    expect(wildPair[0]).toMatchObject({ revision: 3, wilder: { level: 1 } });
+    expect(wildPair[1]).toEqual(wildPair[0]);
+    expect(
+      await createCampaignGameplayStore(binding).grantExperience(
+        owner.token,
+        campaign.id,
+        { operationId: crypto.randomUUID(), characterId: wildHero.id, amount: 15000 },
+        now,
+      ),
+    ).toMatchObject({ state: "granted" });
+    let wildRev = 4;
+    for (let i = 2; i <= 6; i++)
+      expect(
+        await wstore.wilderAction(
+          owner.token,
+          campaign.id,
+          { ...wildAdvance, operationId: crypto.randomUUID(), expectedRevision: wildRev },
+          now,
+        ),
+      ).toMatchObject({ revision: ++wildRev, wilder: { level: i } });
+    expect(
+      await wstore.wilderAction(
+        owner.token,
+        campaign.id,
+        {
+          ...wildAdvance,
+          operationId: crypto.randomUUID(),
+          expectedRevision: wildRev,
+          action: "learn",
+          powerIds: ["srd35-power-body-adjustment"],
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: ++wildRev });
+    const wprev = await barbClock.current(owner.token, campaign.id, now);
+    if (!wprev) throw Error("wilder clock");
+    const wclock = await barbClock.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: wprev.version,
+        participants: [
+          { characterId: wildHero.id, sheetRevision: wildRev },
+          { characterId: cleaver.id, sheetRevision: 2 },
+        ],
+      },
+      now,
+    );
+    if (!wclock || wclock.order[wclock.turn].characterId !== wildHero.id)
+      throw Error("wilder turn");
+    const wildCast = {
+      ...wildAdvance,
+      operationId: crypto.randomUUID(),
+      expectedRevision: wildRev,
+      action: "manifest",
+      powerId: "srd35-power-body-adjustment",
+      points: 7,
+      surge: 2,
+      confirmed: true,
+      encounterId: wclock.encounterId,
+      encounterVersion: wclock.version,
+    };
+    const ws = await Promise.all([
+      wstore.wilderAction(owner.token, campaign.id, wildCast, now),
+      wstore.wilderAction(owner.token, campaign.id, wildCast, now),
+    ]);
+    expect(ws[0]).toMatchObject({
+      revision: ++wildRev,
+      wilder: { lastSurge: { intensity: 2, enervated: false }, euphoria: { bonus: 1 } },
+    });
+    expect(ws[1]).toEqual(ws[0]);
+    expect(
+      await wstore.wilderAction(
+        owner.token,
+        campaign.id,
+        { ...wildCast, operationId: crypto.randomUUID(), expectedRevision: wildRev },
+        now,
+      ),
+    ).toBeNull();
+    const wildSaved = await store.readSheet(player.token, campaign.id, wildHero.id, now);
+    expect(wildSaved).toMatchObject({
+      sheet: { details: { psionics: { currentPowerPoints: 42 } } },
+    });
+    expect(
+      await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: wclock.version,
+          action: "end",
+        },
+        now,
+      ),
+    ).toMatchObject({ status: "ended" });
+    const wildEnded = await store.readSheet(player.token, campaign.id, wildHero.id, now);
+    if (!wildEnded || wildEnded.sheet.system !== CampaignSystem.Dnd35) throw Error("wilder end");
+    expect(wildEnded.sheet.details?.wilder?.euphoria).toBeUndefined();
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

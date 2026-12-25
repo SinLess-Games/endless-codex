@@ -1,3 +1,4 @@
+import { wilderEuphoria } from "./dnd35-wilder";
 import { paladinCourageBonus } from "./dnd35-paladin";
 import { z } from "zod";
 import {
@@ -90,7 +91,8 @@ export function bardKnowledgeBonus(s: Classic) {
   );
 }
 export function bardEffectModifiers(sheet: Classic, statistic: string) {
-  return (sheet.details?.bardEffects ?? []).flatMap((e, index, all) => {
+  const bonus = wilderEuphoria(sheet);
+  const effects = (sheet.details?.bardEffects ?? []).flatMap((e, index, all) => {
     if (e.song === "inspire-courage" && ["attack.melee", "attack.ranged"].includes(statistic))
       return [{ type: "morale", amount: e.amount, sourceId: e.id }];
     if (e.song === "inspire-competence" && statistic === "skill." + e.skillId)
@@ -116,10 +118,13 @@ export function bardEffectModifiers(sheet: Classic, statistic: string) {
       ];
     return [];
   });
+  return bonus && (statistic.startsWith("attack.") || statistic.startsWith("save."))
+    ? [...effects, { type: "morale", amount: bonus, sourceId: "wilder-euphoria" }]
+    : effects;
 }
 export function bardCourageDamage(sheet: Classic) {
   return Math.max(
-    0,
+    wilderEuphoria(sheet),
     ...(sheet.details?.bardEffects ?? [])
       .filter((e) => e.song === "inspire-courage")
       .map((e) => e.amount),
