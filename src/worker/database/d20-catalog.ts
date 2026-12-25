@@ -8,22 +8,25 @@ import { z } from "zod";
 
 // Stable field order for equivalent documents irrespective of object insertion
 // order. JSON is bounded and validated by the entity schema first.
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+export function canonicalD20Document(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(canonicalD20Document).join(",") + "]";
   if (value && typeof value === "object")
     return (
       "{" +
       Object.entries(value)
         .filter(([, v]) => v !== undefined)
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([k, v]) => JSON.stringify(k) + ":" + canonical(v))
+        .map(([k, v]) => JSON.stringify(k) + ":" + canonicalD20Document(v))
         .join(",") +
       "}"
     );
   return JSON.stringify(value);
 }
 export async function d20Fingerprint(entity: D20Entity) {
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical(entity)));
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(canonicalD20Document(entity)),
+  );
   return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 const vectorMetadataSchema = d20EntityReferenceSchema.omit({ ruleset: true }).extend({
@@ -73,7 +76,7 @@ export function createD20CatalogStore(db: D1Database) {
           meta.id,
           meta.revision,
           meta.fingerprint,
-          canonical(entity),
+          canonicalD20Document(entity),
         )
         .run();
       const row = await primary()

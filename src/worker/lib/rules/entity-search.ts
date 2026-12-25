@@ -14,6 +14,27 @@ async function vector(embed: Embed, text: string) {
     throw new Error("Entity embedding unavailable.");
   return value;
 }
+export function entityEmbeddingText(entity: D20Entity) {
+  const spellTerms =
+    entity.kind === "spell" || entity.kind === "power"
+      ? [
+          entity.data.school ?? "",
+          entity.data.subschool ?? "",
+          "level " + entity.data.level,
+          ...(entity.data.traditions ?? []),
+          ...(entity.data.descriptors ?? []),
+          ...(entity.data.components ?? []),
+          ...(entity.data.componentRequirements?.map((c) => c.kind) ?? []),
+          ...(entity.data.traits ?? []),
+          ...(entity.data.resolution?.effects.map((e) =>
+            e.kind === "damage" ? e.kind + " " + e.damageType : e.kind,
+          ) ?? []),
+        ]
+      : [];
+  return [entity.kind, entity.name, ...spellTerms, entity.summary ?? "", ...entity.metadata.tags]
+    .join(" ")
+    .slice(0, 500);
+}
 export function createD20EntitySearch(store: Store, index: Index, embed: Embed) {
   return {
     // Operator-only; reviews and licensing precede publication. D1 is committed
@@ -22,31 +43,7 @@ export function createD20EntitySearch(store: Store, index: Index, embed: Embed) 
       const entity = d20EntitySchema.parse(raw);
       const metadata = await d20VectorMetadata(entity);
       await store.publish(entity);
-      const spellTerms =
-        entity.kind === "spell" || entity.kind === "power"
-          ? [
-              entity.data.school ?? "",
-              entity.data.subschool ?? "",
-              "level " + entity.data.level,
-              ...(entity.data.traditions ?? []),
-              ...(entity.data.descriptors ?? []),
-              ...(entity.data.components ?? []),
-              ...(entity.data.componentRequirements?.map((c) => c.kind) ?? []),
-              ...(entity.data.traits ?? []),
-              ...(entity.data.resolution?.effects.map((e) =>
-                e.kind === "damage" ? e.kind + " " + e.damageType : e.kind,
-              ) ?? []),
-            ]
-          : [];
-      const text = [
-        entity.kind,
-        entity.name,
-        ...spellTerms,
-        entity.summary ?? "",
-        ...entity.metadata.tags,
-      ]
-        .join(" ")
-        .slice(0, 500);
+      const text = entityEmbeddingText(entity);
       const values = await vector(embed, text);
       return index.upsert([
         { id: metadata.fingerprint, namespace: entityNamespace, metadata, values },
