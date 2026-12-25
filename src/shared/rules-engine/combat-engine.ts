@@ -4,6 +4,7 @@ import {
   bladeproofSkin,
   concealmentHit,
   blindFight,
+  blindsightRange,
   blindingSpeedActive,
   awesomeBlowEligible,
 } from "./dnd35-feat-third-ten";
@@ -148,6 +149,13 @@ export const classicCombat: CombatPlugin = {
     if (!ad || !td || !ad.combat || !td.combat) return null;
     const actorState = classicConditionState(attacker),
       targetState = classicConditionState(target);
+    // Distance is confirmed by the encounter referee, never inferred from attack reach.
+    const sensed = (sheet: typeof attacker) =>
+      input.distanceFeet !== undefined &&
+      input.distanceFeet > 0 &&
+      input.distanceFeet <= blindsightRange(sheet);
+    const attackerSenses = sensed(attacker),
+      targetSenses = sensed(target);
     const blade = isMindBlade(input.attackId);
     let attack =
       (blade ? soulknifeAttackProfile(attacker, input.attackId) : null) ??
@@ -349,7 +357,13 @@ export const classicCombat: CombatPlugin = {
       )
         return null;
       rangePenalty = -2 * (Math.ceil(distance / range) - 1);
-    } else if (input.distanceFeet !== undefined) return null;
+    } else if (
+      input.distanceFeet !== undefined &&
+      (!Number.isSafeInteger(input.distanceFeet) ||
+        input.distanceFeet < 1 ||
+        input.distanceFeet > (attack.reachFeet ?? ad.combat.reachFeet ?? 5))
+    )
+      return null;
     const ability = attack.mode === "ranged" ? "dex" : "str";
     const oldScore = Math.max(
       0,
@@ -410,7 +424,9 @@ export const classicCombat: CombatPlugin = {
           (bane ? 2 : 0) +
           (awesome ? -4 : 0) +
           Number(blindingSpeedActive(attacker)) +
-          (actorState.has("invisible") && !(attack.mode !== "ranged" && blindFight(target))
+          (actorState.has("invisible") &&
+          !targetSenses &&
+          !(attack.mode !== "ranged" && blindFight(target))
             ? 2
             : 0) +
           nonproficientArmorPenalty(attacker) +
@@ -424,7 +440,20 @@ export const classicCombat: CombatPlugin = {
       input.attackIndex < 0
     )
       return null;
-    const evalTarget = campaignRulesEngine.evaluate(this.pin, target);
+    const evalTarget = campaignRulesEngine.evaluate(
+      this.pin,
+      targetSenses && targetState.has("blinded")
+        ? {
+            ...target,
+            details: {
+              ...td,
+              conditions: td.conditions?.filter(
+                (x) => x.conditionId.replace(/^srd35-condition-/, "") !== "blinded",
+              ),
+            },
+          }
+        : target,
+    );
     const baseAc = evalTarget?.statistics.find(
       (x) => x.key === (attack.mode === "touch" ? "armorClass.touch" : "armorClass.normal"),
     )?.value;
@@ -440,7 +469,9 @@ export const classicCombat: CombatPlugin = {
       return null;
     const armorClass =
       baseAc -
-      (actorState.has("invisible") && !(attack.mode !== "ranged" && blindFight(target))
+      (actorState.has("invisible") &&
+      !targetSenses &&
+      !(attack.mode !== "ranged" && blindFight(target))
         ? Math.max(
             0,
             evalTarget?.statistics
@@ -465,11 +496,13 @@ export const classicCombat: CombatPlugin = {
     let attackRoll = coup ? 20 : checked(20);
     const luckyRerolled = !!input.lucky && !hits(attackRoll);
     if (luckyRerolled) attackRoll = checked(20);
-    const concealment = Math.max(
-      actorState.concealment,
-      targetState.targetConcealment,
-      precise && input.concealmentPercent === 20 ? 0 : (input.concealmentPercent ?? 0),
-    );
+    const concealment = attackerSenses
+      ? 0
+      : Math.max(
+          actorState.concealment,
+          targetState.targetConcealment,
+          precise && input.concealmentPercent === 20 ? 0 : (input.concealmentPercent ?? 0),
+        );
     const hit =
       coup ||
       (hits(attackRoll) &&

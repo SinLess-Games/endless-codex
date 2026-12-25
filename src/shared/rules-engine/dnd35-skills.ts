@@ -169,6 +169,9 @@ export function classicSkillStatistics(
         miscellaneous: e?.miscellaneous ?? 0,
         temporary: e?.temporary ?? 0,
         natureSense: druidSense(sheet, id),
+        ...(id.startsWith("knowledge-") && halves >= 2 && breadthOfKnowledge(sheet)
+          ? { breadthOfKnowledge: 1 }
+          : {}),
         armorCheckPenalty: penalty,
         synergy:
           2 *

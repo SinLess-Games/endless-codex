@@ -398,3 +398,147 @@ it("uses crystal construct defense, skills, focus, grid movement, and reviewed p
   );
   expect(channel).toMatchObject({ hit: true, damage: 15 });
 });
+it("manifests reviewed Mind Thrust through barriers, spends focus even on failure, and applies Closed Mind", async () => {
+  const { resolveTargetedPower } = await import("@/shared/rules-engine/dnd35-targeted-power");
+  const advanced = level(10);
+  const learned = run(advanced, "learn", {
+    powerIds: ["srd35-power-mind-thrust"],
+  }) as typeof advanced;
+  const feat = run(learned, "choose-feat", {
+    bonusLevel: 1,
+    featId: "burrowing-power",
+  }) as typeof advanced;
+  const s = {
+    ...feat,
+    skillRankHalves: [{ skillId: "psicraft", halves: 10 }],
+    details: {
+      ...feat.details,
+      skillRulesMode: "core-class",
+      psionics: { ...feat.details?.psionics, psionicFocus: true },
+    },
+  };
+  const target = {
+    ...base,
+    details: {
+      ...base.details,
+      combat: { hitPoints: { current: 50, maximum: 50 }, savingThrows: { will: { base: 0 } } },
+      feats: [{ featId: "closed-mind" }],
+    },
+  };
+  const clock = {
+    status: "active",
+    encounterId: crypto.randomUUID(),
+    version: 1,
+    order: [{ characterId: "one" }, { characterId: "two" }],
+    turn: 0,
+  };
+  const action = {
+    ...cmd,
+    targetId: "two",
+    targetRevision: 1,
+    encounterId: clock.encounterId,
+    encounterVersion: 1,
+    confirmed: true,
+    powerId: "srd35-power-mind-thrust",
+    points: 3,
+    distanceFeet: 10,
+    lineOfSight: true,
+  };
+  const cast = (extra: object, die: (n: number) => number) =>
+    resolveTargetedPower(s, target, { ...action, ...extra }, clock, die);
+  expect(cast({}, (n) => (n === 20 ? 1 : n))).toMatchObject({
+    damage: 30,
+    pointsSpent: 3,
+    save: { modifier: 2, success: false },
+  });
+  expect(
+    cast({ barrier: { hardness: 1, thicknessFeet: 1 } }, (n) => (n === 20 ? 20 : n)),
+  ).toMatchObject({
+    damage: 0,
+    pointsSpent: 5,
+    bypass: { success: true },
+    sheet: { details: { psionics: { psionicFocus: false } } },
+  });
+  expect(cast({ barrier: { thicknessFeet: 1 } }, () => 1)).toMatchObject({
+    damage: 0,
+    bypass: { success: false },
+    sheet: { details: { psionics: { psionicFocus: false } } },
+  });
+  expect(cast({ points: 20 }, () => 1)).toBeNull();
+  expect(cast({ lineOfSight: false }, () => 1)).toBeNull();
+  expect(cast({ distanceFeet: 1000 }, () => 1)).toBeNull();
+});
+it("chains reviewed Energy Ray damage to distinct nearby targets with one focus and point expenditure", async () => {
+  const { resolveTargetedPower } = await import("@/shared/rules-engine/dnd35-targeted-power");
+  const advanced = level(10);
+  const learned = run(advanced, "learn", {
+    powerIds: ["srd35-power-energy-ray"],
+  }) as typeof advanced;
+  const feat = run(learned, "choose-feat", {
+    bonusLevel: 1,
+    featId: "chain-power",
+  }) as typeof advanced;
+  const caster = {
+    ...feat,
+    details: { ...feat.details, psionics: { ...feat.details?.psionics, psionicFocus: true } },
+  };
+  const target = {
+    ...base,
+    details: {
+      ...base.details,
+      combat: {
+        armorClass: {},
+        hitPoints: { current: 50, maximum: 50 },
+        energyResistance: [{ typeId: "fire", amount: 2 }],
+      },
+    },
+  };
+  const clock = {
+    status: "active",
+    encounterId: crypto.randomUUID(),
+    version: 1,
+    order: [{ characterId: "one" }, { characterId: "two" }, { characterId: "three" }],
+    turn: 0,
+  };
+  const action = {
+    ...cmd,
+    targetId: "two",
+    targetRevision: 1,
+    encounterId: clock.encounterId,
+    encounterVersion: 1,
+    confirmed: true,
+    powerId: "srd35-power-energy-ray",
+    points: 3,
+    distanceFeet: 10,
+    lineOfSight: true,
+    energy: "fire",
+    chain: [{ characterId: "three", revision: 1, distanceFeet: 30 }],
+  };
+  const secondary = [{ characterId: "three", sheet: target }];
+  const result = resolveTargetedPower(caster, target, action, clock, (n) => n, secondary);
+  expect(result).toMatchObject({
+    pointsSpent: 9,
+    damage: 19,
+    secondary: [{ characterId: "three", damage: 8 }],
+    sheet: { details: { psionics: { psionicFocus: false } } },
+  });
+  expect(
+    resolveTargetedPower(
+      caster,
+      target,
+      { ...action, chain: [{ characterId: "two", revision: 1, distanceFeet: 1 }] },
+      clock,
+      (n) => n,
+      secondary,
+    ),
+  ).toBeNull();
+  expect(resolveTargetedPower(caster, target, action, clock, () => 1, secondary)).toMatchObject({
+    hit: false,
+    damage: 0,
+    secondary: [],
+    pointsSpent: 9,
+  });
+  expect(
+    resolveTargetedPower(caster, target, { ...action, points: 5 }, clock, (n) => n, secondary),
+  ).toBeNull();
+});

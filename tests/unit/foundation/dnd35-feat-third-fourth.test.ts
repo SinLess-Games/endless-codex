@@ -122,6 +122,15 @@ it("reviews third and fourth batches, with targeted prereqs and spelltouched eli
   expect(bladeproofSkin(skin)).toBe(3);
   const knowledge = grant(skin, "breadth-of-knowledge");
   expect(breadthOfKnowledge(knowledge)).toBe(true);
+  const ranked = {
+    ...knowledge,
+    skillRankHalves: [...knowledge.skillRankHalves, { skillId: "knowledge-arcana", halves: 2 }],
+  };
+  const stat = campaignRulesEngine
+    .evaluate(pin, ranked)
+    ?.statistics.find((x) => x.key === "skill.knowledge-arcana");
+  expect(stat?.components).toContainEqual({ key: "breadthOfKnowledge", value: 1 });
+
   expect(
     campaignRulesEngine
       .evaluate(pin, knowledge)
@@ -465,4 +474,21 @@ it("verifies positive epic domain and favored enemy admission and defensive stan
     details: { ...base.details, feats: [{ featId: "gargantuan-wild-shape" }] },
   } as Classic;
   expect(colossalWildShape(grant(wild, "colossal-wild-shape"))).toBe(true);
+});
+it("uses confirmed distance to bypass concealment with Blindsight and rejects excessive melee reach", () => {
+  const sensed = grant(base, "blindsight-5-ft-radius");
+  const invisible = {
+    ...base,
+    details: { ...base.details, conditions: [{ conditionId: "invisible" }] },
+  } as Classic;
+  const input = { attacker: sensed, target: invisible, attackId: "sword", attackIndex: 0 };
+  const roll = (sides: number) => (sides === 100 ? 1 : sides === 20 ? 15 : sides);
+  expect(campaignCombatEngine.attack(pin, input, roll)?.hit).toBe(false);
+  expect(campaignCombatEngine.attack(pin, { ...input, distanceFeet: 5 }, roll)?.hit).toBe(true);
+  expect(campaignCombatEngine.attack(pin, { ...input, distanceFeet: 10 }, roll)).toBeNull();
+  const attack = { attacker: invisible, target: sensed, attackId: "sword", attackIndex: 0 };
+  const nearby = campaignCombatEngine.attack(pin, { ...attack, distanceFeet: 5 }, roll);
+  const unknown = campaignCombatEngine.attack(pin, attack, roll);
+  // Blind-Fight already protects the defender from invisible melee attacks.
+  expect(nearby?.attackBonus).toBe(unknown?.attackBonus);
 });

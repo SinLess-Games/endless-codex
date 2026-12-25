@@ -7255,7 +7255,11 @@ describe("Phase 2.7 real local D1 repository integration", () => {
           ...base,
           details: {
             identity: { creatureTypeId: "humanoid" },
-            combat: { armorClass: {}, hitPoints: { current: 50, maximum: 50 } },
+            combat: {
+              armorClass: {},
+              hitPoints: { current: 50, maximum: 50 },
+              savingThrows: { will: { base: 0 } },
+            },
           },
         },
         now,
@@ -8076,7 +8080,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     ).toMatchObject({ revision: ++psionRev });
     expect(
       await crystalCall("learn", {
-        powerIds: ["srd35-power-dissipating-touch", "srd35-power-vigor"],
+        powerIds: ["srd35-power-dissipating-touch", "srd35-power-vigor", "srd35-power-mind-thrust"],
       }),
     ).toMatchObject({ revision: ++psionRev });
     expect(await crystalCall("crystal-propel")).toMatchObject({ revision: ++psionRev });
@@ -8197,6 +8201,37 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       throw Error("crystal saved");
     expect(crystalAfter.sheet.details?.psionics?.currentPowerPoints).toBe(28);
     expect(crystalAfter.sheet.details?.psion?.psicrystal?.heldTouch).toBeUndefined();
+    const mindThrust = {
+      operationId: crypto.randomUUID(),
+      characterId: psionHero.id,
+      targetId: figTarget.id,
+      expectedRevision: psionRev,
+      targetRevision: afterTarget.revision + 1,
+      expectedBranch: 0,
+      encounterId: crystalClock.encounterId,
+      encounterVersion: crystalClock.version,
+      confirmed: true,
+      powerId: "srd35-power-mind-thrust",
+      points: 3,
+      distanceFeet: 10,
+      lineOfSight: true,
+    };
+    const mindPair = await Promise.all([
+      crystalDiceStore.targetedPower(owner.token, campaign.id, mindThrust, now),
+      crystalDiceStore.targetedPower(owner.token, campaign.id, mindThrust, now),
+    ]);
+    expect(mindPair[0]).toMatchObject({
+      revision: ++psionRev,
+      pointsSpent: 3,
+      damage: 0,
+      save: { success: true },
+    });
+    expect(mindPair[1]).toEqual(mindPair[0]);
+    const afterMind = await store.readSheet(player.token, campaign.id, psionHero.id, now);
+    if (!afterMind || afterMind.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("mind thrust saved");
+    expect(afterMind.sheet.details?.psionics?.currentPowerPoints).toBe(25);
+
     expect(
       await barbClock.transition(
         owner.token,
@@ -8205,6 +8240,138 @@ describe("Phase 2.7 real local D1 repository integration", () => {
           operationId: crypto.randomUUID(),
           expectedBranch: 0,
           expectedVersion: crystalClock.version,
+          action: "end",
+        },
+        now,
+      ),
+    ).toMatchObject({ status: "ended" });
+
+    // A fresh encounter verifies both secondary damage and the focus charge.
+    expect(
+      await createCampaignGameplayStore(binding).grantExperience(
+        owner.token,
+        campaign.id,
+        { operationId: crypto.randomUUID(), characterId: psionHero.id, amount: 35000 },
+        now,
+      ),
+    ).toMatchObject({ state: "granted" });
+    psionRev++;
+    for (let n = 6; n <= 10; n++)
+      expect(await crystalCall("advance")).toMatchObject({ revision: ++psionRev });
+    expect(
+      await crystalCall("choose-feat", { featId: "chain-power", bonusLevel: 10 }),
+    ).toMatchObject({ revision: ++psionRev });
+    expect(await crystalCall("learn", { powerIds: ["srd35-power-energy-ray"] })).toMatchObject({
+      revision: ++psionRev,
+    });
+    const focusChain = await crystalDiceStore.skillAction(
+      owner.token,
+      campaign.id,
+      {
+        ...specialized,
+        operationId: crypto.randomUUID(),
+        characterId: psionHero.id,
+        expectedRevision: psionRev,
+        skillId: "concentration",
+        task: "gain-psionic-focus",
+        mode: "roll",
+      },
+      now,
+    );
+    expect(focusChain).toMatchObject({ characterRevision: ++psionRev, psionicFocus: true });
+    const arcTarget = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Chain Power secondary" },
+      now,
+    );
+    if (!arcTarget) throw Error("chain target");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        arcTarget.id,
+        1,
+        {
+          ...base,
+          details: { combat: { hitPoints: { current: 40, maximum: 40 }, armorClass: {} } },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const primaryChain = await store.readSheet(player.token, campaign.id, figTarget.id, now);
+    const chainPrior = await barbClock.current(owner.token, campaign.id, now);
+    if (!primaryChain || !chainPrior) throw Error("chain setup");
+    let chainClock = await createCampaignEncounterStore(
+      binding,
+      (() => {
+        let n = 0;
+        return () => [20, 10, 1][n++ % 3];
+      })(),
+    ).start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: chainPrior.version,
+        participants: [
+          { characterId: psionHero.id, sheetRevision: psionRev },
+          { characterId: figTarget.id, sheetRevision: primaryChain.revision },
+          { characterId: arcTarget.id, sheetRevision: 2 },
+        ],
+      },
+      now,
+    );
+    if (!chainClock) throw Error("chain clock");
+    for (let k = 0; k < 3 && chainClock.order[chainClock.turn].characterId !== psionHero.id; k++) {
+      chainClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: chainClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!chainClock) throw Error("chain turn");
+    }
+    const chainRequest = {
+      ...mindThrust,
+      operationId: crypto.randomUUID(),
+      expectedRevision: psionRev,
+      targetRevision: primaryChain.revision,
+      encounterId: chainClock.encounterId,
+      encounterVersion: chainClock.version,
+      powerId: "srd35-power-energy-ray",
+      points: 3,
+      energy: "fire",
+      chain: [{ characterId: arcTarget.id, revision: 2, distanceFeet: 10 }],
+    };
+    const chainReplay = await Promise.all([
+      crystalDiceStore.targetedPower(owner.token, campaign.id, chainRequest, now),
+      crystalDiceStore.targetedPower(owner.token, campaign.id, chainRequest, now),
+    ]);
+    expect(chainReplay[0]).toMatchObject({
+      revision: ++psionRev,
+      damage: 21,
+      pointsSpent: 9,
+      secondary: [{ characterId: arcTarget.id, damage: 10, revision: 3 }],
+    });
+    expect(chainReplay[1]).toEqual(chainReplay[0]);
+    expect(await store.readSheet(player.token, campaign.id, arcTarget.id, now)).toMatchObject({
+      sheet: { details: { combat: { hitPoints: { current: 30 } } } },
+    });
+    expect(
+      await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: chainClock.version,
           action: "end",
         },
         now,

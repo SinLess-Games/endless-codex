@@ -1,3 +1,4 @@
+import { targetedPowerSchema } from "@/shared/rules-engine/dnd35-targeted-power";
 import { alchemyUseSchema, alchemyResolveSchema } from "@/shared/rules-engine/dnd35-alchemy-use";
 import {
   psionicDispelCommandSchema,
@@ -305,6 +306,16 @@ export const campaignProductRouter = router({
       const { campaignId, ...draft } = input;
       return result(
         await createCampaignSpellStore(db).monkPalmRelease(token, campaignId, draft, new Date()),
+      );
+    }),
+  targetedPower: publicProcedure
+    .input(scope.extend(targetedPowerSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).targetedPower(token, campaignId, draft, new Date()),
       );
     }),
   crystalDelivery: publicProcedure

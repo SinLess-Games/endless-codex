@@ -237,7 +237,8 @@ describe("expanded 3.5 combat mechanics", () => {
         roll(),
       ),
     ).toBeNull();
-    expect(campaignCombatEngine.attack(pin, { ...input, distanceFeet: 1 }, roll())).toBeNull();
+    expect(campaignCombatEngine.attack(pin, { ...input, distanceFeet: 1 }, roll())?.hit).toBe(true);
+    expect(campaignCombatEngine.attack(pin, { ...input, distanceFeet: 6 }, roll())).toBeNull();
   });
 });
 it("applies condition attack/damage/defense and concealment modifiers", () => {
