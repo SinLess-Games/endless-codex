@@ -1,3 +1,6 @@
+import { paladinPathFeet } from "./dnd35-paladin";
+import { classicSkill } from "./dnd35-skills";
+import { classicSpellModifierTotal } from "./dnd35";
 import { z } from "zod";
 import {
   CampaignSystem,
@@ -5,7 +8,7 @@ import {
   type CharacterSheet,
 } from "@/shared/schemas/campaign-persistence";
 import { d20EntitySchema } from "@/shared/d20/entities";
-import { familiarKinds } from "@/shared/schemas/dnd35-sorcerer";
+import { familiarKinds, familiarPointSchema } from "@/shared/schemas/dnd35-sorcerer";
 import { classicMinimumExperience } from "./dnd35-progression";
 import { classicCastingProfile } from "./dnd35-casting";
 import { druidForms } from "./dnd35-druid";
@@ -94,22 +97,49 @@ export function familiarProfile(
     speakKind: level >= 7,
     spellResistance: level >= 11 ? level + 5 : 0,
     scry: level >= 13,
-    attack: form.attack
-      ? {
-          ...form.attack,
-          bonus:
-            masterBab +
-            Math.max(mod(score.str.score), mod(score.dex.score)) +
-            ({ fine: 8, diminutive: 4, tiny: 2, small: 1, medium: 0 }[form.size] ?? 0),
-        }
-      : null,
+    speed: (
+      {
+        bat: 5,
+        cat: 30,
+        hawk: 10,
+        lizard: 20,
+        owl: 10,
+        rat: 15,
+        raven: 10,
+        "snake-tiny-viper": 15,
+        toad: 5,
+        weasel: 20,
+      } as Record<string, number>
+    )[kind],
+    flightSpeed: ({ bat: 40, hawk: 60, owl: 40, raven: 40 } as Record<string, number>)[kind] ?? 0,
+    climbSpeed:
+      ({ lizard: 20, rat: 15, "snake-tiny-viper": 15, weasel: 20 } as Record<string, number>)[
+        kind
+      ] ?? 0,
+    swimSpeed: ["rat", "snake-tiny-viper"].includes(kind) ? 15 : 0,
+    touchAttackBonus:
+      masterBab +
+      Math.max(mod(score.str.score), mod(score.dex.score)) +
+      ({ fine: 8, diminutive: 4, tiny: 2, small: 1, medium: 0 }[form.size] ?? 0),
+    attack:
+      kind === "snake-tiny-viper"
+        ? { label: "Bite", bonus: masterBab + 5, damage: "1d2-3" }
+        : form.attack
+          ? {
+              ...form.attack,
+              bonus:
+                masterBab +
+                Math.max(mod(score.str.score), mod(score.dex.score)) +
+                ({ fine: 8, diminutive: 4, tiny: 2, small: 1, medium: 0 }[form.size] ?? 0),
+            }
+          : null,
   };
 }
 export function sorcererFamiliarProfile(s: Classic, kind: string) {
   const b = verifiedSorcerer(s),
     c = s.details?.combat;
   if (!b || !c?.hitPoints?.maximum) return null;
-  return familiarProfile(
+  const profile = familiarProfile(
     b.level,
     kind,
     c.hitPoints.maximum -
@@ -124,6 +154,136 @@ export function sorcererFamiliarProfile(s: Classic, kind: string) {
       will: c.savingThrows?.will?.base ?? 0,
     },
   );
+  return profile && b.familiar?.attached
+    ? { ...profile, armorClass: 12 + profile.naturalArmor }
+    : profile;
+}
+// Reviewed ordinary animal checks, decomposed from MonstersAnimals SRD stat blocks.
+// [natural ranks, racial/feat/size modifier, optional ability substitution].
+const familiarSkills: Record<string, Record<string, [number, number, ("dex" | "str")?]>> = {
+  bat: { hide: [0, 12], listen: [0, 6], "move-silently": [4, 0], spot: [0, 6] },
+  cat: {
+    balance: [0, 8],
+    climb: [0, 4, "dex"],
+    hide: [0, 12],
+    jump: [0, 8, "dex"],
+    listen: [2, 0],
+    "move-silently": [0, 4],
+    spot: [2, 0],
+  },
+  hawk: { listen: [0, 0], spot: [4, 8] },
+  lizard: { balance: [0, 8], climb: [2, 8, "dex"], hide: [0, 8], listen: [2, 0], spot: [2, 0] },
+  owl: { listen: [4, 8], "move-silently": [0, 14], spot: [4, 0] },
+  rat: {
+    balance: [0, 8],
+    climb: [2, 8, "dex"],
+    hide: [0, 12],
+    "move-silently": [4, 4],
+    swim: [0, 8, "dex"],
+  },
+  raven: { listen: [1, 0], spot: [3, 0] },
+  "snake-tiny-viper": {
+    balance: [0, 8],
+    climb: [0, 8, "dex"],
+    hide: [0, 12],
+    listen: [1, 4],
+    spot: [1, 4],
+    swim: [0, 0],
+  },
+  toad: { hide: [0, 20], listen: [0, 2], spot: [0, 2] },
+  weasel: {
+    balance: [0, 8],
+    climb: [0, 8, "dex"],
+    hide: [1, 8],
+    "move-silently": [2, 4],
+    spot: [2, 0],
+  },
+};
+export function familiarSkillModifier(
+  s: Classic,
+  skillId: string,
+  context?: "shadow" | "undergrowth" | "no-blindsense" | "hazard-swim",
+) {
+  const f = sorcererFamiliar(s),
+    sk = classicSkill(skillId),
+    p = f && sorcererFamiliarProfile(s, f.creatureId);
+  if (
+    !f ||
+    !p ||
+    !sk?.ability ||
+    ![
+      "balance",
+      "climb",
+      "hide",
+      "jump",
+      "listen",
+      "move-silently",
+      "search",
+      "spot",
+      "swim",
+      "survival",
+      "escape-artist",
+      "sense-motive",
+      "concentration",
+      "bluff",
+      "intimidate",
+      "knowledge-arcana",
+      "knowledge-nature",
+      "knowledge-the-planes",
+      "spellcraft",
+      "appraise",
+    ].includes(sk.key)
+  )
+    return null;
+  const spec = familiarSkills[f.creatureId]?.[sk.key];
+  let misc =
+    spec?.[1] ??
+    (sk.key === "hide" ? (druidForms[f.creatureId].size === "diminutive" ? 16 : 8) : 0);
+  if (f.creatureId === "cat" && sk.key === "hide" && context === "undergrowth") misc += 4;
+  if (f.creatureId === "owl" && sk.key === "spot" && context === "shadow") misc += 8;
+  if (f.creatureId === "bat" && ["listen", "spot"].includes(sk.key) && context === "no-blindsense")
+    misc -= 4;
+
+  if (f.creatureId === "snake-tiny-viper" && sk.key === "swim") misc += 8;
+  const ranks = Math.max(
+    spec?.[0] ?? 0,
+    Math.floor(
+      (s.skillRankHalves.find((x) => x.skillId.replace(/^srd35-skill-/, "") === sk.key)?.halves ??
+        0) / 2,
+    ),
+  );
+  if (sk.trained && ranks === 0) return null;
+  return ranks + misc + Math.floor((p[spec?.[2] ?? sk.ability] - 10) / 2);
+}
+export function familiarGridDistance(a: { x: number; y: number }, b: { x: number; y: number }) {
+  const x = Math.abs(a.x - b.x),
+    y = Math.abs(a.y - b.y),
+    diagonals = Math.min(x, y);
+  return 5 * (Math.max(x, y) + Math.floor(diagonals / 2));
+}
+export function familiarNaturalRoutine(s: Classic) {
+  const f = sorcererFamiliar(s),
+    p = f && sorcererFamiliarProfile(s, f.creatureId);
+  if (!f || !p || !p.attack) return null;
+  if (f.creatureId === "cat")
+    return [
+      p.attack,
+      { ...p.attack },
+      { label: "Bite", bonus: p.attack.bonus - 5, damage: "1d3-4" },
+    ];
+  return [p.attack];
+}
+export function familiarAnimalKind(kind: string, animalKind: string) {
+  const families = [
+    ["bat"],
+    ["cat", "feline"],
+    ["rat", "rodent"],
+    ["hawk", "owl", "raven", "bird"],
+    ["lizard", "snake-tiny-viper", "reptile"],
+    ["toad", "amphibian"],
+    ["weasel", "badger", "mink", "skunk", "wolverine", "polecat", "ermine"],
+  ];
+  return families.some((f) => f.includes(kind) && f.includes(animalKind));
 }
 export function familiarMasterBonus(s: Classic, statistic: string, light?: "bright" | "shadow") {
   const f = sorcererFamiliar(s);
@@ -173,7 +333,30 @@ export const sorcererCommandSchema = z.strictObject({
     "familiar-heal",
     "familiar-scry",
     "familiar-save",
+    "familiar-communicate",
+    "familiar-resistance",
+    "familiar-skill",
+    "familiar-location",
+    "familiar-position",
+    "familiar-move",
+    "familiar-detach",
   ]),
+  position: familiarPointSchema.optional(),
+  masterPosition: familiarPointSchema.optional(),
+  path: z.array(familiarPointSchema).min(1).max(60).optional(),
+  movementMode: z.enum(["walk", "fly", "climb", "swim"]).optional(),
+  difficultTerrain: z.boolean().optional(),
+  pinnedConfirmed: z.literal(true).optional(),
+  skillId: id.optional(),
+  skillDc: z.number().int().min(1).max(1000).optional(),
+  skillContext: z.enum(["shadow", "undergrowth", "no-blindsense", "hazard-swim"]).optional(),
+  animalKind: id.optional(),
+  communicationMode: z
+    .enum(["empathic", "master-speech", "kind-speech", "raven-speech"])
+    .optional(),
+  message: z.string().trim().min(1).max(500).optional(),
+  locationId: id.optional(),
+  casterLevel: z.number().int().min(1).max(200).optional(),
   familiarKind: z.enum(familiarKinds).optional(),
   gameDay: z.number().int().positive().optional(),
   ceremonyHours: z.number().int().min(0).max(1000).optional(),
@@ -215,9 +398,19 @@ export function updateSorcerer(
   if (!d || (d.sorcerer && !b)) return null;
   if (
     clock?.status === "active"
-      ? !["familiar-distance", "familiar-injury", "familiar-save", "lose-familiar"].includes(
-          c.action,
-        ) ||
+      ? ![
+          "familiar-distance",
+          "familiar-injury",
+          "familiar-save",
+          "lose-familiar",
+          "familiar-communicate",
+          "familiar-resistance",
+          "familiar-skill",
+          "familiar-location",
+          "familiar-position",
+          "familiar-move",
+          "familiar-detach",
+        ].includes(c.action) ||
         c.encounterId !== clock.encounterId ||
         c.encounterVersion !== clock.version ||
         clock.order[clock.turn]?.characterId !== c.characterId
@@ -355,7 +548,14 @@ export function updateSorcerer(
     next = {
       ...b,
       familiar: undefined,
-      lostFamiliar: { ...f, currentHp: 0, sharedEffects: [], temporaryHp: 0 },
+      lostFamiliar: {
+        ...f,
+        currentHp: 0,
+        sharedEffects: [],
+        temporaryHp: 0,
+        heldTouch: undefined,
+        attached: undefined,
+      },
       replacementAfterDay: c.gameDay + 366,
       lastFamiliarLoss: { roll: n, modifier: fortitude, success, experienceLost },
     };
@@ -442,7 +642,85 @@ export function updateSorcerer(
     };
     if (next.familiar?.creatureId === "toad" && !hpBonus(3)) return null;
   } else if (f && f.currentHp && c.confirmed) {
-    if (c.action === "familiar-distance" && c.distanceFeet !== undefined) {
+    if (c.action === "familiar-detach" && f.attached && c.pinnedConfirmed) {
+      next = { ...b, familiar: { ...f, attached: undefined } };
+    } else if (c.action === "familiar-position" && c.position && c.masterPosition && !f.attached) {
+      if (clock?.status === "active" && f.position) return null;
+      const distanceFeet = familiarGridDistance(c.position, c.masterPosition);
+      next = {
+        ...b,
+        familiar: {
+          ...f,
+          position: c.position,
+          masterPosition: c.masterPosition,
+          distanceFeet,
+          ...(distanceFeet > 5 ? { sharedEffects: [], temporaryHp: 0 } : {}),
+        },
+      };
+      if (
+        f.creatureId === "toad" &&
+        f.distanceFeet <= 5280 !== distanceFeet <= 5280 &&
+        !hpBonus(distanceFeet <= 5280 ? 3 : -3)
+      )
+        return null;
+    } else if (
+      c.action === "familiar-move" &&
+      clock?.status === "active" &&
+      f.position &&
+      c.path &&
+      c.movementMode &&
+      !f.attached
+    ) {
+      const p = sorcererFamiliarProfile(s, f.creatureId);
+      if (
+        !p ||
+        (f.lastMove?.encounterId === clock.encounterId && f.lastMove.version === clock.version)
+      )
+        return null;
+      const speed =
+        c.movementMode === "fly"
+          ? p.flightSpeed
+          : c.movementMode === "climb"
+            ? p.climbSpeed
+            : c.movementMode === "swim"
+              ? p.swimSpeed
+              : p.speed;
+      const feet = paladinPathFeet(f.position, c.path, !!c.difficultTerrain);
+      if (
+        feet === null ||
+        feet > speed ||
+        (f.lastEncounterId === clock.encounterId &&
+          f.lastActedVersion === clock.version &&
+          feet > 5)
+      )
+        return null;
+      const position = c.path[c.path.length - 1],
+        masterPosition = c.masterPosition ?? f.masterPosition;
+      if (!masterPosition) return null;
+      const distanceFeet = familiarGridDistance(position, masterPosition);
+      next = {
+        ...b,
+        familiar: {
+          ...f,
+          position,
+          masterPosition,
+          distanceFeet,
+          lastMove: { encounterId: clock.encounterId, version: clock.version, feet },
+          ...(distanceFeet > 5 ? { sharedEffects: [], temporaryHp: 0 } : {}),
+        },
+      };
+      if (
+        f.creatureId === "toad" &&
+        f.distanceFeet <= 5280 !== distanceFeet <= 5280 &&
+        !hpBonus(distanceFeet <= 5280 ? 3 : -3)
+      )
+        return null;
+    } else if (
+      c.action === "familiar-distance" &&
+      c.distanceFeet !== undefined &&
+      !f.attached &&
+      !f.position
+    ) {
       next = {
         ...b,
         familiar: {
@@ -457,13 +735,91 @@ export function updateSorcerer(
         !hpBonus(c.distanceFeet <= 5280 ? 3 : -3)
       )
         return null;
+    } else if (c.action === "familiar-location" && c.locationId) {
+      next = { ...b, familiar: { ...f, locationId: c.locationId } };
+    } else if (c.action === "familiar-skill" && c.skillId && c.skillDc && roll) {
+      const modifier = familiarSkillModifier(s, c.skillId, c.skillContext);
+      if (
+        modifier === null ||
+        (clock?.status === "active" &&
+          f.lastEncounterId === clock.encounterId &&
+          f.lastActedVersion === clock.version)
+      )
+        return null;
+      const n = roll(20);
+      if (!Number.isInteger(n) || n < 1 || n > 20) throw Error("Invalid game die");
+      next = {
+        ...b,
+        familiar: {
+          ...f,
+          lastSkill: {
+            skillId: c.skillId,
+            roll: n,
+            modifier,
+            dc: c.skillDc,
+            success: n + modifier >= c.skillDc,
+          },
+          ...(clock?.status === "active"
+            ? { lastEncounterId: clock.encounterId, lastActedVersion: clock.version }
+            : {}),
+        },
+      };
     } else if (
       c.action === "familiar-scry" &&
       b.level >= 13 &&
       c.gameDay &&
-      c.gameDay > f.lastScryDay
+      c.gameDay > f.lastScryDay &&
+      (!c.locationId || c.locationId === f.locationId)
     ) {
-      next = { ...b, familiar: { ...f, lastScryDay: c.gameDay } };
+      next = { ...b, familiar: { ...f, lastScryDay: c.gameDay, lastScryLocation: f.locationId } };
+    } else if (
+      c.action === "familiar-communicate" &&
+      c.communicationMode &&
+      c.message &&
+      c.gameDay
+    ) {
+      const mode = c.communicationMode;
+      if (
+        mode === "empathic"
+          ? f.distanceFeet > 5280 ||
+            ![
+              "fear",
+              "anger",
+              "joy",
+              "sadness",
+              "calm",
+              "surprise",
+              "distress",
+              "curiosity",
+            ].includes(c.message)
+          : mode === "master-speech"
+            ? b.level < 5
+            : mode === "kind-speech"
+              ? b.level < 7 || !c.animalKind || !familiarAnimalKind(f.creatureId, c.animalKind)
+              : f.creatureId !== "raven" || !f.language
+      )
+        return null;
+      next = {
+        ...b,
+        familiar: { ...f, lastCommunication: { mode, message: c.message, gameDay: c.gameDay } },
+      };
+    } else if (c.action === "familiar-resistance" && c.casterLevel && roll) {
+      const resistance = sorcererFamiliarProfile(s, f.creatureId)?.spellResistance;
+      if (!resistance) return null;
+      const n = roll(20);
+      if (!Number.isInteger(n) || n < 1 || n > 20) throw Error("Invalid game die");
+      next = {
+        ...b,
+        familiar: {
+          ...f,
+          lastResistance: {
+            roll: n,
+            casterLevel: c.casterLevel,
+            resistance,
+            resisted: n + c.casterLevel < resistance,
+          },
+        },
+      };
     } else if (c.action === "familiar-heal" && c.amount && c.amount <= f.maximumHp - f.currentHp)
       next = { ...b, familiar: { ...f, currentHp: f.currentHp + c.amount } };
     else if ((c.action === "familiar-injury" || c.action === "familiar-save") && c.amount) {
@@ -473,7 +829,17 @@ export function updateSorcerer(
         if (!p || !c.saveKind || !c.saveDc || !roll) return null;
         const n = roll(20);
         if (!Number.isInteger(n) || n < 1 || n > 20) throw Error("Invalid game die");
-        const success = n === 20 || (n !== 1 && n + p.saves[c.saveKind] >= c.saveDc);
+        const modifier =
+          p.saves[c.saveKind] +
+          classicSpellModifierTotal(
+            f.sharedEffects.flatMap((e) =>
+              e.modifier?.statistic === "save." + c.saveKind
+                ? [{ ...e.modifier, sourceId: e.spellId }]
+                : [],
+            ),
+            {},
+          );
+        const success = n === 20 || (n !== 1 && n + modifier >= c.saveDc);
         damage = success
           ? c.saveForHalf && c.saveKind !== "reflex"
             ? Math.floor(damage / 2)
@@ -670,7 +1036,9 @@ export function expireFamiliarEffects(
     (e) =>
       (encounterId !== null && e.encounterId !== encounterId) || (!ended && e.expiresRound > round),
   );
-  if (keep.length === f.sharedEffects.length) return null;
+  const clearAttach =
+    !!f.attached && ended && (encounterId === null || f.attached.encounterId === encounterId);
+  if (keep.length === f.sharedEffects.length && !clearAttach) return null;
   const removed = f.sharedEffects
     .filter((e) => !keep.includes(e))
     .reduce((n, e) => n + (e.temporaryHp ?? 0), 0);
@@ -680,7 +1048,12 @@ export function expireFamiliarEffects(
       ...q.data.details,
       sorcerer: {
         ...b,
-        familiar: { ...f, sharedEffects: keep, temporaryHp: Math.max(0, f.temporaryHp - removed) },
+        familiar: {
+          ...f,
+          sharedEffects: keep,
+          temporaryHp: Math.max(0, f.temporaryHp - removed),
+          ...(clearAttach ? { attached: undefined } : {}),
+        },
       },
     },
   });

@@ -155,7 +155,21 @@ const quickenedTurnGuard = normalTurnGuard
     "coalesce(json_extract(r.request,'$.quickened'),0)=0",
     "coalesce(json_extract(r.request,'$.quickened'),0)=1",
   );
-const turnGuard = (quickened?: boolean) => (quickened ? quickenedTurnGuard : normalTurnGuard);
+const familiarTurnGuard = normalTurnGuard
+  .replace(
+    "FROM campaign_combat_receipts r WHERE r.campaign_id",
+    "FROM campaign_combat_receipts r WHERE 0=1 AND r.campaign_id",
+  )
+  .replace(
+    "coalesce(json_extract(r.request,'$.summonAction'),0)=0",
+    "coalesce(json_extract(r.request,'$.summonAction'),0)=1",
+  )
+  .replace(
+    "AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0",
+    "AND json_extract(r.request,'$.familiarTouch.mode')='deliver'",
+  );
+const turnGuard = (quickened?: boolean, deliver?: boolean) =>
+  deliver ? familiarTurnGuard : quickened ? quickenedTurnGuard : normalTurnGuard;
 function requiredFocusIds(entity: unknown): string[] {
   const parsed = d20EntitySchema.safeParse(entity);
   if (!parsed.success || parsed.data.kind !== "spell") return [];
@@ -1052,6 +1066,13 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             "familiar-distance",
             "familiar-injury",
             "familiar-save",
+            "familiar-communicate",
+            "familiar-resistance",
+            "familiar-skill",
+            "familiar-location",
+            "familiar-position",
+            "familiar-move",
+            "familiar-detach",
             "lose-familiar",
             "companion-distance",
             "companion-damage",
@@ -1181,6 +1202,13 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           "familiar-distance",
           "familiar-injury",
           "familiar-save",
+          "familiar-communicate",
+          "familiar-resistance",
+          "familiar-skill",
+          "familiar-location",
+          "familiar-position",
+          "familiar-move",
+          "familiar-detach",
           "lose-familiar",
           "companion-distance",
           "companion-damage",
@@ -3334,7 +3362,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       if (
         d.fullNaturalAttack &&
         (summon ||
-          (!caster.data.details?.ranger?.companion && !caster.data.details?.druid?.companion))
+          (!caster.data.details?.ranger?.companion &&
+            !caster.data.details?.druid?.companion &&
+            !caster.data.details?.sorcerer?.familiar))
       )
         return null;
       let resolved;
@@ -3343,7 +3373,13 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           return null;
         resolved =
           resolveArtificerConstructAttack(caster.data, JSON.parse(row.target), d, roll) ??
-          resolveDruidCompanionAttack(caster.data, JSON.parse(row.target), d, roll);
+          resolveDruidCompanionAttack(
+            caster.data,
+            JSON.parse(row.target),
+            d,
+            roll,
+            JSON.parse(row.clock).round,
+          );
       } else {
         const pin = {
           system: row.system,
@@ -4077,8 +4113,10 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         args = await sessionArgs(token, now);
       if (!parsed.success || !args) return null;
       const d = parsed.data,
-        request = JSON.stringify(d),
+        delivery = d.familiarTouch?.mode === "deliver",
+        request = JSON.stringify(delivery ? { summonAction: true, ...d } : d),
         self = d.casterId === d.targetId;
+      if (d.familiarTouch && (d.counterspell || d.summonChoice)) return null;
       const read = () =>
         primary()
           .prepare(
@@ -4125,7 +4163,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             scope +
             pair +
             guard +
-            turnGuard(d.quickened),
+            turnGuard(d.quickened, delivery),
         )
         .bind(...params)
         .first<{
@@ -4166,8 +4204,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         definition = selectSummonOption(definition, d.summonChoice, source.tradition, roll);
         if (!definition) return null;
       } else if (d.summonChoice) return null;
-      const verifiedFocusIds = requiredFocusIds(definition);
-      const materials = materialCosts(definition);
+      const verifiedFocusIds = delivery ? [] : requiredFocusIds(definition);
+      const materials = delivery ? [] : materialCosts(definition);
       if (isArtificerAlchemy(JSON.parse(row.caster), d.sourceId)) {
         const reagent = materials.find((m) => m.id === artificerReagentId);
         if (reagent) reagent.amount++;
@@ -4366,6 +4404,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               ...incoming.data.details,
               spellcasting: casterSheet.details?.spellcasting,
               resources: casterSheet.details?.resources,
+              sorcerer: casterSheet.details?.sorcerer,
             },
           });
           targetSheet = characterSheetSchema.parse(JSON.parse(row.target));
@@ -4427,7 +4466,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               scope +
               pair +
               guard +
-              turnGuard(d.quickened) +
+              turnGuard(d.quickened, delivery) +
               " AND a.sheet=? AND t.sheet=? AND def.fingerprint=? AND def.document=? AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 AND NOT EXISTS(SELECT 1 FROM campaign_memories WHERE campaign_id=c.id AND operation_id=?)" +
               focusGuard +
               materialGuard +

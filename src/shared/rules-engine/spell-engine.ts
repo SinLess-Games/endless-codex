@@ -1,4 +1,9 @@
-import { verifiedSorcerer, sorcererFamiliar, sorcererFamiliarProfile } from "./dnd35-sorcerer";
+import {
+  verifiedSorcerer,
+  sorcererFamiliar,
+  sorcererFamiliarProfile,
+  familiarGridDistance,
+} from "./dnd35-sorcerer";
 import { rangerEvasion, verifiedRanger } from "./dnd35-ranger";
 import {
   activePaladin,
@@ -45,6 +50,13 @@ type Input = {
   quickened?: boolean;
   gameMinute?: number;
   companionTarget?: true;
+  familiarTouch?: {
+    mode: "charge" | "deliver";
+    familiarId: string;
+    contactConfirmed: true;
+    targetPosition?: { x: number; y: number };
+  };
+  encounterVersion?: number;
   shareCompanion?: { companionId: string; mode: "both" | "companion-only"; distanceFeet: number };
   confirmedDistanceFeet?: number;
   confirmedAreaRadiusFeet?: number;
@@ -63,6 +75,12 @@ type Result = {
   casterSheet: CharacterSheet;
   targetSheet: CharacterSheet;
   slotsUsed: number;
+  familiarTouch?: {
+    familiarId: string;
+    mode: "charge" | "deliver";
+    holding: boolean;
+    hit?: boolean;
+  };
   slotLevel?: number;
   domainSlotUsed?: boolean;
   specialistSlotUsed?: boolean;
@@ -149,11 +167,59 @@ export const classicSpells: SpellPlugin = {
     const e = effect.safeParse(d.data.extension?.["dnd35Cast"]);
     const rules = d.data.data;
     const structured = rules.resolution;
-    const componentCosts = rules.casting?.costs ?? [];
-    const focuses = (rules.componentRequirements ?? []).filter(
+    const touch = input.familiarTouch,
+      holding = sorcererFamiliar(caster),
+      sorcerer = verifiedSorcerer(caster),
+      charge = touch?.mode === "charge",
+      deliver = touch?.mode === "deliver",
+      held = holding?.heldTouch;
+    if (
+      touch &&
+      (input.sourceId !== "sorcerer" ||
+        !sorcerer ||
+        sorcerer.level < 3 ||
+        !holding ||
+        holding.id !== touch.familiarId ||
+        !!holding.attached ||
+        (deliver &&
+          holding.position &&
+          (!touch.targetPosition ||
+            familiarGridDistance(holding.position, touch.targetPosition) > 0)) ||
+        touch.contactConfirmed !== true ||
+        input.shareCompanion ||
+        input.areaTargetCount ||
+        input.quickened ||
+        input.metamagicFeatIds?.length ||
+        input.conversionSpellId ||
+        input.slotLevel !== undefined ||
+        input.confirmedDistanceFeet !== undefined ||
+        !structured ||
+        rules.targeting?.mode !== "touch" ||
+        structured.effects.length !== 1 ||
+        !["damage", "healing", "modifier", "temporary-hit-points", "condition"].includes(
+          structured.effects[0].kind,
+        ) ||
+        (structured.attack && structured.attack !== "melee-touch") ||
+        rules.persistence?.mode === "concentration" ||
+        (charge && (!input.self || holding.distanceFeet !== 0)) ||
+        (deliver &&
+          (input.self ||
+            !held ||
+            held.spellId !== input.spellId ||
+            held.spellRevision !== input.spellRevision ||
+            held.level !== input.level ||
+            (input.encounterId &&
+              (!input.encounterVersion ||
+                (holding.lastEncounterId === input.encounterId &&
+                  holding.lastActedVersion === input.encounterVersion))))))
+    )
+      return null;
+    const componentCosts = deliver ? [] : (rules.casting?.costs ?? []);
+    const focuses = (deliver ? [] : (rules.componentRequirements ?? [])).filter(
       (c) => c.kind === "focus" || c.kind === "divine-focus",
     );
     if (
+      !deliver &&
       ["focus", "divine-focus"].some(
         (k) => rules.components?.includes(k) && !focuses.some((c) => c.kind === k),
       )
@@ -203,8 +269,8 @@ export const classicSpells: SpellPlugin = {
       hp.current <= 0 ||
       hp.current > hp.maximum ||
       (caster.details?.combat?.hitPoints?.current ?? 0) <= 0 ||
-      !casterState.canCast ||
-      caster.details?.combat?.concentration ||
+      (!deliver && !casterState.canCast) ||
+      (!deliver && caster.details?.combat?.concentration) ||
       ((targetState.manualCombat || targetState.unknown.length > 0) &&
         !structured?.effects.some(
           (e) => e.kind === "special" && e.mechanic === "targeted-dispel",
@@ -231,8 +297,9 @@ export const classicSpells: SpellPlugin = {
           rules.componentRequirements?.some(
             (c) => !["verbal", "somatic", "material", "focus", "divine-focus"].includes(c.kind),
           ) ||
-          (rules.components?.includes("material") && !componentCosts.length) ||
-          (rules.componentRequirements?.some((c) => c.kind === "material") &&
+          (!deliver && rules.components?.includes("material") && !componentCosts.length) ||
+          (!deliver &&
+            rules.componentRequirements?.some((c) => c.kind === "material") &&
             !componentCosts.length))) ||
       d.data.data.effects?.length ||
       d.data.data.prerequisites?.length ||
@@ -264,11 +331,12 @@ export const classicSpells: SpellPlugin = {
       return null;
     if (source.sourceId === "cleric" && !clericSpellAllowed(caster, rules.descriptors ?? []))
       return null;
-    const casterLevel =
-      (source.casterLevel ?? 0) +
-      (source.sourceId === "cleric"
-        ? clericCasterBonus(caster, rules.school, rules.subschool, rules.descriptors ?? [])
-        : 0);
+    const casterLevel = deliver
+      ? held!.casterLevel
+      : (source.casterLevel ?? 0) +
+        (source.sourceId === "cleric"
+          ? clericCasterBonus(caster, rules.school, rules.subschool, rules.descriptors ?? [])
+          : 0);
     const original = source.sourceId === artificerSource;
     const alchemy = original && verifiedArtificer(caster)?.discipline === "alchemy";
     if (original && !verifiedArtificer(caster)) return null;
@@ -287,7 +355,7 @@ export const classicSpells: SpellPlugin = {
     )
       return null;
     const slotLevel = input.slotLevel ?? input.level;
-    if (!validateClassicCasting(caster, source, slotLevel)) return null;
+    if (!deliver && !validateClassicCasting(caster, source, slotLevel)) return null;
     const conversion = input.conversionSpellId !== undefined;
     const requestedMeta = input.metamagicFeatIds ?? [];
     const chosenSpell = source.spells?.filter((s) =>
@@ -443,11 +511,12 @@ export const classicSpells: SpellPlugin = {
             input.areaTargetCount < (rules.targeting.minimumTargets ?? 1) ||
             input.areaTargetCount > (rules.targeting.maximumTargets ?? 20) ||
             !!structured.attack)) ||
-        (rules.targeting.eligibleCreatureTypes?.length &&
+        (!charge &&
+          rules.targeting.eligibleCreatureTypes?.length &&
           !rules.targeting.eligibleCreatureTypes.includes(
             target.details?.identity?.creatureTypeId ?? "humanoid",
           )) ||
-        (rules.targeting.willing === false && input.self) ||
+        (rules.targeting.willing === false && input.self && !charge) ||
         componentCosts.some(
           (c) => !c.resource.startsWith("material-") || c.amount < 1 || c.consumed !== true,
         ) ||
@@ -482,9 +551,11 @@ export const classicSpells: SpellPlugin = {
       (!original && !d.data.data.traditions?.includes(source.tradition))
     )
       return null;
-    const score = campaignRulesEngine
-      .evaluate(this.pin, caster)
-      ?.statistics.find((x) => x.key === "ability." + source.ability + ".effective")?.value;
+    const score = deliver
+      ? held!.score
+      : campaignRulesEngine
+          .evaluate(this.pin, caster)
+          ?.statistics.find((x) => x.key === "ability." + source.ability + ".effective")?.value;
     if (score === undefined || score < 10 + meta.effectiveLevel) return null;
     const slots = source.slots.filter((s) => s.level === slotLevel),
       spells = chosenSpell;
@@ -510,14 +581,18 @@ export const classicSpells: SpellPlugin = {
     if (
       (domainCast && ((slot.domain ?? 0) !== 1 || used >= 1)) ||
       (specialistCast && used >= 1) ||
-      (!domainCast && !specialistCast && used >= (slot.base ?? 0) + (slot.bonus ?? 0)) ||
+      (!deliver &&
+        !domainCast &&
+        !specialistCast &&
+        used >= (slot.base ?? 0) + (slot.bonus ?? 0)) ||
       (domainCast && (slotLevel !== input.level || preparedMeta.length || requestedMeta.length))
     )
       return null;
     if (
-      source.castingMode === "prepared"
+      !deliver &&
+      (source.castingMode === "prepared"
         ? (spell.expended ?? 0) >= (spell.prepared ?? 0)
-        : !spell.known
+        : !spell.known)
     )
       return null;
     let nonlethalHealed = 0;
@@ -679,6 +754,7 @@ export const classicSpells: SpellPlugin = {
         return null;
       if (
         mechanic.kind === "temporary-hit-points" &&
+        !charge &&
         (remainingTemporary > 0 || target.details?.combat?.temporarySpellHp)
       )
         return null;
@@ -697,6 +773,7 @@ export const classicSpells: SpellPlugin = {
       if (casterState.has("deafened", "entangled") && input.areaTargetCount !== undefined)
         return null;
       if (
+        !deliver &&
         casterState.has("deafened") &&
         !meta.silent &&
         (source.sourceId === "bard" ||
@@ -707,7 +784,7 @@ export const classicSpells: SpellPlugin = {
         conditionFailure = { condition: "deafened", roll: die, difficulty: 20, failed: die <= 20 };
         if (conditionFailure.failed) factor = 0;
       }
-      if (factor > 0 && casterState.has("entangled")) {
+      if (!deliver && factor > 0 && casterState.has("entangled")) {
         const modifier =
           source.concentrationModifier ??
           campaignRulesEngine
@@ -725,6 +802,7 @@ export const classicSpells: SpellPlugin = {
         if (conditionFailure.failed) factor = 0;
       }
       const chance =
+        !deliver &&
         !meta.still &&
         source.tradition === "arcane" &&
         (rules.components?.includes("somatic") ||
@@ -739,11 +817,15 @@ export const classicSpells: SpellPlugin = {
         arcaneFailure = { roll: n, chance, failed: n <= chance };
         if (arcaneFailure.failed) factor = 0;
       }
-      if (structured.attack && factor > 0) {
+      if (charge) factor = 0;
+      if ((structured.attack || (deliver && rules.targeting?.willing === false)) && factor > 0) {
         const stats = campaignRulesEngine.evaluate(this.pin, caster)?.statistics;
-        const bonus = stats?.find(
-          (x) => x.key === "attack." + (structured.attack === "melee-touch" ? "melee" : "ranged"),
-        )?.value;
+        const bonus = deliver
+          ? sorcererFamiliarProfile(caster, holding!.creatureId)?.touchAttackBonus
+          : stats?.find(
+              (x) =>
+                x.key === "attack." + (structured.attack === "melee-touch" ? "melee" : "ranged"),
+            )?.value;
         const ac = campaignRulesEngine
           .evaluate(this.pin, target)
           ?.statistics.find((x) => x.key === "armorClass.touch")?.value;
@@ -764,7 +846,9 @@ export const classicSpells: SpellPlugin = {
       ) {
         resistanceRoll = checked(20);
         resisted =
-          resistanceRoll + casterLevel + (source.spellResistanceCheck ?? 0) <
+          resistanceRoll +
+            casterLevel +
+            (deliver ? held!.resistanceBonus : (source.spellResistanceCheck ?? 0)) <
           Math.max(target.details?.combat?.spellResistance ?? 0, monkSpellResistance(target));
         if (resisted) factor = 0;
       }
@@ -784,10 +868,10 @@ export const classicSpells: SpellPlugin = {
         const baseModifier = campaignRulesEngine
           .evaluate(this.pin, target)
           ?.statistics.find((x) => x.key === spec.statistic)?.value;
-        if (baseModifier === undefined) return null;
+        if (baseModifier === undefined && !charge) return null;
         const ward = consumeDivineWard(target, input.gameMinute, 0);
         const modifier =
-          baseModifier +
+          (baseModifier ?? 0) +
           (factor > 0 ? ward.bonus : 0) +
           monkEnchantmentSave(target, rules.school) +
           (spec.statistic === "save.will" && rules.school === "enchantment"
@@ -800,7 +884,7 @@ export const classicSpells: SpellPlugin = {
               10 +
               meta.effectiveLevel +
               Math.floor((score - 10) / 2) +
-              (source.spellSaveDcMisc ?? 0);
+              (deliver ? held!.saveBonus : (source.spellSaveDcMisc ?? 0));
           const effectiveModifier = bardSituationalSave(
             target,
             [...(rules.descriptors ?? []), rules.subschool ?? ""],
@@ -1016,22 +1100,48 @@ export const classicSpells: SpellPlugin = {
         ];
       }
     }
+    const touchHeld = charge && !arcaneFailure?.failed && !conditionFailure?.failed;
+    const nextFamiliar =
+      holding && sorcerer
+        ? {
+            ...holding,
+            heldTouch:
+              charge && touchHeld
+                ? {
+                    spellId: input.spellId,
+                    spellRevision: input.spellRevision,
+                    level: input.level,
+                    casterLevel,
+                    score,
+                    resistanceBonus: source.spellResistanceCheck ?? 0,
+                    saveBonus: source.spellSaveDcMisc ?? 0,
+                  }
+                : deliver && attackHit === false
+                  ? held
+                  : undefined,
+            ...(deliver && input.encounterId
+              ? { lastEncounterId: input.encounterId, lastActedVersion: input.encounterVersion }
+              : {}),
+          }
+        : undefined;
     const sourceNext = {
       ...source,
-      slots: source.slots.map((s) =>
-        s === slot
-          ? {
-              ...s,
-              ...(domainCast
-                ? { domainUsed: used + 1 }
-                : specialistCast
-                  ? { specialistUsed: used + 1 }
-                  : { used: used + 1 }),
-            }
-          : s,
-      ),
+      slots: deliver
+        ? source.slots
+        : source.slots.map((s) =>
+            s === slot
+              ? {
+                  ...s,
+                  ...(domainCast
+                    ? { domainUsed: used + 1 }
+                    : specialistCast
+                      ? { specialistUsed: used + 1 }
+                      : { used: used + 1 }),
+                }
+              : s,
+          ),
       spells: source.spells.map((s) =>
-        s === spell && source.castingMode === "prepared"
+        !deliver && s === spell && source.castingMode === "prepared"
           ? { ...s, expended: (s.expended ?? 0) + 1 }
           : s,
       ),
@@ -1041,6 +1151,7 @@ export const classicSpells: SpellPlugin = {
       details: {
         ...caster.details,
         spellcasting: sources.map((s) => (s === source ? sourceNext : s)),
+        ...(nextFamiliar && sorcerer ? { sorcerer: { ...sorcerer, familiar: nextFamiliar } } : {}),
         ...(summoned && input.encounterId
           ? {
               summonedCreatures: [
@@ -1122,7 +1233,17 @@ export const classicSpells: SpellPlugin = {
       casterSheet: input.self ? concentration.sheet : casterSheet.data,
       targetSheet: concentration.sheet,
       ...(concentration.check ? { concentrationCheck: concentration.check } : {}),
-      slotsUsed: used + 1,
+      slotsUsed: used + (deliver ? 0 : 1),
+      ...(touch
+        ? {
+            familiarTouch: {
+              familiarId: touch.familiarId,
+              mode: touch.mode,
+              holding: !!nextFamiliar?.heldTouch,
+              ...(deliver ? { hit: attackHit !== false } : {}),
+            },
+          }
+        : {}),
       ...(slotLevel !== input.level ? { slotLevel } : {}),
       ...(domainCast ? { domainSlotUsed: true } : {}),
       ...(specialistCast ? { specialistSlotUsed: true } : {}),
@@ -1298,7 +1419,7 @@ function castSharedCompanion(plugin: SpellPlugin, input: Input, roll: Roller): R
   if (!other && !failed) return null;
   const result = original ?? other;
   if (!result || result.casterSheet.system !== CampaignSystem.Dnd35) return null;
-  let next = { ...c, distanceFeet: q.distanceFeet };
+  let next = { ...c, distanceFeet: q.distanceFeet, ...(familiar ? { heldTouch: undefined } : {}) };
   const effectIds: string[] = [];
   if (other && other.targetSheet.system === CampaignSystem.Dnd35) {
     const hp = other.targetSheet.details?.combat?.hitPoints;
@@ -1391,7 +1512,7 @@ export function createSpellEngine(plugins: readonly SpellPlugin[]) {
       );
       if (!p) return null;
       try {
-        return input.companionTarget
+        return input.companionTarget || (input.familiarTouch && input.shareCompanion)
           ? null
           : input.shareCompanion
             ? castSharedCompanion(p, input, roll)

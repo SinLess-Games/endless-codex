@@ -1,3 +1,4 @@
+import { familiarPointSchema } from "./dnd35-sorcerer";
 import { z } from "zod";
 const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/);
 export const spellCastSchema = z.strictObject({
@@ -16,6 +17,14 @@ export const spellCastSchema = z.strictObject({
   conversionSpellId: id.optional(),
   quickened: z.boolean().optional(),
   gameMinute: z.number().int().nonnegative().optional(),
+  familiarTouch: z
+    .strictObject({
+      mode: z.enum(["charge", "deliver"]),
+      familiarId: z.uuid(),
+      contactConfirmed: z.literal(true),
+      targetPosition: familiarPointSchema.optional(),
+    })
+    .optional(),
   shareCompanion: z
     .strictObject({
       companionId: z.uuid(),
@@ -47,7 +56,7 @@ export const spellCastSchema = z.strictObject({
   encounterVersion: z.number().int().positive().optional(),
 });
 export const spellAreaCastSchema = spellCastSchema
-  .omit({ targetId: true, targetRevision: true, shareCompanion: true })
+  .omit({ targetId: true, targetRevision: true, shareCompanion: true, familiarTouch: true })
   .extend({
     targets: z
       .array(z.strictObject({ targetId: id, targetRevision: z.number().int().positive() }))
@@ -65,7 +74,15 @@ export const spellCastResultSchema = z.strictObject({
   level: z.number().int().min(0).max(9),
   casterRevision: z.number().int().positive(),
   targetRevision: z.number().int().positive(),
-  slotsUsed: z.number().int().positive(),
+  slotsUsed: z.number().int().nonnegative(),
+  familiarTouch: z
+    .strictObject({
+      familiarId: z.uuid(),
+      mode: z.enum(["charge", "deliver"]),
+      holding: z.boolean(),
+      hit: z.boolean().optional(),
+    })
+    .optional(),
   sharedCompanion: z
     .strictObject({
       companionId: z.uuid(),

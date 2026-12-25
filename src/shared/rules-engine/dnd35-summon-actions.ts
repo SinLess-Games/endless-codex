@@ -1,4 +1,13 @@
-import { verifiedSorcerer, sorcererFamiliar, sorcererFamiliarProfile } from "./dnd35-sorcerer";
+import { concentrationAfterDamage } from "./concentration";
+import { updateClassicAffliction } from "./dnd35-afflictions";
+import { familiarPointSchema } from "@/shared/schemas/dnd35-sorcerer";
+import {
+  verifiedSorcerer,
+  sorcererFamiliar,
+  sorcererFamiliarProfile,
+  familiarNaturalRoutine,
+  familiarGridDistance,
+} from "./dnd35-sorcerer";
 import { companionCombatProfile } from "./dnd35-companion-combat";
 import { verifiedRanger } from "./dnd35-ranger";
 import { activePaladin, paladinMountActive, paladinMountStats } from "./dnd35-paladin";
@@ -19,6 +28,7 @@ export const summonActionSchema = z.strictObject({
   targetRevision: z.number().int().positive(),
   summonId: z.uuid(),
   fullNaturalAttack: z.literal(true).optional(),
+  familiarTargetPosition: familiarPointSchema.optional(),
   naturalOption: z.number().int().min(0).max(4).optional(),
   encounterId: z.uuid(),
   encounterVersion: z.number().int().positive(),
@@ -226,6 +236,7 @@ export function resolveDruidCompanionAttack(
   target: unknown,
   command: unknown,
   roll: (sides: number) => number,
+  round = 1,
 ) {
   const a = characterSheetSchema.safeParse(raw),
     t = characterSheetSchema.safeParse(target),
@@ -266,13 +277,30 @@ export function resolveDruidCompanionAttack(
             : null,
     attack = p?.attack;
   if (!p) return null;
+  const attached = familiar?.attached;
+  if (
+    familiar &&
+    ((attached && (attached.targetId !== d.targetId || attached.encounterId !== d.encounterId)) ||
+      (familiar.position &&
+        (!d.familiarTargetPosition ||
+          familiarGridDistance(familiar.position, d.familiarTargetPosition) > 0)) ||
+      (d.fullNaturalAttack &&
+        familiar.lastMove?.encounterId === d.encounterId &&
+        familiar.lastMove.version === d.encounterVersion &&
+        familiar.lastMove.feet > 5))
+  )
+    return null;
   const natural = ranger?.companion
     ? companionCombatProfile(Math.floor(ranger.level / 2), ranger.companion.creatureId)
     : state?.companion
       ? companionCombatProfile(state.level, state.companion.creatureId)
       : null;
   const attacks = d.fullNaturalAttack
-    ? natural?.attacks[d.naturalOption ?? 0]
+    ? familiar
+      ? d.naturalOption === undefined || d.naturalOption === 0
+        ? familiarNaturalRoutine(a.data)
+        : null
+      : natural?.attacks[d.naturalOption ?? 0]
     : attack
       ? [attack]
       : natural?.attacks[0]?.slice(0, 1);
@@ -315,6 +343,59 @@ export function resolveDruidCompanionAttack(
   let targetSheet: unknown = t.data,
     resolved: ReturnType<typeof campaignCombatEngine.attack> = null;
   const outcomes = [];
+  if (attached && familiar && sorcerer) {
+    const hp = t.data.details?.combat?.hitPoints;
+    if (
+      !hp ||
+      hp.current === undefined ||
+      hp.current <= -10 ||
+      t.data.details?.combat?.damageReduction?.length
+    )
+      return null;
+    const n = roll(3);
+    if (!Number.isInteger(n) || n < 1 || n > 3) return null;
+    const damage = Math.max(1, n - 4),
+      temp = hp.temporary ?? 0,
+      absorbed = Math.min(temp, damage);
+    const remainingHp = hp.current - damage + absorbed;
+    const damaged = characterSheetSchema.parse({
+      ...t.data,
+      details: {
+        ...t.data.details,
+        combat: {
+          ...t.data.details?.combat,
+          hitPoints: { ...hp, current: remainingHp, temporary: temp - absorbed },
+        },
+      },
+    });
+    const targetResult = concentrationAfterDamage(damaged, damage, roll);
+    if (!targetResult) return null;
+    const targetSheet = targetResult.sheet;
+    const casterSheet = characterSheetSchema.parse({
+      ...a.data,
+      details: {
+        ...a.data.details,
+        sorcerer: {
+          ...sorcerer,
+          familiar: {
+            ...familiar,
+            lastEncounterId: d.encounterId,
+            lastActedVersion: d.encounterVersion,
+          },
+        },
+      },
+    });
+    return {
+      casterSheet,
+      targetSheet,
+      hit: true,
+      critical: false,
+      roll: null,
+      damage,
+      remainingHp,
+      attached: true,
+    };
+  }
   for (let i = 0; i < attacks.length; i++) {
     resolved = campaignCombatEngine.attack(
       { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
@@ -332,6 +413,38 @@ export function resolveDruidCompanionAttack(
     if (resolved.remainingHp <= -10) break;
   }
   if (!resolved) return null;
+  const didHit = outcomes.some((x) => x.hit);
+  const affliction =
+    familiar?.creatureId === "snake-tiny-viper" && didHit && resolved.remainingHp > -10
+      ? updateClassicAffliction(
+          resolved.targetSheet,
+          {
+            operationId: d.operationId,
+            expectedBranch: d.expectedBranch,
+            characterId: d.targetId,
+            expectedRevision: d.targetRevision,
+            action: "expose",
+            afflictionId: d.operationId,
+            encounterId: d.encounterId,
+            encounterVersion: d.encounterVersion,
+            profile: {
+              kind: "poison",
+              dc: 10,
+              initial: { ability: "con", dice: 1, sides: 6 },
+              secondary: { ability: "con", dice: 1, sides: 6 },
+            },
+          },
+          { status: "active", encounterId: d.encounterId, version: d.encounterVersion, round },
+          roll,
+        )
+      : null;
+  if (
+    familiar?.creatureId === "snake-tiny-viper" &&
+    didHit &&
+    resolved.remainingHp > -10 &&
+    !affliction
+  )
+    return null;
   const casterSheet = characterSheetSchema.parse({
     ...a.data,
     details: {
@@ -364,6 +477,9 @@ export function resolveDruidCompanionAttack(
                   ...sorcerer,
                   familiar: {
                     ...c,
+                    ...(familiar.creatureId === "weasel" && didHit && resolved.remainingHp > -10
+                      ? { attached: { targetId: d.targetId, encounterId: d.encounterId } }
+                      : {}),
                     lastEncounterId: d.encounterId,
                     lastActedVersion: d.encounterVersion,
                   },
@@ -383,7 +499,8 @@ export function resolveDruidCompanionAttack(
   });
   return {
     casterSheet,
-    targetSheet: resolved.targetSheet,
+    targetSheet: affliction?.sheet ?? resolved.targetSheet,
+    ...(affliction ? { affliction: { outcome: affliction.outcome, save: affliction.save } } : {}),
     hit: outcomes.some((x) => x.hit),
     critical: resolved.critical,
     roll: resolved.attackRoll,

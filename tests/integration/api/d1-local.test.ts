@@ -7295,6 +7295,159 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       sharedCompanion: { healing: 4, remainingHp: 7 },
     });
     expect(famCasts[1]).toEqual(famCasts[0]);
+    expect(
+      await createCampaignGameplayStore(binding).grantExperience(
+        owner.token,
+        campaign.id,
+        { operationId: crypto.randomUUID(), characterId: sor.id, amount: 3000 },
+        now,
+      ),
+    ).toMatchObject({ state: "granted" });
+    let sorRev = 8;
+    for (let level = 2; level <= 3; level++) {
+      expect(
+        await casts.sorcererAction(
+          owner.token,
+          campaign.id,
+          { ...sorEnroll, operationId: crypto.randomUUID(), expectedRevision: sorRev },
+          now,
+        ),
+      ).toMatchObject({ revision: ++sorRev, sorcerer: { level } });
+    }
+    const touchDef = {
+      ...sorDef,
+      id: "synthetic-familiar-touch",
+      data: {
+        ...sorDef.data,
+        resolution: {
+          attack: "melee-touch",
+          effects: [
+            {
+              kind: "damage",
+              damageType: "electricity",
+              amount: { kind: "dice", dice: { count: 1, sides: 6 } },
+            },
+          ],
+        },
+      },
+    };
+    await createD20CatalogStore(binding).publish(touchDef);
+    expect(
+      await casts.prepare(
+        owner.token,
+        campaign.id,
+        {
+          ...sorLearn,
+          expectedRevision: sorRev,
+          preparations: [{ spellId: touchDef.id, level: 1, slotLevel: 1, count: 1 }],
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: ++sorRev });
+    const famPrior = await barbClock.current(owner.token, campaign.id, now);
+    if (!famPrior) throw Error("familiar prior");
+    let famClock = await createCampaignEncounterStore(
+      binding,
+      (() => {
+        let n = 0;
+        return () => (++n === 1 ? 20 : 1);
+      })(),
+    ).start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: famPrior.version,
+        participants: [
+          { characterId: sor.id, sheetRevision: sorRev },
+          { characterId: figTarget.id, sheetRevision: 3 },
+        ],
+      },
+      now,
+    );
+    if (!famClock) throw Error("familiar encounter");
+    if (famClock.order[famClock.turn].characterId !== sor.id) {
+      famClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: famClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!famClock || famClock.order[famClock.turn].characterId !== sor.id)
+        throw Error("familiar turn");
+    }
+    const charge = {
+      ...famCast,
+      shareCompanion: undefined,
+      operationId: crypto.randomUUID(),
+      casterRevision: sorRev,
+      targetRevision: sorRev,
+      spellId: touchDef.id,
+      encounterId: famClock.encounterId,
+      encounterVersion: famClock.version,
+      familiarTouch: { mode: "charge", familiarId: famCall.operationId, contactConfirmed: true },
+    };
+    const famDice = createCampaignSpellStore(binding, (sides) => (sides === 20 ? 15 : 4));
+    const charges = await Promise.all([
+      famDice.cast(owner.token, campaign.id, charge, now),
+      famDice.cast(owner.token, campaign.id, charge, now),
+    ]);
+    expect(charges[0]).toMatchObject({
+      casterRevision: ++sorRev,
+      familiarTouch: { mode: "charge", holding: true },
+    });
+    expect(charges[1]).toEqual(charges[0]);
+    const delivery = {
+      ...charge,
+      operationId: crypto.randomUUID(),
+      casterRevision: sorRev,
+      targetId: figTarget.id,
+      targetRevision: 3,
+      familiarTouch: { ...charge.familiarTouch, mode: "deliver" },
+    };
+    const deliveries = await Promise.all([
+      famDice.cast(owner.token, campaign.id, delivery, now),
+      famDice.cast(owner.token, campaign.id, delivery, now),
+    ]);
+    expect(deliveries[0]).toMatchObject({
+      casterRevision: ++sorRev,
+      targetRevision: 4,
+      damage: 4,
+      familiarTouch: { mode: "deliver", holding: false, hit: true },
+    });
+    expect(deliveries[1]).toEqual(deliveries[0]);
+    expect(
+      await famDice.cast(
+        owner.token,
+        campaign.id,
+        {
+          ...delivery,
+          operationId: crypto.randomUUID(),
+          casterRevision: sorRev,
+          targetRevision: 4,
+        },
+        now,
+      ),
+    ).toBeNull();
+    const endFam = await barbClock.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: famClock.version,
+        action: "end",
+      },
+      now,
+    );
+    expect(endFam).toMatchObject({ status: "ended" });
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?").bind(touchDef.id).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?").bind(sorDef.id).run();
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)

@@ -1,3 +1,4 @@
+import { resolveDruidCompanionAttack } from "@/shared/rules-engine/dnd35-summon-actions";
 import { it, expect } from "vitest";
 import {
   CampaignSystem,
@@ -11,6 +12,9 @@ import {
   updateSorcerer,
   familiarProfile,
   familiarMasterBonus,
+  familiarSkillModifier,
+  familiarNaturalRoutine,
+  sorcererFamiliarProfile,
   learnSorcererSpells,
   expireFamiliarEffects,
 } from "@/shared/rules-engine/dnd35-sorcerer";
@@ -441,4 +445,451 @@ it("rejects unsupported and duplicate known spells and invalid familiar profiles
   expect(familiarProfile(1, "rat", 0, 0, { fortitude: 0, reflex: 0, will: 0 })).toBeNull();
   expect(updateSorcerer({}, cmd)).toBeNull();
   expect(updateSorcerer(hero(1), { ...cmd, action: "raise-familiar", confirmed: true })).toBeNull();
+});
+
+it("holds a paid touch spell through misses and resolves it once from the familiar", () => {
+  const spell = def("shock", 1, "sorcerer", "touch", {
+    kind: "damage",
+    damageType: "electricity",
+    amount: { kind: "dice", dice: { count: 1, sides: 6 } },
+  });
+  const touch = {
+    ...spell,
+    data: { ...spell.data, resolution: { ...spell.data.resolution, attack: "melee-touch" } },
+  };
+  const s = learn(hero(3), [entry("shock", 1)], [touch]);
+  const h = updateSorcerer(
+    s,
+    { ...call, familiarKind: "cat" },
+    undefined,
+    undefined,
+    undefined,
+    wallet,
+  )!.sheet as Classic;
+  const input = {
+    caster: h,
+    target: h,
+    definition: touch,
+    sourceId: "sorcerer",
+    spellId: "shock",
+    spellRevision: 1,
+    level: 1,
+    self: true,
+    encounterId: enc,
+    encounterRound: 1,
+    encounterVersion: 1,
+    familiarTouch: { mode: "charge" as const, familiarId: op, contactConfirmed: true as const },
+  };
+  const charge = campaignSpellEngine.cast(pin, input, () => {
+    throw Error("charge should not roll damage or attack");
+  });
+  expect(charge?.familiarTouch).toMatchObject({ mode: "charge", holding: true });
+  expect(charge?.damage).toBe(0);
+  const charged = charge!.casterSheet as Classic;
+  expect(charged.details?.sorcerer?.familiar?.heldTouch).toMatchObject({
+    spellId: "shock",
+    level: 1,
+    casterLevel: 3,
+  });
+  const target = {
+    ...h,
+    details: {
+      identity: { creatureTypeId: "humanoid" },
+      combat: { armorClass: { touchOverride: 14 }, hitPoints: { current: 30, maximum: 30 } },
+    },
+  };
+  const delivery = {
+    ...input,
+    caster: charged,
+    target,
+    self: false,
+    familiarTouch: { ...input.familiarTouch, mode: "deliver" as const },
+  };
+  const miss = campaignSpellEngine.cast(pin, delivery, () => 1);
+  expect(miss?.familiarTouch).toMatchObject({ holding: true, hit: false });
+  expect(miss?.damage).toBe(0);
+  expect(
+    campaignSpellEngine.cast(pin, { ...delivery, caster: miss?.casterSheet }, () => 20),
+  ).toBeNull();
+  const hit = campaignSpellEngine.cast(
+    pin,
+    { ...delivery, encounterVersion: 2, caster: miss?.casterSheet },
+    (s) => (s === 20 ? 10 : 4),
+  );
+  expect(hit?.familiarTouch).toMatchObject({ holding: false, hit: true });
+  expect(hit?.damage).toBe(4);
+  expect(hit?.remainingHp).toBe(26);
+  expect(hit?.casterSheet.details?.spellcasting?.[0].slots?.find((x) => x.level === 1)?.used).toBe(
+    1,
+  );
+  expect(
+    campaignSpellEngine.cast(
+      pin,
+      { ...delivery, encounterVersion: 3, caster: hit?.casterSheet },
+      () => 20,
+    ),
+  ).toBeNull();
+  expect(campaignSpellEngine.cast(pin, { ...delivery, spellRevision: 2 }, () => 20)).toBeNull();
+  const away = updateSorcerer(h, {
+    ...cmd,
+    action: "familiar-distance",
+    confirmed: true,
+    distanceFeet: 5,
+  })!.sheet;
+  expect(
+    campaignSpellEngine.cast(pin, { ...input, caster: away, target: away }, () => 1),
+  ).toBeNull();
+  const direct = campaignSpellEngine.cast(pin, { ...delivery, familiarTouch: undefined }, (s) =>
+    s === 20 ? 20 : 4,
+  );
+  expect(direct?.casterSheet.details?.sorcerer?.familiar?.heldTouch).toBeUndefined();
+});
+it("gates familiar communication and resistance by level, species and distance", () => {
+  const s = hero(13);
+  const h = updateSorcerer(
+    s,
+    { ...call, familiarKind: "cat" },
+    undefined,
+    undefined,
+    undefined,
+    wallet,
+  )!.sheet as Classic;
+  const communicate = {
+    ...cmd,
+    action: "familiar-communicate",
+    confirmed: true,
+    gameDay: 2,
+    communicationMode: "empathic",
+    message: "fear",
+  };
+  expect(
+    updateSorcerer(h, communicate)?.sheet.details?.sorcerer?.familiar?.lastCommunication,
+  ).toMatchObject({ mode: "empathic", message: "fear" });
+  expect(updateSorcerer(h, { ...communicate, message: "detailed description" })).toBeNull();
+  expect(
+    updateSorcerer(h, { ...communicate, communicationMode: "master-speech", message: "hello" }),
+  ).toBeTruthy();
+  expect(
+    updateSorcerer(h, {
+      ...communicate,
+      communicationMode: "kind-speech",
+      animalKind: "feline",
+      message: "hello",
+    }),
+  ).toBeTruthy();
+  expect(
+    updateSorcerer(h, { ...communicate, communicationMode: "kind-speech", animalKind: "bird" }),
+  ).toBeNull();
+  expect(updateSorcerer(h, { ...communicate, communicationMode: "raven-speech" })).toBeNull();
+  const far = updateSorcerer(h, {
+    ...cmd,
+    action: "familiar-distance",
+    confirmed: true,
+    distanceFeet: 5281,
+  })!.sheet;
+  expect(updateSorcerer(far, communicate)).toBeNull();
+  const resist = { ...cmd, action: "familiar-resistance", confirmed: true, casterLevel: 4 };
+  expect(
+    updateSorcerer(h, resist, undefined, () => 13)?.sheet.details?.sorcerer?.familiar
+      ?.lastResistance,
+  ).toMatchObject({ resistance: 18, resisted: true });
+  expect(
+    updateSorcerer(h, resist, undefined, () => 14)?.sheet.details?.sorcerer?.familiar
+      ?.lastResistance?.resisted,
+  ).toBe(false);
+  expect(updateSorcerer(h, resist)).toBeNull();
+  expect(() => updateSorcerer(h, resist, undefined, () => 21)).toThrow("Invalid game die");
+  const low = updateSorcerer(hero(1), call, undefined, undefined, undefined, wallet)!.sheet;
+  expect(updateSorcerer(low, resist, undefined, () => 1)).toBeNull();
+  expect(updateSorcerer(low, { ...communicate, communicationMode: "master-speech" })).toBeNull();
+  expect(
+    updateSorcerer(low, { ...communicate, communicationMode: "kind-speech", animalKind: "rodent" }),
+  ).toBeNull();
+  const located = updateSorcerer(h, {
+    ...cmd,
+    action: "familiar-location",
+    confirmed: true,
+    locationId: "tower",
+  })!.sheet;
+  expect(
+    updateSorcerer(located, {
+      ...cmd,
+      action: "familiar-scry",
+      confirmed: true,
+      gameDay: 3,
+      locationId: "tower",
+    })?.sheet.details?.sorcerer?.familiar?.lastScryLocation,
+  ).toBe("tower");
+});
+
+it("uses the larger skill rank plus familiar's own ability and reviewed species attacks", () => {
+  const h = updateSorcerer(
+    hero(7),
+    { ...call, familiarKind: "cat" },
+    undefined,
+    undefined,
+    undefined,
+    wallet,
+  )!.sheet as Classic;
+  expect(familiarSkillModifier(h, "hide")).toBe(14);
+  expect(familiarSkillModifier(h, "hide", "undergrowth")).toBe(18);
+  expect(
+    familiarSkillModifier({ ...h, skillRankHalves: [{ skillId: "hide", halves: 10 }] }, "hide"),
+  ).toBe(19);
+  expect(familiarSkillModifier(h, "climb")).toBe(6);
+  expect(familiarSkillModifier(h, "disable-device")).toBeNull();
+  expect(familiarSkillModifier(h, "knowledge-arcana")).toBeNull();
+  expect(familiarNaturalRoutine(h)).toHaveLength(3);
+  const cmdSkill = {
+    ...cmd,
+    action: "familiar-skill",
+    confirmed: true,
+    skillId: "hide",
+    skillDc: 20,
+  };
+  expect(
+    updateSorcerer(h, cmdSkill, undefined, () => 6)?.sheet.details?.sorcerer?.familiar?.lastSkill,
+  ).toMatchObject({ roll: 6, modifier: 14, success: true });
+  expect(
+    updateSorcerer(h, cmdSkill, undefined, () => 5)?.sheet.details?.sorcerer?.familiar?.lastSkill
+      ?.success,
+  ).toBe(false);
+  expect(
+    updateSorcerer(h, { ...cmdSkill, skillId: "disable-device" }, undefined, () => 20),
+  ).toBeNull();
+  expect(() => updateSorcerer(h, cmdSkill, undefined, () => 21)).toThrow("Invalid game die");
+  const bat = updateSorcerer(
+    hero(7),
+    { ...call, familiarKind: "bat" },
+    undefined,
+    undefined,
+    undefined,
+    wallet,
+  )!.sheet as Classic;
+  expect(familiarSkillModifier(bat, "spot", "no-blindsense")).toBe(4);
+  expect(familiarNaturalRoutine(bat)).toBeNull();
+  const owl = updateSorcerer(
+    hero(7),
+    { ...call, familiarKind: "owl" },
+    undefined,
+    undefined,
+    undefined,
+    wallet,
+  )!.sheet as Classic;
+  expect(familiarSkillModifier(owl, "spot", "shadow")).toBe(14);
+  const snake = updateSorcerer(
+    hero(7),
+    { ...call, familiarKind: "snake-tiny-viper" },
+    undefined,
+    undefined,
+    undefined,
+    wallet,
+  )!.sheet as Classic;
+  expect(familiarNaturalRoutine(snake)?.[0].label).toBe("Bite");
+  const clock = {
+    status: "active",
+    encounterId: enc,
+    version: 2,
+    round: 1,
+    turn: 0,
+    order: [{ characterId: "sorcerer" }],
+  };
+  const first = updateSorcerer(
+    h,
+    { ...cmdSkill, encounterId: enc, encounterVersion: 2 },
+    clock,
+    () => 10,
+  )?.sheet;
+  expect(first?.details?.sorcerer?.familiar?.lastActedVersion).toBe(2);
+  expect(
+    updateSorcerer(first, { ...cmdSkill, encounterId: enc, encounterVersion: 2 }, clock, () => 10),
+  ).toBeNull();
+});
+
+it("checks familiar movement budget and contact on the grid", () => {
+  const h = updateSorcerer(
+    hero(7),
+    { ...call, familiarKind: "hawk" },
+    undefined,
+    undefined,
+    undefined,
+    wallet,
+  )!.sheet as Classic;
+  const positioned = updateSorcerer(h, {
+    ...cmd,
+    action: "familiar-position",
+    confirmed: true,
+    position: { x: 0, y: 0 },
+    masterPosition: { x: 0, y: 0 },
+  })!.sheet as Classic;
+  const clock = {
+    status: "active",
+    encounterId: enc,
+    version: 2,
+    round: 1,
+    turn: 0,
+    order: [{ characterId: "sorcerer" }],
+  };
+  const move = {
+    ...cmd,
+    action: "familiar-move",
+    confirmed: true,
+    encounterId: enc,
+    encounterVersion: 2,
+    movementMode: "fly",
+    path: Array.from({ length: 12 }, (_, i) => ({ x: i + 1, y: 0 })),
+  };
+  const moved = updateSorcerer(positioned, move, clock)?.sheet as Classic;
+  expect(moved?.details?.sorcerer?.familiar).toMatchObject({
+    position: { x: 12, y: 0 },
+    distanceFeet: 60,
+    lastMove: { feet: 60, version: 2 },
+  });
+  expect(updateSorcerer(moved, move, clock)).toBeNull();
+  expect(updateSorcerer(positioned, { ...move, difficultTerrain: true }, clock)).toBeNull();
+  expect(updateSorcerer(positioned, { ...move, movementMode: "walk" }, clock)).toBeNull();
+  expect(updateSorcerer(positioned, { ...move, movementMode: "swim" }, clock)).toBeNull();
+  expect(updateSorcerer(positioned, { ...move, path: [{ x: 4, y: 0 }] }, clock)).toBeNull();
+  const target = {
+    ...hero(1),
+    details: {
+      identity: { creatureTypeId: "humanoid" },
+      combat: { armorClass: {}, hitPoints: { current: 25, maximum: 25 } },
+    },
+  };
+  const attack = {
+    ...cmd,
+    casterId: "sorcerer",
+    casterRevision: 1,
+    targetId: "target",
+    targetRevision: 1,
+    summonId: op,
+    encounterId: enc,
+    encounterVersion: 2,
+  };
+  const { characterId, expectedRevision, action, ...legal } = attack;
+  void characterId;
+  void expectedRevision;
+  void action;
+  expect(
+    resolveDruidCompanionAttack(
+      moved,
+      target,
+      { ...legal, familiarTargetPosition: { x: 11, y: 0 } },
+      () => 2,
+    ),
+  ).toBeNull();
+  expect(
+    resolveDruidCompanionAttack(
+      moved,
+      target,
+      { ...legal, fullNaturalAttack: true, familiarTargetPosition: { x: 12, y: 0 } },
+      () => 2,
+    ),
+  ).toBeNull();
+  expect(
+    resolveDruidCompanionAttack(
+      moved,
+      target,
+      { ...legal, familiarTargetPosition: { x: 12, y: 0 } },
+      (s) => (s === 20 ? 15 : 2),
+    ),
+  ).toMatchObject({ hit: true });
+});
+it("tracks the fantasy viper affliction and weasel attachment until detachment", () => {
+  const create = (kind: string) =>
+    updateSorcerer(
+      hero(7),
+      { ...call, familiarKind: kind },
+      undefined,
+      undefined,
+      undefined,
+      wallet,
+    )!.sheet as Classic;
+  const target = {
+    ...hero(1),
+    details: {
+      identity: { creatureTypeId: "humanoid" },
+      combat: {
+        armorClass: {},
+        hitPoints: { current: 25, maximum: 25 },
+        savingThrows: { fortitude: { base: 0 } },
+      },
+    },
+  };
+  const q = {
+    operationId: "10000000-0000-4000-8000-000000000003",
+    expectedBranch: 0,
+    casterId: "sorcerer",
+    casterRevision: 1,
+    targetId: "target",
+    targetRevision: 1,
+    summonId: op,
+    encounterId: enc,
+    encounterVersion: 2,
+  };
+  const venom = resolveDruidCompanionAttack(
+    create("snake-tiny-viper"),
+    target,
+    q,
+    (s) => (s === 20 ? 10 : 1),
+    4,
+  );
+  expect(venom?.targetSheet.details?.combat?.afflictions?.[0]).toMatchObject({
+    id: q.operationId,
+    nextTick: 14,
+    encounterId: enc,
+  });
+  expect(
+    resolveDruidCompanionAttack(create("snake-tiny-viper"), target, q, () => 1)?.targetSheet.details
+      ?.combat?.afflictions,
+  ).toBeUndefined();
+  const first = resolveDruidCompanionAttack(create("weasel"), target, q, (s) =>
+    s === 20 ? 15 : 1,
+  );
+  expect(first?.casterSheet.details?.sorcerer?.familiar?.attached).toEqual({
+    targetId: "target",
+    encounterId: enc,
+  });
+  const actor = first!.casterSheet as Classic;
+  expect(sorcererFamiliarProfile(actor, "weasel")?.armorClass).toBe(16);
+  expect(resolveDruidCompanionAttack(actor, target, q, () => 1)).toBeNull();
+  expect(
+    resolveDruidCompanionAttack(
+      actor,
+      target,
+      { ...q, encounterVersion: 3, targetId: "other" },
+      () => 1,
+    ),
+  ).toBeNull();
+  const tick = resolveDruidCompanionAttack(
+    actor,
+    first!.targetSheet,
+    { ...q, encounterVersion: 3 },
+    () => 1,
+  );
+  expect(tick).toMatchObject({ hit: true, damage: 1, attached: true });
+  const clock = {
+    status: "active",
+    encounterId: enc,
+    version: 3,
+    round: 2,
+    turn: 0,
+    order: [{ characterId: "sorcerer" }],
+  };
+  const detach = {
+    ...cmd,
+    action: "familiar-detach",
+    confirmed: true,
+    encounterId: enc,
+    encounterVersion: 3,
+  };
+  expect(updateSorcerer(actor, detach, clock)).toBeNull();
+  expect(
+    updateSorcerer(actor, { ...detach, pinnedConfirmed: true }, clock)?.sheet.details?.sorcerer
+      ?.familiar?.attached,
+  ).toBeUndefined();
+  expect(
+    expireFamiliarEffects(actor, enc, 2, true)?.details?.sorcerer?.familiar?.attached,
+  ).toBeUndefined();
 });
