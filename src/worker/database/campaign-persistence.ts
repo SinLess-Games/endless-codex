@@ -675,6 +675,7 @@ export function createCampaignPersistenceStore(binding: D1Database) {
           )
             return { state: "invalid" } as const;
           if (
+            JSON.stringify(old?.weaponDamage) !== JSON.stringify(next?.weaponDamage) ||
             JSON.stringify(old?.weaponPropertyUses) !== JSON.stringify(next?.weaponPropertyUses) ||
             JSON.stringify(old?.defendingWeapon) !== JSON.stringify(next?.defendingWeapon) ||
             old?.psionics?.temporaryPowerPoints !== next?.psionics?.temporaryPowerPoints ||
@@ -711,6 +712,10 @@ export function createCampaignPersistenceStore(binding: D1Database) {
                 JSON.stringify(next?.abilities?.damage ?? {})) ||
             old?.combat?.hitPoints?.stable !== next?.combat?.hitPoints?.stable ||
             old?.combat?.hitPoints?.lastCareDay !== next?.combat?.hitPoints?.lastCareDay ||
+            JSON.stringify(old?.combat?.soulbreakerDrains) !==
+              JSON.stringify(next?.combat?.soulbreakerDrains) ||
+            old?.combat?.soulbreakerDay !== next?.combat?.soulbreakerDay ||
+            old?.combat?.permanentLevelLoss !== next?.combat?.permanentLevelLoss ||
             old?.combat?.negativeLevels !== next?.combat?.negativeLevels
           )
             return { state: "invalid" } as const;

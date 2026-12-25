@@ -13,8 +13,15 @@ import {
   reviewedWeaponProperties,
   weaponPropertyProfile,
   weaponManeuverBenefits,
+  cleaveAllowance,
+  qualifyingCleave,
+  reviewedSunderDurability,
+  resolveSunder,
+  isBrokenWeapon,
   type WeaponProperties,
 } from "@/shared/rules-engine/dnd35-weapon-properties";
+import { updateClassicAffliction } from "@/shared/rules-engine/dnd35-afflictions";
+import { classicRecordedLevel } from "@/shared/rules-engine/dnd35-progression";
 import { campaignCombatEngine } from "@/shared/rules-engine/combat-engine";
 import { expireEncounterSpellEffects } from "@/shared/rules-engine/spell-expiration";
 type Classic = Extract<CharacterSheet, { system: CampaignSystem.Dnd35 }>;
@@ -265,4 +272,212 @@ it("rejects unverified weapon metadata and unsupported weapon modes", () => {
   const a = base.details!.combat!.attacks![0];
   expect(weaponPropertyProfile({ ...a, mode: "ranged" }, props(["vicious"]))).toBeNull();
   expect(weaponPropertyProfile({ ...a, damageType: ["bludgeoning"] }, props(["keen"]))).toBeNull();
+});
+
+it("enforces cleave eligibility and reviewed sunder durability", () => {
+  const actor = {
+    ...base,
+    details: { ...base.details, feats: [{ featId: "cleave" }, { featId: "improved-sunder" }] },
+  } as Classic;
+  expect(cleaveAllowance(base, props(["mighty-cleaving"]))).toBe(0);
+  expect(cleaveAllowance(actor)).toBe(1);
+  expect(cleaveAllowance(actor, props(["mighty-cleaving"]))).toBe(2);
+  expect(
+    cleaveAllowance({
+      ...actor,
+      details: { ...actor.details, feats: [{ featId: "cleave" }, { featId: "great-cleave" }] },
+    }),
+  ).toBe(1000);
+  expect(qualifyingCleave({ hit: true, damage: 4, previousHp: 4, remainingHp: 0 })).toBe(true);
+  expect(qualifyingCleave({ hit: true, damage: 4, previousHp: 0, remainingHp: -4 })).toBe(false);
+  expect(
+    qualifyingCleave({
+      hit: true,
+      damage: 4,
+      previousHp: 4,
+      remainingHp: 4,
+      remainingNonlethal: 5,
+    }),
+  ).toBe(true);
+  expect(qualifyingCleave({ hit: false, damage: 0, previousHp: 4, remainingHp: 4 })).toBe(false);
+  expect(reviewedSunderDurability("srd35-weapon-longsword", 2)).toEqual({
+    hardness: 14,
+    maximum: 25,
+  });
+  expect(reviewedSunderDurability("unknown", 0)).toBeNull();
+  expect(reviewedSunderDurability("longsword", 6)).toBeNull();
+  const atk = {
+    ...base.details!.combat!.attacks![0],
+    damage: "2d8+8",
+    wielding: "two-handed" as const,
+  };
+  const def = { ...base.details!.combat!.attacks![0], inventoryEntryId: "test-weapon" };
+  const object = { key: "test-weapon", hardness: 10, maximum: 5, mindBlade: false };
+  expect(resolveSunder(base, base, atk, def, undefined, object, () => 1)).toBeNull();
+  let n = 0;
+  const won = resolveSunder(actor, base, atk, def, undefined, object, (sides) =>
+    n++ === 1 ? 1 : sides,
+  )!;
+  expect(won.sunder).toMatchObject({ destroyed: true, objectRemaining: 0 });
+  expect(isBrokenWeapon(won.targetSheet as Classic, def)).toBe(true);
+  expect(
+    resolveSunder(actor, won.targetSheet as Classic, atk, def, undefined, object, () => 1),
+  ).toBeNull();
+  const missed = resolveSunder(
+    actor,
+    base,
+    { ...atk, attackBonuses: [-100] },
+    def,
+    undefined,
+    object,
+    () => 1,
+  )!;
+  expect(missed.sunder).toMatchObject({ destroyed: false, objectRemaining: 5 });
+  expect(
+    resolveSunder(actor, base, { ...atk, damage: "not dice" }, def, undefined, object, () => 1),
+  ).toBeNull();
+  expect(() => resolveSunder(actor, base, atk, def, undefined, object, () => 0)).toThrow();
+});
+
+it("tracks soulbreaker drains to their due day and resolves each save once", () => {
+  const target = {
+    ...base,
+    experience: 10000,
+    details: {
+      ...base.details,
+      advancement: { classLevels: [{ classId: "fighter", level: 5 }] },
+      combat: { ...base.details!.combat, savingThrows: { fortitude: { base: 4 } } },
+    },
+  } as Classic;
+  const impact = apply(["soulbreaker"])!;
+  const drained = applyWeaponTarget(target, impact, 10)!;
+  expect(drained.details?.combat).toMatchObject({
+    negativeLevels: 1,
+    soulbreakerDrains: [{ dueDay: 11, count: 1 }],
+  });
+  expect(applyWeaponTarget(drained, impact, 9)).toBeNull();
+  const cmd = {
+    operationId: crypto.randomUUID(),
+    expectedBranch: 0,
+    characterId: "target",
+    expectedRevision: 1,
+    action: "resolve-soulbreaker",
+    afflictionId: crypto.randomUUID(),
+    gameDay: 11,
+  };
+  expect(updateClassicAffliction(drained, { ...cmd, gameDay: 10 }, undefined, () => 1)).toBeNull();
+  const resisted = updateClassicAffliction(drained, cmd, undefined, () => 20)!;
+  expect(resisted).toMatchObject({
+    outcome: "resisted",
+    losses: 0,
+    sheet: { details: { combat: { negativeLevels: 0 } } },
+  });
+  const lost = updateClassicAffliction(drained, cmd, undefined, () => 1)!;
+  expect(lost).toMatchObject({
+    outcome: "permanent-level-loss",
+    losses: 1,
+    sheet: { experience: 8000, details: { combat: { negativeLevels: 0, permanentLevelLoss: 1 } } },
+  });
+  expect(classicRecordedLevel(lost.sheet)).toMatchObject({ characterLevel: 4, effectiveLevel: 4 });
+  expect(updateClassicAffliction(lost.sheet, cmd, undefined, () => 1)).toBeNull();
+});
+
+it("rejects unsupported property and maneuver situations rather than fabricating results", () => {
+  const atk = base.details!.combat!.attacks![0];
+  const object = { key: "weapon", hardness: 10, maximum: 5, mindBlade: false };
+  const sunder = (a: typeof atk, b: typeof atk, target = base) =>
+    resolveSunder(base, target, a, b, props(["sundering"]), object, (sides) => sides);
+  expect(sunder({ ...atk, mode: "ranged" }, atk)).toBeNull();
+  expect(sunder(atk, { ...atk, mode: "natural" })).toBeNull();
+  expect(sunder({ ...atk, damageType: ["piercing"] }, atk)).toBeNull();
+  expect(sunder({ ...atk, wielding: undefined }, atk)).toBeNull();
+  expect(sunder(atk, { ...atk, attackBonuses: undefined })).toBeNull();
+  expect(sunder({ ...atk, attackBonuses: undefined }, atk)).toBeNull();
+  expect(sunder({ ...atk, damage: "21d8" }, atk)).toBeNull();
+  expect(sunder({ ...atk, damage: "1d101" }, atk)).toBeNull();
+  expect(
+    sunder(atk, atk, {
+      ...base,
+      details: {
+        ...base.details,
+        combat: { ...base.details!.combat, hitPoints: { current: 0, maximum: 100 } },
+      },
+    }),
+  ).toBeNull();
+  expect(sunder(atk, atk)).toMatchObject({ sunder: { objectRemaining: 2, destroyed: false } });
+  const input = {
+    properties: props(["flaming", "frost", "shock"]),
+    attacker: base,
+    target: base,
+    hit: true,
+    critical: false,
+    multiplier: 2,
+    physicalDamage: 4,
+    baseWeaponDamage: 3,
+    mode: "melee",
+  };
+  const target = {
+    ...base,
+    details: {
+      ...base.details,
+      combat: {
+        ...base.details!.combat,
+        energyResistance: [
+          { typeId: "fire", amount: 5 },
+          { typeId: "fire", amount: 3 },
+        ],
+      },
+    },
+  };
+  expect(weaponImpact({ ...input, target }, () => 5)).toBeNull();
+  expect(() => weaponImpact(input, () => 0)).toThrow();
+  expect(
+    weaponImpact({ ...input, properties: props(["vicious"]), mode: "ranged" }, () => 5),
+  ).toBeNull();
+  expect(
+    weaponImpact(
+      {
+        ...input,
+        target: {
+          ...base,
+          details: {
+            ...base.details,
+            combat: { ...base.details!.combat, immunities: ["cold", "electricity-damage"] },
+          },
+        },
+      },
+      () => 5,
+    ),
+  ).toMatchObject({ extraDamage: 5 });
+  const empty = { ...base, details: { ...base.details, psionics: { currentPowerPoints: 0 } } };
+  expect(
+    weaponImpact({ ...input, target: empty, properties: props(["mindcrusher"]) }, () => 20),
+  ).toBeNull();
+  expect(
+    weaponImpact(
+      { ...input, target: empty, properties: props(["mindcrusher"]), willModifier: 0 },
+      () => 20,
+    ),
+  ).toMatchObject({ wisdomDamage: 0, save: { success: true } });
+  expect(applyWeaponAttacker(base, apply(["bodyfeeder"])!)).toBeNull();
+  expect(applyWeaponTarget({ ...base, details: undefined }, apply(["wounding"])!)).toBeNull();
+  const spellTarget = {
+    ...base,
+    details: {
+      ...base.details,
+      conditions: [
+        { conditionId: "blessed", spellCasterLevel: 1 },
+        { conditionId: "protected", spellCasterLevel: 20 },
+        { conditionId: "prone" },
+      ],
+    },
+  } as Classic;
+  const effect = weaponImpact(
+    { ...input, properties: props(["suppression"]), target: spellTarget },
+    () => 1,
+  )!;
+  expect(effect.dispelled).toEqual(["blessed"]);
+  expect(
+    applyWeaponTarget(spellTarget, effect)?.details?.conditions?.map((x) => x.conditionId),
+  ).toEqual(["protected", "prone"]);
 });

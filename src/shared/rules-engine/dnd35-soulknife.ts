@@ -408,10 +408,15 @@ export function updateSoulknife(
       (b.nullField?.encounterId === mark?.encounterId && b.nullField && !b.nullField.success)
     )
       return null;
-    return set({
-      manifested: true,
-      lastDraw: mark,
-      ...(!p.freeDraw ? { lastMoveAction: mark } : {}),
+    return save({
+      ...d,
+      weaponDamage: d.weaponDamage?.filter((x) => x.key !== "mind-blade"),
+      soulknife: {
+        ...b,
+        manifested: true,
+        lastDraw: mark,
+        ...(!p.freeDraw ? { lastMoveAction: mark } : {}),
+      },
     });
   }
   if (c.action === "shape") {

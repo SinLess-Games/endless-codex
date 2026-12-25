@@ -4,6 +4,7 @@ import {
   criticalImmune,
   weaponImpact,
   weaponPropertyProfile,
+  isBrokenWeapon,
   type WeaponProperties,
   type WeaponImpact,
 } from "./dnd35-weapon-properties";
@@ -48,6 +49,7 @@ type Input = {
   weaponPropertiesByAttack?: Record<string, WeaponProperties>;
   encounter?: { id: string; round: number };
   lucky?: { gameDay: number };
+  gameDay?: number;
   defending?: number;
   target: unknown;
   attackId: string;
@@ -148,6 +150,7 @@ export const classicCombat: CombatPlugin = {
       (input.attackId.startsWith("monk-flurry") && !input.monkFlurryStep) ||
       !attack ||
       !attack.attackBonuses ||
+      isBrokenWeapon(attacker, attack) ||
       !hp ||
       hp.current === undefined ||
       hp.maximum === undefined ||
@@ -568,7 +571,7 @@ export const classicCombat: CombatPlugin = {
     if (!next.success) return null;
     const applied =
       impact && next.data.system === CampaignSystem.Dnd35
-        ? applyWeaponTarget(next.data, impact)
+        ? applyWeaponTarget(next.data, impact, input.gameDay)
         : next.data;
     if (!applied) return null;
     const concentration = concentrationAfterDamage(applied, damage, roll);

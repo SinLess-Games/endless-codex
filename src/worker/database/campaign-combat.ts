@@ -1,10 +1,19 @@
 import {
   reviewedWeaponProperties,
+  cleaveAllowance,
+  qualifyingCleave,
+  resolveSunder,
+  reviewedSunderDurability,
+  isBrokenWeapon,
   type WeaponProperties,
 } from "@/shared/rules-engine/dnd35-weapon-properties";
 import { d20Fingerprint } from "./d20-catalog";
 import { d20EntitySchema } from "@/shared/d20/entities";
-import { isMindBlade, verifiedSoulknife } from "@/shared/rules-engine/dnd35-soulknife";
+import {
+  isMindBlade,
+  verifiedSoulknife,
+  soulknifeAttackProfile,
+} from "@/shared/rules-engine/dnd35-soulknife";
 import { verifiedRanger } from "@/shared/rules-engine/dnd35-ranger";
 import { paladinSmite, paladinMountActive } from "@/shared/rules-engine/dnd35-paladin";
 import { verifiedCleric } from "@/shared/rules-engine/dnd35-cleric";
@@ -48,6 +57,30 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         request = JSON.stringify(d);
       if (
         d.attackIndex !== 0 ||
+        (!!d.sunderTargetAttackId &&
+          (!d.encounterId ||
+            !d.encounterVersion ||
+            !!d.cleaveFrom ||
+            !!d.fullAttack ||
+            !!d.coupDeGrace ||
+            !!d.rangerStyle ||
+            !!d.monkStrike ||
+            !!d.deflect ||
+            !!d.paladinSmite ||
+            !!d.lucky ||
+            d.defending !== undefined ||
+            d.powerAttack !== undefined)) ||
+        (!!d.cleaveFrom &&
+          (!d.encounterId ||
+            !d.encounterVersion ||
+            !!d.fullAttack ||
+            !!d.coupDeGrace ||
+            !!d.rangerStyle ||
+            !!d.monkStrike ||
+            !!d.deflect ||
+            !!d.paladinSmite ||
+            !!d.lucky ||
+            d.defending !== undefined)) ||
         ((d.fullAttack || d.coupDeGrace || d.monkStrike || d.deflect || d.rangerStyle) &&
           (!d.encounterId || !d.encounterVersion)) ||
         (!!d.monkStrike && (d.fullAttack || d.coupDeGrace || d.deflect)) ||
@@ -77,7 +110,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         "(SELECT state FROM campaign_combat_encounters WHERE campaign_id=c.id AND branch=" +
         branch +
         " ORDER BY version DESC LIMIT 1)";
-      const turnGuard =
+      const normalTurnGuard =
         " AND ((coalesce(json_extract(" +
         encounter +
         ",'$.status'),'ended')<>'active' AND ? IS NULL AND ? IS NULL) OR (json_extract(" +
@@ -99,6 +132,12 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS (SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
         branch +
         " AND coalesce(json_extract(r.request,'$.quickened'),0)=0 AND coalesce(json_extract(r.request,'$.summonAction'),0)=0 AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)))";
+      const turnGuard = d.cleaveFrom
+        ? normalTurnGuard.replace(
+            "AND NOT EXISTS (SELECT 1 FROM campaign_combat_receipts",
+            "AND EXISTS (SELECT 1 FROM campaign_combat_receipts",
+          )
+        : normalTurnGuard;
       const turnParams = [
         d.encounterId ?? null,
         d.encounterVersion ?? null,
@@ -241,6 +280,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
       if (d.paladinSmite && !ps) return null;
       const weaponPropertiesByAttack: Record<string, WeaponProperties> = {};
       const weaponProofs: {
+        characterId: string;
         entryId: string;
         itemId: string;
         revision: number;
@@ -294,6 +334,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             weaponPropertiesByAttack[attackId] = { ...props, key: profile.inventoryEntryId };
           }
           weaponProofs.push({
+            characterId: d.attackerId,
             entryId: profile.inventoryEntryId,
             itemId: owned.itemId,
             revision: owned.revision,
@@ -312,34 +353,204 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         (d.deflect || d.monkStrike || d.paladinSmite || smite)
       )
         return null;
-      const computed = campaignCombatEngine.attack(
-        { system: row.system, rulesetVersion: row.rulesetVersion, sheetVersion: row.sheetVersion },
-        {
-          attacker: JSON.parse(row.attacker),
-          weaponPropertiesByAttack,
-          encounter:
-            clock?.status === "active" ? { id: clock.encounterId, round: clock.round } : undefined,
-          lucky: d.lucky,
-          defending: d.defending,
-          target: JSON.parse(row.target),
-          attackId: d.attackId,
-          attackIndex: d.attackIndex,
-          distanceFeet: d.distanceFeet,
-          fullAttack: d.fullAttack,
-          monkFlurryWeapons: d.monkFlurryWeapons,
-          powerAttack: d.powerAttack,
-          coupDeGrace: d.coupDeGrace,
-          clericSmite: smite ? cleric?.level : undefined,
-          paladinSmite: ps ? { attack: ps.attack, damage: ps.damage } : undefined,
-          rangerStyle: d.rangerStyle,
-          rangerOffhandId: d.rangerOffhandId,
-          rangerArrowCount: d.rangerArrowCount,
-          coverBonus: d.coverBonus,
-          targetEngagedInMelee: d.targetEngagedInMelee,
-          concealmentPercent: d.concealmentPercent,
-        },
-        roll,
-      );
+      let cleaveGuard = "",
+        cleaveParams: (string | number)[] = [];
+      if (d.cleaveFrom) {
+        if (!actor.success || actor.data.system !== CampaignSystem.Dnd35) return null;
+        const sk = isMindBlade(d.attackId) ? verifiedSoulknife(actor.data) : null;
+        const profile = sk
+          ? soulknifeAttackProfile(actor.data, d.attackId)
+          : actor.data.details?.combat?.attacks?.find((x) => x.id === d.attackId);
+        const properties = sk
+          ? {
+              key: "mind-blade",
+              properties: sk.properties,
+              manifesterLevel: sk.level,
+              enhancement: profile?.enhancement ?? 0,
+            }
+          : weaponPropertiesByAttack[d.attackId];
+        const allowance = cleaveAllowance(actor.data, properties);
+        if (!profile || profile.mode !== "melee" || !allowance) return null;
+        const prior = await primary()
+          .prepare(
+            "SELECT request,result,target_id AS targetId FROM campaign_combat_receipts WHERE campaign_id=? AND branch=? AND operation_id=? AND attacker_id=?",
+          )
+          .bind(campaignId, d.expectedBranch, d.cleaveFrom, d.attackerId)
+          .first<{ request: string; result: string; targetId: string }>();
+        if (!prior || prior.targetId === d.targetId) return null;
+        const previous = combatAttackSchema.safeParse(JSON.parse(prior.request)),
+          result = combatAttackResultSchema.safeParse(JSON.parse(prior.result));
+        if (
+          !previous.success ||
+          !result.success ||
+          previous.data.encounterId !== d.encounterId ||
+          previous.data.encounterVersion !== d.encounterVersion ||
+          previous.data.attackId !== d.attackId ||
+          previous.data.powerAttack !== d.powerAttack ||
+          previous.data.fullAttack ||
+          previous.data.sunderTargetAttackId ||
+          previous.data.coupDeGrace ||
+          previous.data.rangerStyle ||
+          previous.data.monkStrike ||
+          previous.data.deflect ||
+          previous.data.paladinSmite ||
+          previous.data.defending !== undefined ||
+          !qualifyingCleave(result.data)
+        )
+          return null;
+        const base =
+          " FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+          branch +
+          " AND r.attacker_id=attacker.id AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?";
+        cleaveGuard =
+          " AND (SELECT count(*)" +
+          base +
+          " AND json_extract(r.request,'$.cleaveFrom') IS NOT NULL)<? AND NOT EXISTS(SELECT 1" +
+          base +
+          " AND (json_extract(r.request,'$.cleaveFrom')=? OR r.target_id=target.id))";
+        cleaveParams = [
+          d.encounterId!,
+          d.encounterVersion!,
+          allowance,
+          d.encounterId!,
+          d.encounterVersion!,
+          d.cleaveFrom,
+        ];
+      }
+      if (
+        !d.sunderTargetAttackId &&
+        (Object.values(weaponPropertiesByAttack).some((x) =>
+          x.properties.includes("soulbreaker"),
+        ) ||
+          (actor.success &&
+            actor.data.system === CampaignSystem.Dnd35 &&
+            isMindBlade(d.attackId) &&
+            verifiedSoulknife(actor.data)?.properties.includes("soulbreaker"))) &&
+        d.gameDay === undefined
+      )
+        return null;
+      let sunder: ReturnType<typeof resolveSunder> = null;
+      let destroyedEntry: string | undefined;
+      if (d.sunderTargetAttackId) {
+        if (
+          !actor.success ||
+          !victim.success ||
+          actor.data.system !== CampaignSystem.Dnd35 ||
+          victim.data.system !== CampaignSystem.Dnd35 ||
+          smite
+        )
+          return null;
+        const sk = isMindBlade(d.attackId) ? verifiedSoulknife(actor.data) : null;
+        const attack = sk
+          ? soulknifeAttackProfile(actor.data, d.attackId)
+          : actor.data.details?.combat?.attacks?.find((x) => x.id === d.attackId);
+        const defender = isMindBlade(d.sunderTargetAttackId)
+          ? soulknifeAttackProfile(victim.data, d.sunderTargetAttackId)
+          : victim.data.details?.combat?.attacks?.find((x) => x.id === d.sunderTargetAttackId);
+        if (
+          !attack ||
+          !defender ||
+          isBrokenWeapon(actor.data, attack) ||
+          isBrokenWeapon(victim.data, defender)
+        )
+          return null;
+        const props = sk
+          ? {
+              key: "mind-blade",
+              properties: sk.properties,
+              manifesterLevel: sk.level,
+              enhancement: attack.enhancement ?? 0,
+            }
+          : weaponPropertiesByAttack[d.attackId];
+        const mind = isMindBlade(d.sunderTargetAttackId);
+        let object = { key: "mind-blade", hardness: 10, maximum: 10, mindBlade: true };
+        if (!mind) {
+          if (victim.data.details?.identity?.size && victim.data.details.identity.size !== "medium")
+            return null;
+          const entry = defender.inventoryEntryId;
+          if (
+            !entry ||
+            !victim.data.details?.equipment?.equipped?.some((x) => x.inventoryEntryId === entry)
+          )
+            return null;
+          const owned = await primary()
+            .prepare(
+              "SELECT i.item_id AS itemId,def.revision,def.fingerprint,def.document,def.kind FROM character_inventory i JOIN d20_catalog_entities def ON def.entity_id=i.item_id AND def.system=? AND def.ruleset_version=? AND def.sheet_version=? WHERE i.id=? AND i.character_id=? AND i.quantity=1 AND def.kind IN ('weapon','magic-item') AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision)",
+            )
+            .bind(row.system, row.rulesetVersion, row.sheetVersion, entry, d.targetId)
+            .first<{
+              itemId: string;
+              revision: number;
+              fingerprint: string;
+              document: string;
+              kind: string;
+            }>();
+          if (!owned) return null;
+          const exact = d20EntitySchema.safeParse(JSON.parse(owned.document));
+          if (!exact.success || (await d20Fingerprint(exact.data)) !== owned.fingerprint)
+            return null;
+          const base = owned.kind === "weapon" ? owned.itemId : defender.weaponDefinitionId;
+          if (!base) return null;
+          const magic =
+            owned.kind === "magic-item" ? reviewedWeaponProperties(exact.data, base) : undefined;
+          if (owned.kind === "magic-item" && !magic) return null;
+          const dur = reviewedSunderDurability(base, magic?.enhancement ?? 0);
+          if (!dur) return null;
+          object = { ...dur, key: entry, mindBlade: false };
+          weaponProofs.push({
+            characterId: d.targetId,
+            entryId: entry,
+            itemId: owned.itemId,
+            revision: owned.revision,
+            fingerprint: owned.fingerprint,
+            document: owned.document,
+          });
+        }
+        sunder = resolveSunder(actor.data, victim.data, attack, defender, props, object, roll);
+        if (!sunder) return null;
+        if (sunder.sunder.destroyed && !mind) destroyedEntry = object.key;
+      }
+      const computed:
+        | (NonNullable<ReturnType<typeof campaignCombatEngine.attack>> & {
+            sunder?: NonNullable<typeof sunder>["sunder"];
+          })
+        | null =
+        sunder ??
+        campaignCombatEngine.attack(
+          {
+            system: row.system,
+            rulesetVersion: row.rulesetVersion,
+            sheetVersion: row.sheetVersion,
+          },
+          {
+            attacker: JSON.parse(row.attacker),
+            weaponPropertiesByAttack,
+            encounter:
+              clock?.status === "active"
+                ? { id: clock.encounterId, round: clock.round }
+                : undefined,
+            lucky: d.lucky,
+            gameDay: d.gameDay,
+            defending: d.defending,
+            target: JSON.parse(row.target),
+            attackId: d.attackId,
+            attackIndex: d.attackIndex,
+            distanceFeet: d.distanceFeet,
+            fullAttack: d.fullAttack,
+            monkFlurryWeapons: d.monkFlurryWeapons,
+            powerAttack: d.powerAttack,
+            coupDeGrace: d.coupDeGrace,
+            clericSmite: smite ? cleric?.level : undefined,
+            paladinSmite: ps ? { attack: ps.attack, damage: ps.damage } : undefined,
+            rangerStyle: d.rangerStyle,
+            rangerOffhandId: d.rangerOffhandId,
+            rangerArrowCount: d.rangerArrowCount,
+            coverBonus: d.coverBonus,
+            targetEngagedInMelee: d.targetEngagedInMelee,
+            concealmentPercent: d.concealmentPercent,
+          },
+          roll,
+        );
       if (!computed) return null;
       const { attackerSheet: computedActor, ...computedOutcome } = computed;
       let { targetSheet, ...out } = computedOutcome;
@@ -422,6 +633,25 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         }
       }
 
+      if (destroyedEntry && targetSheet.system === CampaignSystem.Dnd35)
+        targetSheet = characterSheetSchema.parse({
+          ...targetSheet,
+          details: {
+            ...targetSheet.details,
+            equipment: {
+              ...targetSheet.details?.equipment,
+              equipped: targetSheet.details?.equipment?.equipped?.filter(
+                (x) => x.inventoryEntryId !== destroyedEntry,
+              ),
+            },
+            combat: {
+              ...targetSheet.details?.combat,
+              attacks: targetSheet.details?.combat?.attacks?.filter(
+                (x) => x.inventoryEntryId !== destroyedEntry,
+              ),
+            },
+          },
+        });
       const result = combatAttackResultSchema.parse({
         operationId: d.operationId,
         branch: d.expectedBranch,
@@ -447,9 +677,13 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         kind: "story-event",
         audience: "party",
         title: "Confirmed combat roll",
-        summary: computed.hit
-          ? "An approved attack hit its target."
-          : "An approved attack missed its target.",
+        summary: sunder
+          ? sunder.sunder.destroyed
+            ? "An approved sunder destroyed the target weapon."
+            : "An approved sunder was resolved."
+          : computed.hit
+            ? "An approved attack hit its target."
+            : "An approved attack missed its target.",
         characterId: d.targetId,
       });
       const document = JSON.stringify(memory),
@@ -464,7 +698,8 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
               scope +
               pair +
               guard +
-              " AND a.sheet=? AND t.sheet=? AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM character_inventory wi JOIN d20_catalog_entities def ON def.entity_id=wi.item_id AND def.system=p.system AND def.ruleset_version=p.ruleset_version AND def.sheet_version=p.sheet_version WHERE wi.character_id=attacker.id AND wi.id=json_extract(j.value,'$.entryId') AND wi.item_id=json_extract(j.value,'$.itemId') AND wi.quantity>0 AND def.revision=json_extract(j.value,'$.revision') AND def.fingerprint=json_extract(j.value,'$.fingerprint') AND def.document=json_extract(j.value,'$.document') AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision))) AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_combat_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT(campaign_id,operation_id) DO NOTHING",
+              cleaveGuard +
+              " AND a.sheet=? AND t.sheet=? AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM character_inventory wi JOIN d20_catalog_entities def ON def.entity_id=wi.item_id AND def.system=p.system AND def.ruleset_version=p.ruleset_version AND def.sheet_version=p.sheet_version WHERE wi.character_id=json_extract(j.value,'$.characterId') AND wi.id=json_extract(j.value,'$.entryId') AND wi.item_id=json_extract(j.value,'$.itemId') AND wi.quantity>0 AND def.revision=json_extract(j.value,'$.revision') AND def.fingerprint=json_extract(j.value,'$.fingerprint') AND def.document=json_extract(j.value,'$.document') AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision))) AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_combat_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT(campaign_id,operation_id) DO NOTHING",
           )
           .bind(
             d.operationId,
@@ -474,6 +709,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             commitId,
             args[1],
             ...params,
+            ...cleaveParams,
             row.attacker,
             row.target,
             JSON.stringify(weaponProofs),
@@ -492,6 +728,15 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             d.operationId,
             commitId,
           ),
+        ...(destroyedEntry
+          ? [
+              p
+                .prepare(
+                  "DELETE FROM character_inventory WHERE id=? AND character_id=? AND quantity=1 AND EXISTS(SELECT 1 FROM campaign_combat_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+                )
+                .bind(destroyedEntry, d.targetId, campaignId, d.operationId, commitId),
+            ]
+          : []),
         ...(attackerSheet
           ? [
               p

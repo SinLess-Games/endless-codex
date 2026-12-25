@@ -112,8 +112,10 @@ export function classicConditionState(sheet: Classic) {
   const hd =
     (d?.advancement?.classLevels ?? []).reduce((n, c) => n + c.level, 0) +
     (d?.advancement?.racialHitDice ?? 0);
-  if (hd > 0 && negativeLevels >= hd) active.add("dead");
-  const penalty = fear + sick + negativeLevels;
+  if (hd > 0 && negativeLevels + (d?.combat?.permanentLevelLoss ?? 0) >= hd) active.add("dead");
+  const permanentLoss = d?.combat?.permanentLevelLoss ?? 0;
+  const totalDrain = negativeLevels + permanentLoss;
+  const penalty = fear + sick + totalDrain;
   const abilityPenalty = (a: Ability) =>
     a === "str" || a === "dex"
       ? (has("exhausted") ? 6 : has("fatigued") ? 2 : 0) + (a === "dex" && has("entangled") ? 4 : 0)
@@ -143,7 +145,7 @@ export function classicConditionState(sheet: Classic) {
     "blown-away",
   );
   const blocked =
-    noAction || forced || has("nauseated", "disabled", "energy-drained") || unknown.length > 0;
+    noAction || forced || has("nauseated", "disabled") || permanentLoss > 0 || unknown.length > 0;
   const loseDex =
     has("blinded", "cowering", "helpless", "stunned") ||
     (has("flat-footed") && !barbarianUncannyDodge(sheet));
@@ -152,7 +154,7 @@ export function classicConditionState(sheet: Classic) {
   const attackPenalty = -(
     (has("panicked") ? 0 : fear) +
     sick +
-    negativeLevels +
+    totalDrain +
     (has("dazzled") ? 1 : 0) +
     (has("entangled") ? 2 : 0)
   );
@@ -198,7 +200,7 @@ export function classicConditionState(sheet: Classic) {
       (has("dazzled") && ["spot", "search"].includes(skill) ? 1 : 0) -
       (has("blinded") && (skill === "search" || ability === "str" || ability === "dex") ? 4 : 0) -
       (has("fascinated") && ["listen", "spot"].includes(skill) ? 4 : 0),
-    initiativePenalty: -negativeLevels - (has("deafened") ? 4 : 0),
+    initiativePenalty: -totalDrain - (has("deafened") ? 4 : 0),
     manualCombat: has("incorporeal", "invisible", "grappling", "pinned", "petrified", "dead"),
     concealment: has("blinded") ? 50 : 0,
     targetConcealment: has("invisible") ? 50 : 0,

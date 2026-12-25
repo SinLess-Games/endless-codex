@@ -12,6 +12,7 @@ import {
   type abilityDamageProfileSchema,
   type afflictionStateSchema,
 } from "@/shared/schemas/dnd35-afflictions";
+import { classicRecordedLevel, classicMinimumExperience } from "./dnd35-progression";
 import { campaignRulesEngine } from "./index";
 type Classic = Extract<CharacterSheet, { system: CampaignSystem.Dnd35 }>;
 type Profile = z.infer<typeof abilityDamageProfileSchema>;
@@ -85,6 +86,56 @@ export function updateClassicAffliction(
   if (active && (clock.encounterId !== d.encounterId || clock.version !== d.encounterVersion))
     return null;
   if (!active && (d.encounterId !== undefined || d.encounterVersion !== undefined)) return null;
+  if (d.action === "resolve-soulbreaker") {
+    if (
+      active ||
+      !combat ||
+      d.gameDay === undefined ||
+      d.gameDay < (combat.soulbreakerDay ?? 0) ||
+      d.profile ||
+      d.elapsedRounds !== undefined
+    )
+      return null;
+    const due = (combat.soulbreakerDrains ?? []).filter((x) => x.dueDay <= d.gameDay!);
+    const count = due.reduce((n, x) => n + x.count, 0);
+    if (!count || count > (combat.negativeLevels ?? 0)) return null;
+    const recorded = classicRecordedLevel(sheet);
+    if (!recorded) return null;
+    let losses = 0;
+    const saves = [];
+    for (let i = 0; i < count; i++) {
+      const result = save(sheet, 18, roll);
+      if (!result) return null;
+      saves.push(result);
+      if (!result.success) losses++;
+    }
+    const effective = Math.max(1, recorded.effectiveLevel - losses);
+    const low = classicMinimumExperience(effective)!,
+      high = classicMinimumExperience(effective + 1) ?? low;
+    const updated: Classic = {
+      ...sheet,
+      experience: losses
+        ? Math.min(sheet.experience, Math.floor((low + high) / 2))
+        : sheet.experience,
+      details: {
+        ...sheet.details,
+        combat: {
+          ...combat,
+          negativeLevels: (combat.negativeLevels ?? 0) - count,
+          soulbreakerDrains: (combat.soulbreakerDrains ?? []).filter((x) => x.dueDay > d.gameDay!),
+          soulbreakerDay: d.gameDay,
+          permanentLevelLoss: (combat.permanentLevelLoss ?? 0) + losses,
+        },
+      },
+    };
+    return {
+      sheet: updated,
+      save: null,
+      saves,
+      outcome: losses ? "permanent-level-loss" : "resisted",
+      losses,
+    };
+  }
   if (d.action !== "expose" && d.profile) return null;
   if (d.elapsedRounds !== undefined && (active || d.action !== "advance")) return null;
   if (d.action === "cure") {

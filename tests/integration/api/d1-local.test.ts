@@ -8668,6 +8668,194 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toBeNull();
+    // Separate encounter: the same melee attack can cleave only after dropping a foe.
+    const cleaver = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Cleave actor" },
+      now,
+    );
+    const cleaveA = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Cleave target A" },
+      now,
+    );
+    const cleaveB = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Cleave target B" },
+      now,
+    );
+    if (!cleaver || !cleaveA || !cleaveB) throw Error("cleave fixture");
+    for (const ch of [cleaver, cleaveA, cleaveB]) {
+      const actor = ch.id === cleaver.id;
+      expect(
+        await store.saveSheet(
+          player.token,
+          campaign.id,
+          ch.id,
+          1,
+          {
+            ...base,
+            abilityScores: { ...base.abilityScores, dex: actor ? 18 : 10 },
+            details: {
+              feats: actor ? [{ featId: "cleave" }, { featId: "improved-sunder" }] : [],
+              combat: {
+                armorClass: {},
+                initiative: { base: actor ? 12 : ch.id === cleaveA.id ? 1 : 0 },
+                hitPoints: { maximum: actor ? 50 : 4, current: actor ? 50 : 4 },
+                attacks: [
+                  {
+                    id: "cleave-sword",
+                    label: "Sword",
+                    mode: "melee",
+                    attackBonuses: [10],
+                    damage: "2d8+8",
+                    damageType: ["slashing"],
+                    wielding: "two-handed",
+                  },
+                ],
+              },
+            },
+          },
+          now,
+        ),
+      ).toMatchObject({ state: "saved" });
+    }
+    const beforeCleave = await barbClock.current(owner.token, campaign.id, now);
+    if (!beforeCleave) throw Error("cleave clock");
+    const cleaveClock = await barbClock.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: beforeCleave.version,
+        participants: [cleaver, cleaveA, cleaveB].map((ch) => ({
+          characterId: ch.id,
+          sheetRevision: 2,
+        })),
+      },
+      now,
+    );
+    if (!cleaveClock || cleaveClock.order[cleaveClock.turn].characterId !== cleaver.id)
+      throw Error("cleave turn");
+    const initialCleave = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      attackerId: cleaver.id,
+      targetId: cleaveA.id,
+      attackerRevision: 2,
+      targetRevision: 2,
+      attackId: "cleave-sword",
+      encounterId: cleaveClock.encounterId,
+      encounterVersion: cleaveClock.version,
+    };
+    expect(
+      await propStore.attack(
+        owner.token,
+        campaign.id,
+        { ...initialCleave, cleaveFrom: crypto.randomUUID() },
+        now,
+      ),
+    ).toBeNull();
+    expect(await propStore.attack(owner.token, campaign.id, initialCleave, now)).toMatchObject({
+      hit: true,
+      damage: 24,
+    });
+    const extraCleave = {
+      ...initialCleave,
+      operationId: crypto.randomUUID(),
+      targetId: cleaveB.id,
+      cleaveFrom: initialCleave.operationId,
+    };
+    const cleaves = await Promise.all([
+      propStore.attack(owner.token, campaign.id, extraCleave, now),
+      propStore.attack(owner.token, campaign.id, extraCleave, now),
+    ]);
+    expect(cleaves[0]).toMatchObject({ hit: true, damage: 24 });
+    expect(cleaves[1]).toEqual(cleaves[0]);
+    expect(
+      await propStore.attack(
+        owner.token,
+        campaign.id,
+        { ...extraCleave, operationId: crypto.randomUUID(), targetRevision: 3 },
+        now,
+      ),
+    ).toBeNull();
+    expect(
+      await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: cleaveClock.version,
+          action: "end",
+        },
+        now,
+      ),
+    ).toMatchObject({ status: "ended" });
+    // Reuse a synthetic reviewed magic weapon as the target of a sunder.
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity,created_at,updated_at) VALUES(?,?,?,1,?,?)",
+      propertyEntry,
+      propertyActor.id,
+      propertyId,
+      now.getTime(),
+      now.getTime(),
+    ).run();
+    const beforeSunder = await barbClock.current(owner.token, campaign.id, now);
+    if (!beforeSunder) throw Error("sunder clock");
+    const sunderClock = await barbClock.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: beforeSunder.version,
+        participants: [
+          { characterId: cleaver.id, sheetRevision: 2 },
+          { characterId: propertyActor.id, sheetRevision: 3 },
+        ],
+      },
+      now,
+    );
+    if (!sunderClock || sunderClock.order[sunderClock.turn].characterId !== cleaver.id)
+      throw Error("sunder turn");
+    const sunderCmd = {
+      ...initialCleave,
+      operationId: crypto.randomUUID(),
+      targetId: propertyActor.id,
+      targetRevision: 3,
+      encounterId: sunderClock.encounterId,
+      encounterVersion: sunderClock.version,
+      sunderTargetAttackId: "property-sword",
+    };
+    const sunders = await Promise.all([
+      propStore.attack(owner.token, campaign.id, sunderCmd, now),
+      propStore.attack(owner.token, campaign.id, sunderCmd, now),
+    ]);
+    expect(sunders[0]).toMatchObject({
+      hit: true,
+      sunder: { hardness: 14, objectMaximum: 25, objectRemaining: 15, destroyed: false },
+    });
+    expect(sunders[1]).toEqual(sunders[0]);
+    expect(
+      await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: sunderClock.version,
+          action: "end",
+        },
+        now,
+      ),
+    ).toMatchObject({ status: "ended" });
+    await sql("DELETE FROM character_inventory WHERE id=?", propertyEntry).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", propertyId).run();
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)

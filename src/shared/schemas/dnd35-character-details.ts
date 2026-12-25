@@ -150,6 +150,10 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
     .array(z.strictObject({ key: ref, luckyDay: whole }))
     .max(128)
     .optional(),
+  weaponDamage: z
+    .array(z.strictObject({ key: ref, damage: whole }))
+    .max(128)
+    .optional(),
   defendingWeapon: z
     .strictObject({ key: ref, amount: whole, encounterId: z.uuid(), round: whole })
     .optional(),
@@ -232,6 +236,12 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   combat: z
     .strictObject({
       negativeLevels: whole.optional(),
+      soulbreakerDrains: z
+        .array(z.strictObject({ dueDay: whole, count: z.number().int().min(1).max(200) }))
+        .max(200)
+        .optional(),
+      soulbreakerDay: whole.optional(),
+      permanentLevelLoss: whole.optional(),
       afflictions: z.array(afflictionStateSchema).max(64).optional(),
       afflictionDay: whole.optional(),
       hitPoints: z

@@ -25,7 +25,9 @@ export function classicRecordedLevel(sheet: Classic) {
   const a = sheet.details?.advancement;
   if (!a?.classLevels?.length && !a?.racialHitDice) return null;
   const characterLevel =
-    (a.classLevels ?? []).reduce((sum, c) => sum + c.level, 0) + (a.racialHitDice ?? 0);
+    (a.classLevels ?? []).reduce((sum, c) => sum + c.level, 0) +
+    (a.racialHitDice ?? 0) -
+    (sheet.details?.combat?.permanentLevelLoss ?? 0);
   const effectiveLevel = characterLevel + (a.levelAdjustment ?? 0);
   if (
     !Number.isSafeInteger(effectiveLevel) ||

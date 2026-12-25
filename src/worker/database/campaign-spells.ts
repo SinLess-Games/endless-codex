@@ -2889,6 +2889,13 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         revision: d.expectedRevision + 1,
         save: evaluated.save,
         outcome: evaluated.outcome,
+        ...("losses" in evaluated
+          ? {
+              losses: evaluated.losses,
+              saves: evaluated.saves,
+              permanentLevelLoss: updated.details?.combat?.permanentLevelLoss,
+            }
+          : {}),
         afflictions: updated.details?.combat?.afflictions ?? [],
       };
       const commit = crypto.randomUUID(),

@@ -42,7 +42,7 @@ export const classicAfflictionCommandSchema = z.strictObject({
   expectedBranch: z.number().int().nonnegative(),
   characterId: z.string().min(1).max(128),
   expectedRevision: z.number().int().positive(),
-  action: z.enum(["expose", "advance", "cure"]),
+  action: z.enum(["expose", "advance", "cure", "resolve-soulbreaker"]),
   afflictionId: z.uuid(),
   profile: afflictionProfileSchema.optional(),
   elapsedRounds: z.number().int().min(1).max(10000).optional(),

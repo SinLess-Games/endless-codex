@@ -15,6 +15,9 @@ export const combatAttackSchema = z
     attackIndex: z.number().int().min(0).max(19).default(0),
     distanceFeet: z.number().int().min(1).max(10000).optional(),
     fullAttack: z.literal(true).optional(),
+    cleaveFrom: z.uuid().optional(),
+    sunderTargetAttackId: id.optional(),
+    gameDay: z.number().int().min(1).max(999999).optional(),
     lucky: z.strictObject({ gameDay: z.number().int().min(1).max(99999999) }).optional(),
     defending: z.number().int().min(0).max(5).optional(),
     monkStrike: monkStrikeSchema.optional(),
@@ -34,6 +37,17 @@ export const combatAttackSchema = z
   })
   .refine((v) => v.attackerId !== v.targetId, "Self attack unsupported");
 const attackOutcome = z.strictObject({
+  sunder: z
+    .strictObject({
+      targetAttackId: id,
+      opposedRoll: z.number().int(),
+      opposedBonus: z.number().int(),
+      hardness: z.number().int(),
+      objectMaximum: z.number().int(),
+      objectRemaining: z.number().int(),
+      destroyed: z.boolean(),
+    })
+    .optional(),
   luckyRerolled: z.literal(true).optional(),
   weaponImpact: z
     .strictObject({

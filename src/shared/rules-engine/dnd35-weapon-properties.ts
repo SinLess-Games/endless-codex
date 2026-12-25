@@ -4,6 +4,8 @@ import {
   type CharacterSheet,
 } from "@/shared/schemas/campaign-persistence";
 import { z } from "zod";
+import { classicConditionState } from "./dnd35-conditions";
+import { verifiedSoulknife } from "./dnd35-soulknife";
 import { d20EntitySchema } from "@/shared/d20/entities";
 type Classic = Extract<CharacterSheet, { system: CampaignSystem.Dnd35 }>;
 type Attack = NonNullable<
@@ -196,10 +198,19 @@ export function weaponImpact(
   }
   return out;
 }
-export function applyWeaponTarget(s: Classic, impact: WeaponImpact): Classic | null {
+export function applyWeaponTarget(
+  s: Classic,
+  impact: WeaponImpact,
+  gameDay?: number,
+): Classic | null {
   const d = s.details;
   if (!d) return null;
   const psi = d.psionics;
+  if (impact.negativeLevels && gameDay !== undefined && gameDay < (d.combat?.soulbreakerDay ?? 0))
+    return null;
+  const drains = d.combat?.soulbreakerDrains ?? [];
+  const dueDay = (gameDay ?? d.combat?.soulbreakerDay ?? 0) + 1;
+  const existing = drains.find((x) => x.dueDay === dueDay);
   const parsed = characterSheetSchema.safeParse({
     ...s,
     details: {
@@ -230,6 +241,11 @@ export function applyWeaponTarget(s: Classic, impact: WeaponImpact): Classic | n
             combat: {
               ...d.combat,
               negativeLevels: (d.combat?.negativeLevels ?? 0) + impact.negativeLevels,
+              soulbreakerDay: dueDay - 1,
+              soulbreakerDrains: [
+                ...drains.filter((x) => x.dueDay !== dueDay),
+                { dueDay, count: (existing?.count ?? 0) + impact.negativeLevels },
+              ],
             },
           }
         : {}),
@@ -306,4 +322,177 @@ export function weaponManeuverBenefits(properties: WeaponProperties | undefined)
     improvedSunder: !!properties?.properties.includes("sundering"),
     extraCleave: properties?.properties.includes("mighty-cleaving") ? 1 : 0,
   };
+}
+
+// An extra attack is earned by dropping an opponent, not by declaring the feat.
+export function cleaveAllowance(s: Classic, properties?: WeaponProperties) {
+  const feats = (s.details?.feats ?? []).map((f) => f.featId.replace(/^srd35-feat-/, ""));
+  if (feats.includes("great-cleave") && feats.includes("cleave")) return 1000;
+  return feats.includes("cleave") ? 1 + weaponManeuverBenefits(properties).extraCleave : 0;
+}
+export function qualifyingCleave(outcome: {
+  hit: boolean;
+  previousHp: number;
+  remainingHp: number;
+  remainingNonlethal?: number;
+  damage: number;
+}) {
+  return (
+    outcome.hit &&
+    outcome.damage > 0 &&
+    outcome.previousHp > 0 &&
+    (outcome.remainingHp <= 0 || (outcome.remainingNonlethal ?? 0) > outcome.remainingHp)
+  );
+}
+
+// Reviewed ordinary steel blade/axe profiles for medium-size weapons, and
+// the separately specified mind blade. Other materials need catalog review.
+const steelWeapons: Record<string, number> = {
+  dagger: 2,
+  shortsword: 2,
+  "sword-short": 2,
+  longsword: 5,
+  "sword-long": 5,
+  rapier: 5,
+  scimitar: 5,
+  battleaxe: 5,
+  handaxe: 2,
+  greatsword: 10,
+  greataxe: 10,
+  falchion: 10,
+  "sword-bastard": 5,
+  "bastard-sword": 5,
+};
+export function reviewedSunderDurability(baseId: string, enhancement: number) {
+  const hp = steelWeapons[baseId.replace(/^srd35-weapon-/, "")];
+  return hp && Number.isInteger(enhancement) && enhancement >= 0 && enhancement <= 5
+    ? { hardness: 10 + 2 * enhancement, maximum: hp + 10 * enhancement }
+    : null;
+}
+export function resolveSunder(
+  actor: Classic,
+  target: Classic,
+  attack: Attack,
+  defended: Attack,
+  properties: WeaponProperties | undefined,
+  object: { key: string; hardness: number; maximum: number; mindBlade: boolean },
+  roll: (sides: number) => number,
+) {
+  const has = (actor.details?.feats ?? []).some(
+    (f) => f.featId.replace(/^srd35-feat-/, "") === "improved-sunder",
+  );
+  const as = classicConditionState(actor),
+    ts = classicConditionState(target);
+  if (
+    (!has && !weaponManeuverBenefits(properties).improvedSunder) ||
+    !as.canAttack ||
+    as.manualCombat ||
+    ts.manualCombat ||
+    as.prone ||
+    as.concealment ||
+    ts.targetConcealment ||
+    attack.mode !== "melee" ||
+    defended.mode !== "melee" ||
+    !attack.damageType?.some((x) => x === "slashing" || x === "bludgeoning") ||
+    !attack.wielding ||
+    !defended.wielding ||
+    attack.attackBonuses?.[0] === undefined ||
+    defended.attackBonuses?.[0] === undefined ||
+    (actor.details?.combat?.hitPoints?.current ?? 0) <= 0 ||
+    (target.details?.combat?.hitPoints?.current ?? 0) <= 0
+  )
+    return null;
+  const match = /^(\d{1,2})d(\d{1,3})([+-]\d{1,4})?$/.exec(attack.damage ?? "");
+  if (!match || +match[1] < 1 || +match[1] > 20 || +match[2] < 2 || +match[2] > 100) return null;
+  const die = (sides: number) => {
+    const n = roll(sides);
+    if (!Number.isInteger(n) || n < 1 || n > sides) throw Error("Invalid sunder die");
+    return n;
+  };
+  const size = [
+    "fine",
+    "diminutive",
+    "tiny",
+    "small",
+    "medium",
+    "large",
+    "huge",
+    "gargantuan",
+    "colossal",
+  ];
+  const wield = (x: Attack) => (x.wielding === "two-handed" ? 4 : x.wielding === "light" ? -4 : 0);
+  const ab =
+    attack.attackBonuses[0] +
+    4 +
+    wield(attack) +
+    as.attackPenalty +
+    4 * (size.indexOf(actor.details?.identity?.size ?? "medium") - 4);
+  const tb =
+    defended.attackBonuses[0] +
+    wield(defended) +
+    ts.attackPenalty +
+    4 * (size.indexOf(target.details?.identity?.size ?? "medium") - 4);
+  const ar = die(20),
+    tr = die(20);
+  const hit = ar + ab > tr + tb || (ar + ab === tr + tb && ab > tb);
+  const old = target.details?.weaponDamage ?? [];
+  const already = old.find((x) => x.key === object.key)?.damage ?? 0;
+  if (already >= object.maximum) return null;
+  const damage = hit
+    ? Math.max(
+        0,
+        Array.from({ length: +match[1] }, () => die(+match[2])).reduce(
+          (a, b) => a + b,
+          +(match[3] ?? 0),
+        ) - object.hardness,
+      )
+    : 0;
+  const remaining = Math.max(0, object.maximum - already - damage);
+  const sk = object.mindBlade ? verifiedSoulknife(target) : null;
+  if (object.mindBlade && !sk) return null;
+  const updated = characterSheetSchema.parse({
+    ...target,
+    details: {
+      ...target.details,
+      weaponDamage: [
+        ...old.filter((x) => x.key !== object.key),
+        {
+          key: object.key,
+          damage:
+            remaining === 0 && !object.mindBlade
+              ? 1000000
+              : Math.min(object.maximum, already + damage),
+        },
+      ],
+      ...(sk && remaining === 0 ? { soulknife: { ...sk, manifested: false } } : {}),
+    },
+  });
+  return {
+    targetSheet: updated,
+    attackRoll: ar,
+    attackBonus: ab,
+    armorClass: tr + tb,
+    hit,
+    confirmation: null,
+    critical: false,
+    damage,
+    temporaryAbsorbed: 0,
+    previousHp: target.details!.combat!.hitPoints!.current!,
+    remainingHp: target.details!.combat!.hitPoints!.current!,
+    remainingTemporary: target.details?.combat?.hitPoints?.temporary ?? 0,
+    sunder: {
+      targetAttackId: defended.id,
+      opposedRoll: tr,
+      opposedBonus: tb,
+      hardness: object.hardness,
+      objectMaximum: object.maximum,
+      objectRemaining: remaining,
+      destroyed: remaining === 0,
+    },
+  };
+}
+export function isBrokenWeapon(s: Classic, attack: Attack) {
+  const key = attack.inventoryEntryId;
+  // Persist a destroyed item's state independently of sheet attack claims.
+  return !!key && (s.details?.weaponDamage ?? []).some((x) => x.key === key && x.damage >= 1000000);
 }
