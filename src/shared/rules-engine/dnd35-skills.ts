@@ -60,7 +60,11 @@ export function isClassicClassSkill(sheet: Classic, classId: string, id: string)
       telepathy: ["bluff", "diplomacy", "gather-information", "sense-motive"],
     };
     const discipline = sheet.details?.psionics?.disciplines?.[0]?.replace(/^srd35-discipline-/, "");
-    return !!discipline && Object.hasOwn(extra, discipline) && extra[discipline].includes(sk.key);
+    return (
+      !!discipline &&
+      Object.prototype.hasOwnProperty.call(extra, discipline) &&
+      extra[discipline].includes(sk.key)
+    );
   }
   if (classKey(classId) !== "cleric") return false;
   const domains = new Set(

@@ -7932,6 +7932,131 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     ).toBeNull();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?").bind(wizDef.id).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?").bind(wizCopyDef.id).run();
+    const psionHero = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Psion class fixture" },
+      now,
+    );
+    if (!psionHero) throw Error("psion fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        psionHero.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, int: 18, con: 14 },
+          details: { identity: { languages: ["common"] } },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const psionStore = createCampaignSpellStore(binding, () => 12);
+    const psionAdvance = {
+      operationId: crypto.randomUUID(),
+      characterId: psionHero.id,
+      expectedBranch: 0,
+      expectedRevision: 2,
+      action: "advance",
+      discipline: "psychometabolism",
+    };
+    expect(await psionStore.psionAction(player.token, campaign.id, psionAdvance, now)).toBeNull();
+    const psionPair = await Promise.all([
+      psionStore.psionAction(owner.token, campaign.id, psionAdvance, now),
+      psionStore.psionAction(owner.token, campaign.id, psionAdvance, now),
+    ]);
+    expect(psionPair[0]).toMatchObject({
+      revision: 3,
+      psion: { level: 1, discipline: "psychometabolism" },
+    });
+    expect(psionPair[1]).toEqual(psionPair[0]);
+    const psionFeat = {
+      ...psionAdvance,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 3,
+      action: "choose-feat",
+      bonusLevel: 1,
+      featId: "psicrystal-affinity",
+    };
+    expect(await psionStore.psionAction(owner.token, campaign.id, psionFeat, now)).toMatchObject({
+      revision: 4,
+    });
+    const crystal = {
+      ...psionAdvance,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 4,
+      action: "create-crystal",
+      personality: "hero",
+      language: "common",
+    };
+    expect(await psionStore.psionAction(owner.token, campaign.id, crystal, now)).toMatchObject({
+      revision: 5,
+      psion: { psicrystal: { personality: "hero" } },
+    });
+    expect(
+      await createCampaignGameplayStore(binding).grantExperience(
+        owner.token,
+        campaign.id,
+        { operationId: crypto.randomUUID(), characterId: psionHero.id, amount: 10000 },
+        now,
+      ),
+    ).toMatchObject({ state: "granted" });
+    let psionRev = 6;
+    for (let i = 2; i <= 5; i++)
+      expect(
+        await psionStore.psionAction(
+          owner.token,
+          campaign.id,
+          { ...psionAdvance, operationId: crypto.randomUUID(), expectedRevision: psionRev },
+          now,
+        ),
+      ).toMatchObject({ revision: ++psionRev, psion: { level: i } });
+    const psionLearn = {
+      ...psionAdvance,
+      operationId: crypto.randomUUID(),
+      expectedRevision: psionRev,
+      action: "learn",
+      powerIds: ["srd35-power-body-adjustment"],
+    };
+    expect(await psionStore.psionAction(owner.token, campaign.id, psionLearn, now)).toMatchObject({
+      revision: ++psionRev,
+    });
+    const manifest = {
+      ...psionAdvance,
+      operationId: crypto.randomUUID(),
+      expectedRevision: psionRev,
+      action: "manifest",
+      powerId: "srd35-power-body-adjustment",
+      points: 5,
+      confirmed: true,
+    };
+    const manifestations = await Promise.all([
+      psionStore.psionAction(owner.token, campaign.id, manifest, now),
+      psionStore.psionAction(owner.token, campaign.id, manifest, now),
+    ]);
+    expect(manifestations[0]).toMatchObject({ revision: ++psionRev });
+    expect(manifestations[1]).toEqual(manifestations[0]);
+    const psionSaved = await store.readSheet(player.token, campaign.id, psionHero.id, now);
+    if (!psionSaved || psionSaved.sheet.system !== CampaignSystem.Dnd35) throw Error("psion saved");
+    expect(psionSaved.sheet.details?.psionics?.currentPowerPoints).toBe(30);
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        psionHero.id,
+        psionRev,
+        {
+          ...psionSaved.sheet,
+          details: {
+            ...psionSaved.sheet.details,
+            psionics: { ...psionSaved.sheet.details?.psionics, currentPowerPoints: 35 },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "invalid" });
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

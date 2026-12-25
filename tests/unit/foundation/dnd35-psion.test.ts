@@ -1,0 +1,239 @@
+import { expect, it } from "vitest";
+import { CampaignSystem, newBuiltInSheet } from "@/shared/schemas/campaign-persistence";
+import {
+  psionProfile,
+  psionPowerLevel,
+  updatePsion,
+  verifiedPsion,
+  psicrystalProfile,
+  psicrystalBonuses,
+  psionCatalog,
+} from "@/shared/rules-engine/dnd35-psion";
+import { classicMinimumExperience } from "@/shared/rules-engine/dnd35-progression";
+const pin = { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 };
+const base = {
+  ...newBuiltInSheet(CampaignSystem.Dnd35),
+  abilityScores: { str: 10, dex: 12, con: 14, int: 18, wis: 10, cha: 10 },
+  details: { identity: { raceId: "human", languages: ["common"] } },
+};
+const cmd = {
+  operationId: "00000000-0000-4000-8000-000000000001",
+  expectedBranch: 0,
+  characterId: "one",
+  expectedRevision: 1,
+};
+const run = (
+  s: unknown,
+  action: string,
+  extra: Record<string, unknown> = {},
+  clock?: { status: string },
+) => updatePsion(s, { ...cmd, action, ...extra }, clock, () => 12);
+const level = (n: number) => {
+  let s: unknown = base;
+  for (let i = 1; i <= n; i++) {
+    s = run(
+      { ...(s as object), experience: classicMinimumExperience(i) },
+      "advance",
+      i === 1 ? { discipline: "psychometabolism" } : {},
+    );
+    if (!s) throw Error("advance " + i);
+  }
+  return s as Extract<
+    NonNullable<ReturnType<typeof updatePsion>>,
+    { system: CampaignSystem.Dnd35 }
+  >;
+};
+it("matches all psion levels and Intelligence reserve calculations", () => {
+  expect(psionCatalog).toHaveLength(9);
+  expect(psionProfile(20, 18)).toMatchObject({
+    basePoints: 343,
+    bonusPoints: 40,
+    maximumPoints: 383,
+    powersKnown: 36,
+    maximumPowerLevel: 9,
+    baseAttack: 10,
+    will: 12,
+    bonusFeats: [1, 5, 10, 15, 20],
+  });
+  expect(psionProfile(1, 18)).toMatchObject({ maximumPoints: 4, powersKnown: 3 });
+  for (const x of [0, 21, 1.1]) expect(psionProfile(x, 18)).toBeNull();
+  expect(run(base, "advance")).toBeNull();
+  expect(run(base, "advance", { discipline: "psychometabolism" }, { status: "active" })).toBeNull();
+  const s = level(20);
+  expect(verifiedPsion(s)?.level).toBe(20);
+  expect(s.details?.psionics).toMatchObject({
+    maximumPowerPoints: 383,
+    currentPowerPoints: 383,
+    ability: "int",
+  });
+  expect(s.details?.combat).toMatchObject({
+    baseAttackBonus: 10,
+    savingThrows: { will: { base: 12 } },
+  });
+  expect(run(s, "advance")).toBeNull();
+});
+it("enforces discipline and power rank access, feats and reviewed point spending", () => {
+  const s = level(5);
+  expect(psionPowerLevel("srd35-power-animal-affinity", "psychometabolism")).toBe(2);
+  expect(psionPowerLevel("srd35-power-animal-affinity", "telepathy")).toBeNull();
+  expect(run(s, "learn", { powerIds: ["srd35-power-anchored-navigation"] })).toBeNull();
+  expect(
+    run(s, "learn", { powerIds: ["srd35-power-body-adjustment", "srd35-power-body-adjustment"] }),
+  ).toBeNull();
+  const learned = run(s, "learn", {
+    powerIds: ["srd35-power-body-adjustment", "srd35-power-animal-affinity"],
+  });
+  expect(learned).toMatchObject({
+    details: {
+      psionics: {
+        powers: [
+          { powerId: "srd35-power-body-adjustment", level: 3 },
+          { powerId: "srd35-power-animal-affinity", level: 2 },
+        ],
+      },
+    },
+  });
+  expect(
+    run(learned, "manifest", {
+      powerId: "srd35-power-animal-affinity",
+      points: 3,
+      confirmed: true,
+    }),
+  ).toBeNull();
+  expect(
+    run(learned, "manifest", {
+      powerId: "srd35-power-body-adjustment",
+      points: 7,
+      confirmed: true,
+    }),
+  ).toBeNull();
+  const healed = run(
+    {
+      ...learned,
+      details: {
+        ...s.details,
+        psionics: (learned as typeof s).details?.psionics,
+        combat: { ...s.details?.combat, hitPoints: { current: 4, maximum: 30, nonlethal: 3 } },
+      },
+    },
+    "manifest",
+    { powerId: "srd35-power-body-adjustment", points: 5, confirmed: true },
+  );
+  expect(healed).toMatchObject({
+    details: {
+      psionics: { currentPowerPoints: 30 },
+      combat: { hitPoints: { current: 16, nonlethal: 0 } },
+    },
+  });
+  const recovered = run(healed, "recover", { gameDay: 1, confirmed: true });
+  expect(recovered).toMatchObject({
+    details: { psionics: { currentPowerPoints: 35, psionicFocus: false } },
+  });
+  expect(run(recovered, "recover", { gameDay: 1, confirmed: true })).toBeNull();
+  expect(run(s, "choose-feat", { bonusLevel: 1, featId: "psionic-affinity" })).toBeNull();
+  const talent = run(s, "choose-feat", { bonusLevel: 1, featId: "psionic-talent" });
+  expect(talent).toMatchObject({ details: { psionics: { maximumPowerPoints: 37 } } });
+  expect(run(talent, "choose-feat", { bonusLevel: 1, featId: "psicrystal-affinity" })).toBeNull();
+  const expanded = run(talent, "choose-feat", {
+    bonusLevel: 5,
+    featId: "expanded-knowledge",
+    powerId: "srd35-power-energy-missile",
+  });
+  expect(expanded).toMatchObject({
+    details: {
+      psionics: {
+        powers: [{ powerId: "srd35-power-energy-missile", sourceId: "expanded-knowledge" }],
+      },
+    },
+  });
+});
+it("gates crystal creation and proximity-sensitive bonuses and abilities", () => {
+  const s = level(15);
+  expect(run(s, "create-crystal", { personality: "hero", language: "common" })).toBeNull();
+  const f = run(s, "choose-feat", { bonusLevel: 1, featId: "psicrystal-affinity" });
+  expect(run(f, "create-crystal", { personality: "hero", language: "unknown" })).toBeNull();
+  const c = run(f, "create-crystal", { personality: "hero", language: "common" }) as typeof s;
+  expect(psicrystalProfile(c)).toMatchObject({
+    naturalArmor: 7,
+    intelligence: 13,
+    flight: true,
+    powerResistance: 20,
+    channelPower: true,
+  });
+  expect(psicrystalBonuses(c, "save.fortitude")).toEqual({ psicrystalPersonality: 2 });
+  expect(psicrystalBonuses(c, "skill.listen")).toEqual({ psicrystalAlertness: 2 });
+  const fly = run(c, "crystal-flight", { confirmed: true }) as typeof s;
+  expect(psicrystalProfile(fly)?.flySpeed).toBe(50);
+  const away = run(fly, "crystal-distance", { distanceFeet: 5281, confirmed: true }) as typeof s;
+  expect(psicrystalBonuses(away, "save.fortitude")).toEqual({});
+  expect(run(away, "create-crystal", { personality: "hero", language: "common" })).toBeNull();
+  expect(pin.system).toBe("dnd-3.5");
+});
+
+it("handles personal purification and metapsionic costs, focus, and resource denial", () => {
+  const s = level(10);
+  const learned = run(s, "learn", {
+    powerIds: ["srd35-power-body-adjustment", "srd35-power-body-purification"],
+  }) as typeof s;
+  const injured = {
+    ...learned,
+    details: {
+      ...learned.details,
+      abilities: { damage: { str: 6 }, drain: { str: 2 } },
+      combat: { ...learned.details?.combat, hitPoints: { current: 10, maximum: 40 } },
+    },
+  };
+  expect(
+    run(injured, "manifest", {
+      powerId: "srd35-power-body-purification",
+      points: 7,
+      ability: "str",
+      confirmed: true,
+    }),
+  ).toMatchObject({ details: { abilities: { damage: { str: 2 }, drain: { str: 2 } } } });
+  for (const extra of [
+    { points: 4 },
+    { points: 11 },
+    { ability: undefined },
+    { confirmed: undefined },
+    { metapsionic: "empower-power" },
+  ])
+    expect(
+      run(injured, "manifest", {
+        powerId: "srd35-power-body-purification",
+        points: 5,
+        ability: "str",
+        confirmed: true,
+        ...extra,
+      }),
+    ).toBeNull();
+  const f = run(injured, "choose-feat", { bonusLevel: 1, featId: "empower-power" }) as typeof s;
+  const focused = {
+    ...f,
+    details: { ...f.details, psionics: { ...f.details?.psionics, psionicFocus: true } },
+  };
+  const m = {
+    powerId: "srd35-power-body-adjustment",
+    points: 7,
+    confirmed: true,
+    metapsionic: "empower-power",
+  };
+  expect(run(f, "manifest", m)).toBeNull();
+  expect(run(focused, "manifest", m)).toMatchObject({
+    details: {
+      psionics: { psionicFocus: false, currentPowerPoints: 101 },
+      combat: { hitPoints: { current: 28 } },
+    },
+  });
+  const body = run(s, "choose-feat", { bonusLevel: 1, featId: "psionic-body" }) as typeof s;
+  expect(body.details?.combat?.hitPoints?.maximum).toBe(
+    (s.details?.combat?.hitPoints?.maximum ?? 0) + 2,
+  );
+  expect(run(body, "choose-feat", { bonusLevel: 5, featId: "combat-manifestation" })).toMatchObject(
+    {
+      details: {
+        combat: { hitPoints: { maximum: (s.details?.combat?.hitPoints?.maximum ?? 0) + 4 } },
+      },
+    },
+  );
+});

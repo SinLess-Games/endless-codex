@@ -1,3 +1,4 @@
+import { psicrystalBonuses } from "./dnd35-psion";
 import { verifiedWizard, wizardProfile } from "./dnd35-wizard";
 import {
   verifiedSorcerer,
@@ -445,6 +446,7 @@ export const dnd35Rules: RulesetPlugin = {
         statistic(s.key, {
           ...Object.fromEntries(s.components.map((c) => [c.key, c.value])),
           ...classicFeatBonuses(sheet, s.key),
+          ...psicrystalBonuses(sheet, s.key),
           ...(barbarianRage(sheet) && s.key.startsWith("armorClass.")
             ? { rageArmorPenalty: -2 }
             : {}),

@@ -1,3 +1,4 @@
+import { psionStateSchema } from "./dnd35-psion";
 import { wizardStateSchema } from "./dnd35-wizard";
 import { sorcererStateSchema } from "./dnd35-sorcerer";
 import { fighterStateSchema } from "./dnd35-fighter";
@@ -140,6 +141,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   paladin: paladinStateSchema.optional(),
   ranger: rangerStateSchema.optional(),
   fighter: fighterStateSchema.optional(),
+  psion: psionStateSchema.optional(),
   sorcerer: sorcererStateSchema.optional(),
   wizard: wizardStateSchema.optional(),
   paladinMountCommand: z
