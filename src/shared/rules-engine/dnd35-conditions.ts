@@ -217,7 +217,11 @@ export function classicConditionState(sheet: Classic) {
     initiativePenalty: -totalDrain - (has("deafened") ? 4 : 0),
     manualCombat: has("incorporeal", "invisible", "grappling", "pinned", "petrified", "dead"),
     concealment: has("blinded") ? 50 : 0,
-    targetConcealment: Math.max(has("invisible") ? 50 : 0, cloakDanceConcealment(sheet)),
+    targetConcealment: Math.max(
+      has("invisible") ? 50 : 0,
+      cloakDanceConcealment(sheet),
+      d?.alchemicalEffects?.some((x) => x.kind === "smoke") ? 20 : 0,
+    ),
     prone: has("prone"),
     helpless: has("helpless"),
   };

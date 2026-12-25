@@ -237,6 +237,7 @@ export const firstTenCommandSchema = z.strictObject({
     "record-exposure",
     "travel-roll",
     "travel-arrive",
+    "travel-mishap",
     "grant-feat",
     "body-fuel",
     "blinding-speed",
@@ -255,6 +256,7 @@ export const firstTenCommandSchema = z.strictObject({
   destination: z.string().min(1).max(128).optional(),
   travelOperationId: z.uuid().optional(),
   chosenRoll: z.number().int().min(0).max(1).optional(),
+  sourceId: z.string().min(1).max(128).optional(),
   familiarity: z.enum(["very", "studied", "casual", "once"]).optional(),
   encounterId: z.uuid().optional(),
   encounterVersion: z.number().int().positive().optional(),
@@ -433,6 +435,49 @@ export function updateFirstTen(
       result: { exposure: c.spell },
     };
   }
+  if (c.action === "travel-mishap") {
+    const t = context.travel;
+    if (!t || t.destination || t.operationId !== c.travelOperationId || t.outcome !== "mishap")
+      return null;
+    const damage = roll(10);
+    if (!Number.isInteger(damage) || damage < 1 || damage > 10) return null;
+    const hp = d.combat?.hitPoints;
+    if (!hp || hp.current === undefined) return null;
+    const n = roll(20);
+    if (!Number.isInteger(n) || n < 1 || n > 20) return null;
+    const reroll = { rolls: [n + 80], preferred: n + 80 };
+    const familiarity = t.familiarity;
+    if (!familiarity) return null;
+    const outcomes = reroll.rolls.map((n) => teleportOutcome(familiarity, n)!);
+    const absorbed = Math.min(damage, hp.temporary ?? 0);
+    return {
+      sheet: {
+        ...s,
+        details: {
+          ...d,
+          combat: {
+            ...d.combat,
+            hitPoints: {
+              ...hp,
+              current: hp.current - damage + absorbed,
+              temporary: (hp.temporary ?? 0) - absorbed,
+              stable: undefined,
+            },
+          },
+          featContext: {
+            ...context,
+            travel: {
+              ...t,
+              ...reroll,
+              outcome: teleportOutcome(familiarity, reroll.preferred)!,
+              outcomes,
+            },
+          },
+        },
+      },
+      result: { damage, rolls: reroll.rolls, outcomes },
+    };
+  }
   if (c.action === "travel-arrive") {
     const t = context.travel;
     const selected = t?.rolls[c.chosenRoll ?? t.rolls.indexOf(t.preferred)];
@@ -465,6 +510,44 @@ export function updateFirstTen(
     if (context.travel && !context.travel.destination) return null;
     if (!c.spell || c.spell === "teleport-greater" || (c.spell === "teleport" && !c.familiarity))
       return null;
+    let casting = d.spellcasting;
+    if (c.sourceId) {
+      const source = casting?.find((x) => x.sourceId === c.sourceId);
+      const spell = source?.spells?.find(
+        (x) =>
+          x.spellId.replace(/^srd35-spell-/, "") === c.spell &&
+          !x.specialistSlot &&
+          !x.domainId &&
+          (x.slotLevel ?? x.level) === x.level,
+      );
+      const slot = source?.slots?.find((x) => x.level === spell?.level);
+      if (
+        !source ||
+        !spell ||
+        !slot ||
+        !source.ability ||
+        !source.casterLevel ||
+        s.abilityScores[source.ability] < 10 + spell.level ||
+        (slot.used ?? 0) >= (slot.base ?? 0) + (slot.bonus ?? 0) ||
+        (source.castingMode === "prepared"
+          ? (spell.prepared ?? 0) <= (spell.expended ?? 0)
+          : !spell.known)
+      )
+        return null;
+      casting = casting?.map((x) =>
+        x === source
+          ? {
+              ...source,
+              slots: source.slots?.map((y) => (y === slot ? { ...y, used: (y.used ?? 0) + 1 } : y)),
+              spells: source.spells?.map((y) =>
+                y === spell && source.castingMode === "prepared"
+                  ? { ...y, expended: (y.expended ?? 0) + 1 }
+                  : y,
+              ),
+            }
+          : x,
+      );
+    }
     const jaunt = accurateJauntRoll(s, c.spell, roll, 100);
     if (!jaunt) return null;
     return {
@@ -472,9 +555,11 @@ export function updateFirstTen(
         ...s,
         details: {
           ...d,
+          spellcasting: casting,
           featContext: {
             ...context,
             travel: {
+              familiarity: c.familiarity,
               operationId: c.operationId,
               spell: c.spell,
               rolls: jaunt.rolls,

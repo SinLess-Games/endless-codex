@@ -273,3 +273,139 @@ it("persists only the GM-confirmed arrival for a specific server travel roll", (
   )!;
   expect(updateFirstTen(bad.sheet, arrive)).toBeNull();
 });
+
+it("spends a casting slot once, handles a teleport mishap, and preserves the actual arrival choice", () => {
+  const wizard = {
+    ...s,
+    abilityScores: { ...s.abilityScores, int: 18 },
+    details: {
+      ...s.details,
+      spellcasting: [
+        {
+          sourceId: "wizard",
+          tradition: "arcane",
+          castingMode: "prepared",
+          casterLevel: 12,
+          ability: "int",
+          slots: [{ level: 5, base: 1, used: 0 }],
+          spells: [{ spellId: "teleport", level: 5, prepared: 1, expended: 0 }],
+        },
+      ],
+    },
+  } as Classic;
+  const attempt = {
+    ...cmd,
+    action: "travel-roll",
+    spell: "teleport",
+    sourceId: "wizard",
+    familiarity: "once",
+  };
+  const r = updateFirstTen(wizard, attempt, undefined, () => 100)!;
+  expect(r.sheet.details?.spellcasting?.[0].slots?.[0].used).toBe(1);
+  expect(updateFirstTen(r.sheet, attempt, undefined, () => 1)).toBeNull();
+  const correction = {
+    ...cmd,
+    operationId: crypto.randomUUID(),
+    action: "travel-mishap",
+    travelOperationId: cmd.operationId,
+  };
+  const fixed = updateFirstTen(r.sheet, correction, undefined, (n) => (n === 10 ? 4 : 1))!;
+  expect(fixed.result).toMatchObject({ damage: 4, rolls: [81] });
+  expect(fixed.sheet.details?.combat?.hitPoints?.current).toBe(76);
+  expect(updateFirstTen(fixed.sheet, correction, undefined, () => 1)).toBeNull();
+  const arrive = {
+    ...cmd,
+    operationId: crypto.randomUUID(),
+    action: "travel-arrive",
+    travelOperationId: cmd.operationId,
+    destination: "other",
+  };
+  expect(updateFirstTen(fixed.sheet, arrive)?.result).toMatchObject({ locationId: "other" });
+  expect(
+    updateFirstTen(wizard, { ...attempt, sourceId: "missing" }, undefined, () => 1),
+  ).toBeNull();
+  expect(
+    updateFirstTen(
+      r.sheet,
+      { ...correction, travelOperationId: crypto.randomUUID() },
+      undefined,
+      () => 1,
+    ),
+  ).toBeNull();
+});
+
+it("denies invalid travel spending and mishap inputs without changing state", () => {
+  const wizard = {
+    ...s,
+    abilityScores: { ...s.abilityScores, int: 18 },
+    details: {
+      ...s.details,
+      spellcasting: [
+        {
+          sourceId: "wizard",
+          tradition: "arcane",
+          castingMode: "prepared",
+          casterLevel: 12,
+          ability: "int",
+          slots: [{ level: 5, base: 1, used: 0 }],
+          spells: [{ spellId: "teleport", level: 5, prepared: 1, expended: 0 }],
+        },
+      ],
+    },
+  } as Classic;
+  const attempt = {
+    ...cmd,
+    action: "travel-roll",
+    spell: "teleport",
+    sourceId: "wizard",
+    familiarity: "once",
+  };
+  const withSource = (patch: object) =>
+    ({
+      ...wizard,
+      details: {
+        ...wizard.details,
+        spellcasting: [{ ...wizard.details?.spellcasting?.[0], ...patch }],
+      },
+    }) as Classic;
+  for (const patch of [
+    { spells: [] },
+    { slots: [] },
+    { ability: undefined },
+    { casterLevel: 0 },
+    { slots: [{ level: 5, base: 1, used: 1 }] },
+    { spells: [{ spellId: "teleport", level: 5, prepared: 1, expended: 1 }] },
+    { castingMode: "spontaneous", spells: [{ spellId: "teleport", level: 5, known: false }] },
+  ])
+    expect(updateFirstTen(withSource(patch), attempt, undefined, () => 1)).toBeNull();
+  const spontaneous = withSource({
+    castingMode: "spontaneous",
+    spells: [{ spellId: "teleport", level: 5, known: true }],
+  });
+  expect(
+    updateFirstTen(spontaneous, attempt, undefined, () => 1)?.sheet.details?.spellcasting?.[0]
+      .slots?.[0].used,
+  ).toBe(1);
+  expect(
+    updateFirstTen(
+      { ...wizard, abilityScores: { ...wizard.abilityScores, int: 10 } },
+      attempt,
+      undefined,
+      () => 1,
+    ),
+  ).toBeNull();
+  const r = updateFirstTen(wizard, attempt, undefined, () => 100)!;
+  const correction = { ...cmd, action: "travel-mishap", travelOperationId: cmd.operationId };
+  expect(updateFirstTen(r.sheet, correction, undefined, () => 0)).toBeNull();
+  expect(updateFirstTen(r.sheet, correction, undefined, (n) => (n === 10 ? 3 : 21))).toBeNull();
+  expect(
+    updateFirstTen(
+      { ...r.sheet, details: { ...r.sheet.details, combat: undefined } },
+      correction,
+      undefined,
+      () => 3,
+    ),
+  ).toBeNull();
+  const r2 = updateFirstTen(wizard, attempt, undefined, () => 10)!;
+  expect(updateFirstTen(r2.sheet, correction, undefined, () => 3)).toBeNull();
+});

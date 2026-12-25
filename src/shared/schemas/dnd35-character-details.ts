@@ -394,6 +394,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         .strictObject({
           operationId: z.uuid(),
           spell: ref,
+          familiarity: z.enum(["very", "studied", "casual", "once"]).optional(),
           rolls: z.array(whole).min(1).max(2),
           preferred: whole,
           outcomes: z

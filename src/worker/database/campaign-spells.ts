@@ -1,4 +1,10 @@
-import { alchemyUseSchema, resolveAlchemyUse } from "@/shared/rules-engine/dnd35-alchemy-use";
+import {
+  alchemyUseSchema,
+  resolveAlchemyUse,
+  resolveAlchemySplash,
+  alchemyResolveSchema,
+  resolveAlchemyCondition,
+} from "@/shared/rules-engine/dnd35-alchemy-use";
 import { z } from "zod";
 import {
   firstTenCommandSchema,
@@ -228,6 +234,121 @@ const focusGuard =
 export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
   const primary = () => db.withSession("first-primary");
   return {
+    async alchemyResolve(token: string, campaignId: string, raw: unknown, now: Date) {
+      const parsed = alchemyResolveSchema.safeParse(raw),
+        args = await sessionArgs(token, now);
+      if (!parsed.success || !args) return null;
+      const d = parsed.data,
+        request = JSON.stringify({ alchemyResolve: true, ...d });
+      const read = () =>
+        primary()
+          .prepare(
+            "SELECT r.request,r.result" +
+              scope +
+              " JOIN campaign_spell_receipts r ON r.campaign_id=c.id AND r.operation_id=?" +
+              eligible +
+              requireReleaseFlags(characterRelease) +
+              " AND r.actor_id=s.user_id AND r.branch=" +
+              branch,
+          )
+          .bind(campaignId, args[1], d.operationId, ...args, ...characterRelease)
+          .first<{ request: string; result: string }>();
+      const existing = await read();
+      if (existing) return existing.request === request ? JSON.parse(existing.result) : null;
+      const joins =
+        " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters ch ON ch.campaign_id=c.id AND ch.id=? AND ch.deleted_at IS NULL JOIN character_sheets a ON a.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id";
+      const gate =
+        eligible +
+        requireReleaseFlags(characterRelease) +
+        " AND cm.joined_at<=? AND a.revision=? AND a.revision<2147483647 AND " +
+        branch +
+        "=? AND p.system='dnd-3.5' AND p.ruleset_version=1 AND p.sheet_version=1";
+      const params = [
+        campaignId,
+        args[1],
+        d.characterId,
+        ...args,
+        ...characterRelease,
+        args[1],
+        d.expectedRevision,
+        d.expectedBranch,
+      ] as const;
+      const row = await primary()
+        .prepare("SELECT a.sheet," + encounter + " AS clock" + scope + joins + gate)
+        .bind(...params)
+        .first<{ sheet: string; clock: string | null }>();
+      if (!row) return null;
+      const clock = row.clock ? JSON.parse(row.clock) : undefined;
+      if (
+        clock?.status === "active" &&
+        (d.encounterId !== clock.encounterId ||
+          d.encounterVersion !== clock.version ||
+          !clock.order.some((x: { characterId: string }) => x.characterId === d.characterId))
+      )
+        return null;
+      const evaluated = clock
+        ? resolveAlchemyCondition(JSON.parse(row.sheet), d, clock, roll)
+        : null;
+      if (!evaluated) return null;
+      const updated = evaluated.sheet;
+      const result = {
+        operationId: d.operationId,
+        revision: d.expectedRevision + 1,
+        ...evaluated.result,
+      };
+      const actionGate =
+        " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+        branch +
+        " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+        branch +
+        " AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)";
+      const commit = crypto.randomUUID(),
+        p = primary();
+      await p.batch([
+        p
+          .prepare(
+            "INSERT INTO campaign_spell_receipts(campaign_id,operation_id,actor_id,caster_id,target_id,branch,request,result,commit_id,created_at) SELECT c.id,?,s.user_id,ch.id,ch.id,?,?,?,?,?" +
+              scope +
+              joins +
+              gate +
+              " AND a.sheet=? AND " +
+              encounter +
+              " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000" +
+              actionGate +
+              " ON CONFLICT DO NOTHING",
+          )
+          .bind(
+            d.operationId,
+            d.expectedBranch,
+            request,
+            JSON.stringify(result),
+            commit,
+            args[1],
+            ...params,
+            row.sheet,
+            row.clock,
+            d.encounterId,
+            d.encounterVersion,
+            d.encounterId,
+            d.encounterVersion,
+          ),
+        p
+          .prepare(
+            "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+          )
+          .bind(
+            JSON.stringify(updated),
+            args[1],
+            d.characterId,
+            d.expectedRevision,
+            campaignId,
+            d.operationId,
+            commit,
+          ),
+      ]);
+      const saved = await read();
+      return saved?.request === request ? JSON.parse(saved.result) : null;
+    },
     async firstTenFeat(token: string, campaignId: string, raw: unknown, now: Date) {
       const parsed = firstTenCommandSchema.safeParse(raw),
         args = await sessionArgs(token, now);
@@ -1450,6 +1571,47 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         roll,
       );
       if (!updated) return null;
+      const splash = d.splashTargets ?? [];
+      if (
+        new Set(splash.map((x) => x.characterId)).size !== splash.length ||
+        splash.some(
+          (x) =>
+            x.characterId === d.characterId ||
+            x.characterId === d.targetId ||
+            !clock.order.some((y: { characterId: string }) => y.characterId === x.characterId),
+        )
+      )
+        return null;
+      const splashRows = splash.length
+        ? (
+            await primary()
+              .prepare(
+                "SELECT ch.id AS characterId,a.revision,a.sheet FROM characters ch JOIN character_sheets a ON a.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=ch.campaign_id AND cm.user_id=ch.owner_id WHERE ch.campaign_id=? AND ch.deleted_at IS NULL AND cm.joined_at<=? AND a.revision<2147483647 AND ch.id IN(SELECT json_extract(value,'$.characterId') FROM json_each(?))",
+              )
+              .bind(campaignId, args[1], JSON.stringify(splash))
+              .all<{ characterId: string; revision: number; sheet: string }>()
+          ).results
+        : [];
+      if (
+        splashRows.length !== splash.length ||
+        splashRows.some(
+          (x) => !splash.some((y) => y.characterId === x.characterId && y.revision === x.revision),
+        )
+      )
+        return null;
+      const extra = splashRows.map((x) => ({
+        ...x,
+        next: resolveAlchemySplash(
+          JSON.parse(x.sheet),
+          definition,
+          { ...d, splashTargets: splash.filter((y) => y.characterId === x.characterId) },
+          clock,
+          updated.hit,
+          updated.augmented,
+          roll,
+        ),
+      }));
+      if (extra.some((x) => !x.next)) return null;
       const result = {
         operationId: d.operationId,
         revision: d.expectedRevision + 1,
@@ -1460,6 +1622,10 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         save: updated.save,
         duration: updated.duration,
         augmented: updated.augmented,
+        splashRevisions: extra.map((x) => ({
+          characterId: x.characterId,
+          revision: x.revision + 1,
+        })),
       };
       const channelGate =
         " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
@@ -1478,7 +1644,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               scope +
               joins +
               gate +
-              " AND a.sheet=? AND t.sheet=? AND iv.quantity=? AND def.document=? AND def.fingerprint=? AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision) AND " +
+              " AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM characters ch JOIN character_sheets sh ON sh.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id WHERE ch.campaign_id=c.id AND ch.deleted_at IS NULL AND cm.joined_at<=? AND ch.id=json_extract(j.value,'$.characterId') AND sh.revision=json_extract(j.value,'$.revision') AND sh.sheet=json_extract(j.value,'$.sheet'))) AND a.sheet=? AND t.sheet=? AND iv.quantity=? AND def.document=? AND def.fingerprint=? AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision) AND " +
               encounter +
               " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000" +
               channelGate +
@@ -1492,6 +1658,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             commit,
             args[1],
             ...params,
+            JSON.stringify(splashRows),
+            args[1],
             row.caster,
             row.target,
             row.quantity,
@@ -1556,6 +1724,22 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
                 ),
             ]
           : []),
+        ...extra.map((x) =>
+          p
+            .prepare(
+              "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=?" +
+                proof,
+            )
+            .bind(
+              JSON.stringify(x.next),
+              args[1],
+              x.characterId,
+              x.revision,
+              campaignId,
+              d.operationId,
+              commit,
+            ),
+        ),
       ]);
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;

@@ -26,6 +26,17 @@ export const alchemyUseSchema = z.strictObject({
   confirmed: z.literal(true),
   distanceFeet: z.number().int().nonnegative().max(1000),
   underwater: z.boolean().optional(),
+  splashTargets: z
+    .array(
+      z.strictObject({
+        characterId: ref,
+        revision: z.number().int().positive(),
+        distanceFeet: z.number().int().nonnegative().max(10),
+      }),
+    )
+    .max(20)
+    .optional(),
+  impactConfirmed: z.literal(true).optional(),
 });
 type Clock = {
   status: string;
@@ -268,4 +279,127 @@ export function tickAlchemy(
     ...s,
     details: { ...s.details, alchemicalEffects: effects.filter((e) => !due.includes(e)) },
   });
+}
+
+export function resolveAlchemySplash(
+  raw: unknown,
+  items: unknown,
+  command: unknown,
+  clock: Clock,
+  hit: boolean,
+  augmented: boolean,
+  roll: (n: number) => number,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    e = d20EntitySchema.safeParse(items),
+    q = alchemyUseSchema.safeParse(command);
+  if (
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !e.success ||
+    e.data.kind !== "equipment" ||
+    !q.success
+  )
+    return null;
+  const s = a.data,
+    c = q.data,
+    key = e.data.id.replace(/^srd35-equipment-/, "");
+  const entry = c.splashTargets?.find(
+    (x) => x.characterId !== c.targetId && x.characterId !== c.characterId,
+  );
+  // One target's sheet is passed at a time by the transaction, with exact confirmed distance.
+  if (!entry || !c.impactConfirmed) return null;
+  if (key === "acid" || key === "alchemist-s-fire") {
+    if (entry.distanceFeet > 5) return null;
+    return alchemicalDamage(s, augmented ? 2 : 1, key === "acid" ? "acid" : "fire");
+  }
+  if (key === "thunderstone" && hit) {
+    if (entry.distanceFeet > 10) return null;
+    const modifier = campaignRulesEngine
+      .evaluate(pin, s)
+      ?.statistics.find((x) => x.key === "save.fortitude")?.value;
+    const n = roll(20);
+    if (modifier === undefined || !Number.isInteger(n) || n < 1 || n > 20) return null;
+    if (n === 20 || (n !== 1 && n + modifier >= 15)) return s;
+    if ((s.details?.alchemicalEffects?.length ?? 0) >= 64) return null;
+    return characterSheetSchema.parse({
+      ...s,
+      details: {
+        ...s.details,
+        alchemicalEffects: [
+          ...(s.details?.alchemicalEffects ?? []),
+          {
+            kind: "deafened",
+            encounterId: clock.encounterId,
+            expiresRound: clock.round + (augmented ? 1200 : 600),
+            sourceId: c.itemId,
+          },
+        ],
+      },
+    });
+  }
+  return null;
+}
+export const alchemyResolveSchema = z.strictObject({
+  operationId: z.uuid(),
+  expectedBranch: z.number().int().nonnegative(),
+  characterId: ref,
+  expectedRevision: z.number().int().positive(),
+  encounterId: z.uuid(),
+  encounterVersion: z.number().int().positive(),
+  confirmed: z.literal(true),
+  action: z.enum(["extinguish", "break-free", "clear-smoke"]),
+  rollingOnGround: z.boolean().optional(),
+  magicalExtinguish: z.boolean().optional(),
+});
+export function resolveAlchemyCondition(
+  raw: unknown,
+  command: unknown,
+  clock: Clock,
+  roll: (n: number) => number,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    q = alchemyResolveSchema.safeParse(command);
+  if (!a.success || a.data.system !== CampaignSystem.Dnd35 || !q.success) return null;
+  const s = a.data,
+    c = q.data;
+  if (
+    clock.status !== "active" ||
+    clock.encounterId !== c.encounterId ||
+    clock.version !== c.encounterVersion ||
+    clock.order[clock.turn]?.characterId !== c.characterId
+  )
+    return null;
+  const rows = s.details?.alchemicalEffects ?? [];
+  const kind =
+    c.action === "extinguish" ? "burning" : c.action === "break-free" ? "entangle" : "smoke";
+  const effects = rows.filter(
+    (x) =>
+      x.kind === kind &&
+      x.encounterId === clock.encounterId &&
+      (kind !== "entangle" || x.amount === 1),
+  );
+  if (!effects.length) return null;
+  const value =
+    c.action === "extinguish"
+      ? campaignRulesEngine.evaluate(pin, s)?.statistics.find((x) => x.key === "save.reflex")?.value
+      : Math.floor((s.abilityScores.str - 10) / 2);
+  const n = c.magicalExtinguish || c.action === "clear-smoke" ? 20 : roll(20);
+  if (value === undefined || !Number.isInteger(n) || n < 1 || n > 20) return null;
+  const dc = c.action === "extinguish" ? 15 : 17;
+  const success =
+    c.magicalExtinguish ||
+    c.action === "clear-smoke" ||
+    (c.action === "extinguish"
+      ? n === 20 || (n !== 1 && n + value + (c.rollingOnGround ? 2 : 0) >= dc)
+      : n + value >= dc);
+  const next = success
+    ? rows.flatMap((x) =>
+        !effects.includes(x) ? [x] : kind === "entangle" ? [{ ...x, amount: 0 }] : [],
+      )
+    : rows;
+  return {
+    sheet: characterSheetSchema.parse({ ...s, details: { ...s.details, alchemicalEffects: next } }),
+    result: { success: !!success, roll: n, dc },
+  };
 }

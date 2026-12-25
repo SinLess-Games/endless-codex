@@ -161,6 +161,15 @@ export const dnd35Rules: RulesetPlugin = {
           }),
         );
     }
+    for (const effect of d?.alchemicalEffects ?? []) {
+      if (effect.kind === "sunrod")
+        statistics.push(
+          statistic("light.brightRadius", { feet: effect.amount ?? 30 }),
+          statistic("light.shadowyRadius", { feet: effect.areaFeet ?? 60 }),
+        );
+      if (effect.kind === "smoke")
+        statistics.push(statistic("terrain.smokeCube", { feet: effect.areaFeet ?? 10 }));
+    }
     if (blindsightRange(sheet))
       statistics.push(statistic("sense.blindsight", { feet: blindsightRange(sheet) }));
     for (const feature of d?.features ?? []) {

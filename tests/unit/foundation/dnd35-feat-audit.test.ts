@@ -12,6 +12,8 @@ import {
 } from "@/shared/rules-engine/dnd35-feat-first-ten";
 import {
   resolveAlchemyUse,
+  resolveAlchemySplash,
+  resolveAlchemyCondition,
   tickAlchemy,
   alchemicalDamage,
 } from "@/shared/rules-engine/dnd35-alchemy-use";
@@ -312,4 +314,259 @@ it("resolves and spends a limited-use special attack through server-owned save s
     resolveSpecialAttack(actor, base, action, { ...clock, version: 2 }, () => 20, saveModifier),
   ).toBeNull();
   expect(resolveSpecialAttack(actor, base, action, clock, () => 21, saveModifier)).toBeNull();
+});
+
+it("uses confirmed splash distances, doubled splash damage and area saves", () => {
+  const c = {
+    ...action("acid"),
+    impactConfirmed: true,
+    splashTargets: [{ characterId: "third", revision: 1, distanceFeet: 5 }],
+  };
+  expect(
+    resolveAlchemySplash(base, item("acid"), c, clock, true, true, () => 1)?.details?.combat
+      ?.hitPoints?.current,
+  ).toBe(48);
+  expect(
+    resolveAlchemySplash(base, item("acid"), c, clock, false, false, () => 1)?.details?.combat
+      ?.hitPoints?.current,
+  ).toBe(49);
+  expect(
+    resolveAlchemySplash(
+      base,
+      item("acid"),
+      { ...c, impactConfirmed: undefined },
+      clock,
+      true,
+      true,
+      () => 1,
+    ),
+  ).toBeNull();
+  expect(
+    resolveAlchemySplash(
+      base,
+      item("acid"),
+      { ...c, splashTargets: [{ ...c.splashTargets[0], distanceFeet: 6 }] },
+      clock,
+      true,
+      true,
+      () => 1,
+    ),
+  ).toBeNull();
+  const t = { ...c, itemId: item("thunderstone").id };
+  expect(
+    resolveAlchemySplash(base, item("thunderstone"), t, clock, true, true, () => 1)?.details
+      ?.alchemicalEffects,
+  ).toMatchObject([{ kind: "deafened", expiresRound: 1201 }]);
+  expect(resolveAlchemySplash(base, item("thunderstone"), t, clock, true, false, () => 20)).toEqual(
+    base,
+  );
+  expect(
+    resolveAlchemySplash(base, item("thunderstone"), t, clock, false, true, () => 1),
+  ).toBeNull();
+});
+it("uses the actor's own turn to extinguish or escape a tracked game effect", () => {
+  const actor = {
+    ...base,
+    details: {
+      ...base.details,
+      alchemicalEffects: [
+        { kind: "burning", encounterId: clock.encounterId, expiresRound: 2, amount: 2 },
+        { kind: "entangle", encounterId: clock.encounterId, expiresRound: 5, amount: 1 },
+        { kind: "smoke", encounterId: clock.encounterId, expiresRound: 2, areaFeet: 20 },
+      ],
+    },
+  } as Classic;
+  const c = {
+    operationId: cmd.operationId,
+    expectedBranch: 0,
+    expectedRevision: 1,
+    characterId: "hero",
+    encounterId: clock.encounterId,
+    encounterVersion: 1,
+    confirmed: true,
+    action: "extinguish",
+  };
+  expect(resolveAlchemyCondition(actor, c, clock, () => 1)?.result.success).toBe(false);
+  expect(
+    resolveAlchemyCondition(actor, { ...c, rollingOnGround: true }, clock, () => 10)?.result
+      .success,
+  ).toBe(true);
+  expect(
+    resolveAlchemyCondition(
+      actor,
+      { ...c, magicalExtinguish: true },
+      clock,
+      () => 1,
+    )?.sheet.details?.alchemicalEffects?.some((x) => x.kind === "burning"),
+  ).toBe(false);
+  expect(
+    resolveAlchemyCondition(
+      actor,
+      { ...c, action: "break-free" },
+      clock,
+      () => 20,
+    )?.sheet.details?.alchemicalEffects?.find((x) => x.kind === "entangle")?.amount,
+  ).toBe(0);
+  expect(
+    resolveAlchemyCondition(actor, { ...c, action: "break-free" }, clock, () => 1)?.result.success,
+  ).toBe(false);
+  expect(
+    resolveAlchemyCondition(actor, { ...c, action: "clear-smoke" }, clock, () => 1)?.result.success,
+  ).toBe(true);
+  expect(resolveAlchemyCondition(base, c, clock, () => 20)).toBeNull();
+  expect(resolveAlchemyCondition(actor, c, { ...clock, version: 2 }, () => 20)).toBeNull();
+  expect(resolveAlchemyCondition(actor, c, clock, () => 21)).toBeNull();
+});
+
+it("rejects malformed alchemy, stale or off-turn actions, wrong item identity and missing target statistics", () => {
+  const c = action("acid");
+  const invalid = [
+    {},
+    { ...c, itemRevision: 2 },
+    { ...c, itemId: "other" },
+    { ...c, encounterVersion: 2 },
+    { ...c, characterId: "foe" },
+    { ...c, targetId: "absent" },
+    { ...c, targetId: "hero" },
+    { ...c, distanceFeet: 0 },
+  ];
+  for (const x of invalid)
+    expect(resolveAlchemyUse(base, base, item("acid"), x, clock, 1, () => 20)).toBeNull();
+  expect(resolveAlchemyUse({}, base, item("acid"), c, clock, 1, () => 20)).toBeNull();
+  expect(resolveAlchemyUse(base, {}, item("acid"), c, clock, 1, () => 20)).toBeNull();
+  expect(resolveAlchemyUse(base, base, {}, c, clock, 1, () => 20)).toBeNull();
+  expect(resolveAlchemyUse(base, base, item("acid"), c, clock, 0, () => 20)).toBeNull();
+  expect(
+    resolveAlchemyUse(
+      base,
+      base,
+      { ...item("acid"), metadata: { ...item("acid").metadata, visibility: "private" } },
+      c,
+      clock,
+      1,
+      () => 20,
+    ),
+  ).toBeNull();
+  expect(
+    resolveAlchemyUse(base, base, item("acid"), c, { ...clock, status: "ended" }, 1, () => 20),
+  ).toBeNull();
+  expect(
+    resolveAlchemyUse(base, base, item("acid"), c, { ...clock, turn: 1 }, 1, () => 20),
+  ).toBeNull();
+  const noCombat = { ...base, details: { ...base.details, combat: undefined } } as Classic;
+  expect(resolveAlchemyUse(base, noCombat, item("acid"), c, clock, 1, () => 20)).toBeNull();
+  expect(alchemicalDamage(noCombat, 5, "fire")).toBeNull();
+  const immune = {
+    ...base,
+    details: { ...base.details, combat: { ...base.details?.combat, immunities: ["fire-damage"] } },
+  } as Classic;
+  expect(alchemicalDamage(immune, 5, "fire")?.details?.combat?.hitPoints?.current).toBe(50);
+  const crowd = {
+    ...c,
+    impactConfirmed: true,
+    splashTargets: [{ characterId: "third", revision: 1, distanceFeet: 5 }],
+  };
+  expect(resolveAlchemySplash({}, item("acid"), crowd, clock, true, true, () => 1)).toBeNull();
+  expect(resolveAlchemySplash(base, {}, crowd, clock, true, true, () => 1)).toBeNull();
+  expect(resolveAlchemySplash(base, item("acid"), {}, clock, true, true, () => 1)).toBeNull();
+  expect(
+    resolveAlchemySplash(base, item("thunderstone"), crowd, clock, true, true, () => 21),
+  ).toBeNull();
+  expect(
+    resolveAlchemySplash(noCombat, item("thunderstone"), crowd, clock, true, true, () => 1),
+  ).toBeNull();
+  expect(resolveAlchemySplash(base, item("sunrod"), crowd, clock, true, true, () => 1)).toBeNull();
+  expect(
+    resolveAlchemySplash(
+      base,
+      item("acid"),
+      { ...crowd, splashTargets: [] },
+      clock,
+      true,
+      true,
+      () => 1,
+    ),
+  ).toBeNull();
+  expect(tickAlchemy({}, clock.encounterId, 2, () => 6)).toBeNull();
+  const fire = use("alchemist-s-fire")!;
+  expect(tickAlchemy(fire.targetSheet, clock.encounterId, 2, () => 0)).toBeNull();
+  const self = action("antitoxin", true);
+  expect(
+    resolveAlchemyUse(
+      base,
+      base,
+      item("antitoxin"),
+      { ...self, distanceFeet: 1 },
+      clock,
+      1,
+      () => 20,
+    ),
+  ).toBeNull();
+  expect(
+    resolveAlchemyUse(
+      base,
+      base,
+      item("antitoxin"),
+      { ...self, targetId: "foe" },
+      clock,
+      1,
+      () => 20,
+    ),
+  ).toBeNull();
+});
+
+it("reports lighting and smoke on the evaluated sheet, with valid fallback ranges", () => {
+  const bare = {
+    ...base,
+    details: {
+      ...base.details,
+      alchemicalEffects: [
+        { kind: "sunrod", encounterId: clock.encounterId, expiresRound: 10 },
+        { kind: "smoke", encounterId: clock.encounterId, expiresRound: 10 },
+      ],
+    },
+  } as Classic;
+  const stats = campaignRulesEngine.evaluate(pin, bare)?.statistics;
+  expect(stats?.find((x) => x.key === "light.brightRadius")?.value).toBe(30);
+  expect(stats?.find((x) => x.key === "light.shadowyRadius")?.value).toBe(60);
+  expect(stats?.find((x) => x.key === "terrain.smokeCube")?.value).toBe(10);
+  expect(classicConditionState(bare).targetConcealment).toBe(20);
+  const explicit = {
+    ...base,
+    details: {
+      ...base.details,
+      alchemicalEffects: [
+        {
+          kind: "sunrod",
+          encounterId: clock.encounterId,
+          expiresRound: 10,
+          amount: 30,
+          areaFeet: 60,
+        },
+        { kind: "smoke", encounterId: clock.encounterId, expiresRound: 10, areaFeet: 20 },
+      ],
+    },
+  } as Classic;
+  expect(
+    campaignRulesEngine
+      .evaluate(pin, explicit)
+      ?.statistics.find((x) => x.key === "terrain.smokeCube")?.value,
+  ).toBe(20);
+  const c = {
+    operationId: cmd.operationId,
+    expectedBranch: 0,
+    expectedRevision: 1,
+    characterId: "hero",
+    encounterId: clock.encounterId,
+    encounterVersion: 1,
+    confirmed: true,
+    action: "clear-smoke",
+  };
+  expect(resolveAlchemyCondition(bare, c, { ...clock, status: "ended" }, () => 20)).toBeNull();
+  expect(resolveAlchemyCondition(bare, c, { ...clock, turn: 1 }, () => 20)).toBeNull();
+  expect(
+    resolveAlchemyCondition(bare, c, { ...clock, encounterId: crypto.randomUUID() }, () => 20),
+  ).toBeNull();
+  expect(resolveAlchemyCondition({}, c, clock, () => 20)).toBeNull();
+  expect(resolveAlchemyCondition(bare, {}, clock, () => 20)).toBeNull();
 });

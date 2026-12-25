@@ -9345,6 +9345,8 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     const auditTarget = await store.readSheet(player.token, campaign.id, thirdFeat.id, now);
     if (!auditTarget || auditTarget.sheet.system !== CampaignSystem.Dnd35)
       throw Error("audit target missing");
+    const splashVictim = await store.readSheet(player.token, campaign.id, epicFeatHero.id, now);
+    if (!splashVictim) throw Error("splash victim");
     let audDie = 8;
     const auditEnc = createCampaignEncounterStore(binding, () => ++audDie);
     const previousAudit = await auditEnc.current(owner.token, campaign.id, now);
@@ -9359,12 +9361,17 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         participants: [
           { characterId: featHero.id, sheetRevision: auditSheet.revision },
           { characterId: thirdFeat.id, sheetRevision: auditTarget.revision },
+          { characterId: epicFeatHero.id, sheetRevision: splashVictim.revision },
         ],
       },
       now,
     );
     if (!auditClock) throw Error("audit start failed");
-    if (auditClock.order[auditClock.turn].characterId !== featHero.id) {
+    for (
+      let i = 0;
+      i < 2 && auditClock && auditClock.order[auditClock.turn].characterId !== featHero.id;
+      i++
+    ) {
       auditClock = await auditEnc.transition(
         owner.token,
         campaign.id,
@@ -9392,6 +9399,10 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       encounterVersion: auditClock.version,
       confirmed: true,
       distanceFeet: 10,
+      impactConfirmed: true,
+      splashTargets: [
+        { characterId: epicFeatHero.id, revision: splashVictim.revision, distanceFeet: 5 },
+      ],
     };
     const auditCast = createCampaignSpellStore(binding, (n) => n);
     const auditPair = await Promise.all([
@@ -9405,6 +9416,9 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       revision: auditSheet.revision + 1,
     });
     expect(auditPair[1]).toEqual(auditPair[0]);
+    expect(await store.readSheet(player.token, campaign.id, epicFeatHero.id, now)).toMatchObject({
+      sheet: { details: { combat: { hitPoints: { current: 78 } } } },
+    });
     expect(
       await sql("SELECT count(*) AS count FROM character_inventory WHERE id=?", auditEntry).first(),
     ).toMatchObject({ count: 0 });
@@ -9456,7 +9470,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       }),
       thirdFeat.id,
     ).run();
-    const dispelClock = await auditEnc.transition(
+    let dispelClock = await auditEnc.transition(
       owner.token,
       campaign.id,
       {
@@ -9467,6 +9481,18 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       },
       now,
     );
+    if (dispelClock && dispelClock.order[dispelClock.turn].characterId !== thirdFeat.id)
+      dispelClock = await auditEnc.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: dispelClock.version,
+          action: "advance",
+        },
+        now,
+      );
     if (!dispelClock) throw Error("dispel turn missing");
     const refreshedCaster = await store.readSheet(player.token, campaign.id, thirdFeat.id, now);
     const refreshedTarget = await store.readSheet(player.token, campaign.id, featHero.id, now);

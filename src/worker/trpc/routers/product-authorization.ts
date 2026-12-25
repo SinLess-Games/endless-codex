@@ -1,4 +1,4 @@
-import { alchemyUseSchema } from "@/shared/rules-engine/dnd35-alchemy-use";
+import { alchemyUseSchema, alchemyResolveSchema } from "@/shared/rules-engine/dnd35-alchemy-use";
 import {
   psionicDispelCommandSchema,
   firstTenCommandSchema,
@@ -360,6 +360,16 @@ export const campaignProductRouter = router({
           draft,
           new Date(),
         ),
+      );
+    }),
+  alchemyResolve: publicProcedure
+    .input(scope.extend(alchemyResolveSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).alchemyResolve(token, campaignId, draft, new Date()),
       );
     }),
   alchemyUse: publicProcedure
