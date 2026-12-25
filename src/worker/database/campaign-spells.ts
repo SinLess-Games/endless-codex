@@ -1,4 +1,8 @@
 import {
+  applyClassicSkillEffect,
+  skillEffectDifficulty,
+} from "@/shared/rules-engine/dnd35-skill-effects";
+import {
   classicSkillActionSchema,
   resolveClassicSkillAction,
 } from "@/shared/rules-engine/dnd35-skill-actions";
@@ -13,7 +17,11 @@ import {
   prepareClassicSpells,
   learnWizardSpells,
 } from "@/shared/rules-engine/dnd35-preparation";
-import { characterSheetSchema, CampaignSystem } from "@/shared/schemas/campaign-persistence";
+import {
+  characterSheetSchema,
+  CampaignSystem,
+  campaignProgressSchema,
+} from "@/shared/schemas/campaign-persistence";
 import {
   concentrationCommandSchema,
   concentrationResultSchema,
@@ -175,19 +183,122 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             .first<{ sheet: string }>()
         : null;
       if (d.opponent && !opponent) return null;
+      const effectTarget = d.effectTarget;
+      if (effectTarget && d.opponent) return null;
+      const patient =
+        effectTarget?.kind === "patient"
+          ? await primary()
+              .prepare(
+                "SELECT t.sheet FROM characters opp JOIN character_sheets t ON t.character_id=opp.id JOIN campaign_members om ON om.campaign_id=opp.campaign_id AND om.user_id=opp.owner_id WHERE opp.campaign_id=? AND opp.id=? AND opp.deleted_at IS NULL AND t.revision=? AND t.revision<2147483647 AND om.joined_at<=?",
+              )
+              .bind(campaignId, effectTarget.characterId, effectTarget.revision, args[1])
+              .first<{ sheet: string }>()
+          : null;
+      if (effectTarget?.kind === "patient" && !patient) return null;
+      const progress =
+        effectTarget?.kind === "world"
+          ? await primary()
+              .prepare(
+                "SELECT revision,document FROM campaign_progress WHERE campaign_id=? AND revision=? AND revision<2147483647",
+              )
+              .bind(campaignId, effectTarget.progressRevision)
+              .first<{ revision: number; document: string }>()
+          : null;
+      if (effectTarget?.kind === "world" && !progress) return null;
+      const progressDoc = progress
+        ? campaignProgressSchema.safeParse({
+            revision: progress.revision,
+            document: JSON.parse(progress.document),
+          })
+        : null;
+      if (progressDoc && !progressDoc.success) return null;
+      const world =
+        progressDoc?.success && effectTarget?.kind === "world"
+          ? progressDoc.data.document.skillWorld?.find((r) => r.id === effectTarget.recordId)
+          : undefined;
+      if (effectTarget?.kind === "world" && !world) return null;
+      const actor = characterSheetSchema.safeParse(JSON.parse(row.sheet));
+      if (!actor.success || actor.data.system !== CampaignSystem.Dnd35) return null;
+      const trusted = effectTarget
+        ? skillEffectDifficulty(effectTarget, world, d.skillId.replace(/^srd35-skill-/, ""), d.task)
+        : undefined;
       const completed = resolveClassicSkillAction(
         JSON.parse(row.sheet),
         d,
         opponent ? JSON.parse(opponent.sheet) : null,
         () => roll(20),
+        trusted,
       );
       if (!completed) return null;
+      const impact = effectTarget
+        ? applyClassicSkillEffect({
+            check: completed,
+            target: effectTarget,
+            actor: actor.data,
+            actorId: d.characterId,
+            patient: patient ? JSON.parse(patient.sheet) : undefined,
+            progress: progressDoc?.success ? progressDoc.data.document : undefined,
+            record: world,
+          })
+        : undefined;
+      if (effectTarget && !impact) return null;
+      // Completed craft output must reference a reviewed mundane catalog record
+      // and registered inventory item. Do not mint a client-supplied item.
+      const finishedCraft =
+        world?.kind === "craft" &&
+        impact?.effect.kind === "craft-progress" &&
+        impact.effect.status === "completed"
+          ? world
+          : undefined;
+      const craft = finishedCraft
+        ? await primary()
+            .prepare(
+              "SELECT def.kind,def.fingerprint,def.document FROM d20_catalog_entities def JOIN ruleset_catalog_items ci ON ci.system=def.system AND ci.ruleset_version=def.ruleset_version AND ci.item_id=def.entity_id WHERE def.system='dnd-3.5' AND def.ruleset_version=1 AND def.sheet_version=1 AND def.kind IN ('equipment','weapon','armor') AND def.entity_id=? AND def.revision=? AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision)",
+            )
+            .bind(finishedCraft.itemId, finishedCraft.itemRevision)
+            .first<{
+              kind: "equipment" | "weapon" | "armor";
+              fingerprint: string;
+              document: string;
+            }>()
+        : null;
+      if (finishedCraft) {
+        if (!craft) return null;
+        const pin = { system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 };
+        const item = await createD20CatalogStore(db).resolveMatch(
+          {
+            kind: craft.kind,
+            id: finishedCraft.itemId,
+            revision: finishedCraft.itemRevision,
+            ...pin,
+            visibility: "catalog",
+            fingerprint: craft.fingerprint,
+          },
+          craft.fingerprint,
+          pin,
+        );
+        if (
+          !item ||
+          !(item.kind === "equipment" || item.kind === "weapon" || item.kind === "armor") ||
+          !item.data.price
+        )
+          return null;
+        const unit = { cp: 1, sp: 10, gp: 100, pp: 1000 }[
+          item.data.price.denomination as "cp" | "sp" | "gp" | "pp"
+        ];
+        if (!unit || unit * item.data.price.amount !== finishedCraft.priceCopper) return null;
+      }
       const result = {
         operationId: d.operationId,
         branch: d.expectedBranch,
         characterId: d.characterId,
         sheetRevision: d.expectedRevision,
         ...completed,
+        ...(impact ? { effect: impact.effect } : {}),
+        ...(impact?.patient && effectTarget?.kind === "patient"
+          ? { patientRevision: effectTarget.revision + 1 }
+          : {}),
+        ...(impact?.progress && progress ? { progressRevision: progress.revision + 1 } : {}),
       };
       const commit = crypto.randomUUID(),
         p = primary();
@@ -209,6 +320,64 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       });
       const document = JSON.stringify(memory),
         fingerprint = await memoryFingerprint(campaignId, document);
+      const proof =
+        " AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)";
+      const updatePatient =
+        impact?.patient && effectTarget?.kind === "patient"
+          ? [
+              p
+                .prepare(
+                  "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=?" +
+                    proof,
+                )
+                .bind(
+                  JSON.stringify(impact.patient),
+                  args[1],
+                  effectTarget.characterId,
+                  effectTarget.revision,
+                  campaignId,
+                  d.operationId,
+                  commit,
+                ),
+            ]
+          : [];
+      const updateProgress =
+        impact?.progress && progress
+          ? [
+              p
+                .prepare(
+                  "UPDATE campaign_progress SET document=?,revision=revision+1 WHERE campaign_id=? AND revision=?" +
+                    proof,
+                )
+                .bind(
+                  JSON.stringify(impact.progress),
+                  campaignId,
+                  progress.revision,
+                  campaignId,
+                  d.operationId,
+                  commit,
+                ),
+            ]
+          : [];
+      const grantCraft = finishedCraft
+        ? [
+            p
+              .prepare(
+                "INSERT INTO character_inventory(id,character_id,item_id,quantity,created_at,updated_at) SELECT ?,?,?,1,?,? WHERE 1=1" +
+                  proof,
+              )
+              .bind(
+                crypto.randomUUID(),
+                d.characterId,
+                finishedCraft.itemId,
+                args[1],
+                args[1],
+                campaignId,
+                d.operationId,
+                commit,
+              ),
+          ]
+        : [];
       await p.batch([
         p
           .prepare(
@@ -216,7 +385,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               scope +
               joins +
               gate +
-              " AND a.sheet=? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND NOT EXISTS(SELECT 1 FROM campaign_memories WHERE campaign_id=c.id AND operation_id=?) AND (? IS NULL OR EXISTS(SELECT 1 FROM characters opp JOIN character_sheets t ON t.character_id=opp.id JOIN campaign_members om ON om.campaign_id=opp.campaign_id AND om.user_id=opp.owner_id WHERE opp.campaign_id=c.id AND opp.id=? AND opp.deleted_at IS NULL AND t.revision=? AND t.sheet=? AND om.joined_at<=?)) ON CONFLICT DO NOTHING",
+              " AND a.sheet=? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND NOT EXISTS(SELECT 1 FROM campaign_memories WHERE campaign_id=c.id AND operation_id=?) AND (? IS NULL OR EXISTS(SELECT 1 FROM characters opp JOIN character_sheets t ON t.character_id=opp.id JOIN campaign_members om ON om.campaign_id=opp.campaign_id AND om.user_id=opp.owner_id WHERE opp.campaign_id=c.id AND opp.id=? AND opp.deleted_at IS NULL AND t.revision=? AND t.sheet=? AND om.joined_at<=?)) AND (? IS NULL OR EXISTS(SELECT 1 FROM characters pat JOIN character_sheets ps ON ps.character_id=pat.id JOIN campaign_members pm ON pm.campaign_id=pat.campaign_id AND pm.user_id=pat.owner_id WHERE pat.campaign_id=c.id AND pat.id=? AND pat.deleted_at IS NULL AND ps.revision=? AND ps.sheet=? AND pm.joined_at<=?)) AND (? IS NULL OR EXISTS(SELECT 1 FROM campaign_progress g WHERE g.campaign_id=c.id AND g.revision=? AND g.document=?)) AND (? IS NULL OR (EXISTS(SELECT 1 FROM d20_catalog_entities def JOIN ruleset_catalog_items ci ON ci.system=def.system AND ci.ruleset_version=def.ruleset_version AND ci.item_id=def.entity_id WHERE def.system=p.system AND def.ruleset_version=p.ruleset_version AND def.sheet_version=p.sheet_version AND def.kind=? AND def.entity_id=? AND def.revision=? AND def.fingerprint=? AND def.document=? AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision)) AND (SELECT enabled FROM feature_flag_changes WHERE key='inventory' ORDER BY revision DESC LIMIT 1)=1 AND (SELECT count(*) FROM character_inventory WHERE character_id=ch.id)<500)) ON CONFLICT DO NOTHING",
           )
           .bind(
             d.operationId,
@@ -234,7 +403,24 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.opponent?.revision ?? null,
             opponent?.sheet ?? null,
             args[1],
+            effectTarget?.kind === "patient" ? effectTarget.characterId : null,
+            effectTarget?.kind === "patient" ? effectTarget.characterId : null,
+            effectTarget?.kind === "patient" ? effectTarget.revision : null,
+            patient?.sheet ?? null,
+            args[1],
+            progress?.revision ?? null,
+            progress?.revision ?? null,
+            progress?.document ?? null,
+            finishedCraft?.itemId ?? null,
+            craft?.kind ?? null,
+            finishedCraft?.itemId ?? null,
+            finishedCraft?.itemRevision ?? null,
+            craft?.fingerprint ?? null,
+            craft?.document ?? null,
           ),
+        ...updatePatient,
+        ...updateProgress,
+        ...grantCraft,
         p
           .prepare(
             "INSERT INTO campaign_memories(campaign_id,operation_id,sequence,branch,memory_key,character_id,audience,fingerprint,document,recorded_at,next_attempt_at) SELECT r.campaign_id,r.operation_id,(SELECT coalesce(max(sequence),0)+1 FROM campaign_memories WHERE campaign_id=r.campaign_id),r.branch,?,r.caster_id,'party',?,?,?,? FROM campaign_spell_receipts r WHERE r.campaign_id=? AND r.operation_id=? AND r.commit_id=?",

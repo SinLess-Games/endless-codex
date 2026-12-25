@@ -376,6 +376,11 @@ export function createCampaignPersistenceStore(binding: D1Database) {
             )
               return { state: "invalid" } as const;
           }
+          if (
+            old?.combat?.hitPoints?.stable !== next?.combat?.hitPoints?.stable ||
+            old?.combat?.hitPoints?.lastCareDay !== next?.combat?.hitPoints?.lastCareDay
+          )
+            return { state: "invalid" } as const;
           const oldCore = old?.spellRulesMode === "core-class",
             nextCore = next?.spellRulesMode === "core-class";
           if (oldCore || nextCore) {

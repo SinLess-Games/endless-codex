@@ -3742,6 +3742,291 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ state: "invalid" });
+    const patientActor = await store.createCharacter(
+      owner.token,
+      campaign.id,
+      { name: "First aid fixture" },
+      now,
+    );
+    if (!patientActor) throw Error("missing patient");
+    const patientSheet = {
+      ...base,
+      details: {
+        advancement: { classLevels: [{ classId: "fighter", level: 2 }] },
+        combat: { hitPoints: { current: -3, maximum: 20 } },
+      },
+    };
+    expect(
+      await store.saveSheet(owner.token, campaign.id, patientActor.id, 1, patientSheet, now),
+    ).toMatchObject({ state: "saved" });
+    const effectStore = createCampaignSpellStore(binding, () => 20);
+    const healAction = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: skillChar.id,
+      expectedRevision: 5,
+      skillId: "heal",
+      task: "first-aid",
+      effectTarget: { kind: "patient", characterId: patientActor.id, revision: 2 },
+    };
+    expect(await effectStore.skillAction(player.token, campaign.id, healAction, now)).toBeNull();
+    const firstAid = await Promise.all([
+      effectStore.skillAction(owner.token, campaign.id, healAction, now),
+      effectStore.skillAction(owner.token, campaign.id, healAction, now),
+    ]);
+    expect(firstAid[0]).toMatchObject({
+      effect: { kind: "first-aid", stable: true, hitPoints: -3 },
+      patientRevision: 3,
+    });
+    expect(firstAid[1]).toEqual(firstAid[0]);
+    expect(await store.readSheet(owner.token, campaign.id, patientActor.id, now)).toMatchObject({
+      revision: 3,
+      sheet: { details: { combat: { hitPoints: { current: -3, stable: true } } } },
+    });
+    const care = {
+      ...healAction,
+      operationId: crypto.randomUUID(),
+      task: "long-term-care",
+      effectTarget: {
+        ...healAction.effectTarget,
+        revision: 3,
+        rest: "full-day",
+        restDay: 1,
+        suppliesConfirmed: true,
+      },
+    };
+    expect(await effectStore.skillAction(owner.token, campaign.id, care, now)).toMatchObject({
+      effect: { kind: "long-term-care", healed: 8 },
+      patientRevision: 4,
+    });
+    expect(
+      await effectStore.skillAction(
+        owner.token,
+        campaign.id,
+        {
+          ...care,
+          operationId: crypto.randomUUID(),
+          effectTarget: { ...care.effectTarget, revision: 4 },
+        },
+        now,
+      ),
+    ).toBeNull();
+    const npcId = crypto.randomUUID(),
+      trapId = crypto.randomUUID(),
+      journeyId = crypto.randomUUID();
+    const skillProgress = createCampaignCheckpointStore(binding);
+    const oldProgress = await skillProgress.readProgress(owner.token, campaign.id, now);
+    if (!oldProgress) throw Error("missing progress");
+    const declared = await skillProgress.saveProgress(
+      owner.token,
+      campaign.id,
+      {
+        revision: oldProgress.revision,
+        document: {
+          ...oldProgress.document,
+          skillWorld: [
+            { kind: "npc", id: npcId, title: "Fixture NPC", attitude: "hostile" },
+            {
+              kind: "obstacle",
+              id: trapId,
+              title: "Fictional trap",
+              obstacle: "trap",
+              difficulty: 15,
+              state: "hidden",
+            },
+            {
+              kind: "journey",
+              id: journeyId,
+              title: "Fixture path",
+              characterId: skillChar.id,
+              distanceFeet: 20,
+              status: "active",
+            },
+          ],
+        },
+      },
+      now,
+    );
+    if (!declared) throw Error("missing declared progress");
+    const diplomacy = {
+      ...healAction,
+      operationId: crypto.randomUUID(),
+      skillId: "diplomacy",
+      task: "influence-attitude",
+      effectTarget: { kind: "world", recordId: npcId, progressRevision: declared.revision },
+    };
+    const social = await effectStore.skillAction(owner.token, campaign.id, diplomacy, now);
+    expect(social).toMatchObject({
+      effect: { kind: "npc-attitude", previous: "hostile", attitude: "unfriendly" },
+      progressRevision: declared.revision + 1,
+    });
+    expect(await effectStore.skillAction(owner.token, campaign.id, diplomacy, now)).toEqual(social);
+    const search = {
+      ...diplomacy,
+      operationId: crypto.randomUUID(),
+      skillId: "search",
+      task: "find-trap",
+      effectTarget: { kind: "world", recordId: trapId, progressRevision: declared.revision + 1 },
+      context: { difficulty: 0 },
+    };
+    expect(await effectStore.skillAction(owner.token, campaign.id, search, now)).toMatchObject({
+      difficulty: 15,
+      effect: { state: "found" },
+      progressRevision: declared.revision + 2,
+    });
+    const walking = {
+      ...diplomacy,
+      operationId: crypto.randomUUID(),
+      skillId: "climb",
+      task: "adequate-holds",
+      effectTarget: { kind: "world", recordId: journeyId, progressRevision: declared.revision + 2 },
+    };
+    expect(await effectStore.skillAction(owner.token, campaign.id, walking, now)).toMatchObject({
+      effect: { kind: "journey", distanceFeet: 20, status: "completed" },
+      progressRevision: declared.revision + 3,
+    });
+    const worldAfter = await skillProgress.readProgress(owner.token, campaign.id, now);
+    expect(worldAfter?.document.skillWorld).toMatchObject([
+      { attitude: "unfriendly" },
+      { state: "found" },
+      { status: "completed" },
+    ]);
+    expect(
+      await skillProgress.saveProgress(
+        owner.token,
+        campaign.id,
+        { revision: worldAfter?.revision, document: { quests: [], encounters: [] } },
+        now,
+      ),
+    ).toMatchObject({
+      document: {
+        skillWorld: [{ attitude: "unfriendly" }, { state: "found" }, { status: "completed" }],
+      },
+    });
+    await sql(
+      "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) SELECT 'inventory',coalesce(max(revision),0)+1,1,?,'Synthetic skill craft test' FROM feature_flag_changes WHERE key='inventory'",
+      ids[0],
+    ).run();
+    const mundane = {
+      schemaVersion: 1,
+      kind: "equipment",
+      id: "fixture-crafted-gear",
+      revision: 1,
+      ruleset: { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
+      name: "Fictional craft item",
+      metadata: {
+        visibility: "catalog",
+        tags: [],
+        source: { key: "fixture", locator: "test", license: "original", attributionKey: "fixture" },
+      },
+      data: { price: { amount: 1, denomination: "gp" } },
+    };
+    await createD20CatalogStore(binding).publish(mundane);
+    await sql("INSERT INTO items(id,name) VALUES(?,?)", mundane.id, mundane.name).run();
+    await sql(
+      "INSERT INTO ruleset_catalog_items(system,ruleset_version,item_id) VALUES('dnd-3.5',1,?)",
+      mundane.id,
+    ).run();
+    const invest = {
+      ...grantSkills,
+      expectedRevision: 5,
+      command: {
+        action: "allocate",
+        classId: "rogue",
+        purchases: [{ skillId: "craft-woodworking", points: 4 }],
+      },
+    };
+    expect(await casts.skillAllocation(player.token, campaign.id, invest, now)).toMatchObject({
+      revision: 6,
+    });
+    const beforeCraft = await skillProgress.readProgress(owner.token, campaign.id, now);
+    if (!beforeCraft) throw Error("missing progress");
+    const projectId = crypto.randomUUID();
+    const craftProgress = await skillProgress.saveProgress(
+      owner.token,
+      campaign.id,
+      {
+        revision: beforeCraft.revision,
+        document: {
+          ...beforeCraft.document,
+          skillWorld: [
+            ...(beforeCraft.document.skillWorld ?? []),
+            {
+              kind: "craft",
+              id: projectId,
+              title: "Fixture craft",
+              characterId: skillChar.id,
+              skillId: "craft-woodworking",
+              itemId: mundane.id,
+              itemRevision: 1,
+              priceCopper: 100,
+              difficulty: 10,
+              progressCopper: 0,
+              materialsPaid: true,
+              status: "active",
+            },
+          ],
+        },
+      },
+      now,
+    );
+    if (!craftProgress) throw Error("missing project");
+    const work = {
+      ...healAction,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 6,
+      skillId: "craft-woodworking",
+      task: "produce-item",
+      effectTarget: {
+        kind: "world",
+        recordId: projectId,
+        progressRevision: craftProgress.revision,
+        workPeriod: "day",
+        elapsedThroughDay: 1,
+      },
+    };
+    const doneCraft = await Promise.all([
+      effectStore.skillAction(owner.token, campaign.id, work, now),
+      effectStore.skillAction(owner.token, campaign.id, work, now),
+    ]);
+    expect(doneCraft[0]).toMatchObject({
+      effect: {
+        kind: "craft-progress",
+        progressCopper: 100,
+        status: "completed",
+        itemId: mundane.id,
+      },
+    });
+    expect(doneCraft[1]).toEqual(doneCraft[0]);
+    expect(
+      await sql(
+        "SELECT sum(quantity) AS n FROM character_inventory WHERE character_id=? AND item_id=?",
+        skillChar.id,
+        mundane.id,
+      ).first("n"),
+    ).toBe(1);
+    expect(
+      await effectStore.skillAction(
+        owner.token,
+        campaign.id,
+        {
+          ...work,
+          operationId: crypto.randomUUID(),
+          effectTarget: {
+            ...work.effectTarget,
+            progressRevision: craftProgress.revision + 1,
+            elapsedThroughDay: 2,
+          },
+        },
+        now,
+      ),
+    ).toBeNull();
+    await sql(
+      "DELETE FROM character_inventory WHERE character_id=? AND item_id=?",
+      skillChar.id,
+      mundane.id,
+    ).run();
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", mundane.id).run();
     // Reviewed potion and wand activation: independent inventory and charge receipts.
     await sql(
       "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) SELECT 'inventory',coalesce(max(revision),0)+1,1,?,'Synthetic activation test' FROM feature_flag_changes WHERE key='inventory'",
@@ -4632,6 +4917,14 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       });
 
       const initialProgress = {
+        skillWorld: [
+          {
+            kind: "npc" as const,
+            id: crypto.randomUUID(),
+            title: "Restore fixture NPC",
+            attitude: "hostile" as const,
+          },
+        ],
         quests: [{ id: crypto.randomUUID(), title: "Find the crossing", status: "open" as const }],
         encounters: [
           { id: crypto.randomUUID(), title: "River crossing", status: "active" as const, round: 1 },
@@ -4872,6 +5165,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       ).toBeNull();
 
       const advancedProgress = {
+        skillWorld: [{ ...initialProgress.skillWorld[0], attitude: "friendly" as const }],
         quests: [{ ...initialProgress.quests[0]!, status: "completed" as const }],
         encounters: [{ ...initialProgress.encounters[0]!, round: 4 }],
       };

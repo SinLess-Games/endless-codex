@@ -1,3 +1,4 @@
+import { skillEffectTargetSchema } from "./dnd35-skill-effects";
 import { z } from "zod";
 import { CampaignSystem, characterSheetSchema } from "@/shared/schemas/campaign-persistence";
 import { campaignRulesEngine } from "./index";
@@ -32,6 +33,7 @@ export const classicSkillActionSchema = z.strictObject({
       specialtyMatched: z.boolean().optional(),
     })
     .default({}),
+  effectTarget: skillEffectTargetSchema.optional(),
   opponent: z.strictObject({ characterId: id, revision: z.number().int().positive() }).optional(),
 });
 type Command = z.infer<typeof classicSkillActionSchema>;
@@ -246,6 +248,7 @@ export function resolveClassicSkillAction(
   command: unknown,
   other: unknown,
   roll: () => number,
+  trustedDifficulty?: number,
 ) {
   const a = characterSheetSchema.safeParse(raw),
     q = classicSkillActionSchema.safeParse(command);
@@ -336,7 +339,7 @@ export function resolveClassicSkillAction(
     (d.mode === "take-20" && !task.retry)
   )
     return null;
-  const dc = task.dc ?? task.formula?.(d.context);
+  const dc = trustedDifficulty ?? task.dc ?? task.formula?.(d.context);
   if (
     dc === undefined ||
     !Number.isInteger(dc) ||

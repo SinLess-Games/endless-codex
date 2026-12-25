@@ -143,7 +143,61 @@ const progressTitle = z.string().trim().min(1).max(100);
 const progressRevision = z.number().int().nonnegative();
 export const questStatusSchema = z.enum(["open", "in-progress", "completed", "failed"]);
 export const encounterStatusSchema = z.enum(["planned", "active", "completed"]);
+export const npcAttitudeSchema = z.enum([
+  "hostile",
+  "unfriendly",
+  "indifferent",
+  "friendly",
+  "helpful",
+]);
+export const skillWorldRecordSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("npc"),
+    id: z.uuid(),
+    title: progressTitle,
+    attitude: npcAttitudeSchema,
+  }),
+  z.strictObject({
+    kind: z.literal("obstacle"),
+    id: z.uuid(),
+    title: progressTitle,
+    obstacle: z.enum(["lock", "trap", "secret-door"]),
+    difficulty: z.number().int().min(0).max(100),
+    state: z.enum(["hidden", "found", "open", "disabled", "triggered"]),
+  }),
+  z.strictObject({
+    kind: z.literal("craft"),
+    id: z.uuid(),
+    title: progressTitle,
+    characterId: z.string().min(1).max(128),
+    skillId: z.string().min(1).max(96),
+    itemId: z.string().min(1).max(128),
+    itemRevision: z.number().int().positive(),
+    priceCopper: z.number().int().min(1).max(99_999_999),
+    difficulty: z.number().int().min(1).max(100),
+    progressCopper: z.number().int().nonnegative(),
+    materialsPaid: z.boolean(),
+    lastWorkedDay: z.number().int().nonnegative().optional(),
+    status: z.enum(["active", "completed"]),
+  }),
+  z.strictObject({
+    kind: z.literal("journey"),
+    id: z.uuid(),
+    title: progressTitle,
+    characterId: z.string().min(1).max(128),
+    distanceFeet: z.number().int().min(0).max(99_999_999),
+    status: z.enum(["active", "completed"]),
+  }),
+]);
 export const campaignProgressDocumentSchema = z.strictObject({
+  skillWorld: z
+    .array(skillWorldRecordSchema)
+    .max(100)
+    .refine(
+      (rows) => new Set(rows.map((r) => r.id)).size === rows.length,
+      "Duplicate skill world record",
+    )
+    .optional(),
   quests: z
     .array(z.strictObject({ id: z.uuid(), title: progressTitle, status: questStatusSchema }))
     .max(50)

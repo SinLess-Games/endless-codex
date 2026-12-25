@@ -581,7 +581,14 @@ export function createCampaignCheckpointStore(binding: D1Database) {
     const parsed = campaignProgressSchema.safeParse(raw);
     const args = await sessionArgs(token, now);
     if (!parsed.success || !args) return null;
-    const { revision, document } = parsed.data;
+    const { revision } = parsed.data;
+    let { document } = parsed.data;
+    if (document.skillWorld === undefined) {
+      const current = await readProgress(token, campaignId, now);
+      if (!current || current.revision !== revision) return null;
+      if (current.document.skillWorld)
+        document = { ...document, skillWorld: current.document.skillWorld };
+    }
     const row = await primary()
       .prepare(
         "INSERT INTO campaign_progress(campaign_id,revision,document) SELECT c.id,?,?" +

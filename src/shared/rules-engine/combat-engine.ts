@@ -184,6 +184,9 @@ export const classicCombat: CombatPlugin = {
           hitPoints: {
             ...hp,
             current: remainingHp,
+            ...(hp.stable !== undefined && (remainingHp < hp.current || remainingHp >= 0)
+              ? { stable: undefined }
+              : {}),
             temporary: remainingTemporary,
             ...(attack.nonlethal ? { nonlethal: remainingNonlethal } : {}),
           },

@@ -114,7 +114,12 @@ export function resolveSummonAttack(
       ...t.data.details,
       combat: {
         ...combat,
-        hitPoints: { ...hp, current: remainingHp, temporary: (hp.temporary ?? 0) - temp },
+        hitPoints: {
+          ...hp,
+          current: remainingHp,
+          ...(hp.stable !== undefined && remainingHp < hp.current ? { stable: undefined } : {}),
+          temporary: (hp.temporary ?? 0) - temp,
+        },
       },
     },
   });

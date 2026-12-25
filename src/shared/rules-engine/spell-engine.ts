@@ -943,6 +943,9 @@ export const classicSpells: SpellPlugin = {
           hitPoints: {
             ...hp,
             current: remainingHp,
+            ...(hp.stable !== undefined && (remainingHp < (hp.current ?? 0) || remainingHp >= 0)
+              ? { stable: undefined }
+              : {}),
             ...(nonlethalHealed ? { nonlethal: (hp.nonlethal ?? 0) - nonlethalHealed } : {}),
             ...(!legacy ? { temporary: remainingTemporary } : {}),
           },
