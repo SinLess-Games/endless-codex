@@ -1458,6 +1458,49 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       expect(
         await store.saveSheet(visitor.token, classic.id, first.id, 2, first.sheet, now),
       ).toEqual({ state: "missing" });
+      const extended = {
+        ...first.sheet,
+        details: {
+          identity: { raceId: "human", alignment: "ng" },
+          advancement: { classLevels: [{ classId: "fighter", level: 3 }] },
+          combat: { hitPoints: { maximum: 25, current: 17, nonlethal: 2 } },
+          spellcasting: [
+            {
+              sourceId: "wizard",
+              tradition: "arcane",
+              spells: [{ spellId: "fixture-spell", level: 1 }],
+            },
+          ],
+          feats: [{ featId: "fixture-feat" }],
+        },
+      };
+      expect(
+        await store.saveSheet(owner.token, classic.id, first.id, 2, extended, now),
+      ).toMatchObject({ state: "saved", revision: 3 });
+      expect(await store.readSheet(owner.token, classic.id, first.id, now)).toMatchObject({
+        sheet: extended,
+        revision: 3,
+      });
+      expect(
+        await store.saveSheet(
+          owner.token,
+          classic.id,
+          first.id,
+          3,
+          { ...first.sheet, experience: 123 },
+          now,
+        ),
+      ).toMatchObject({
+        state: "saved",
+        revision: 4,
+        sheet: { details: extended.details, experience: 123 },
+      });
+      expect(await store.saveSheet(owner.token, classic.id, first.id, 3, first.sheet, now)).toEqual(
+        { state: "conflict" },
+      );
+      expect(await store.saveSheet(visitor.token, classic.id, first.id, 4, extended, now)).toEqual({
+        state: "missing",
+      });
 
       const origin = "http://localhost:5173";
       const app = createApp();
@@ -2418,6 +2461,22 @@ describe("Phase 2.7 real local D1 repository integration", () => {
           now,
         ),
       ).toBeNull();
+      const beforeDetails = await persistence.readSheet(member.token, c.id, hero.id, now);
+      if (!beforeDetails) throw new Error("Expected sheet before checkpoint");
+      const checkpointDetails = {
+        combat: { hitPoints: { maximum: 30, current: 22 } },
+        feats: [{ featId: "fixture-feat" }],
+      };
+      expect(
+        await persistence.saveSheet(
+          member.token,
+          c.id,
+          hero.id,
+          beforeDetails.revision,
+          { ...beforeDetails.sheet, details: checkpointDetails },
+          now,
+        ),
+      ).toMatchObject({ state: "saved" });
       const opening = { checkpointId: crypto.randomUUID(), name: "Before the crossing" };
       expect(await checkpoints.create(member.token, c.id, opening, now)).toEqual({
         state: "missing",
@@ -2582,7 +2641,11 @@ describe("Phase 2.7 real local D1 repository integration", () => {
           c.id,
           hero.id,
           latest.revision,
-          { ...latest.sheet, experience: 57 },
+          {
+            ...latest.sheet,
+            experience: 57,
+            details: { ...checkpointDetails, combat: { hitPoints: { maximum: 30, current: 10 } } },
+          },
           now,
         ),
       ).toMatchObject({ state: "saved" });
@@ -2829,7 +2892,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       expect(applied).toHaveLength(1);
       expect(await quantity()).toBe(3);
       const after = await persistence.readSheet(member.token, c.id, hero.id, now);
-      expect(after).toMatchObject({ sheet: { experience: 55 } });
+      expect(after).toMatchObject({ sheet: { experience: 55, details: checkpointDetails } });
       expect(after?.revision).toBeGreaterThan(latest.revision);
       expect(await gameplay.coins(member.token, c.id, hero.id, now)).toMatchObject({
         coins: [

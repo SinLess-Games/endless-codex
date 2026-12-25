@@ -300,7 +300,23 @@ export function createCampaignPersistenceStore(binding: D1Database) {
       if (!parsed.success || !Number.isSafeInteger(revision) || revision < 1)
         return { state: "invalid" } as const;
       if (!args) return { state: "missing" } as const;
-      const sheet: CharacterSheet = parsed.data;
+      let sheet: CharacterSheet = parsed.data;
+      // Legacy version-1 clients may omit the additive record fields. Preserve
+      // them only from the same authorized revision; the UPDATE below still
+      // performs its own atomic ownership and revision comparison.
+      if (sheet.system === "dnd-3.5" && sheet.details === undefined) {
+        const previous = await readSheet(token, campaignId, characterId, now);
+        if (!previous) return { state: "missing" } as const;
+        if (previous.revision !== revision) return { state: "conflict" } as const;
+        if (previous.sheet.system === "dnd-3.5" && previous.sheet.details !== undefined) {
+          const merged = characterSheetSchema.safeParse({
+            ...sheet,
+            details: previous.sheet.details,
+          });
+          if (!merged.success) return { state: "invalid" } as const;
+          sheet = merged.data;
+        }
+      }
       const db = primary();
       const [saved] = await db.batch([
         db

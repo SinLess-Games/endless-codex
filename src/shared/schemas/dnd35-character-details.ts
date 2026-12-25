@@ -1,0 +1,377 @@
+import { z } from "zod";
+
+// These are original record-field definitions, not a reproduced character sheet,
+// rules text, catalog or automatic rules adjudicator.
+const ref = z
+  .string()
+  .min(1)
+  .max(128)
+  .regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/);
+const label = z.string().trim().min(1).max(120);
+const text = z.string().max(500);
+const whole = z.number().int().min(0).max(99_999_999);
+const signed = z.number().int().min(-99_999).max(99_999);
+const ability = z.enum(["str", "dex", "con", "int", "wis", "cha"]);
+const alignment = z.enum(["lg", "ng", "cg", "ln", "n", "cn", "le", "ne", "ce"]);
+const size = z.enum([
+  "fine",
+  "diminutive",
+  "tiny",
+  "small",
+  "medium",
+  "large",
+  "huge",
+  "gargantuan",
+  "colossal",
+]);
+const breakdown = z.strictObject({
+  base: signed.optional(),
+  ability: signed.optional(),
+  racial: signed.optional(),
+  equipment: signed.optional(),
+  resistance: signed.optional(),
+  miscellaneous: signed.optional(),
+  temporary: signed.optional(),
+});
+const limitedUse = z.strictObject({
+  id: ref,
+  label: label.optional(),
+  maximum: whole.optional(),
+  used: whole.optional(),
+  reset: z.enum(["round", "encounter", "day", "rest", "manual", "other"]).optional(),
+  notes: text.optional(),
+});
+const attack = z.strictObject({
+  id: ref,
+  label,
+  inventoryEntryId: ref.optional(),
+  mode: z.enum(["melee", "ranged", "natural", "touch", "other"]),
+  attackBonuses: z.array(signed).max(20).optional(),
+  damage: z.string().max(96).optional(),
+  damageType: z.array(label).max(8).optional(),
+  criticalThreatMinimum: z.number().int().min(2).max(20).optional(),
+  criticalMultiplier: z.number().int().min(1).max(20).optional(),
+  rangeIncrementFeet: whole.optional(),
+  reachFeet: whole.optional(),
+  enhancement: signed.optional(),
+  ammunition: whole.optional(),
+  notes: text.optional(),
+});
+const spell = z.strictObject({
+  spellId: ref,
+  level: z.number().int().min(0).max(100),
+  known: z.boolean().optional(),
+  prepared: whole.optional(),
+  expended: whole.optional(),
+  metamagicFeatIds: z.array(ref).max(12).optional(),
+  domainId: ref.optional(),
+  notes: text.optional(),
+});
+const casting = z.strictObject({
+  sourceId: ref,
+  tradition: z.enum(["arcane", "divine", "other"]),
+  ability: ability.optional(),
+  casterLevel: whole.optional(),
+  concentrationModifier: signed.optional(),
+  spellResistanceCheck: signed.optional(),
+  spellSaveDcMisc: signed.optional(),
+  arcaneSpellFailurePercent: z.number().int().min(0).max(100).optional(),
+  domains: z.array(ref).max(32).optional(),
+  specialization: ref.optional(),
+  prohibitedSchools: z.array(ref).max(12).optional(),
+  slots: z
+    .array(
+      z.strictObject({
+        level: z.number().int().min(0).max(100),
+        base: whole.optional(),
+        bonus: whole.optional(),
+        domain: whole.optional(),
+        used: whole.optional(),
+      }),
+    )
+    .max(101)
+    .optional(),
+  spells: z.array(spell).max(512).optional(),
+});
+export const dnd35CharacterDetailsSchema = z.strictObject({
+  identity: z
+    .strictObject({
+      raceId: ref.optional(),
+      creatureTypeId: ref.optional(),
+      subtypeIds: z.array(ref).max(32).optional(),
+      templateIds: z.array(ref).max(32).optional(),
+      alignment: alignment.optional(),
+      deity: label.optional(),
+      ageYears: whole.optional(),
+      gender: label.optional(),
+      heightInches: whole.optional(),
+      weightPounds: whole.optional(),
+      size: size.optional(),
+      eyes: label.optional(),
+      hair: label.optional(),
+      skin: label.optional(),
+      description: text.optional(),
+      background: text.optional(),
+      languages: z.array(ref).max(128).optional(),
+    })
+    .optional(),
+  advancement: z
+    .strictObject({
+      classLevels: z
+        .array(
+          z.strictObject({
+            classId: ref,
+            level: z.number().int().min(1).max(1000),
+            hitDie: z.number().int().min(1).max(100).optional(),
+            notes: text.optional(),
+          }),
+        )
+        .max(64)
+        .optional(),
+      racialHitDice: whole.optional(),
+      levelAdjustment: signed.optional(),
+      effectiveCharacterLevel: whole.optional(),
+      experienceAdjustment: signed.optional(),
+      unspentSkillPoints: whole.optional(),
+      unspentFeatChoices: whole.optional(),
+      unspentAbilityIncreases: whole.optional(),
+    })
+    .optional(),
+  abilities: z
+    .strictObject({
+      inherent: z.partialRecord(ability, signed).optional(),
+      temporary: z.partialRecord(ability, signed).optional(),
+      damage: z.partialRecord(ability, whole).optional(),
+      drain: z.partialRecord(ability, whole).optional(),
+    })
+    .optional(),
+  combat: z
+    .strictObject({
+      hitPoints: z
+        .strictObject({
+          maximum: whole.optional(),
+          current: signed.optional(),
+          temporary: whole.optional(),
+          nonlethal: whole.optional(),
+        })
+        .optional(),
+      hitDice: z.string().max(96).optional(),
+      initiative: breakdown.optional(),
+      armorClass: z
+        .strictObject({
+          armor: signed.optional(),
+          shield: signed.optional(),
+          dexterity: signed.optional(),
+          size: signed.optional(),
+          natural: signed.optional(),
+          deflection: signed.optional(),
+          dodge: signed.optional(),
+          miscellaneous: signed.optional(),
+          temporary: signed.optional(),
+          touchOverride: signed.optional(),
+          flatFootedOverride: signed.optional(),
+        })
+        .optional(),
+      savingThrows: z
+        .strictObject({
+          fortitude: breakdown.optional(),
+          reflex: breakdown.optional(),
+          will: breakdown.optional(),
+        })
+        .optional(),
+      baseAttackBonus: signed.optional(),
+      grappleModifier: signed.optional(),
+      meleeMisc: signed.optional(),
+      rangedMisc: signed.optional(),
+      attacks: z.array(attack).max(64).optional(),
+      speed: z
+        .strictObject({
+          land: whole.optional(),
+          fly: whole.optional(),
+          swim: whole.optional(),
+          climb: whole.optional(),
+          burrow: whole.optional(),
+          armored: whole.optional(),
+          maneuverability: z.enum(["clumsy", "poor", "average", "good", "perfect"]).optional(),
+        })
+        .optional(),
+      spaceFeet: z.number().min(0).max(10000).optional(),
+      reachFeet: z.number().min(0).max(10000).optional(),
+      damageReduction: z.array(text).max(32).optional(),
+      energyResistance: z
+        .array(z.strictObject({ typeId: ref, amount: whole }))
+        .max(32)
+        .optional(),
+      spellResistance: whole.optional(),
+      powerResistance: whole.optional(),
+      immunities: z.array(ref).max(64).optional(),
+      vulnerabilities: z.array(ref).max(64).optional(),
+      senses: z
+        .array(z.strictObject({ senseId: ref, rangeFeet: whole.optional() }))
+        .max(32)
+        .optional(),
+    })
+    .optional(),
+  skills: z
+    .strictObject({
+      modifiers: z
+        .array(
+          z.strictObject({
+            skillId: ref,
+            ability: ability.optional(),
+            miscellaneous: signed.optional(),
+            temporary: signed.optional(),
+            armorCheckPenalty: signed.optional(),
+            classSkill: z.boolean().optional(),
+            trainedOnly: z.boolean().optional(),
+            notes: text.optional(),
+          }),
+        )
+        .max(128)
+        .optional(),
+      armorCheckPenalty: signed.optional(),
+    })
+    .optional(),
+  feats: z
+    .array(
+      z.strictObject({
+        featId: ref,
+        choice: label.optional(),
+        sourceId: ref.optional(),
+        notes: text.optional(),
+      }),
+    )
+    .max(256)
+    .optional(),
+  features: z
+    .array(
+      z.strictObject({
+        featureId: ref,
+        sourceId: ref.optional(),
+        category: z.enum([
+          "racial",
+          "class",
+          "extraordinary",
+          "supernatural",
+          "spell-like",
+          "psionic",
+          "other",
+        ]),
+        uses: limitedUse.optional(),
+        notes: text.optional(),
+      }),
+    )
+    .max(256)
+    .optional(),
+  proficiencies: z
+    .strictObject({
+      weaponIds: z.array(ref).max(128).optional(),
+      armorIds: z.array(ref).max(32).optional(),
+      shieldIds: z.array(ref).max(32).optional(),
+    })
+    .optional(),
+  equipment: z
+    .strictObject({
+      // Inventory quantities and coin balances are authoritative separate tables.
+      equipped: z
+        .array(z.strictObject({ slot: label, inventoryEntryId: ref }))
+        .max(64)
+        .optional(),
+      carrying: z
+        .strictObject({
+          lightPounds: whole.optional(),
+          mediumPounds: whole.optional(),
+          heavyPounds: whole.optional(),
+          liftPounds: whole.optional(),
+          dragPounds: whole.optional(),
+          carriedPounds: z.number().min(0).max(99_999_999).optional(),
+          load: z.enum(["light", "medium", "heavy", "overloaded"]).optional(),
+        })
+        .optional(),
+      itemUses: z
+        .array(
+          z.strictObject({
+            inventoryEntryId: ref,
+            charges: whole.optional(),
+            maximumCharges: whole.optional(),
+            notes: text.optional(),
+          }),
+        )
+        .max(128)
+        .optional(),
+    })
+    .optional(),
+  spellcasting: z.array(casting).max(32).optional(),
+  psionics: z
+    .strictObject({
+      manifesterLevel: whole.optional(),
+      ability: ability.optional(),
+      maximumPowerPoints: whole.optional(),
+      currentPowerPoints: whole.optional(),
+      bonusPowerPoints: whole.optional(),
+      psionicFocus: z.boolean().optional(),
+      disciplines: z.array(ref).max(32).optional(),
+      powers: z
+        .array(
+          z.strictObject({
+            powerId: ref,
+            level: z.number().int().min(0).max(100),
+            sourceId: ref.optional(),
+            notes: text.optional(),
+          }),
+        )
+        .max(512)
+        .optional(),
+    })
+    .optional(),
+  epic: z
+    .strictObject({
+      epicAttackBonus: signed.optional(),
+      epicSaveBonus: signed.optional(),
+      epicSpellSlots: whole.optional(),
+      epicSpellIds: z.array(ref).max(128).optional(),
+    })
+    .optional(),
+  divine: z
+    .strictObject({
+      rank: whole.optional(),
+      salientAbilityIds: z.array(ref).max(128).optional(),
+      domainIds: z.array(ref).max(32).optional(),
+      portfolio: text.optional(),
+    })
+    .optional(),
+  conditions: z
+    .array(
+      z.strictObject({
+        conditionId: ref,
+        sourceId: ref.optional(),
+        roundsRemaining: whole.optional(),
+        permanent: z.boolean().optional(),
+        notes: text.optional(),
+      }),
+    )
+    .max(64)
+    .optional(),
+  resources: z.array(limitedUse).max(128).optional(),
+  companions: z
+    .array(
+      z.strictObject({
+        kind: z.enum([
+          "animal-companion",
+          "familiar",
+          "special-mount",
+          "cohort",
+          "follower",
+          "other",
+        ]),
+        name: label,
+        characterId: ref.optional(),
+        creatureId: ref.optional(),
+        notes: text.optional(),
+      }),
+    )
+    .max(128)
+    .optional(),
+  notes: text.optional(),
+});
+export type Dnd35CharacterDetails = z.infer<typeof dnd35CharacterDetailsSchema>;

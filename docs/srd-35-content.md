@@ -342,3 +342,35 @@ Email: sinless.industries@gmail.com
 Website: https://endless-codex.com
 
 Legal contracting identity and contact information remain subject to confirmation before publication.
+
+## Character record backend field inventory (Phase 4.6)
+
+The expanded D&D 3.5 sheet uses original, bounded JSON record fields and
+catalog identifiers; no rules prose or third-party character sheet artwork
+is ingested. The optional version-1 details extension preserves existing
+campaign pins, saved sheets and checkpoint payloads. Older clients that omit
+details retain the existing details at the same revision; stale writes fail.
+Pathfinder remains unchanged. Inventory quantities and coin balances stay
+in existing authoritative gameplay tables, not in editable sheet fields.
+
+The record covers identity/physical description, race/type/templates,
+alignment, languages, class/multiclass levels, hit dice, level adjustment,
+XP and advancement choices, ability adjustments/damage/drain, hit points
+and nonlethal damage, AC components, initiative, saves, base attack/grapple,
+attacks/critical/range, speed/reach/senses, damage reduction, resistance and
+immunity, half-rank skill investment and modifiers, feats and class/racial
+features, proficiencies, equipment references and encumbrance, separately
+recorded spellcasting sources with slots/known/prepared/expended spells,
+psionics, epic and divine fields, conditions, limited-use resources and
+companions. Record fields do not establish legality of a combination or
+perform automatic mechanical calculations. Additional catalog entries,
+licensed rules text, full rules-engine validation, and release notices remain
+separate gates. Current serialized record capacity is 24,000 characters;
+large aggregate checkpoints retain their existing capacity guard.
+
+Owner approved considering Cloudflare Vectorize for searchable licensed SRD
+reference content. D1 remains authoritative for character/campaign state.
+Vectorize is a derived lookup index, not a permission boundary or persistence
+store; no index provisioning, paid resources, source ingestion or embeddings
+until the reference workload and existing licensing/cost/architecture gates
+are reconciled (Phase 4.14 AI service infrastructure).

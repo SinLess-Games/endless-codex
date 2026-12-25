@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { dnd35CharacterDetailsSchema } from "./dnd35-character-details";
 
 export enum CampaignSystem {
   Dnd35 = "dnd-3.5",
@@ -47,6 +48,7 @@ const dnd35 = z.strictObject({
   sheetVersion: z.literal(1),
   abilityScores: z.record(abilityKeys, z.number().int().min(0).max(100)),
   experience: nonnegative,
+  details: dnd35CharacterDetailsSchema.optional(),
   // Integer half-rank units avoid fractional drift.
   skillRankHalves: z
     .array(z.strictObject({ skillId: entryId, halves: z.number().int().min(0).max(500) }))
@@ -74,6 +76,9 @@ export const characterSheetSchema = z
   .superRefine((sheet, context) => {
     const skills =
       sheet.system === CampaignSystem.Dnd35 ? sheet.skillRankHalves : sheet.proficiencies;
+    if (Array.from(JSON.stringify(sheet)).length > 24000) {
+      context.addIssue({ code: "custom", message: "Character record exceeds the storage limit" });
+    }
     if (new Set(skills.map((entry) => entry.skillId)).size !== skills.length) {
       context.addIssue({ code: "custom", message: "Duplicate skill entry" });
     }
