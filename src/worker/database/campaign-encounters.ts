@@ -1,3 +1,4 @@
+import { expireDruidSharedEffects } from "@/shared/rules-engine/dnd35-druid";
 import { expireClericPowers } from "@/shared/rules-engine/dnd35-cleric";
 import { expireMonk } from "@/shared/rules-engine/dnd35-monk";
 import { expireBardMusic } from "@/shared/rules-engine/dnd35-bard";
@@ -151,11 +152,18 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
           0,
           true,
         );
+        const druid = expireDruidSharedEffects(
+          cleric ?? monk ?? music ?? rage ?? expired ?? JSON.parse(r.sheet),
+          null,
+          0,
+          true,
+        );
         const next =
           attachClassicPoison(
-            cleric ?? monk ?? music ?? rage ?? expired ?? JSON.parse(r.sheet),
+            druid ?? cleric ?? monk ?? music ?? rage ?? expired ?? JSON.parse(r.sheet),
             d.operationId,
           ) ??
+          druid ??
           cleric ??
           monk ??
           music ??
@@ -239,17 +247,23 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
             state.round,
             state.status === "ended",
           );
+          const druid = expireDruidSharedEffects(
+            cleric ?? monk ?? bard ?? rage ?? next ?? JSON.parse(r.sheet),
+            previous.encounterId,
+            state.round,
+            state.status === "ended",
+          );
           const tick =
             state.status === "active" && state.round > previous.round
               ? classicDyingTick(
-                  cleric ?? monk ?? bard ?? rage ?? next ?? JSON.parse(r.sheet),
+                  druid ?? cleric ?? monk ?? bard ?? rage ?? next ?? JSON.parse(r.sheet),
                   () => roll(100),
                 )
               : null;
           const poison =
             state.status === "active" && state.round > previous.round
               ? tickClassicPoison(
-                  tick ?? cleric ?? monk ?? bard ?? rage ?? next ?? JSON.parse(r.sheet),
+                  tick ?? druid ?? cleric ?? monk ?? bard ?? rage ?? next ?? JSON.parse(r.sheet),
                   previous.encounterId,
                   state.round,
                   roll,
@@ -263,7 +277,8 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
                   state.round,
                 )
               : null;
-          const changed = carried ?? poison ?? tick ?? cleric ?? monk ?? bard ?? rage ?? next;
+          const changed =
+            carried ?? poison ?? tick ?? druid ?? cleric ?? monk ?? bard ?? rage ?? next;
           return changed ? [{ ...r, next: JSON.stringify(changed) }] : [];
         });
         if (expiryUpdates.some((r) => r.sheetRevision >= 2147483647)) return null;

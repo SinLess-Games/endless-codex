@@ -54,7 +54,8 @@
       "SRD Druid levels 1–20, divine prepared casting and nature summoning conversion, 103 mapped creature forms, daily wild shape and elemental pools, persistent companion progression and reviewed basic attacks",
       "SRD Monk 1–20, size-based unarmed progression, server-generated flurry up to five strikes, class-specific bonus feats, Wisdom AC, movement, Ki tags, evasion, healing, spell resistance and perfect self",
       "Reviewed Monk Stunning Fist, Quivering Palm mark/release, Deflect Arrows reactions, mixed melee monk-weapon flurry and confirmed destination persistence",
-      "Cleric reviewed advanced domain use, command ledger, Strength, Death touch, Protection ward, destruction smite, Travel and Luck; Druid wild empathy and companion training/recovery with contextual defenses"
+      "Cleric reviewed advanced domain use, command ledger, Strength, Death touch, Protection ward, destruction smite, Travel and Luck; Druid wild empathy and companion training/recovery with contextual defenses",
+      "Druid Share Spells: single slot/material expenditure, shared healing and reviewed timed modifiers or temporary HP, personal companion-only casting and five-foot expiry"
     ],
     "limitations": [
       "Preserves recorded components by default; derived feat mode excludes already-recorded feat bonuses. Reviewed timed modifiers stack by type; general class progression and unreviewed conditional effects remain open.",
@@ -69,7 +70,7 @@
       "Barbarian core mechanics are implemented; full multiclass uncanny-dodge stacking, automatic map flanking and trap attack targeting remain DM-adjudicated.",
       "Bard targeted Suggestion proposals, spell-specific Song of Freedom eligibility, ongoing countersong effects, noncombat timing and multiclass interactions require DM adjudication; reviewed performance automation is bounded.",
       "Cleric domain powers include reviewed activation and command bookkeeping; generic magic-device activation, complete creature control, precise turning resistance/bolster comparisons, all-roll Luck and supplemental domains remain bounded.",
-      "Druid transformation automates reviewed physical ability and primary attack stats, not all creature movement/special abilities or equipment exceptions; companion training and recovery are reviewed; shared-spell targeting, advanced creature special actions and tactical terrain geometry are still adjudicated.",
+      "Druid transformation automates reviewed physical ability and primary attack stats, not all creature movement/special abilities or equipment exceptions; companion training and recovery are reviewed; unreviewed shared-spell effects and advanced creature special actions and tactical terrain geometry are still adjudicated.",
       "Monk reaction timing uses DM-confirmed awareness/hand/projectile and encounter rounds; full spatial ethereal movement, ranged shuriken flurry and geometry/aging remain adjudicated."
     ],
     "source": "src/shared/rules-engine/dnd35.ts",

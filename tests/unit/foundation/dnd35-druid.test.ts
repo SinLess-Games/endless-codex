@@ -1,3 +1,4 @@
+import { campaignSpellEngine } from "@/shared/rules-engine/spell-engine";
 import { resolveClassicSkillAction } from "@/shared/rules-engine/dnd35-skill-actions";
 import { classicNpcAttitude } from "@/shared/rules-engine/dnd35-skill-effects";
 import { expect, it } from "vitest";
@@ -11,6 +12,7 @@ import {
   druidMagicAllowed,
   druidSense,
   verifiedDruid,
+  expireDruidSharedEffects,
   druidFeySave,
   druidWoodlandStride,
   druidTrackless,
@@ -399,4 +401,183 @@ it("companion controls fail closed after death, wrong trick, over-healing and mi
     expect(druidWoodlandStride(h, false)).toBe(false);
     expect(druidTrackless(h, true, false)).toBe(false);
   }
+});
+
+const sharePin = { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 };
+function shareFixture(
+  mode = "touch",
+  effect: unknown = { kind: "healing", amount: { kind: "dice", dice: { count: 1, sides: 8 } } },
+  timed = false,
+) {
+  const druid = updateDruid(hero(5), {
+    ...cmd,
+    action: "companion",
+    formId: "wolf",
+    ceremonyConfirmed: true,
+  }) as Classic;
+  const c = druid.details!.druid!.companion!;
+  const sheet = {
+    ...druid,
+    details: {
+      ...druid.details,
+      identity: { ...druid.details?.identity, creatureTypeId: "humanoid" },
+      druid: { ...druid.details!.druid!, companion: { ...c, currentHp: 3 } },
+      combat: {
+        ...druid.details?.combat,
+        hitPoints: { ...druid.details?.combat?.hitPoints, current: 5 },
+      },
+      spellcasting: druid.details?.spellcasting?.map((s) => ({
+        ...s,
+        spells: [{ spellId: "share-fixture", level: 1, prepared: 1, expended: 0 }],
+      })),
+    },
+  };
+  const def = {
+    schemaVersion: 1,
+    kind: "spell",
+    id: "share-fixture",
+    revision: 1,
+    ruleset: sharePin,
+    name: "Shared fixture",
+    metadata: {
+      visibility: "catalog",
+      tags: [],
+      source: { key: "fixture", locator: "test", license: "original", attributionKey: "fixture" },
+    },
+    data: {
+      level: 1,
+      traditions: ["divine"],
+      spellLists: [
+        { source: { kind: "class", id: "druid", revision: 1, ruleset: sharePin }, level: 1 },
+      ],
+      targeting: { mode },
+      persistence: timed
+        ? { mode: "timed", duration: { value: 3, unit: "round" } }
+        : { mode: "instantaneous" },
+      resolution: { effects: [effect] },
+    },
+  };
+  const input = {
+    caster: sheet,
+    target: sheet,
+    definition: def,
+    sourceId: "druid",
+    spellId: def.id,
+    spellRevision: 1,
+    level: 1,
+    self: true,
+    shareCompanion: { companionId: c.id, mode: "both" as const, distanceFeet: 5 },
+    encounterId: enc,
+    encounterRound: 1,
+  };
+  return { sheet, input };
+}
+it("Share Spells heals both with a single roll and slot, validates ownership and range", () => {
+  const { sheet, input } = shareFixture();
+  let rolls = 0;
+  const r = campaignSpellEngine.cast(sharePin, input, () => {
+    rolls++;
+    return 4;
+  });
+  expect(r?.sharedCompanion).toMatchObject({ healing: 4, remainingHp: 7 });
+  expect(r?.casterSheet.details?.combat?.hitPoints?.current).toBe(9);
+  expect(r?.casterSheet.details?.spellcasting?.[0].slots?.find((s) => s.level === 1)?.used).toBe(1);
+  expect(rolls).toBe(1);
+  expect(
+    campaignSpellEngine.cast(
+      sharePin,
+      { ...input, shareCompanion: { ...input.shareCompanion, distanceFeet: 6 } },
+      () => 4,
+    ),
+  ).toBeNull();
+  expect(
+    campaignSpellEngine.cast(
+      sharePin,
+      { ...input, shareCompanion: { ...input.shareCompanion, companionId: enc } },
+      () => 4,
+    ),
+  ).toBeNull();
+  expect(campaignSpellEngine.cast(sharePin, { ...input, self: false }, () => 4)).toBeNull();
+  expect(
+    campaignSpellEngine.cast(
+      sharePin,
+      { ...input, caster: r?.casterSheet, target: r?.casterSheet },
+      () => 4,
+    ),
+  ).toBeNull();
+  expect(sheet.details.druid?.companion.currentHp).toBe(3);
+});
+it("personal spell can be cast on the companion alone and timed effects expire or stop when separated", () => {
+  const { input } = shareFixture(
+    "self",
+    { kind: "modifier", modifier: { statistic: "armorClass.normal", type: "natural", amount: 2 } },
+    true,
+  );
+  const shared = campaignSpellEngine.cast(
+    sharePin,
+    { ...input, shareCompanion: { ...input.shareCompanion, mode: "companion-only" } },
+    () => 4,
+  );
+  expect(shared?.casterSheet.details?.conditions).toBeUndefined();
+  expect(shared?.sharedCompanion?.effects).toEqual(["share-fixture"]);
+  expect(shared?.casterSheet.details?.druid?.companion?.sharedEffects?.[0]).toMatchObject({
+    expiresRound: 4,
+    modifier: { amount: 2 },
+  });
+  const expired = expireDruidSharedEffects(shared?.casterSheet, enc, 4, false);
+  expect(expired?.details?.druid?.companion?.sharedEffects).toEqual([]);
+  expect(expireDruidSharedEffects(shared?.casterSheet, enc, 3, false)).toBeNull();
+  const away = updateDruid(shared?.casterSheet, {
+    ...cmd,
+    action: "companion-distance",
+    distanceFeet: 6,
+  });
+  expect(away?.details?.druid?.companion?.sharedEffects).toEqual([]);
+  const back = updateDruid(away, { ...cmd, action: "companion-distance", distanceFeet: 5 });
+  expect(back?.details?.druid?.companion?.sharedEffects).toEqual([]);
+});
+it("companion shared effects reject hostile, concentration, wrong source, distant or unavailable companions", () => {
+  const { input, sheet } = shareFixture();
+  const cast = (x: typeof input | Record<string, unknown>) =>
+    campaignSpellEngine.cast(sharePin, x as typeof input, () => 4);
+  expect(cast({ ...input, sourceId: "cleric" })).toBeNull();
+  expect(cast({ ...input, companionTarget: true })).toBeNull();
+  expect(
+    cast({ ...input, shareCompanion: { ...input.shareCompanion, mode: "companion-only" } }),
+  ).toBeNull();
+  expect(
+    cast({ ...input, shareCompanion: { ...input.shareCompanion, distanceFeet: -1 } }),
+  ).toBeNull();
+  const distant = updateDruid(sheet, { ...cmd, action: "companion-distance", distanceFeet: 10 });
+  expect(cast({ ...input, caster: distant, target: distant })).toBeNull();
+  const noComp = updateDruid(sheet, { ...cmd, action: "release" });
+  expect(cast({ ...input, caster: noComp, target: noComp })).toBeNull();
+  const harm = shareFixture("touch", {
+    kind: "damage",
+    damageType: "fire",
+    amount: { kind: "fixed", value: 3 },
+  });
+  expect(cast(harm.input)).toBeNull();
+  const negative = shareFixture(
+    "self",
+    { kind: "modifier", modifier: { statistic: "armorClass.normal", type: "natural", amount: -2 } },
+    true,
+  );
+  expect(cast(negative.input)).toBeNull();
+  const temporary = shareFixture(
+    "self",
+    { kind: "temporary-hit-points", amount: { kind: "fixed", value: 3 } },
+    true,
+  );
+  const t = cast(temporary.input);
+  expect(t?.sharedCompanion?.temporaryHp).toBe(3);
+  expect(
+    expireDruidSharedEffects(t?.casterSheet, enc, 4, false)?.details?.druid?.companion?.temporaryHp,
+  ).toBe(0);
+  expect(
+    expireDruidSharedEffects(t?.casterSheet, "10000000-0000-4000-8000-000000000009", 4, false),
+  ).toBeNull();
+  const damage = updateDruid(t?.casterSheet, { ...cmd, action: "companion-damage", amount: 2 });
+  expect(damage?.details?.druid?.companion?.temporaryHp).toBe(1);
+  expect(damage?.details?.druid?.companion?.currentHp).toBe(3);
 });

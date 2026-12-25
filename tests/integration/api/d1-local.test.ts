@@ -6004,7 +6004,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
           ...base,
           abilityScores: { ...base.abilityScores, wis: 18 },
           details: {
-            identity: { alignment: "ng", size: "medium" },
+            identity: { alignment: "ng", size: "medium", creatureTypeId: "humanoid" },
             combat: { armorClass: { armor: 2 }, initiative: { base: 100 }, speed: { land: 30 } },
           },
         },
@@ -6144,6 +6144,77 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       druid: { companion: { lastCareDay: 1 } },
     });
     expect(cared[1]).toEqual(cared[0]);
+
+    const shareDef = {
+      ...definition,
+      id: "synthetic-share-companion",
+      extension: undefined,
+      data: {
+        level: 1,
+        traditions: ["divine"],
+        spellLists: [
+          {
+            source: { kind: "class", id: "druid", revision: 1, ruleset: definition.ruleset },
+            level: 1,
+          },
+        ],
+        targeting: { mode: "touch" },
+        persistence: { mode: "instantaneous" },
+        resolution: {
+          effects: [{ kind: "healing", amount: { kind: "dice", dice: { count: 1, sides: 8 } } }],
+        },
+      },
+    };
+    await createD20CatalogStore(binding).publish(shareDef);
+    const sharePrep = {
+      characterId: druid.id,
+      expectedRevision: druidRev,
+      sourceId: "druid",
+      day: 1,
+      restOrPrayerConfirmed: true,
+      preparations: [{ spellId: shareDef.id, level: 1, slotLevel: 1, count: 1 }],
+    };
+    expect(await casts.prepare(owner.token, campaign.id, sharePrep, now)).toMatchObject({
+      revision: ++druidRev,
+    });
+    const shareHurt = {
+      ...druidAdvance,
+      operationId: crypto.randomUUID(),
+      expectedRevision: druidRev,
+      action: "companion-damage",
+      amount: 4,
+    };
+    expect(await casts.druidAction(owner.token, campaign.id, shareHurt, now)).toMatchObject({
+      revision: ++druidRev,
+    });
+    const shareActor = await store.readSheet(player.token, campaign.id, druid.id, now);
+    const companionId = shareActor?.sheet.details?.druid?.companion?.id;
+    if (!companionId) throw Error("share companion fixture");
+    const shareCast = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      casterId: druid.id,
+      targetId: druid.id,
+      casterRevision: druidRev,
+      targetRevision: druidRev,
+      sourceId: "druid",
+      spellId: shareDef.id,
+      spellRevision: 1,
+      level: 1,
+      shareCompanion: { companionId, mode: "both", distanceFeet: 5 },
+    };
+    const shares = await Promise.all([
+      casts.cast(owner.token, campaign.id, shareCast, now),
+      casts.cast(owner.token, campaign.id, shareCast, now),
+    ]);
+    expect(shares[0]).toMatchObject({
+      casterRevision: ++druidRev,
+      targetRevision: druidRev,
+      slotsUsed: 1,
+      sharedCompanion: { companionId, healing: 4 },
+    });
+    expect(shares[1]).toEqual(shares[0]);
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", shareDef.id).run();
     const monk = await store.createCharacter(
       player.token,
       campaign.id,

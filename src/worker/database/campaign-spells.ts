@@ -1078,7 +1078,11 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       if (!parsed.success || !args) return null;
       const d = parsed.data,
         actionScope = scope,
-        request = JSON.stringify({ druidAction: true, ...d });
+        request = JSON.stringify({
+          druidAction: true,
+          ...(d.action === "companion-distance" ? { conditionAction: true } : {}),
+          ...d,
+        });
       const read = () =>
         primary()
           .prepare(
@@ -1128,14 +1132,15 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         revision: d.expectedRevision + 1,
         druid: updated.details?.druid,
       };
-      const actionGate = d.encounterId
-        ? " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
-          branch +
-          " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
-          branch +
-          " AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)"
-        : "";
-      const actionArgs = d.encounterId
+      const actionGate =
+        d.encounterId && d.action !== "companion-distance"
+          ? " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+            branch +
+            " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+            branch +
+            " AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)"
+          : "";
+      const actionArgs = actionGate
         ? [d.encounterId, d.encounterVersion, d.encounterId, d.encounterVersion]
         : [];
       const commit = crypto.randomUUID(),

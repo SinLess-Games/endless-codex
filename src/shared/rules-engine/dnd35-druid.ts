@@ -238,6 +238,7 @@ export const druidCommandSchema = z.strictObject({
     "companion-trick",
     "companion-care",
     "companion-damage",
+    "companion-distance",
   ]),
   gameHour: z.number().int().nonnegative().optional(),
   gameDay: z.number().int().positive().optional(),
@@ -252,6 +253,7 @@ export const druidCommandSchema = z.strictObject({
   trick: id.optional(),
   amount: z.number().int().positive().optional(),
   careConfirmed: z.literal(true).optional(),
+  distanceFeet: z.number().int().min(0).max(10000).optional(),
   encounterId: z.uuid().optional(),
   encounterVersion: z.number().int().positive().optional(),
 });
@@ -272,7 +274,8 @@ export function updateDruid(raw: unknown, command: unknown, clock?: Clock) {
     cmd = q.data;
   if (!d || !d.identity?.alignment || (d.druid && !b)) return null;
   const active = clock?.status === "active";
-  const turnAction = cmd.action === "shape" || cmd.action === "revert";
+  const turnAction =
+    cmd.action === "shape" || cmd.action === "revert" || cmd.action === "companion-distance";
   if (
     active
       ? !turnAction ||
@@ -489,6 +492,8 @@ export function updateDruid(raw: unknown, command: unknown, clock?: Clock) {
         currentHp: p.maximumHp,
         maximumHp: p.maximumHp,
         tricks: [],
+        temporaryHp: 0,
+        sharedEffects: [],
       },
     };
   } else if (cmd.action === "companion-trick") {
@@ -534,10 +539,28 @@ export function updateDruid(raw: unknown, command: unknown, clock?: Clock) {
       ...next,
       companion: { ...c, currentHp: c.currentHp + cmd.amount, lastCareDay: cmd.gameDay },
     };
+  } else if (cmd.action === "companion-distance") {
+    const c = b.companion;
+    if (!c || cmd.distanceFeet === undefined) return null;
+    next = {
+      ...next,
+      companion: {
+        ...c,
+        distanceFeet: cmd.distanceFeet,
+        ...(cmd.distanceFeet > 5 ? { sharedEffects: [], temporaryHp: 0 } : {}),
+      },
+    };
   } else if (cmd.action === "companion-damage") {
     const c = b.companion;
     if (!c || !cmd.amount || !c.currentHp) return null;
-    next = { ...next, companion: { ...c, currentHp: Math.max(0, c.currentHp - cmd.amount) } };
+    next = {
+      ...next,
+      companion: {
+        ...c,
+        currentHp: Math.max(0, c.currentHp - Math.max(0, cmd.amount - c.temporaryHp)),
+        temporaryHp: Math.max(0, c.temporaryHp - cmd.amount),
+      },
+    };
   } else if (cmd.action === "appearance") {
     if (b.shape || b.level < 13 || !cmd.appearance || !druidMagicAllowed(s, [])) return null;
     next = { ...next, appearance: cmd.appearance };
@@ -807,4 +830,36 @@ export function druidCompanionSave(
           : 1,
     bonus: kind === "will" && enchantment && p.effective >= 6 ? 4 : 0,
   };
+}
+
+export function expireDruidSharedEffects(
+  raw: unknown,
+  encounterId: string | null,
+  round: number,
+  ended: boolean,
+) {
+  const a = characterSheetSchema.safeParse(raw);
+  if (!a.success || a.data.system !== CampaignSystem.Dnd35) return null;
+  const b = verifiedDruid(a.data),
+    c = b?.companion;
+  if (!b || !c) return null;
+  const keep = c.sharedEffects.filter(
+    (e) =>
+      !(encounterId === null || e.encounterId === encounterId) ||
+      (!ended && e.expiresRound > round),
+  );
+  if (keep.length === c.sharedEffects.length) return null;
+  const removed = c.sharedEffects
+    .filter((e) => !keep.includes(e))
+    .reduce((n, e) => n + (e.temporaryHp ?? 0), 0);
+  return characterSheetSchema.parse({
+    ...a.data,
+    details: {
+      ...a.data.details,
+      druid: {
+        ...b,
+        companion: { ...c, sharedEffects: keep, temporaryHp: Math.max(0, c.temporaryHp - removed) },
+      },
+    },
+  });
 }

@@ -260,8 +260,17 @@ export function resolveDruidCompanionAttack(
     abilityScores: { str: p.str, dex: p.dex, con: 10, int: 2, wis: 10, cha: 10 },
     skillRankHalves: [],
     details: {
+      conditions: c.sharedEffects
+        .filter((e) => e.modifier && e.encounterId === d.encounterId)
+        .map((e) => ({
+          conditionId: "magic-modifier",
+          sourceId: e.spellId,
+          spellModifier: e.modifier,
+          spellEncounterId: e.encounterId,
+          spellExpiresRound: e.expiresRound,
+        })),
       combat: {
-        hitPoints: { current: c.currentHp, maximum: c.maximumHp },
+        hitPoints: { current: c.currentHp, maximum: c.maximumHp, temporary: c.temporaryHp },
         attacks: [
           {
             id: "companion-primary",

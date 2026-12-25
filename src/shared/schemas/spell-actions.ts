@@ -16,6 +16,13 @@ export const spellCastSchema = z.strictObject({
   conversionSpellId: id.optional(),
   quickened: z.boolean().optional(),
   gameMinute: z.number().int().nonnegative().optional(),
+  shareCompanion: z
+    .strictObject({
+      companionId: z.uuid(),
+      mode: z.enum(["both", "companion-only"]),
+      distanceFeet: z.number().int().min(0).max(5),
+    })
+    .optional(),
   confirmedDistanceFeet: z.number().int().min(0).max(10000).optional(),
   confirmedAreaRadiusFeet: z.number().int().min(0).max(10000).optional(),
   summonChoice: z
@@ -40,7 +47,7 @@ export const spellCastSchema = z.strictObject({
   encounterVersion: z.number().int().positive().optional(),
 });
 export const spellAreaCastSchema = spellCastSchema
-  .omit({ targetId: true, targetRevision: true })
+  .omit({ targetId: true, targetRevision: true, shareCompanion: true })
   .extend({
     targets: z
       .array(z.strictObject({ targetId: id, targetRevision: z.number().int().positive() }))
@@ -59,6 +66,16 @@ export const spellCastResultSchema = z.strictObject({
   casterRevision: z.number().int().positive(),
   targetRevision: z.number().int().positive(),
   slotsUsed: z.number().int().positive(),
+  sharedCompanion: z
+    .strictObject({
+      companionId: z.uuid(),
+      mode: z.enum(["both", "companion-only"]),
+      healing: z.number().int().nonnegative(),
+      remainingHp: z.number().int().nonnegative(),
+      temporaryHp: z.number().int().nonnegative(),
+      effects: z.array(id),
+    })
+    .optional(),
   slotLevel: z.number().int().min(0).max(9).optional(),
   domainSlotUsed: z.boolean().optional(),
   specialistSlotUsed: z.boolean().optional(),

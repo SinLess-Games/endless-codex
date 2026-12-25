@@ -1,5 +1,5 @@
 import { monkEnchantmentSave, monkEvasion, monkSpellResistance } from "./dnd35-monk";
-import { druidMagicAllowed } from "./dnd35-druid";
+import { druidMagicAllowed, verifiedDruid, druidCompanionProfile, druidForms } from "./dnd35-druid";
 import { clericSpellAllowed, clericCasterBonus, consumeDivineWard } from "./dnd35-cleric";
 import { bardSituationalSave } from "./dnd35-bard";
 import { barbarianEnchantmentSave } from "./dnd35-barbarian";
@@ -36,6 +36,8 @@ type Input = {
   conversionSpellId?: string;
   quickened?: boolean;
   gameMinute?: number;
+  companionTarget?: true;
+  shareCompanion?: { companionId: string; mode: "both" | "companion-only"; distanceFeet: number };
   confirmedDistanceFeet?: number;
   confirmedAreaRadiusFeet?: number;
   verifiedFocusIds?: readonly string[];
@@ -89,6 +91,14 @@ type Result = {
   };
   dispelChecks?: { conditionId: string; roll: number; dc: number; success: boolean }[];
   rawMagnitude?: number;
+  sharedCompanion?: {
+    companionId: string;
+    mode: "both" | "companion-only";
+    healing: number;
+    remainingHp: number;
+    temporaryHp: number;
+    effects: string[];
+  };
   concentrationCheck?: { roll: number; dc: number; success: boolean };
 };
 export interface SpellPlugin {
@@ -191,7 +201,8 @@ export const classicSpells: SpellPlugin = {
         !structured?.effects.some(
           (e) => e.kind === "special" && e.mechanic === "targeted-dispel",
         )) ||
-      target.details?.identity?.creatureTypeId !== "humanoid" ||
+      (target.details?.identity?.creatureTypeId !== "humanoid" &&
+        !(input.companionTarget && target.details?.identity?.creatureTypeId === "animal")) ||
       (legacy && (target.details?.combat?.spellResistance || target.details?.conditions?.length)) ||
       target.details?.combat?.immunities?.length ||
       target.details?.combat?.vulnerabilities?.length ||
@@ -411,7 +422,7 @@ export const classicSpells: SpellPlugin = {
           "creature",
           ...(input.areaTargetCount ? ["area", "multiple"] : []),
         ].includes(rules.targeting.mode) ||
-        (rules.targeting.mode === "self" && !input.self) ||
+        (rules.targeting.mode === "self" && !input.self && !input.companionTarget) ||
         (!input.areaTargetCount &&
           (rules.targeting.area ||
             (rules.targeting.maximumTargets ?? 1) !== 1 ||
@@ -1100,7 +1111,9 @@ export const classicSpells: SpellPlugin = {
       ...(!legacy
         ? {
             damage,
-            ...(input.areaTargetCount !== undefined ? { rawMagnitude } : {}),
+            ...(input.areaTargetCount !== undefined || input.shareCompanion
+              ? { rawMagnitude }
+              : {}),
             temporaryAbsorbed,
             temporaryGranted,
             ...(attackRoll !== undefined
@@ -1125,6 +1138,179 @@ export const classicSpells: SpellPlugin = {
     };
   },
 };
+
+function castSharedDruid(plugin: SpellPlugin, input: Input, roll: Roller): Result | null {
+  const q = input.shareCompanion,
+    a = characterSheetSchema.safeParse(input.caster),
+    def = d20EntitySchema.safeParse(input.definition);
+  if (
+    !q ||
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !def.success ||
+    def.data.kind !== "spell" ||
+    !input.self ||
+    input.areaTargetCount ||
+    input.sourceId !== "druid" ||
+    q.distanceFeet < 0 ||
+    q.distanceFeet > 5 ||
+    !Number.isInteger(q.distanceFeet)
+  )
+    return null;
+  const caster = a.data,
+    b = verifiedDruid(caster),
+    c = b?.companion,
+    spell = def.data.data,
+    r = spell.resolution;
+  if (
+    !b ||
+    b.exDruid ||
+    !c ||
+    c.id !== q.companionId ||
+    !c.currentHp ||
+    (c.distanceFeet !== undefined && c.distanceFeet > 5) ||
+    !r ||
+    r.effects.length !== 1 ||
+    r.attack ||
+    r.save ||
+    r.resistance ||
+    spell.persistence?.mode === "concentration"
+  )
+    return null;
+  const effect = r.effects[0];
+  if (
+    !["healing", "temporary-hit-points", "modifier"].includes(effect.kind) ||
+    !["self", "touch"].includes(spell.targeting?.mode ?? "") ||
+    (q.mode === "companion-only" && spell.targeting?.mode !== "self")
+  )
+    return null;
+  if (effect.kind === "modifier" && effect.modifier.amount < 0) return null;
+  if (effect.kind === "temporary-hit-points" && c.temporaryHp > 0) return null;
+  const profile = druidCompanionProfile(b.level, c.creatureId, true),
+    form = druidForms[c.creatureId];
+  if (!profile || !form) return null;
+  const virtual = {
+    system: CampaignSystem.Dnd35,
+    sheetVersion: 1,
+    experience: 0,
+    abilityScores: {
+      str: profile.str,
+      dex: profile.dex,
+      con: form.abilities.con.score,
+      int: form.abilities.int?.score ?? 2,
+      wis: form.abilities.wis?.score ?? 10,
+      cha: form.abilities.cha?.score ?? 10,
+    },
+    skillRankHalves: [],
+    details: {
+      identity: { creatureTypeId: "animal" },
+      combat: {
+        hitPoints: { current: c.currentHp, maximum: c.maximumHp, temporary: c.temporaryHp },
+      },
+      conditions: c.sharedEffects
+        .filter((e) => e.modifier)
+        .map((e) => ({
+          conditionId: "magic-modifier",
+          sourceId: e.spellId,
+          spellEncounterId: e.encounterId,
+          spellExpiresRound: e.expiresRound,
+          spellModifier: e.modifier,
+        })),
+    },
+  };
+  // Both branches use the same original pre-cast source and share one magnitude; only one caster write survives.
+  const original = q.mode === "both" ? plugin.cast({ ...input, shareCompanion: q }, roll) : null;
+  if (q.mode === "both" && !original) return null;
+  const failed = original?.arcaneFailure?.failed || original?.conditionFailure?.failed;
+  const other = failed
+    ? null
+    : plugin.cast(
+        {
+          ...input,
+          target: virtual,
+          self: false,
+          companionTarget: true,
+          shareCompanion: undefined,
+          sharedMagnitude: original?.rawMagnitude,
+        },
+        roll,
+      );
+  if (!other && !failed) return null;
+  const result = original ?? other;
+  if (!result || result.casterSheet.system !== CampaignSystem.Dnd35) return null;
+  let next = { ...c, distanceFeet: q.distanceFeet };
+  const effectIds: string[] = [];
+  if (other && other.targetSheet.system === CampaignSystem.Dnd35) {
+    const hp = other.targetSheet.details?.combat?.hitPoints;
+    next = {
+      ...next,
+      currentHp: hp?.current ?? c.currentHp,
+      temporaryHp: hp?.temporary ?? c.temporaryHp,
+    };
+    if (effect.kind === "modifier" && other.appliedConditions?.length) {
+      const modifier = other.targetSheet.details?.conditions?.find(
+        (x) => x.sourceId === input.spellId && x.spellModifier,
+      );
+      if (!modifier?.spellModifier || !modifier.spellEncounterId || !modifier.spellExpiresRound)
+        return null;
+      next.sharedEffects = [
+        ...c.sharedEffects.filter((x) => x.spellId !== input.spellId),
+        {
+          spellId: input.spellId,
+          encounterId: modifier.spellEncounterId,
+          expiresRound: modifier.spellExpiresRound,
+          modifier: modifier.spellModifier,
+        },
+      ];
+      effectIds.push(input.spellId);
+    }
+    if (effect.kind === "temporary-hit-points" && (other.temporaryGranted ?? 0) > 0) {
+      const temp = other.targetSheet.details?.combat?.temporarySpellHp;
+      if (!temp) return null;
+      next.sharedEffects = [
+        ...c.sharedEffects.filter((x) => x.spellId !== input.spellId),
+        {
+          spellId: input.spellId,
+          encounterId: temp.encounterId,
+          expiresRound: temp.expiresRound,
+          temporaryHp: other.temporaryGranted,
+        },
+      ];
+      effectIds.push(input.spellId);
+    }
+  }
+  const casterSheet = characterSheetSchema.safeParse({
+    ...result.casterSheet,
+    details: { ...result.casterSheet.details, druid: { ...b, companion: next } },
+  });
+  if (!casterSheet.success) return null;
+  // Companion-only does not affect the druid; return the druid sheet to the existing self-cast transaction.
+  const { rawMagnitude: unusedMagnitude, ...publicResult } = result;
+  void unusedMagnitude;
+  return {
+    ...publicResult,
+    ...(q.mode === "companion-only"
+      ? {
+          healing: 0,
+          damage: 0,
+          temporaryGranted: 0,
+          appliedConditions: undefined,
+          previousHp: caster.details?.combat?.hitPoints?.current ?? 0,
+          remainingHp: caster.details?.combat?.hitPoints?.current ?? 0,
+        }
+      : {}),
+    casterSheet: casterSheet.data,
+    targetSheet: casterSheet.data,
+    sharedCompanion: {
+      companionId: c.id,
+      mode: q.mode,
+      healing: other?.healing ?? 0,
+      remainingHp: next.currentHp,
+      temporaryHp: next.temporaryHp,
+      effects: effectIds,
+    },
+  };
+}
 export function createSpellEngine(plugins: readonly SpellPlugin[]) {
   return {
     cast(pin: RulesetPin, input: Input, roll: Roller): Result | null {
@@ -1136,7 +1322,11 @@ export function createSpellEngine(plugins: readonly SpellPlugin[]) {
       );
       if (!p) return null;
       try {
-        return p.cast(input, roll);
+        return input.companionTarget
+          ? null
+          : input.shareCompanion
+            ? castSharedDruid(p, input, roll)
+            : p.cast(input, roll);
       } catch {
         return null;
       }
