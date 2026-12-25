@@ -1,0 +1,9 @@
+# Bard (D&D 3.x)
+
+Source: Revised 3.5 SRD, Classes I; the repository's existing SRD OGL attribution applies. Revised mechanics take precedence over 3.0.
+
+The server models levels 1–20, six-sided hit dice, three-quarter BAB, good Reflex and Will saves, six skill points plus Intelligence modifier, and Charisma-based spontaneous arcane casting. The DM confirms class advancement, gear and daily recovery; a lawful ex-Bard retains earned features but cannot advance. Spell learning validates the Bard spell list, exact catalog edition and known-spell limits; permitted spell replacements are one per qualifying level. Light armor does not impose the Bard's own arcane spell failure; shields and other armor do.
+
+Bardic knowledge uses class level, Intelligence and Knowledge (history) synergy. Bardic music tracks daily uses, Perform ranks and targets; the DM confirms range, hearing, willingness, safety and timing. Reviewed performances include Countersong, Fascinate, Inspire Courage, Inspire Competence, Suggestion, Inspire Greatness, Song of Freedom, Inspire Heroics and Mass Suggestion. Party changes use a single guarded receipt and compare-and-swap all affected sheets. Encounter advancement expires effects; the caster may stop or be interrupted. Typed bonuses are nonstacking where applicable; greatness uses a conservative separate temporary-HP pool and rejects overlapping pools.
+
+Limitations: the DM applies accepted Suggestions, adjudicates distractions and conditions eligible for Song of Freedom, and confirms noncombat rounds; Countersong substitutes its Perform result for reviewed future sonic or language-dependent saves, not arbitrary existing effects. Non-concentration song maintenance currently uses the standard action guard in encounters. Full multiclass interaction, geometry, and special spell exceptions remain separate engine work. No UI or production changes.

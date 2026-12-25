@@ -1,3 +1,4 @@
+import { bardEffectModifiers, bardKnowledgeBonus } from "./dnd35-bard";
 import {
   barbarianRage,
   barbarianAbilityBonus,
@@ -272,6 +273,9 @@ export const dnd35Rules: RulesetPlugin = {
           ),
         }),
       );
+    const bardKnowledge = bardKnowledgeBonus(sheet);
+    if (bardKnowledge !== null)
+      statistics.push(statistic("skill.bardic-knowledge", { classBonus: bardKnowledge }));
     const barbarian = verifiedBarbarian(sheet);
     if (barbarian)
       statistics.push(
@@ -347,6 +351,7 @@ export const dnd35Rules: RulesetPlugin = {
             const active = [
               ...spellActive,
               ...itemActive,
+              ...bardEffectModifiers(sheet, s.key),
               ...(rage && s.key === "save.will"
                 ? [{ type: "morale", amount: rage.willBonus, sourceId: "barbarian-rage" }]
                 : []),

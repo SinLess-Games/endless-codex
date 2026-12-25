@@ -1,3 +1,4 @@
+import { learnBardSpells } from "./dnd35-bard";
 import {
   artificerSpellRank,
   artificerSource,
@@ -17,6 +18,7 @@ export const preparationRequestSchema = z.strictObject({
   restOrPrayerConfirmed: z.literal(true),
   authorizeOnly: z.literal(true).optional(),
   learnOnly: z.literal(true).optional(),
+  replaceSpellId: z.string().min(1).max(128).optional(),
   preparations: z
     .array(
       z.strictObject({
@@ -41,7 +43,13 @@ export function prepareClassicSpells(
 ) {
   const parsed = characterSheetSchema.safeParse(raw),
     cmd = preparationRequestSchema.safeParse(request);
-  if (!parsed.success || parsed.data.system !== CampaignSystem.Dnd35 || !cmd.success) return null;
+  if (
+    !parsed.success ||
+    parsed.data.system !== CampaignSystem.Dnd35 ||
+    !cmd.success ||
+    cmd.data.replaceSpellId
+  )
+    return null;
   const sheet = parsed.data,
     d = cmd.data,
     details = sheet.details;
@@ -213,6 +221,14 @@ export function prepareClassicSpells(
 // DM-confirmed learning after acquiring/studying a source and accounting for
 // transcription time/cost. The engine verifies identity, school and usable rank.
 export function learnWizardSpells(raw: unknown, request: unknown, definitions: readonly unknown[]) {
+  const bard = preparationRequestSchema.safeParse(request);
+  if (
+    bard.success &&
+    bard.data.learnOnly &&
+    !bard.data.authorizeOnly &&
+    bard.data.sourceId === "bard"
+  )
+    return learnBardSpells(raw, bard.data, definitions);
   const parsed = characterSheetSchema.safeParse(raw),
     cmd = preparationRequestSchema.safeParse(request);
   if (

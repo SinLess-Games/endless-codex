@@ -1,3 +1,4 @@
+import { bardStateSchema, bardEffectSchema } from "./dnd35-bard";
 import { barbarianStateSchema } from "./dnd35-barbarian";
 import {
   magicCraftProjectSchema,
@@ -117,6 +118,12 @@ const casting = z.strictObject({
 export const dnd35CharacterDetailsSchema = z.strictObject({
   artificer: artificerStateSchema.optional(),
   barbarian: barbarianStateSchema.optional(),
+  bard: bardStateSchema.optional(),
+  bardEffects: z.array(bardEffectSchema).max(64).optional(),
+  bardFascinationImmunity: z
+    .array(z.strictObject({ sourceCharacterId: ref, throughDay: whole }))
+    .max(64)
+    .optional(),
   magicCraftProjects: z.array(magicCraftProjectSchema).max(2).optional(),
   magicCraftLastDay: whole.optional(),
   mundaneCraftProjects: z.array(mundaneCraftProjectSchema).max(2).optional(),

@@ -5669,6 +5669,105 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         },
       },
     });
+    const bard = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Bard fixture" },
+      now,
+    );
+    if (!bard) throw Error("missing bard fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        bard.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, cha: 18 },
+          details: {
+            identity: { alignment: "cn" },
+            combat: { armorClass: { armor: 1 }, initiative: { base: 100 }, speed: { land: 30 } },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const bardAdvance = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: bard.id,
+      expectedRevision: 2,
+      action: "advance",
+    };
+    expect(await casts.bardAction(player.token, campaign.id, bardAdvance, now)).toBeNull();
+    expect(await casts.bardAction(owner.token, campaign.id, bardAdvance, now)).toMatchObject({
+      revision: 3,
+      bard: { level: 1, musicUsed: 0 },
+    });
+    expect(
+      await casts.skillAllocation(
+        player.token,
+        campaign.id,
+        {
+          characterId: bard.id,
+          expectedBranch: 0,
+          expectedRevision: 3,
+          command: {
+            action: "allocate",
+            classId: "bard",
+            purchases: [{ skillId: "perform-sing", points: 3 }],
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: 4 });
+    const song = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: bard.id,
+      expectedRevision: 4,
+      action: "start",
+      song: "inspire-courage",
+      performSkill: "perform-sing",
+      targets: [
+        {
+          characterId: barb.id,
+          revision: 5,
+          distanceFeet: 10,
+          canHear: true,
+          canSee: true,
+          willing: true,
+        },
+      ],
+      gameDay: 1,
+      round: 1,
+      safeConfirmed: true,
+    };
+    expect(await casts.bardPerformance(player.token, campaign.id, song, now)).toBeNull();
+    const songs = await Promise.all([
+      casts.bardPerformance(owner.token, campaign.id, song, now),
+      casts.bardPerformance(owner.token, campaign.id, song, now),
+    ]);
+    expect(songs[0]).toMatchObject({
+      revision: 5,
+      targetRevisions: [{ characterId: barb.id, revision: 6 }],
+    });
+    expect(songs[1]).toEqual(songs[0]);
+    expect(await store.readSheet(player.token, campaign.id, barb.id, now)).toMatchObject({
+      sheet: { details: { bardEffects: [{ song: "inspire-courage", amount: 1 }] } },
+    });
+    const stopSong = {
+      ...song,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 5,
+      action: "stop",
+      round: 2,
+      targets: [{ ...song.targets[0], revision: 6 }],
+    };
+    expect(await casts.bardPerformance(owner.token, campaign.id, stopSong, now)).toMatchObject({
+      revision: 6,
+    });
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

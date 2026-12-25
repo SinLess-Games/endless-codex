@@ -1,3 +1,4 @@
+import { bardSituationalSave } from "./dnd35-bard";
 import { barbarianEnchantmentSave } from "./dnd35-barbarian";
 import {
   artificerReagentId,
@@ -660,7 +661,8 @@ export const classicSpells: SpellPlugin = {
       if (
         casterState.has("deafened") &&
         !meta.silent &&
-        (rules.components?.includes("verbal") ||
+        (source.sourceId === "bard" ||
+          rules.components?.includes("verbal") ||
           rules.componentRequirements?.some((c) => c.kind === "verbal"))
       ) {
         const die = checked(100);
@@ -757,8 +759,14 @@ export const classicSpells: SpellPlugin = {
               meta.effectiveLevel +
               Math.floor((score - 10) / 2) +
               (source.spellSaveDcMisc ?? 0);
-          const passed = n === 20 || (n !== 1 && n + modifier >= dc);
-          save = { roll: n, modifier, dc, success: passed };
+          const effectiveModifier = bardSituationalSave(
+            target,
+            [...(rules.descriptors ?? []), rules.subschool ?? ""],
+            modifier,
+            n,
+          );
+          const passed = n === 20 || (n !== 1 && n + effectiveModifier >= dc);
+          save = { roll: n, modifier: effectiveModifier, dc, success: passed };
           if (passed) factor = success === "half" ? 0.5 : 0;
         }
       }

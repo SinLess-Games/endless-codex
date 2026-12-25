@@ -1,3 +1,4 @@
+import { bardMusicActive } from "./dnd35-bard";
 import { barbarianAbilityBonus, barbarianRage, barbarianUncannyDodge } from "./dnd35-barbarian";
 import { classicSkill } from "./dnd35-skills";
 import { z } from "zod";
@@ -160,7 +161,11 @@ export function classicConditionState(sheet: Classic) {
     forced,
     negativeLevels,
     canAttack: !blocked,
-    canCast: !rage && !blocked && !has("blinded", "invisible", "prone", "energy-drained"),
+    canCast:
+      !bardMusicActive(sheet) &&
+      !rage &&
+      !blocked &&
+      !has("blinded", "invisible", "prone", "energy-drained"),
     canCheck: (skill: string) =>
       !blocked &&
       (!rage ||

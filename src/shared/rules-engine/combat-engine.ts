@@ -1,3 +1,4 @@
+import { bardCourageDamage, bardEffectModifiers, bardMusicActive, bardSongs } from "./dnd35-bard";
 import { barbarianAbilityBonus, barbarianDamageReduction } from "./dnd35-barbarian";
 import { classicConditionState } from "./dnd35-conditions";
 import { concentrationAfterDamage } from "@/shared/rules-engine/concentration";
@@ -100,6 +101,7 @@ export const classicCombat: CombatPlugin = {
       actorState.manualCombat ||
       (actorState.prone && attack.mode === "ranged") ||
       ad.combat.concentration ||
+      (bardMusicActive(attacker) && bardSongs[bardMusicActive(attacker)!.song].concentration) ||
       targetState.manualCombat ||
       targetState.unknown.length > 0
     )
@@ -175,7 +177,19 @@ export const classicCombat: CombatPlugin = {
       storedBonus === undefined
         ? undefined
         : storedBonus +
-          rangePenalty -
+          rangePenalty +
+          bardEffectModifiers(
+            attacker,
+            attack.mode === "ranged" ? "attack.ranged" : "attack.melee",
+          ).reduce(
+            (sum, e, _, list) =>
+              sum +
+              (list.filter((x) => x.type === e.type).some((x) => x.amount > e.amount) ||
+              list.find((x) => x.type === e.type && x.amount === e.amount) !== e
+                ? 0
+                : e.amount),
+            0,
+          ) -
           power +
           actorState.attackPenalty +
           diff +
@@ -225,6 +239,7 @@ export const classicCombat: CombatPlugin = {
           formula.modifier +
           actorState.damagePenalty +
           powerDamage +
+          bardCourageDamage(attacker) +
           (attack.mode === "melee" || attack.mode === "natural"
             ? Math.floor(
                 (barbarianAbilityBonus(attacker, "str") / 2) *

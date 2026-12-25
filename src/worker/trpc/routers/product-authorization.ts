@@ -1,3 +1,4 @@
+import { bardCommandSchema, bardPerformanceSchema } from "@/shared/rules-engine/dnd35-bard";
 import {
   barbarianCommandSchema,
   barbarianFlankable,
@@ -234,6 +235,26 @@ export const campaignProductRouter = router({
         uncannyDodge: barbarianUncannyDodge(stored.sheet),
         flankable: barbarianFlankable(stored.sheet, input.rogueLevels),
       };
+    }),
+  bardPerformance: publicProcedure
+    .input(scope.extend(bardPerformanceSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).bardPerformance(token, campaignId, draft, new Date()),
+      );
+    }),
+  bardAction: publicProcedure
+    .input(scope.extend(bardCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).bardAction(token, campaignId, draft, new Date()),
+      );
     }),
   barbarianAction: publicProcedure
     .input(scope.extend(barbarianCommandSchema.shape))
