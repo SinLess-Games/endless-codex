@@ -93,7 +93,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       ] as const;
       const row = await primary()
         .prepare(
-          "SELECT p.system,p.ruleset_version AS rulesetVersion,p.sheet_version AS sheetVersion,a.sheet AS caster,t.sheet AS target,def.fingerprint,def.document" +
+          "SELECT p.system,p.ruleset_version AS rulesetVersion,p.sheet_version AS sheetVersion,a.sheet AS caster,t.sheet AS target,def.fingerprint,def.document," +
+            encounter +
+            " AS encounterState" +
             scope +
             pair +
             guard +
@@ -108,6 +110,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           target: string;
           fingerprint: string;
           document: string;
+          encounterState: string | null;
         }>();
       if (!row) return null;
       const pin = {
@@ -128,13 +131,26 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         pin,
       );
       if (!definition) return null;
+      const clock = row.encounterState ? JSON.parse(row.encounterState) : null;
       const computed = campaignSpellEngine.cast(
         pin,
-        { ...d, caster: JSON.parse(row.caster), target: JSON.parse(row.target), definition, self },
+        {
+          ...d,
+          caster: JSON.parse(row.caster),
+          target: JSON.parse(row.target),
+          definition,
+          self,
+          encounterRound: clock?.status === "active" ? clock.round : undefined,
+        },
         roll,
       );
       if (!computed) return null;
       const { casterSheet, targetSheet, ...out } = computed;
+      const targetChanged =
+        out.healing > 0 ||
+        (out.damage ?? 0) > 0 ||
+        (out.temporaryGranted ?? 0) > 0 ||
+        !!out.appliedConditions?.length;
       const result = spellCastResultSchema.parse({
         operationId: d.operationId,
         branch: d.expectedBranch,
@@ -145,7 +161,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         spellRevision: d.spellRevision,
         level: d.level,
         casterRevision: d.casterRevision + 1,
-        targetRevision: d.targetRevision + (self || out.healing > 0 ? 1 : 0),
+        targetRevision: d.targetRevision + (self || targetChanged ? 1 : 0),
         ...out,
       });
       const commit = crypto.randomUUID(),
@@ -156,7 +172,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           kind: "story-event",
           audience: "party",
           title: "Confirmed spell cast",
-          summary: "An approved healing spell was cast.",
+          summary: "An approved spell was cast.",
           characterId: d.targetId,
         });
       const document = JSON.stringify(memory),
@@ -208,7 +224,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             args[1],
             d.targetId,
             d.targetRevision,
-            !self && out.healing > 0 ? 1 : 0,
+            !self && targetChanged ? 1 : 0,
             campaignId,
             d.operationId,
             commit,

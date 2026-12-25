@@ -27,6 +27,24 @@ export const spellCastResultSchema = z.strictObject({
   targetRevision: z.number().int().positive(),
   slotsUsed: z.number().int().positive(),
   healing: z.number().int().nonnegative(),
+  damage: z.number().int().nonnegative().optional(),
+  temporaryAbsorbed: z.number().int().nonnegative().optional(),
+  temporaryGranted: z.number().int().nonnegative().optional(),
+  attackRoll: z.number().int().min(1).max(20).optional(),
+  attackHit: z.boolean().optional(),
+  critical: z.boolean().optional(),
+  confirmationRoll: z.number().int().min(1).max(20).optional(),
+  resistanceRoll: z.number().int().min(1).max(20).optional(),
+  resisted: z.boolean().optional(),
+  save: z
+    .strictObject({
+      roll: z.number().int().min(1).max(20),
+      modifier: z.number().int(),
+      dc: z.number().int(),
+      success: z.boolean(),
+    })
+    .optional(),
+  appliedConditions: z.array(id).max(64).optional(),
   previousHp: z.number().int(),
   remainingHp: z.number().int(),
 });

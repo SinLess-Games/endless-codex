@@ -17,6 +17,8 @@ type Input = {
   spellRevision: number;
   level: number;
   self: boolean;
+  encounterId?: string;
+  encounterRound?: number;
 };
 type Result = {
   casterSheet: CharacterSheet;
@@ -25,6 +27,17 @@ type Result = {
   healing: number;
   previousHp: number;
   remainingHp: number;
+  damage?: number;
+  temporaryAbsorbed?: number;
+  temporaryGranted?: number;
+  attackRoll?: number;
+  attackHit?: boolean;
+  critical?: boolean;
+  confirmationRoll?: number;
+  resistanceRoll?: number;
+  resisted?: boolean;
+  save?: { roll: number; modifier: number; dc: number; success: boolean };
+  appliedConditions?: string[];
 };
 export interface SpellPlugin {
   pin: RulesetPin;
@@ -52,7 +65,7 @@ export const classicSpells: SpellPlugin = {
       d.data.kind !== "spell" ||
       d.data.id !== input.spellId ||
       d.data.revision !== input.spellRevision ||
-      d.data.data.level !== input.level ||
+      (!d.data.data.spellLists?.length && d.data.data.level !== input.level) ||
       d.data.metadata.visibility !== "catalog" ||
       d.data.ruleset.system !== this.pin.system ||
       d.data.ruleset.rulesetVersion !== this.pin.rulesetVersion ||
@@ -64,9 +77,15 @@ export const classicSpells: SpellPlugin = {
       sources = caster.details?.spellcasting,
       hp = target.details?.combat?.hitPoints;
     const e = effect.safeParse(d.data.extension?.["dnd35Cast"]);
-    // Only reviewed immediate healing effects, not arbitrary catalog prose or executable expressions.
+    const rules = d.data.data;
+    const structured = rules.resolution;
+    const legacy = !structured;
+    // Reference-only imports never become executable merely by having stat-block data.
+    if (d.data.extension?.["srd35Source"] && !structured) return null;
+    // Reject mechanics not yet implemented. A DM confirms distance and willingness
+    // in this first single-target slice; the server owns all dice and state changes.
     if (
-      !e.success ||
+      (legacy && !e.success) ||
       !sources ||
       !hp ||
       hp.current === undefined ||
@@ -75,31 +94,64 @@ export const classicSpells: SpellPlugin = {
       hp.current > hp.maximum ||
       (caster.details?.combat?.hitPoints?.current ?? 0) <= 0 ||
       caster.details?.conditions?.length ||
-      target.details?.conditions?.length ||
+      target.details?.conditions?.some((c) => c.conditionId !== "dazed") ||
       hp.nonlethal ||
       target.details?.identity?.creatureTypeId !== "humanoid" ||
-      target.details?.combat?.spellResistance ||
+      (legacy && (target.details?.combat?.spellResistance || target.details?.conditions?.length)) ||
       target.details?.combat?.immunities?.length ||
       target.details?.combat?.vulnerabilities?.length ||
-      d.data.data.savingThrow !== "none" ||
-      d.data.data.duration !== "instantaneous" ||
-      d.data.data.castingTime !== "standard" ||
-      d.data.data.range !== "touch" ||
-      d.data.data.components?.length ||
-      d.data.data.componentRequirements?.length ||
+      (legacy &&
+        (rules.savingThrow !== "none" ||
+          rules.duration !== "instantaneous" ||
+          rules.castingTime !== "standard" ||
+          rules.range !== "touch" ||
+          rules.components?.length ||
+          rules.componentRequirements?.length)) ||
+      (!legacy &&
+        (rules.components?.some((c) => !["verbal", "somatic"].includes(c)) ||
+          rules.componentRequirements?.some((c) => !["verbal", "somatic"].includes(c.kind)))) ||
       d.data.data.effects?.length ||
       d.data.data.prerequisites?.length ||
-      d.data.data.resolution ||
-      d.data.data.casting ||
-      d.data.data.targeting ||
-      d.data.data.persistence ||
-      d.data.data.spellLists?.length ||
+      (legacy &&
+        (rules.casting || rules.targeting || rules.persistence || rules.spellLists?.length)) ||
       d.data.data.grants?.length
     )
       return null;
     const matching = sources.filter((s) => s.sourceId === input.sourceId);
     if (matching.length !== 1) return null;
     const source = matching[0];
+    if (
+      rules.spellLists?.length &&
+      !rules.spellLists.some(
+        (x) =>
+          x.source.kind === "class" && x.source.id === source.sourceId && x.level === input.level,
+      )
+    )
+      return null;
+    if (
+      !legacy &&
+      (!structured ||
+        !rules.targeting ||
+        !["self", "touch", "creature"].includes(rules.targeting.mode) ||
+        (rules.targeting.mode === "self" && !input.self) ||
+        rules.targeting.area ||
+        (rules.targeting.maximumTargets ?? 1) !== 1 ||
+        (rules.targeting.minimumTargets ?? 1) > 1 ||
+        (rules.targeting.eligibleCreatureTypes?.length &&
+          !rules.targeting.eligibleCreatureTypes.includes("humanoid")) ||
+        (rules.targeting.willing === false && input.self) ||
+        rules.casting?.costs?.length ||
+        rules.casting?.concentration ||
+        rules.casting?.ritual ||
+        (rules.casting?.action ?? "standard") !== "standard" ||
+        !rules.persistence ||
+        !["instantaneous", "timed"].includes(rules.persistence.mode) ||
+        rules.persistence.repeat ||
+        (structured.attack !== undefined &&
+          !["melee-touch", "ranged-touch"].includes(structured.attack)) ||
+        structured.effects.length !== 1)
+    )
+      return null;
     if (
       !source.castingMode ||
       !source.ability ||
@@ -136,13 +188,187 @@ export const classicSpells: SpellPlugin = {
         : !spell.known
     )
       return null;
-    let amount = e.data.modifier + Math.min(source.casterLevel, e.data.casterLevelCap);
-    for (let i = 0; i < e.data.count; i++) {
-      const n = roll(e.data.sides);
-      if (!Number.isInteger(n) || n < 1 || n > e.data.sides) return null;
-      amount += n;
+    let remainingHp = hp.current,
+      remainingTemporary = hp.temporary ?? 0;
+    let damage = 0,
+      temporaryAbsorbed = 0,
+      temporaryGranted = 0;
+    let attackRoll: number | undefined, attackHit: boolean | undefined;
+    let critical = false,
+      confirmationRoll: number | undefined;
+    let resistanceRoll: number | undefined, resisted: boolean | undefined;
+    let save: Result["save"];
+    let appliedConditions: string[] | undefined;
+    let nextConditions = target.details?.conditions;
+    const checked = (sides: number) => {
+      const n = roll(sides);
+      if (!Number.isInteger(n) || n < 1 || n > sides) throw Error("Invalid die");
+      return n;
+    };
+    if (legacy) {
+      if (!e.success) return null;
+      let amount = e.data.modifier + Math.min(source.casterLevel, e.data.casterLevelCap);
+      for (let i = 0; i < e.data.count; i++) amount += checked(e.data.sides);
+      remainingHp = Math.min(hp.maximum, hp.current + amount);
+    } else if (structured) {
+      const mechanic = structured.effects[0];
+      const timed = rules.persistence?.mode === "timed";
+      // Only one typed effect and explicit supported saves. No ongoing damage,
+      // summon, concentration, material costs or attack rolls in this slice.
+      if (!["damage", "healing", "temporary-hit-points", "condition"].includes(mechanic.kind))
+        return null;
+      if (timed !== (mechanic.kind === "condition" || mechanic.kind === "temporary-hit-points"))
+        return null;
+      const duration =
+        mechanic.kind === "condition" || mechanic.kind === "temporary-hit-points"
+          ? (mechanic.duration ?? rules.persistence?.duration)
+          : undefined;
+      if (
+        timed &&
+        (!input.encounterId ||
+          !input.encounterRound ||
+          !duration ||
+          duration.unit !== "round" ||
+          duration.value < 1 ||
+          duration.value > 1000)
+      )
+        return null;
+      if (
+        mechanic.kind === "condition" &&
+        (mechanic.operation !== "apply" || mechanic.condition.id !== "dazed")
+      )
+        return null;
+      if (
+        mechanic.kind === "temporary-hit-points" &&
+        (remainingTemporary > 0 || target.details?.combat?.temporarySpellHp)
+      )
+        return null;
+      if (
+        mechanic.kind === "damage" &&
+        (!["acid", "cold", "electricity", "fire", "sonic", "force"].includes(mechanic.damageType) ||
+          (target.details?.combat?.energyResistance?.some(
+            (r) => r.typeId === mechanic.damageType,
+          ) &&
+            !["acid", "cold", "electricity", "fire", "sonic"].includes(mechanic.damageType)))
+      )
+        return null;
+      let factor = 1;
+      if (structured.attack) {
+        const stats = campaignRulesEngine.evaluate(this.pin, caster)?.statistics;
+        const bonus = stats?.find(
+          (x) => x.key === "attack." + (structured.attack === "melee-touch" ? "melee" : "ranged"),
+        )?.value;
+        const ac = campaignRulesEngine
+          .evaluate(this.pin, target)
+          ?.statistics.find((x) => x.key === "armorClass.touch")?.value;
+        if (bonus === undefined || ac === undefined) return null;
+        attackRoll = checked(20);
+        attackHit = attackRoll === 20 || (attackRoll !== 1 && attackRoll + bonus >= ac);
+        if (!attackHit) factor = 0;
+        if (attackHit && attackRoll === 20 && mechanic.kind === "damage") {
+          confirmationRoll = checked(20);
+          critical =
+            confirmationRoll === 20 || (confirmationRoll !== 1 && confirmationRoll + bonus >= ac);
+        }
+      }
+      if (
+        factor > 0 &&
+        structured.resistance === true &&
+        (target.details?.combat?.spellResistance ?? 0) > 0
+      ) {
+        resistanceRoll = checked(20);
+        resisted =
+          resistanceRoll + source.casterLevel + (source.spellResistanceCheck ?? 0) <
+          (target.details?.combat?.spellResistance ?? 0);
+        if (resisted) factor = 0;
+      }
+      if (structured.save) {
+        const spec = structured.save;
+        const success = spec.outcomes.find((o) => o.degree === "success")?.result;
+        const failure = spec.outcomes.find((o) => o.degree === "failure")?.result;
+        if (
+          !["save.fortitude", "save.reflex", "save.will"].includes(spec.statistic) ||
+          !success ||
+          !["half", "none"].includes(success) ||
+          failure !== "full" ||
+          spec.outcomes.length !== 2 ||
+          (success === "half" && mechanic.kind !== "damage")
+        )
+          return null;
+        const modifier = campaignRulesEngine
+          .evaluate(this.pin, target)
+          ?.statistics.find((x) => x.key === spec.statistic)?.value;
+        if (modifier === undefined) return null;
+        if (factor > 0) {
+          const n = checked(20),
+            dc = 10 + input.level + Math.floor((score - 10) / 2) + (source.spellSaveDcMisc ?? 0);
+          const passed = n === 20 || (n !== 1 && n + modifier >= dc);
+          save = { roll: n, modifier, dc, success: passed };
+          if (passed) factor = success === "half" ? 0.5 : 0;
+        }
+      }
+      if (
+        mechanic.kind === "damage" ||
+        mechanic.kind === "healing" ||
+        mechanic.kind === "temporary-hit-points"
+      ) {
+        const magnitude = mechanic.amount;
+        let amount = 0;
+        if (magnitude.kind === "fixed") {
+          if (magnitude.value > 10000) return null;
+          amount = magnitude.value * (critical ? 2 : 1);
+        } else {
+          const scaling = magnitude.scaling;
+          if (scaling && (scaling.basis !== "caster-level" || scaling.maximum === undefined))
+            return null;
+          const steps = scaling
+            ? Math.min(scaling.maximum!, Math.floor(source.casterLevel / scaling.step))
+            : 0;
+          const count = magnitude.dice.count + steps * (scaling?.dicePerStep ?? 0);
+          if (count > 100 || magnitude.dice.sides > 100) return null;
+          amount =
+            ((magnitude.dice.modifier ?? 0) + steps * (scaling?.modifierPerStep ?? 0)) *
+            (critical ? 2 : 1);
+          for (let i = 0; i < count * (critical ? 2 : 1) && factor > 0; i++)
+            amount += checked(magnitude.dice.sides);
+          amount = Math.max(0, amount);
+        }
+        amount = Math.floor(amount * factor);
+        if (mechanic.kind === "damage") {
+          const resistances =
+            target.details?.combat?.energyResistance?.filter(
+              (r) => r.typeId === mechanic.damageType,
+            ) ?? [];
+          if (resistances.length > 1) return null;
+          damage = Math.max(0, amount - (resistances[0]?.amount ?? 0));
+          temporaryAbsorbed = Math.min(remainingTemporary, damage);
+          remainingTemporary -= temporaryAbsorbed;
+          remainingHp -= damage - temporaryAbsorbed;
+        } else if (mechanic.kind === "healing")
+          remainingHp = Math.min(hp.maximum, hp.current + amount);
+        else if (mechanic.kind === "temporary-hit-points") {
+          temporaryGranted = amount;
+          remainingTemporary += amount;
+        }
+      }
+      if (
+        mechanic.kind === "condition" &&
+        factor > 0 &&
+        !nextConditions?.some((c) => c.conditionId === mechanic.condition.id)
+      ) {
+        appliedConditions = [mechanic.condition.id];
+        nextConditions = [
+          ...(nextConditions ?? []),
+          {
+            conditionId: mechanic.condition.id,
+            sourceId: input.spellId,
+            roundsRemaining: duration!.value,
+            spellEncounterId: input.encounterId,
+            spellExpiresRound: input.encounterRound! + duration!.value,
+          },
+        ];
+      }
     }
-    const remainingHp = Math.min(hp.maximum, hp.current + amount);
     const sourceNext = {
       ...source,
       slots: source.slots.map((s) => (s === slot ? { ...s, used: used + 1 } : s)),
@@ -163,7 +389,27 @@ export const classicSpells: SpellPlugin = {
       ...sheet,
       details: {
         ...sheet.details,
-        combat: { ...sheet.details?.combat, hitPoints: { ...hp, current: remainingHp } },
+        ...(nextConditions ? { conditions: nextConditions } : {}),
+        combat: {
+          ...sheet.details?.combat,
+          hitPoints: {
+            ...hp,
+            current: remainingHp,
+            ...(!legacy ? { temporary: remainingTemporary } : {}),
+          },
+          ...(temporaryGranted > 0
+            ? {
+                temporarySpellHp: {
+                  encounterId: input.encounterId!,
+                  expiresRound:
+                    input.encounterRound! +
+                    (structured!.effects[0].kind === "temporary-hit-points"
+                      ? (structured!.effects[0].duration ?? rules.persistence!.duration)!.value
+                      : 0),
+                },
+              }
+            : {}),
+        },
       },
     });
     const casterSheet = characterSheetSchema.safeParse(input.self ? heal(casterNext) : casterNext);
@@ -175,7 +421,25 @@ export const classicSpells: SpellPlugin = {
       casterSheet: casterSheet.data,
       targetSheet: targetSheet.data,
       slotsUsed: used + 1,
-      healing: remainingHp - hp.current,
+      healing: Math.max(0, remainingHp - hp.current),
+      ...(!legacy
+        ? {
+            damage,
+            temporaryAbsorbed,
+            temporaryGranted,
+            ...(attackRoll !== undefined
+              ? {
+                  attackRoll,
+                  attackHit,
+                  critical,
+                  ...(confirmationRoll !== undefined ? { confirmationRoll } : {}),
+                }
+              : {}),
+            ...(resistanceRoll !== undefined ? { resistanceRoll, resisted } : {}),
+            ...(save ? { save } : {}),
+            ...(appliedConditions ? { appliedConditions } : {}),
+          }
+        : {}),
       previousHp: hp.current,
       remainingHp,
     };

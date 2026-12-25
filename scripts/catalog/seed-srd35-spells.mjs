@@ -1,3 +1,4 @@
+import { reviewedSpellEffects } from "./srd35-reviewed-effects.mjs";
 // Operator-only, development-only, pinned-source import. Never invoked by CI.
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -8,7 +9,7 @@ import { getPlatformProxy } from "wrangler";
 import { importCoreSpells, pin } from "./srd35-spells.mjs";
 const [mode, sourceDir] = process.argv.slice(2);
 assert.ok(
-  ["--validate", "--run-dev", "--verify-dev"].includes(mode) &&
+  ["--validate", "--run-dev", "--verify-dev", "--reviewed-dev"].includes(mode) &&
     sourceDir &&
     process.argv.length === 4,
 );
@@ -42,7 +43,10 @@ try {
     createPluginEmbedder,
     pluginEmbeddingDimensions,
   } = await import("file://" + file);
-  const raw = importCoreSpells(sourceDir);
+  const raw =
+    mode === "--reviewed-dev"
+      ? reviewedSpellEffects(importCoreSpells(sourceDir))
+      : importCoreSpells(sourceDir);
   const rows = await Promise.all(
     raw.map(async (raw) => {
       const parsed = d20EntitySchema.safeParse(raw);
@@ -108,13 +112,16 @@ try {
     const old = new Map(existing.map((r) => [r.entity_id + "@" + r.revision, r]));
     // Fail on any collision or newer definition; never overwrite a reviewed revision.
     for (const row of rows) {
-      const prior = old.get(row.entity.id + "@1");
+      const prior = old.get(row.entity.id + "@" + row.entity.revision);
       if (prior && (prior.fingerprint !== row.meta.fingerprint || prior.document !== row.document))
         throw Error("Immutable catalog conflict: " + row.entity.id);
-      if (existing.some((r) => r.entity_id === row.entity.id && r.revision > 1))
+      if (
+        mode === "--reviewed-dev" &&
+        existing.some((r) => r.entity_id === row.entity.id && r.revision > row.entity.revision)
+      )
         throw Error("Newer catalog revision exists: " + row.entity.id);
     }
-    if (mode === "--run-dev") {
+    if (mode === "--run-dev" || mode === "--reviewed-dev") {
       const embed = createPluginEmbedder(proxy.env.RULESET_EMBEDDINGS);
       for (let i = 0; i < rows.length; i += 16) {
         const batch = rows.slice(i, i + 16);
@@ -135,8 +142,9 @@ try {
         );
         const saved = (
           await q(
-            "SELECT entity_id,fingerprint,document FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind='spell' AND revision=1 AND entity_id IN (SELECT value FROM json_each(?))",
+            "SELECT entity_id,fingerprint,document FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind='spell' AND revision=? AND entity_id IN (SELECT value FROM json_each(?))",
             pin.system,
+            batch[0].entity.revision,
             JSON.stringify(batch.map((r) => r.entity.id)),
           ).all()
         ).results;
@@ -173,8 +181,9 @@ try {
     }
     const saved = (
       await q(
-        "SELECT entity_id,fingerprint,document FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind='spell' AND revision=1",
+        "SELECT entity_id,fingerprint,document FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind='spell' AND revision=?",
         pin.system,
+        rows[0].entity.revision,
       ).all()
     ).results;
     for (const r of rows)
@@ -189,8 +198,13 @@ try {
     console.log("Verified all", rows.length, "authoritative D1 records.");
     const search = entitySearchFromEnv(proxy.env);
     for (let attempt = 0; attempt < 36; attempt++) {
-      const found = await search.search("fireball evocation fire", pin);
-      if (found.some((x) => x.entity.id === "fireball")) {
+      const found = await search.search(
+        mode === "--reviewed-dev" ? "ray of frost cold" : "fireball evocation fire",
+        pin,
+      );
+      if (
+        found.some((x) => x.entity.id === (mode === "--reviewed-dev" ? "ray-of-frost" : "fireball"))
+      ) {
         assert.deepEqual(
           await search.search("fireball evocation fire", { ...pin, rulesetVersion: 999 }),
           [],

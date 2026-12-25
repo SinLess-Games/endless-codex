@@ -1,3 +1,4 @@
+import { expireEncounterSpellEffects } from "@/shared/rules-engine/spell-expiration";
 import {
   encounterStartSchema,
   encounterTransitionSchema,
@@ -87,6 +88,12 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
     const previous = current.state ? encounterStateSchema.parse(JSON.parse(current.state)) : null;
     let state: EncounterState;
     let snapshot: string | null = null;
+    let expiryUpdates: {
+      characterId: string;
+      sheetRevision: number;
+      sheet: string;
+      next: string;
+    }[] = [];
     if ("participants" in d) {
       if (
         previous?.status === "active" ||
@@ -114,11 +121,20 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
         return null;
       const order = campaignInitiativeEngine.order(
         current,
-        rows.map((r) => ({ ...r, sheet: JSON.parse(r.sheet) })),
+        rows.map((r) => ({
+          ...r,
+          sheet:
+            expireEncounterSpellEffects(JSON.parse(r.sheet), null, 0, true) ?? JSON.parse(r.sheet),
+        })),
         roll,
       );
       if (!order) return null;
       snapshot = JSON.stringify(rows);
+      expiryUpdates = rows.flatMap((r) => {
+        const next = expireEncounterSpellEffects(JSON.parse(r.sheet), null, 0, true);
+        return next ? [{ ...r, next: JSON.stringify(next) }] : [];
+      });
+      if (expiryUpdates.some((r) => r.sheetRevision >= 2147483647)) return null;
       state = {
         operationId: d.operationId,
         encounterId: d.operationId,
@@ -141,12 +157,42 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
           : { turn: next, round: previous.round + (next === 0 ? 1 : 0) }),
       };
       if (state.round > 10000) return null;
+      if (state.round !== previous.round || state.status === "ended") {
+        const ids = previous.order.map((x) => x.characterId);
+        const rows = (
+          await primary()
+            .prepare(
+              "SELECT ch.id AS characterId,cs.revision AS sheetRevision,cs.sheet" +
+                scope +
+                " JOIN characters ch ON ch.campaign_id=c.id AND ch.deleted_at IS NULL JOIN character_sheets cs ON cs.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id" +
+                guard +
+                " AND cm.joined_at<=? AND ch.id IN (SELECT value FROM json_each(?))",
+            )
+            .bind(...params, args[1], JSON.stringify(ids))
+            .all<{ characterId: string; sheetRevision: number; sheet: string }>()
+        ).results;
+        // CAS all current participants: a cast racing the round change must
+        // either finish first and be included on retry, or lose its turn CAS.
+        snapshot = JSON.stringify(rows);
+        expiryUpdates = rows.flatMap((r) => {
+          const next = expireEncounterSpellEffects(
+            JSON.parse(r.sheet),
+            previous.encounterId,
+            state.round,
+            state.status === "ended",
+          );
+          return next ? [{ ...r, next: JSON.stringify(next) }] : [];
+        });
+        if (expiryUpdates.some((r) => r.sheetRevision >= 2147483647)) return null;
+      }
     }
     // Recheck each participant's exact saved sheet inside the insert. A concurrent start,
     // advance, restore, membership change or revocation cannot commit a stale transition.
     const cas =
       " AND (? IS NULL OR NOT EXISTS (SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM characters ch JOIN character_sheets cs ON cs.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id WHERE ch.campaign_id=c.id AND ch.deleted_at IS NULL AND cm.joined_at<=? AND ch.id=json_extract(j.value,'$.characterId') AND cs.revision=json_extract(j.value,'$.sheetRevision') AND cs.sheet=json_extract(j.value,'$.sheet'))))";
-    await primary()
+    const p = primary();
+    state = { ...state, transitionNonce: crypto.randomUUID() };
+    const insert = p
       .prepare(
         "INSERT INTO campaign_combat_encounters(campaign_id,operation_id,actor_id,branch,version,request,state,created_at) SELECT c.id,?,s.user_id,?,?,?,?,?" +
           scope +
@@ -172,8 +218,32 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
         snapshot,
         snapshot,
         args[1],
-      )
-      .run();
+      );
+    // Each sheet update is contingent on this transition actually winning.
+    // A duplicate operation cannot decrement a timed effect again.
+    const priorInsert = insert;
+    // No updates for unchanged rows. Guard against replay using the exact old sheet/revision.
+    await p.batch([
+      priorInsert,
+      ...expiryUpdates.map((r) =>
+        p
+          .prepare(
+            "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND sheet=? AND EXISTS(SELECT 1 FROM campaign_combat_encounters WHERE campaign_id=? AND operation_id=? AND version=? AND request=? AND json_extract(state,'$.transitionNonce')=?)",
+          )
+          .bind(
+            r.next,
+            args[1],
+            r.characterId,
+            r.sheetRevision,
+            r.sheet,
+            campaignId,
+            d.operationId,
+            state.version,
+            request,
+            state.transitionNonce,
+          ),
+      ),
+    ]);
     const saved = await read();
     return saved?.request === request ? encounterStateSchema.parse(JSON.parse(saved.state)) : null;
   }

@@ -1,3 +1,4 @@
+import { reviewedSpellEffects } from "./srd35-reviewed-effects.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { gitBlobHash, parseSpellFile } from "./srd35-spells.mjs";
@@ -65,4 +66,24 @@ test("rejects missing license, protected names and unknown spell-list mappings",
     parseSpellFile("SpellsA-B.md", sample.replace("Original Fixture", "Mind Flayer")),
   );
   assert.throws(() => parseSpellFile("SpellsA-B.md", sample.replace("Sor/Wiz 2", "Unknown 2")));
+});
+
+test("reviewed spell promotion preserves revision one and verifies source facts", () => {
+  const spell = {
+    id: "acid-splash",
+    revision: 1,
+    data: {
+      level: 0,
+      components: ["verbal", "somatic"],
+      savingThrow: "none",
+      duration: "Instantaneous",
+    },
+    extension: { srd35Source: { mechanicsStatus: "reference-only" } },
+  };
+  const [promoted] = reviewedSpellEffects([spell, { ...spell, id: "unknown" }]);
+  assert.equal(promoted.revision, 2);
+  assert.equal(spell.revision, 1);
+  assert.equal(promoted.data.resolution.attack, "ranged-touch");
+  assert.equal(promoted.data.resolution.effects[0].damageType, "acid");
+  assert.throws(() => reviewedSpellEffects([{ ...spell, data: { ...spell.data, level: 2 } }]));
 });

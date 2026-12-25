@@ -156,6 +156,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
           nonlethal: whole.optional(),
         })
         .optional(),
+      temporarySpellHp: z.strictObject({ encounterId: z.uuid(), expiresRound: whole }).optional(),
       hitDice: z.string().max(96).optional(),
       initiative: breakdown.optional(),
       armorClass: z
@@ -347,6 +348,8 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         conditionId: ref,
         sourceId: ref.optional(),
         roundsRemaining: whole.optional(),
+        spellEncounterId: z.uuid().optional(),
+        spellExpiresRound: whole.optional(),
         permanent: z.boolean().optional(),
         notes: text.optional(),
       }),

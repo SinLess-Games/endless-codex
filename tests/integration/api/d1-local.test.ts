@@ -2403,6 +2403,137 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toBeNull();
+    const beforeTimed = await store.readSheet(player.token, campaign.id, a.id, now);
+    const beforeTarget = await store.readSheet(owner.token, campaign.id, t.id, now);
+    if (!beforeTimed || !beforeTarget) throw Error("Missing timed-casting sheets");
+    const effectId = "synthetic-timed-hp";
+    const timedDefinition = {
+      ...definition,
+      id: effectId,
+      data: {
+        level: 1,
+        traditions: ["divine"],
+        targeting: { mode: "creature" },
+        persistence: { mode: "timed" },
+        resolution: {
+          effects: [
+            {
+              kind: "temporary-hit-points",
+              amount: { kind: "fixed", value: 5 },
+              duration: { value: 1, unit: "round" },
+            },
+          ],
+        },
+      },
+      extension: undefined,
+    };
+    await createD20CatalogStore(binding).publish(timedDefinition);
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        a.id,
+        beforeTimed.revision,
+        {
+          ...base,
+          abilityScores: { str: 10, dex: 10, con: 10, int: 10, wis: 14, cha: 10 },
+          details: {
+            identity: { creatureTypeId: "humanoid" },
+            combat: { hitPoints: { current: 10, maximum: 10 } },
+            spellcasting: [
+              {
+                sourceId: "cleric",
+                tradition: "divine",
+                castingMode: "spontaneous",
+                ability: "wis",
+                casterLevel: 3,
+                slots: [{ level: 1, base: 2, used: 0 }],
+                spells: [{ spellId: effectId, level: 1, known: true }],
+              },
+            ],
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const past = await spellInitiative.current(owner.token, campaign.id, now);
+    if (!past) throw Error("Missing current turn clock");
+    const timedStore = createCampaignEncounterStore(
+      binding,
+      vi.fn().mockReturnValueOnce(19).mockReturnValueOnce(1).mockReturnValue(7),
+    );
+    const combatRound = await timedStore.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: past.version,
+        participants: [
+          { characterId: a.id, sheetRevision: beforeTimed.revision + 1 },
+          { characterId: t.id, sheetRevision: beforeTarget.revision },
+        ],
+      },
+      now,
+    );
+    if (!combatRound) throw Error("Missing timed encounter");
+    let timedVersion = combatRound.version;
+    if (combatRound.order[0].characterId !== a.id) {
+      expect(
+        await timedStore.transition(
+          owner.token,
+          campaign.id,
+          {
+            operationId: crypto.randomUUID(),
+            expectedBranch: 0,
+            expectedVersion: timedVersion,
+            action: "advance",
+          },
+          now,
+        ),
+      ).not.toBeNull();
+      timedVersion++;
+    }
+    const timedCast = {
+      ...cast,
+      operationId: crypto.randomUUID(),
+      casterRevision: beforeTimed.revision + 1,
+      targetRevision: beforeTarget.revision,
+      spellId: effectId,
+      encounterId: combatRound.encounterId,
+      encounterVersion: timedVersion,
+    };
+    expect(await casts.cast(owner.token, campaign.id, timedCast, now)).toMatchObject({
+      temporaryGranted: 5,
+      targetRevision: beforeTarget.revision + 1,
+    });
+    expect(await store.readSheet(owner.token, campaign.id, t.id, now)).toMatchObject({
+      sheet: {
+        details: { combat: { hitPoints: { temporary: 5 }, temporarySpellHp: { expiresRound: 2 } } },
+      },
+    });
+    let clock = await timedStore.current(owner.token, campaign.id, now);
+    if (!clock?.encounter) throw Error("Missing turn");
+    while (clock.encounter.round === 1) {
+      const step = {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: clock.version,
+        action: "advance",
+      };
+      const [left, right] = await Promise.all([
+        timedStore.transition(owner.token, campaign.id, step, now),
+        timedStore.transition(owner.token, campaign.id, step, now),
+      ]);
+      expect(left).toEqual(right);
+      clock = await timedStore.current(owner.token, campaign.id, now);
+      if (!clock?.encounter) throw Error("Missing new turn");
+    }
+    expect(await store.readSheet(owner.token, campaign.id, t.id, now)).toMatchObject({
+      revision: beforeTarget.revision + 2,
+      sheet: { details: { combat: { hitPoints: { temporary: 0 } } } },
+    });
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", effectId).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", definition.id).run();
     await sql("DELETE FROM campaign_memories WHERE campaign_id=?", campaign.id).run();
     for (const key of ["campaigns", "characters"])

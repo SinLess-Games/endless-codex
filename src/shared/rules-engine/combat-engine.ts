@@ -76,7 +76,7 @@ export const classicCombat: CombatPlugin = {
       td.combat.immunities?.length ||
       td.combat.vulnerabilities?.length ||
       ad.conditions?.length ||
-      td.conditions?.length ||
+      td.conditions?.some((c) => c.conditionId !== "dazed") ||
       hp.nonlethal
     )
       return null;

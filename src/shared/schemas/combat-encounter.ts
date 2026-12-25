@@ -21,6 +21,7 @@ export const initiativeEntrySchema = participant.extend({
 });
 export const encounterStateSchema = z.strictObject({
   operationId: z.uuid(),
+  transitionNonce: z.uuid().optional(),
   encounterId: z.uuid(),
   branch: revision,
   version: revision,

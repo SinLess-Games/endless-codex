@@ -13,6 +13,7 @@ const require = createRequire(import.meta.url),
 const temp = await mkdtemp(join(tmpdir(), "ec-combat-checks-"));
 const campaign = "combat-fixture-" + randomUUID(),
   spellId = "spell-fixture-" + randomUUID(),
+  timedSpellId = "spell-fixture-" + randomUUID(),
   hero = "combat-fixture-" + randomUUID(),
   target = "combat-fixture-" + randomUUID(),
   users = ["owner", "player", "visitor"].map((x) => "combat-fixture-" + x + "-" + randomUUID()),
@@ -367,6 +368,193 @@ try {
   console.log(
     "Verified live spellcasting: exact catalog definition, one concurrent receipt, atomic healing and slot spend, one memory, stale and unauthorized denial.",
   );
+  const timedDef = {
+    ...def,
+    id: timedSpellId,
+    data: {
+      level: 1,
+      traditions: ["divine"],
+      targeting: { mode: "creature" },
+      persistence: { mode: "timed" },
+      resolution: {
+        effects: [
+          {
+            kind: "temporary-hit-points",
+            amount: { kind: "fixed", value: 5 },
+            duration: { value: 1, unit: "round" },
+          },
+        ],
+      },
+    },
+    extension: undefined,
+  };
+  await createD20CatalogStore(db).publish(timedDef);
+  await q(
+    "UPDATE character_sheets SET revision=revision+1,sheet=? WHERE character_id=?",
+    JSON.stringify({
+      ...base,
+      abilityScores: { str: 10, dex: 10, con: 10, int: 10, wis: 14, cha: 10 },
+      details: {
+        identity: { creatureTypeId: "humanoid" },
+        combat: { hitPoints: { current: 8, maximum: 10 } },
+        spellcasting: [
+          {
+            sourceId: "cleric",
+            tradition: "divine",
+            castingMode: "spontaneous",
+            ability: "wis",
+            casterLevel: 3,
+            slots: [{ level: 1, base: 2 }],
+            spells: [{ spellId: timedSpellId, level: 1, known: true }],
+          },
+        ],
+      },
+    }),
+    hero,
+  ).run();
+  let clock = await encounters.current(tokens[0], campaign, now);
+  let dice2 = 0;
+  const timedEncounters = createCampaignEncounterStore(db, () => (++dice2 === 1 ? 19 : 1));
+  const timedEncounter = await timedEncounters.start(
+    tokens[0],
+    campaign,
+    {
+      operationId: randomUUID(),
+      expectedBranch: 0,
+      expectedVersion: clock.version,
+      participants: [
+        { characterId: hero, sheetRevision: 4 },
+        { characterId: target, sheetRevision: 4 },
+      ],
+    },
+    now,
+  );
+  assert.ok(timedEncounter);
+  clock = await timedEncounters.current(tokens[0], campaign, now);
+  if (clock.encounter.order[clock.encounter.turn].characterId !== hero) {
+    assert.ok(
+      await timedEncounters.transition(
+        tokens[0],
+        campaign,
+        {
+          operationId: randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: clock.version,
+          action: "advance",
+        },
+        now,
+      ),
+    );
+    clock = await timedEncounters.current(tokens[0], campaign, now);
+  }
+  const timedCast = {
+    ...cast,
+    operationId: randomUUID(),
+    casterRevision: 4,
+    targetRevision: 4,
+    spellId: timedSpellId,
+    encounterId: timedEncounter.encounterId,
+    encounterVersion: clock.version,
+  };
+  const effect = await spells.cast(tokens[0], campaign, timedCast, now);
+  assert.equal(effect.temporaryGranted, 5);
+  while (clock.encounter.round === 1) {
+    const advance = {
+      operationId: randomUUID(),
+      expectedBranch: 0,
+      expectedVersion: clock.version,
+      action: "advance",
+    };
+    const [a, b] = await Promise.all([
+      timedEncounters.transition(tokens[0], campaign, advance, now),
+      timedEncounters.transition(tokens[0], campaign, advance, now),
+    ]);
+    assert.deepEqual(a, b);
+    assert.ok(a);
+    clock = await timedEncounters.current(tokens[0], campaign, now);
+  }
+  const expired = await q(
+    "SELECT sheet,revision FROM character_sheets WHERE character_id=?",
+    target,
+  ).first();
+  assert.equal(expired.revision, 6);
+  assert.equal(JSON.parse(expired.sheet).details.combat.hitPoints.temporary, 0);
+  assert.equal(JSON.parse(expired.sheet).details.combat.temporarySpellHp, undefined);
+  console.log(
+    "Verified live timed spell: atomic slot and temporary HP, expiry at round boundary, duplicate advance returned same receipt.",
+  );
+  // Actual reviewed core spell, not a synthetic definition. Exact version 2
+  // is required. The fixture DM supplies the target, the server rolls the attack.
+  assert.ok(
+    await timedEncounters.transition(
+      tokens[0],
+      campaign,
+      {
+        operationId: randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: clock.version,
+        action: "end",
+      },
+      now,
+    ),
+  );
+  const beforeRay = await q(
+    "SELECT revision FROM character_sheets WHERE character_id=?",
+    hero,
+  ).first();
+  await q(
+    "UPDATE character_sheets SET revision=revision+1,sheet=? WHERE character_id=?",
+    JSON.stringify({
+      ...base,
+      details: {
+        identity: { creatureTypeId: "humanoid" },
+        combat: { hitPoints: { current: 8, maximum: 10 }, baseAttackBonus: 1 },
+        spellcasting: [
+          {
+            sourceId: "wizard",
+            tradition: "arcane",
+            castingMode: "prepared",
+            ability: "int",
+            casterLevel: 1,
+            slots: [{ level: 0, base: 2 }],
+            spells: [{ spellId: "acid-splash", level: 0, prepared: 2 }],
+          },
+        ],
+      },
+    }),
+    hero,
+  ).run();
+  const beforeRayTarget = await q(
+    "SELECT revision,sheet FROM character_sheets WHERE character_id=?",
+    target,
+  ).first();
+  const rayTarget = JSON.parse(beforeRayTarget.sheet);
+  rayTarget.details.combat.armorClass = { armor: 4 };
+  await q(
+    "UPDATE character_sheets SET revision=revision+1,sheet=? WHERE character_id=?",
+    JSON.stringify(rayTarget),
+    target,
+  ).run();
+  const ray = createCampaignSpellStore(db, (sides) => (sides === 20 ? 15 : 2));
+  const rayDraft = {
+    ...cast,
+    operationId: randomUUID(),
+    casterRevision: beforeRay.revision + 1,
+    targetRevision: beforeRayTarget.revision + 1,
+    spellId: "acid-splash",
+    spellRevision: 2,
+    sourceId: "wizard",
+    level: 0,
+  };
+  assert.equal(await ray.cast(tokens[0], campaign, { ...rayDraft, spellRevision: 1 }, now), null);
+  const rayResult = await ray.cast(tokens[0], campaign, rayDraft, now);
+  assert.equal(rayResult.attackHit, true);
+  assert.equal(rayResult.damage, 2);
+  assert.equal(rayResult.slotsUsed, 1);
+  assert.equal(rayResult.remainingHp, rayResult.previousHp - 2);
+  console.log(
+    "Verified actual SRD Acid Splash revision two: server touch attack, acid damage and one slot; reference-only revision refused.",
+  );
   console.log(
     "Verified live development combat: DM authorization, one concurrent receipt, atomic HP and memory, stale revision denial.",
   );
@@ -376,7 +564,9 @@ try {
       const db = proxy.env.DB;
       await db.batch([
         db.prepare("DELETE FROM campaign_spell_receipts WHERE campaign_id=?").bind(campaign),
-        db.prepare("DELETE FROM d20_catalog_entities WHERE entity_id=?").bind(spellId),
+        db
+          .prepare("DELETE FROM d20_catalog_entities WHERE entity_id IN (?,?)")
+          .bind(spellId, timedSpellId),
         db.prepare("DELETE FROM campaign_combat_receipts WHERE campaign_id=?").bind(campaign),
         db.prepare("DELETE FROM campaign_memories WHERE campaign_id=?").bind(campaign),
         db
