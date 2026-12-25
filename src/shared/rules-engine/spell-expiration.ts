@@ -15,6 +15,17 @@ export function expireEncounterSpellEffects(
   const combat = details.combat,
     temp = combat?.temporarySpellHp;
   const conditions = details.conditions;
+  const summons = details.summonedCreatures;
+  const nextSummons = summons?.filter(
+    (s) =>
+      !(encounterId === null || s.encounterId === encounterId) ||
+      (!ended && s.expiresRound > round),
+  );
+  const ready = combat?.readiedCounterspell;
+  const clearReady =
+    !!ready &&
+    (encounterId === null || ready.encounterId === encounterId) &&
+    (ended || round > ready.round + 1);
   const expired = (id: string | undefined, expires: number | undefined) =>
     id !== undefined &&
     (encounterId === null || id === encounterId) &&
@@ -34,18 +45,22 @@ export function expireEncounterSpellEffects(
   const expiredTemp =
     !!temp && (expired(temp.encounterId, temp.expiresRound) || concentrationExpired);
   if (
+    JSON.stringify(summons) === JSON.stringify(nextSummons) &&
+    !clearReady &&
     !expiredTemp &&
     !concentrationExpired &&
     JSON.stringify(conditions) === JSON.stringify(nextConditions)
   )
     return null;
   const nextCombat =
-    (expiredTemp || concentrationExpired) && combat
+    (expiredTemp || concentrationExpired || clearReady) && combat
       ? {
           ...combat,
-          temporarySpellHp: undefined,
+          ...(clearReady ? { readiedCounterspell: undefined } : {}),
+          ...(expiredTemp || concentrationExpired
+            ? { temporarySpellHp: undefined, hitPoints: { ...combat.hitPoints, temporary: 0 } }
+            : {}),
           ...(concentrationExpired ? { concentration: undefined } : {}),
-          hitPoints: { ...combat.hitPoints, temporary: 0 },
         }
       : combat;
   return characterSheetSchema.parse({
@@ -53,6 +68,7 @@ export function expireEncounterSpellEffects(
     details: {
       ...details,
       ...(nextConditions ? { conditions: nextConditions } : {}),
+      ...(nextSummons ? { summonedCreatures: nextSummons } : {}),
       ...(nextCombat ? { combat: nextCombat } : {}),
     },
   });

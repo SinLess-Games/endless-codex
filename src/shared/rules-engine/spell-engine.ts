@@ -26,6 +26,9 @@ type Input = {
   confirmedAreaRadiusFeet?: number;
   verifiedFocusIds?: readonly string[];
   verifiedMaterialIds?: readonly string[];
+  verifiedSummon?: { id: string; revision: number };
+  summonId?: string;
+  summonReadyVersion?: number;
   self: boolean;
   encounterId?: string;
   encounterRound?: number;
@@ -56,6 +59,14 @@ type Result = {
   save?: { roll: number; modifier: number; dc: number; success: boolean };
   appliedConditions?: string[];
   dispelledConditions?: string[];
+  summoned?: {
+    summonId: string;
+    creatureId: string;
+    creatureRevision: number;
+    quantity: number;
+    expiresRound: number;
+    readyVersion?: number;
+  };
   dispelChecks?: { conditionId: string; roll: number; dc: number; success: boolean }[];
   rawMagnitude?: number;
   concentrationCheck?: { roll: number; dc: number; success: boolean };
@@ -252,15 +263,19 @@ export const classicSpells: SpellPlugin = {
       return null;
     if (
       conversion &&
-      (source.sourceId !== "cleric" ||
+      ((source.conversion === "summon-nature-ally"
+        ? source.sourceId !== "druid"
+        : source.sourceId !== "cleric") ||
         source.tradition !== "divine" ||
         source.castingMode !== "prepared" ||
-        !["cure", "inflict"].includes(source.conversion ?? "") ||
+        !["cure", "inflict", "summon-nature-ally"].includes(source.conversion ?? "") ||
         input.conversionSpellId === input.spellId ||
         !(
           source.conversion === "cure"
             ? /^cure-(light|moderate|serious|critical)-wounds$/
-            : /^inflict-(light|moderate|serious|critical)-wounds$/
+            : source.conversion === "inflict"
+              ? /^inflict-(light|moderate|serious|critical)-wounds$/
+              : /^summon-nature-?s-ally-[ivx]+$/
         ).test(input.spellId) ||
         chosenSpell[0].domainId ||
         preparedMeta.length ||
@@ -269,7 +284,9 @@ export const classicSpells: SpellPlugin = {
         !structured.effects.every((e) =>
           source.conversion === "cure"
             ? e.kind === "healing"
-            : e.kind === "damage" && e.damageType === "negative-energy",
+            : source.conversion === "inflict"
+              ? e.kind === "damage" && e.damageType === "negative-energy"
+              : e.kind === "summon",
         ))
     )
       return null;
@@ -358,7 +375,12 @@ export const classicSpells: SpellPlugin = {
             rules.persistence?.mode !== "concentration" ||
             !!input.areaTargetCount)) ||
         rules.casting?.ritual ||
-        (rules.casting?.action ?? "standard") !== "standard" ||
+        ((rules.casting?.action ?? "standard") !== "standard" &&
+          !(
+            rules.casting?.action === "full-round" &&
+            structured.effects.every((e) => e.kind === "summon") &&
+            input.summonReadyVersion
+          )) ||
         !rules.persistence ||
         !["instantaneous", "timed", "concentration"].includes(rules.persistence.mode) ||
         rules.persistence.repeat ||
@@ -442,6 +464,7 @@ export const classicSpells: SpellPlugin = {
     let arcaneFailure: Result["arcaneFailure"];
     let save: Result["save"];
     let appliedConditions: string[] | undefined;
+    let summoned: Result["summoned"];
     let dispelledConditions: string[] | undefined;
     let dispelChecks: Result["dispelChecks"];
     let nextConditions = target.details?.conditions;
@@ -471,7 +494,7 @@ export const classicSpells: SpellPlugin = {
       // Only one typed effect and explicit supported saves. No ongoing damage,
       // summon, concentration, material costs or attack rolls in this slice.
       if (
-        !["damage", "healing", "temporary-hit-points", "condition", "special"].includes(
+        !["damage", "healing", "temporary-hit-points", "condition", "special", "summon"].includes(
           mechanic.kind,
         )
       )
@@ -486,10 +509,17 @@ export const classicSpells: SpellPlugin = {
           input.areaTargetCount)
       )
         return null;
-      if (timed !== (mechanic.kind === "condition" || mechanic.kind === "temporary-hit-points"))
+      if (
+        timed !==
+        (mechanic.kind === "condition" ||
+          mechanic.kind === "temporary-hit-points" ||
+          mechanic.kind === "summon")
+      )
         return null;
       const baseDuration =
-        mechanic.kind === "condition" || mechanic.kind === "temporary-hit-points"
+        mechanic.kind === "condition" ||
+        mechanic.kind === "temporary-hit-points" ||
+        mechanic.kind === "summon"
           ? (mechanic.duration ?? rules.persistence?.duration)
           : undefined;
       const duration =
@@ -686,6 +716,38 @@ export const classicSpells: SpellPlugin = {
           }
         }
       }
+      if (mechanic.kind === "summon") {
+        if (
+          !input.self ||
+          input.areaTargetCount ||
+          !input.encounterId ||
+          !input.encounterRound ||
+          !input.summonId ||
+          !duration ||
+          !input.verifiedSummon ||
+          input.verifiedSummon.id !== mechanic.creature.id ||
+          input.verifiedSummon.revision !== mechanic.creature.revision ||
+          mechanic.quantity > 10 ||
+          (caster.details?.summonedCreatures?.length ?? 0) >= 20 ||
+          structured.attack ||
+          structured.save ||
+          structured.resistance ||
+          concentration
+        )
+          return null;
+        if (factor > 0)
+          summoned = {
+            summonId: input.summonId,
+            creatureId: mechanic.creature.id,
+            creatureRevision: mechanic.creature.revision,
+            quantity: mechanic.quantity,
+            expiresRound:
+              input.encounterRound +
+              Math.min(duration.value, source.casterLevel * (meta.extend ? 2 : 1)) +
+              (input.summonReadyVersion ? 1 : 0),
+            ...(input.summonReadyVersion ? { readyVersion: input.summonReadyVersion } : {}),
+          };
+      }
       if (mechanic.kind === "special" && mechanic.mechanic === "targeted-dispel" && factor > 0) {
         dispelledConditions = [];
         dispelChecks = [];
@@ -748,6 +810,14 @@ export const classicSpells: SpellPlugin = {
       details: {
         ...caster.details,
         spellcasting: sources.map((s) => (s === source ? sourceNext : s)),
+        ...(summoned && input.encounterId
+          ? {
+              summonedCreatures: [
+                ...(caster.details?.summonedCreatures ?? []),
+                { ...summoned, spellId: input.spellId, encounterId: input.encounterId },
+              ],
+            }
+          : {}),
         ...(costTotals.size
           ? {
               resources: resources.map((r) =>
@@ -825,6 +895,7 @@ export const classicSpells: SpellPlugin = {
             ...(save ? { save } : {}),
             ...(appliedConditions ? { appliedConditions } : {}),
             ...(dispelledConditions ? { dispelledConditions, dispelChecks } : {}),
+            ...(summoned ? { summoned } : {}),
           }
         : {}),
       previousHp: hp.current,

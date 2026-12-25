@@ -16,6 +16,16 @@ export const spellCastSchema = z.strictObject({
   conversionSpellId: id.optional(),
   confirmedDistanceFeet: z.number().int().min(0).max(10000).optional(),
   confirmedAreaRadiusFeet: z.number().int().min(0).max(10000).optional(),
+  counterspell: z
+    .strictObject({
+      characterId: id,
+      revision: z.number().int().positive(),
+      sourceId: id,
+      spellId: id,
+      spellRevision: z.number().int().positive(),
+      level: z.number().int().min(0).max(9),
+    })
+    .optional(),
   encounterId: z.uuid().optional(),
   encounterVersion: z.number().int().positive().optional(),
 });
@@ -42,6 +52,30 @@ export const spellCastResultSchema = z.strictObject({
   slotLevel: z.number().int().min(0).max(9).optional(),
   domainSlotUsed: z.boolean().optional(),
   specialistSlotUsed: z.boolean().optional(),
+  counterspell: z
+    .strictObject({
+      characterId: id,
+      revision: z.number().int().positive(),
+      success: z.boolean(),
+      spent: z.boolean(),
+      identification: z
+        .strictObject({
+          roll: z.number().int().min(1).max(20),
+          dc: z.number().int(),
+          modifier: z.number().int(),
+          success: z.boolean(),
+        })
+        .optional(),
+      check: z
+        .strictObject({
+          roll: z.number().int().min(1).max(20),
+          dc: z.number().int(),
+          modifier: z.number().int(),
+          success: z.boolean(),
+        })
+        .optional(),
+    })
+    .optional(),
   healing: z.number().int().nonnegative(),
   nonlethalHealed: z.number().int().nonnegative().optional(),
   damage: z.number().int().nonnegative().optional(),
@@ -66,6 +100,16 @@ export const spellCastResultSchema = z.strictObject({
       modifier: z.number().int(),
       dc: z.number().int(),
       success: z.boolean(),
+    })
+    .optional(),
+  summoned: z
+    .strictObject({
+      summonId: z.uuid(),
+      creatureId: id,
+      creatureRevision: z.number().int().positive(),
+      quantity: z.number().int().min(1).max(10),
+      expiresRound: z.number().int().positive(),
+      readyVersion: z.number().int().positive().optional(),
     })
     .optional(),
   appliedConditions: z.array(id).max(64).optional(),
@@ -127,7 +171,8 @@ export const concentrationCommandSchema = z.strictObject({
   expectedRevision: z.number().int().positive(),
   encounterId: z.uuid(),
   encounterVersion: z.number().int().positive(),
-  action: z.enum(["maintain", "end"]),
+  action: z.enum(["maintain", "end", "ready-counterspell"]),
+  counterTargetId: id.optional(),
 });
 export const concentrationResultSchema = z.strictObject({
   operationId: z.uuid(),
@@ -135,5 +180,6 @@ export const concentrationResultSchema = z.strictObject({
   characterId: id,
   revision: z.number().int().positive(),
   maintained: z.boolean(),
+  counterspellReadied: z.boolean().optional(),
   round: z.number().int().positive(),
 });

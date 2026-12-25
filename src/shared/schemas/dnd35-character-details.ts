@@ -167,6 +167,9 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
           nonlethal: whole.optional(),
         })
         .optional(),
+      readiedCounterspell: z
+        .strictObject({ encounterId: z.uuid(), targetId: ref, readiedVersion: whole, round: whole })
+        .optional(),
       concentration: z
         .strictObject({
           encounterId: z.uuid(),
@@ -393,6 +396,21 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
     .max(64)
     .optional(),
   resources: z.array(limitedUse).max(128).optional(),
+  summonedCreatures: z
+    .array(
+      z.strictObject({
+        summonId: z.uuid(),
+        creatureId: ref,
+        creatureRevision: whole,
+        spellId: ref,
+        encounterId: z.uuid(),
+        expiresRound: whole,
+        readyVersion: whole.optional(),
+        quantity: z.number().int().min(1).max(10),
+      }),
+    )
+    .max(20)
+    .optional(),
   companions: z
     .array(
       z.strictObject({

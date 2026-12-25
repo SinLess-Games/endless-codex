@@ -23,7 +23,9 @@
       "Cleric cure and inflict conversion and eight reviewed living-target Cure/Inflict Wounds spells",
       "Wizard specialization, school bonus slots, DM-verified spellbook additions, Enlarge and Widen bounds",
       "Atomic inventory-linked consumable components and reusable focus possession",
-      "Targeted dispel of known round-bound magical conditions"
+      "Targeted dispel of known round-bound magical conditions",
+      "Readied single-target counterspell with matching spell or Dispel Magic and atomic receipts",
+      "Pinned temporary summoning records with encounter expiry and wolf option"
     ],
     "limitations": [
       "Preserves recorded components by default; derived feat mode excludes already-recorded feat bonuses. Does not adjudicate general stacking, special grants, class progression, conditional effects or unreviewed prerequisites.",

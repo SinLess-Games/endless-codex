@@ -3035,6 +3035,182 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(await store.readSheet(player.token, campaign.id, a.id, now)).toMatchObject({
       sheet: { details: { combat: { hitPoints: { temporary: 0 } } } },
     });
+    // Counterspell fixture uses three independent combatants and exact encounter versions.
+    const ended = await initiative.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: endClock.version,
+        action: "end",
+      },
+      now,
+    );
+    if (!ended) throw Error("cannot end existing fixture");
+    const counterChar = await store.createCharacter(
+      owner.token,
+      campaign.id,
+      { name: "Counter fixture" },
+      now,
+    );
+    if (!counterChar) throw Error("counter fixture");
+    const incomingId = "synthetic-counter-incoming";
+    const exactDef = {
+      schemaVersion: 1,
+      kind: "spell",
+      id: incomingId,
+      revision: 1,
+      ruleset: { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
+      name: "Counter fixture spell",
+      metadata: {
+        visibility: "catalog",
+        tags: [],
+        source: { key: "fixture", locator: "test", license: "original", attributionKey: "fixture" },
+      },
+      data: {
+        level: 1,
+        traditions: ["arcane"],
+        components: ["verbal", "somatic"],
+        spellLists: [
+          {
+            source: {
+              kind: "class",
+              id: "wizard",
+              revision: 1,
+              ruleset: { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
+            },
+            level: 1,
+          },
+        ],
+        targeting: { mode: "creature" },
+        persistence: { mode: "instantaneous" },
+        resolution: { effects: [{ kind: "healing", amount: { kind: "fixed", value: 2 } }] },
+      },
+    };
+    await createD20CatalogStore(binding).publish(exactDef);
+    const currentA = await store.readSheet(player.token, campaign.id, a.id, now),
+      currentT = await store.readSheet(owner.token, campaign.id, t.id, now);
+    if (!currentA || !currentT) throw Error("missing fixture sheets");
+    const spellFixture = {
+      ...base,
+      abilityScores: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 },
+      skillRankHalves: [{ skillId: "spellcraft", halves: 8 }],
+      details: {
+        identity: { creatureTypeId: "humanoid" },
+        combat: { hitPoints: { current: 10, maximum: 10 } },
+        skills: { modifiers: [{ skillId: "spellcraft", ability: "int" }] },
+        spellcasting: [
+          {
+            sourceId: "wizard",
+            tradition: "arcane",
+            ability: "int",
+            castingMode: "prepared",
+            casterLevel: 3,
+            slots: [{ level: 1, base: 2 }],
+            spells: [{ spellId: incomingId, level: 1, prepared: 1 }],
+          },
+        ],
+      },
+    };
+    expect(
+      await store.saveSheet(player.token, campaign.id, a.id, currentA.revision, spellFixture, now),
+    ).toMatchObject({ state: "saved" });
+    expect(
+      await store.saveSheet(owner.token, campaign.id, counterChar.id, 1, spellFixture, now),
+    ).toMatchObject({ state: "saved" });
+    const currentOrder = createCampaignEncounterStore(
+      binding,
+      vi.fn().mockReturnValueOnce(10).mockReturnValueOnce(12).mockReturnValueOnce(14),
+    );
+    let cc = await currentOrder.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: ended.version,
+        participants: [
+          { characterId: a.id, sheetRevision: currentA.revision + 1 },
+          { characterId: t.id, sheetRevision: currentT.revision },
+          { characterId: counterChar.id, sheetRevision: 2 },
+        ],
+      },
+      now,
+    );
+    if (!cc) throw Error("missing counter encounter");
+    async function advanceTo(id: string) {
+      for (let i = 0; i < 3; i++) {
+        if (cc?.order[cc.turn].characterId === id) return;
+        if (!cc) throw Error("encounter");
+        cc = await currentOrder.transition(
+          owner.token,
+          campaign.id,
+          {
+            operationId: crypto.randomUUID(),
+            expectedBranch: 0,
+            expectedVersion: cc.version,
+            action: "advance",
+          },
+          now,
+        );
+      }
+      throw Error("missing turn");
+    }
+    await advanceTo(counterChar.id);
+    if (!cc) throw Error("encounter");
+    const readied = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: counterChar.id,
+      expectedRevision: 2,
+      encounterId: cc.encounterId,
+      encounterVersion: cc.version,
+      action: "ready-counterspell",
+      counterTargetId: a.id,
+    };
+    expect(await casts.concentration(owner.token, campaign.id, readied, now)).toMatchObject({
+      counterspellReadied: true,
+      revision: 3,
+    });
+    await advanceTo(a.id);
+    if (!cc) throw Error("encounter");
+    const counterCast = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      casterId: a.id,
+      targetId: t.id,
+      casterRevision: currentA.revision + 1,
+      targetRevision: currentT.revision,
+      sourceId: "wizard",
+      spellId: incomingId,
+      spellRevision: 1,
+      level: 1,
+      encounterId: cc.encounterId,
+      encounterVersion: cc.version,
+      counterspell: {
+        characterId: counterChar.id,
+        revision: 3,
+        sourceId: "wizard",
+        spellId: incomingId,
+        spellRevision: 1,
+        level: 1,
+      },
+    };
+    const counterStore = createCampaignSpellStore(binding, () => 20);
+    const counterResult = await counterStore.cast(owner.token, campaign.id, counterCast, now);
+    expect(counterResult).toMatchObject({
+      healing: 0,
+      counterspell: { success: true, spent: true, revision: 4 },
+    });
+    expect(await counterStore.cast(owner.token, campaign.id, counterCast, now)).toEqual(
+      counterResult,
+    );
+    expect(await store.readSheet(owner.token, campaign.id, counterChar.id, now)).toMatchObject({
+      revision: 4,
+      sheet: { details: { spellcasting: [{ slots: [{ used: 1 }], spells: [{ expended: 1 }] }] } },
+    });
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", incomingId).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", concId).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", areaId).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", effectId).run();

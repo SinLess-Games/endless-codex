@@ -341,6 +341,13 @@ export function createCampaignPersistenceStore(binding: D1Database) {
         if (previous.sheet.system === "dnd-3.5") {
           const old = previous.sheet.details,
             next = sheet.details;
+          if (JSON.stringify(old?.summonedCreatures) !== JSON.stringify(next?.summonedCreatures))
+            return { state: "invalid" } as const;
+          if (
+            JSON.stringify(old?.combat?.readiedCounterspell) !==
+            JSON.stringify(next?.combat?.readiedCounterspell)
+          )
+            return { state: "invalid" } as const;
           const oldCore = old?.spellRulesMode === "core-class",
             nextCore = next?.spellRulesMode === "core-class";
           if (oldCore || nextCore) {

@@ -12,6 +12,7 @@ import {
   spellAreaCastSchema,
   spellAreaCastResultSchema,
 } from "@/shared/schemas/spell-actions";
+import { resolveClassicCounterspell } from "@/shared/rules-engine/dnd35-counterspell";
 import { campaignSpellEngine, castSpellArea } from "@/shared/rules-engine/spell-engine";
 import { createD20CatalogStore, d20Fingerprint } from "./d20-catalog";
 import { d20EntitySchema } from "@/shared/d20/entities";
@@ -305,15 +306,28 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const sheet = parsedSheet.data,
         combat = sheet.details?.combat,
         c = combat?.concentration;
+      const ready = d.action === "ready-counterspell";
       if (
-        !combat ||
-        !c ||
-        c.encounterId !== d.encounterId ||
-        clock.round >= c.maximumRound ||
-        clock.round > c.lastMaintainedRound + 1 ||
-        (combat.hitPoints?.current ?? 0) <= 0 ||
-        sheet.details?.conditions?.length ||
-        (d.action === "maintain" && clock.round <= c.lastMaintainedRound)
+        ready &&
+        (!d.counterTargetId ||
+          d.counterTargetId === d.characterId ||
+          !clock.order.some((x: { characterId: string }) => x.characterId === d.counterTargetId) ||
+          c ||
+          !combat ||
+          (combat.hitPoints?.current ?? 0) <= 0 ||
+          sheet.details?.conditions?.length)
+      )
+        return null;
+      if (
+        !ready &&
+        (!combat ||
+          !c ||
+          c.encounterId !== d.encounterId ||
+          clock.round >= c.maximumRound ||
+          clock.round > c.lastMaintainedRound + 1 ||
+          (combat.hitPoints?.current ?? 0) <= 0 ||
+          sheet.details?.conditions?.length ||
+          (d.action === "maintain" && clock.round <= c.lastMaintainedRound))
       )
         return null;
       const next = characterSheetSchema.parse({
@@ -322,13 +336,22 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           ...sheet.details,
           combat: {
             ...combat,
-            ...(d.action === "maintain"
-              ? { concentration: { ...c, lastMaintainedRound: clock.round } }
-              : {
-                  concentration: undefined,
-                  temporarySpellHp: undefined,
-                  hitPoints: { ...combat.hitPoints, temporary: 0 },
-                }),
+            ...(ready
+              ? {
+                  readiedCounterspell: {
+                    encounterId: d.encounterId,
+                    targetId: d.counterTargetId,
+                    readiedVersion: d.encounterVersion,
+                    round: clock.round,
+                  },
+                }
+              : d.action === "maintain"
+                ? { concentration: { ...c, lastMaintainedRound: clock.round } }
+                : {
+                    concentration: undefined,
+                    temporarySpellHp: undefined,
+                    hitPoints: { ...combat?.hitPoints, temporary: 0 },
+                  }),
           },
         },
       });
@@ -338,6 +361,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         characterId: d.characterId,
         revision: d.expectedRevision + 1,
         maintained: d.action === "maintain",
+        ...(ready ? { counterspellReadied: true } : {}),
         round: clock.round,
       });
       const commit = crypto.randomUUID(),
@@ -386,6 +410,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       if (!parsed.success || !args) return null;
       const d = parsed.data;
       if (
+        !!d.counterspell ||
         new Set(d.targets.map((t) => t.targetId)).size !== d.targets.length ||
         !d.encounterId ||
         !d.encounterVersion
@@ -766,6 +791,39 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const materials = materialCosts(definition),
         verifiedMaterialIds = materials.map((m) => m.id);
       const clock = row.encounterState ? JSON.parse(row.encounterState) : null;
+      let verifiedSummon: { id: string; revision: number; fingerprint: string } | undefined;
+      if (definition.kind === "spell") {
+        const summons =
+          definition.data.resolution?.effects.filter((e) => e.kind === "summon") ?? [];
+        if (summons.length) {
+          if (summons.length !== 1 || !self || !d.encounterId || clock?.status !== "active")
+            return null;
+          const ref = summons[0].creature;
+          const row = await primary()
+            .prepare(
+              "SELECT fingerprint FROM d20_catalog_entities WHERE system=? AND ruleset_version=? AND sheet_version=? AND kind='creature' AND entity_id=? AND revision=?",
+            )
+            .bind(pin.system, pin.rulesetVersion, pin.sheetVersion, ref.id, ref.revision)
+            .first<{ fingerprint: string }>();
+          if (
+            !row ||
+            !(await createD20CatalogStore(db).resolveMatch(
+              {
+                kind: "creature",
+                id: ref.id,
+                revision: ref.revision,
+                ...pin,
+                fingerprint: row.fingerprint,
+                visibility: "catalog",
+              },
+              row.fingerprint,
+              pin,
+            ))
+          )
+            return null;
+          verifiedSummon = { id: ref.id, revision: ref.revision, fingerprint: row.fingerprint };
+        }
+      }
       const computed = campaignSpellEngine.cast(
         pin,
         {
@@ -775,13 +833,159 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           definition,
           verifiedFocusIds,
           verifiedMaterialIds,
+          verifiedSummon,
+          summonId: d.operationId,
+          ...(verifiedSummon &&
+          clock?.status === "active" &&
+          definition.kind === "spell" &&
+          definition.data.casting?.action === "full-round"
+            ? { summonReadyVersion: clock.version + clock.order.length }
+            : {}),
           self,
           encounterRound: clock?.status === "active" ? clock.round : undefined,
         },
         roll,
       );
       if (!computed) return null;
-      const { casterSheet, targetSheet, ...out } = computed;
+      let { casterSheet, targetSheet, ...out } = computed;
+      let counterUpdate:
+        | {
+            id: string;
+            revision: number;
+            old: string;
+            next: string;
+            definitionFingerprint: string;
+            result: {
+              characterId: string;
+              revision: number;
+              success: boolean;
+              spent: boolean;
+              identification?: { roll: number; dc: number; modifier: number; success: boolean };
+              check?: { roll: number; dc: number; modifier: number; success: boolean };
+            };
+          }
+        | undefined;
+      if (d.counterspell) {
+        const v = d.counterspell;
+        if (
+          !d.encounterId ||
+          !d.encounterVersion ||
+          clock?.status !== "active" ||
+          d.casterId === v.characterId ||
+          !clock.order.some((x: { characterId: string }) => x.characterId === v.characterId)
+        )
+          return null;
+        const counter = await primary()
+          .prepare(
+            "SELECT cs.sheet,def.fingerprint FROM characters ch JOIN character_sheets cs ON cs.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=ch.campaign_id AND cm.user_id=ch.owner_id JOIN d20_catalog_entities def ON def.system=? AND def.ruleset_version=? AND def.sheet_version=? AND def.kind='spell' AND def.entity_id=? AND def.revision=? WHERE ch.campaign_id=? AND ch.id=? AND ch.deleted_at IS NULL AND cs.revision=? AND cm.joined_at<=?",
+          )
+          .bind(
+            pin.system,
+            pin.rulesetVersion,
+            pin.sheetVersion,
+            v.spellId,
+            v.spellRevision,
+            campaignId,
+            v.characterId,
+            v.revision,
+            args[1],
+          )
+          .first<{ sheet: string; fingerprint: string }>();
+        if (!counter || definition.kind !== "spell") return null;
+        const readySheet = characterSheetSchema.safeParse(JSON.parse(counter.sheet));
+        if (!readySheet.success || readySheet.data.system !== CampaignSystem.Dnd35) return null;
+        const ready = readySheet.data.details?.combat?.readiedCounterspell;
+        if (!ready || d.encounterVersion - ready.readiedVersion >= clock.order.length) return null;
+        const counterDefinition = await createD20CatalogStore(db).resolveMatch(
+          {
+            kind: "spell",
+            id: v.spellId,
+            revision: v.spellRevision,
+            ...pin,
+            fingerprint: counter.fingerprint,
+            visibility: "catalog",
+          },
+          counter.fingerprint,
+          pin,
+        );
+        const incoming = characterSheetSchema.safeParse(JSON.parse(row.caster));
+        if (
+          !counterDefinition ||
+          !incoming.success ||
+          incoming.data.system !== CampaignSystem.Dnd35
+        )
+          return null;
+        const incomingLevel = incoming.data.details?.spellcasting?.find(
+          (s) => s.sourceId === d.sourceId,
+        )?.casterLevel;
+        if (!incomingLevel) return null;
+        const resolved = resolveClassicCounterspell(
+          {
+            counter: JSON.parse(counter.sheet),
+            incoming: definition,
+            counterDefinition,
+            sourceId: v.sourceId,
+            level: v.level,
+            incomingLevel: d.level,
+            incomingCasterLevel: incomingLevel,
+            encounterId: d.encounterId,
+            encounterVersion: d.encounterVersion,
+            round: clock.round,
+            casterId: d.casterId,
+          },
+          roll,
+        );
+        if (!resolved) return null;
+        const { sheet, ...response } = resolved;
+        counterUpdate = {
+          id: v.characterId,
+          revision: v.revision,
+          old: counter.sheet,
+          next: JSON.stringify(sheet),
+          definitionFingerprint: counter.fingerprint,
+          result: { characterId: v.characterId, revision: v.revision + 1, ...response },
+        };
+        if (v.characterId === d.targetId && !resolved.success) {
+          if (
+            targetSheet.system !== CampaignSystem.Dnd35 ||
+            sheet.system !== CampaignSystem.Dnd35 ||
+            v.revision !== d.targetRevision
+          )
+            return null;
+          const next = characterSheetSchema.parse({
+            ...targetSheet,
+            details: {
+              ...targetSheet.details,
+              spellcasting: sheet.details?.spellcasting,
+              combat: { ...targetSheet.details?.combat, readiedCounterspell: undefined },
+            },
+          });
+          counterUpdate.next = JSON.stringify(next);
+        }
+        if (resolved.success) {
+          // Rebuild caster from original sheet with only spent casting resources.
+          if (casterSheet.system !== CampaignSystem.Dnd35) return null;
+          casterSheet = characterSheetSchema.parse({
+            ...incoming.data,
+            details: {
+              ...incoming.data.details,
+              spellcasting: casterSheet.details?.spellcasting,
+              resources: casterSheet.details?.resources,
+            },
+          });
+          targetSheet = characterSheetSchema.parse(JSON.parse(row.target));
+          out = {
+            slotsUsed: out.slotsUsed,
+            slotLevel: out.slotLevel,
+            domainSlotUsed: out.domainSlotUsed,
+            specialistSlotUsed: out.specialistSlotUsed,
+            healing: 0,
+            damage: 0,
+            previousHp: out.previousHp,
+            remainingHp: out.previousHp,
+          };
+        }
+      }
       const targetChanged =
         out.healing > 0 ||
         (out.nonlethalHealed ?? 0) > 0 ||
@@ -799,8 +1003,10 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         spellRevision: d.spellRevision,
         level: d.level,
         casterRevision: d.casterRevision + 1,
-        targetRevision: d.targetRevision + (self || targetChanged ? 1 : 0),
+        targetRevision:
+          d.targetRevision + (self || targetChanged || counterUpdate?.id === d.targetId ? 1 : 0),
         ...out,
+        ...(counterUpdate ? { counterspell: counterUpdate.result } : {}),
       });
       const commit = crypto.randomUUID(),
         memory = campaignMemoryDraftSchema.parse({
@@ -827,7 +1033,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               " AND a.sheet=? AND t.sheet=? AND def.fingerprint=? AND def.document=? AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 AND NOT EXISTS(SELECT 1 FROM campaign_memories WHERE campaign_id=c.id AND operation_id=?)" +
               focusGuard +
               materialGuard +
-              " ON CONFLICT DO NOTHING",
+              " AND (? IS NULL OR EXISTS(SELECT 1 FROM characters cc JOIN character_sheets ss ON ss.character_id=cc.id JOIN campaign_members cm ON cm.campaign_id=cc.campaign_id AND cm.user_id=cc.owner_id WHERE cc.campaign_id=c.id AND cc.id=? AND cc.deleted_at IS NULL AND ss.revision=? AND ss.sheet=? AND cm.joined_at<=?)) AND (? IS NULL OR EXISTS(SELECT 1 FROM d20_catalog_entities cd WHERE cd.system=p.system AND cd.ruleset_version=p.ruleset_version AND cd.sheet_version=p.sheet_version AND cd.kind='spell' AND cd.entity_id=? AND cd.revision=? AND cd.fingerprint=? AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=cd.system AND n.ruleset_version=cd.ruleset_version AND n.sheet_version=cd.sheet_version AND n.kind=cd.kind AND n.entity_id=cd.entity_id AND n.revision>cd.revision)))" +
+              " AND (? IS NULL OR EXISTS(SELECT 1 FROM d20_catalog_entities sd WHERE sd.system=p.system AND sd.ruleset_version=p.ruleset_version AND sd.sheet_version=p.sheet_version AND sd.kind='creature' AND sd.entity_id=? AND sd.revision=? AND sd.fingerprint=? AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=sd.system AND n.ruleset_version=sd.ruleset_version AND n.sheet_version=sd.sheet_version AND n.kind=sd.kind AND n.entity_id=sd.entity_id AND n.revision>sd.revision))) ON CONFLICT DO NOTHING",
           )
           .bind(
             d.operationId,
@@ -844,7 +1051,37 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.operationId,
             JSON.stringify(verifiedFocusIds),
             JSON.stringify(materials),
+            counterUpdate?.id ?? null,
+            counterUpdate?.id ?? null,
+            counterUpdate?.revision ?? null,
+            counterUpdate?.old ?? null,
+            args[1],
+            counterUpdate?.id ?? null,
+            d.counterspell?.spellId ?? null,
+            d.counterspell?.spellRevision ?? null,
+            counterUpdate?.definitionFingerprint ?? null,
+            verifiedSummon?.id ?? null,
+            verifiedSummon?.id ?? null,
+            verifiedSummon?.revision ?? null,
+            verifiedSummon?.fingerprint ?? null,
           ),
+        ...(counterUpdate
+          ? [
+              p
+                .prepare(
+                  "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+                )
+                .bind(
+                  counterUpdate.next,
+                  args[1],
+                  counterUpdate.id,
+                  counterUpdate.revision,
+                  campaignId,
+                  d.operationId,
+                  commit,
+                ),
+            ]
+          : []),
         ...materials.flatMap((m) => [
           p
             .prepare(
@@ -879,7 +1116,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             args[1],
             d.targetId,
             d.targetRevision,
-            !self && targetChanged ? 1 : 0,
+            !self && targetChanged && counterUpdate?.id !== d.targetId ? 1 : 0,
             campaignId,
             d.operationId,
             commit,
