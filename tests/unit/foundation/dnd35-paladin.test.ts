@@ -10,6 +10,9 @@ import {
 } from "@/shared/schemas/campaign-persistence";
 import {
   activePaladin,
+  paladinPathFeet,
+  paladinMountSavingThrow,
+  resolvePaladinScan,
   paladinMountStats,
   paladinCourageBonus,
   expirePaladinSharedEffects,
@@ -574,4 +577,296 @@ it("shares a reviewed spell with the special mount, one slot and one magnitude",
   expect(r?.casterSheet.details?.spellcasting?.[0].slots?.find((x) => x.level === 1)?.used).toBe(1);
   expect(campaignSpellEngine.cast(pin, { ...input, gameMinute: 660 }, () => 4)).toBeNull();
   expect(campaignSpellEngine.cast(pin, { ...input, gameMinute: undefined }, () => 4)).toBeNull();
+});
+
+it("validates grid movement with alternating diagonal cost, difficult terrain and one move per version", () => {
+  const call = {
+    ...cmd,
+    action: "call-mount",
+    confirmed: true,
+    gameDay: 1,
+    gameHour: 0,
+    mountId,
+    position: { x: 0, y: 0 },
+  };
+  const m = updatePaladin(hero(11), call) as Classic;
+  const r = updatePaladin(m, {
+    ...cmd,
+    action: "mount-ride",
+    confirmed: true,
+    mounted: true,
+  }) as Classic;
+  const clock = {
+    status: "active",
+    encounterId: mountId,
+    round: 1,
+    version: 1,
+    order: [{ characterId: "paladin" }],
+    turn: 0,
+  };
+  const path = [
+    { x: 1, y: 1 },
+    { x: 2, y: 2 },
+    { x: 3, y: 2 },
+  ];
+  expect(paladinPathFeet({ x: 0, y: 0 }, path, false)).toBe(20);
+  expect(paladinPathFeet({ x: 0, y: 0 }, path, true)).toBe(40);
+  expect(paladinPathFeet({ x: 0, y: 0 }, [{ x: 2, y: 0 }], false)).toBeNull();
+  const move = {
+    ...cmd,
+    action: "mount-move",
+    confirmed: true,
+    path,
+    encounterId: mountId,
+    encounterVersion: 1,
+  };
+  const moved = updatePaladin(r, move, clock) as Classic;
+  expect(moved.details?.paladin?.mount).toMatchObject({
+    position: { x: 3, y: 2 },
+    lastMove: { feet: 20 },
+  });
+  expect(updatePaladin(moved, move, clock)).toBeNull();
+  expect(updatePaladin(r, { ...move, path: [{ x: 10, y: 0 }] }, clock)).toBeNull();
+  expect(
+    updatePaladin(
+      r,
+      {
+        ...move,
+        difficultTerrain: true,
+        path: Array.from({ length: 7 }, (_, i) => ({ x: i + 1, y: 0 })),
+      },
+      clock,
+    ),
+  ).toBeNull();
+  expect(updatePaladin(m, move, clock)).toBeNull();
+  expect(updatePaladin(r, move)).toBeNull();
+});
+it("shares only base saves and uses improved evasion, recording exact hp loss", () => {
+  const m = updatePaladin(hero(20), {
+    ...cmd,
+    action: "call-mount",
+    confirmed: true,
+    gameDay: 1,
+    gameHour: 0,
+    mountId,
+  }) as Classic;
+  const p = paladinMountStats(20, "heavy-warhorse")!;
+  const fort = paladinMountSavingThrow(m, "fortitude", 20, 12, true, () => 10);
+  expect(fort).toMatchObject({ sharedBase: 12, modifier: 15, success: true, damage: 6 });
+  expect(paladinMountSavingThrow(m, "reflex", 20, 13, true, () => 20)).toMatchObject({ damage: 0 });
+  expect(paladinMountSavingThrow(m, "reflex", 20, 13, true, () => 1)).toMatchObject({ damage: 6 });
+  expect(paladinMountSavingThrow(m, "will", 20, 13, false, () => 1)).toMatchObject({
+    sharedBase: 6,
+    modifier: 7,
+    damage: 13,
+  });
+  const n = updatePaladin(
+    m,
+    {
+      ...cmd,
+      action: "mount-save",
+      confirmed: true,
+      saveKind: "reflex",
+      saveDc: 20,
+      saveForHalf: true,
+      amount: 13,
+      gameDay: 1,
+    },
+    undefined,
+    () => 1,
+  );
+  expect(n?.details?.paladin).toMatchObject({
+    lastMountSave: { damage: 6, success: false },
+    mount: { currentHp: p.maximumHp - 6 },
+  });
+  expect(
+    updatePaladin(m, {
+      ...cmd,
+      action: "mount-save",
+      confirmed: true,
+      saveKind: "reflex",
+      saveDc: 20,
+      amount: 13,
+      gameDay: 1,
+    }),
+  ).toBeNull();
+  expect(paladinMountSavingThrow(hero(20), "will", 20, 13, false, () => 1)).toBeNull();
+});
+it("commands same-kind lower-HD animals, enforces concentration and daily cap", () => {
+  const m = updatePaladin(hero(11), {
+    ...cmd,
+    action: "call-mount",
+    confirmed: true,
+    gameDay: 1,
+    gameHour: 0,
+    mountId,
+  }) as Classic;
+  const target = {
+    ...base,
+    details: {
+      ...base.details,
+      identity: { raceId: "pony", creatureTypeId: "animal", alignment: "n" },
+      advancement: { racialHitDice: 2 },
+      combat: { armorClass: {}, hitPoints: { current: 10, maximum: 10 } },
+    },
+  };
+  const clock = {
+    status: "active",
+    encounterId: mountId,
+    version: 1,
+    round: 1,
+    order: [{ characterId: "paladin" }, { characterId: "victim" }],
+    turn: 0,
+  };
+  const c = {
+    operationId: op,
+    expectedBranch: 0,
+    expectedRevision: 1,
+    characterId: "paladin",
+    targetId: "victim",
+    targetRevision: 1,
+    power: "mount-command",
+    confirmed: true,
+    command: "halt",
+    normalAnimalConfirmed: true,
+    languageUnderstood: true,
+    lineOfEffect: true,
+    distanceFeet: 10,
+    encounterId: mountId,
+    encounterVersion: 1,
+  };
+  const r = resolvePaladinPower(
+    m,
+    c,
+    target,
+    clock,
+    () => 1,
+    () => 0,
+  );
+  expect(r).toMatchObject({
+    results: { success: true },
+    sheet: { details: { paladin: { mountCommandUsed: 1 } } },
+    targets: [{ sheet: { details: { paladinMountCommand: { command: "halt" } } } }],
+  });
+  expect(classicConditionState(r!.targets[0].sheet as Classic).has("dazed")).toBe(true);
+  expect(
+    expirePaladinSharedEffects(r?.targets[0].sheet, mountId, 2, false)?.details
+      ?.paladinMountCommand,
+  ).toBeUndefined();
+  expect(
+    resolvePaladinPower(
+      r?.sheet,
+      c,
+      target,
+      clock,
+      () => 1,
+      () => 0,
+    ),
+  ).toBeNull();
+  expect(
+    resolvePaladinPower(
+      m,
+      c,
+      {
+        ...target,
+        details: { ...target.details, identity: { raceId: "wolf", creatureTypeId: "animal" } },
+      },
+      clock,
+      () => 1,
+      () => 0,
+    ),
+  ).toBeNull();
+  const rider = updatePaladin(m, {
+    ...cmd,
+    action: "mount-ride",
+    confirmed: true,
+    mounted: true,
+  }) as Classic;
+  expect(
+    resolvePaladinPower(
+      rider,
+      c,
+      target,
+      clock,
+      () => 1,
+      () => 0,
+    ),
+  ).toMatchObject({
+    results: { concentration: 4, success: false },
+    sheet: { details: { paladin: { mountCommandUsed: 1 } } },
+  });
+  expect(
+    resolvePaladinPower(
+      m,
+      c,
+      target,
+      clock,
+      () => 20,
+      () => 0,
+    ),
+  ).toMatchObject({ results: { success: false } });
+});
+it("scans exact target sets for the three independent stages", () => {
+  const s = hero(11);
+  const target = (alignment: string, hd: number) => ({
+    ...base,
+    details: {
+      ...base.details,
+      identity: { alignment, creatureTypeId: "humanoid" },
+      advancement: { racialHitDice: hd },
+    },
+  });
+  const members = [
+    { characterId: "a", sheet: target("ne", 11) },
+    { characterId: "b", sheet: target("ce", 26) },
+    { characterId: "c", sheet: target("lg", 20) },
+  ];
+  const scan = {
+    operationId: op,
+    characterId: "paladin",
+    expectedBranch: 0,
+    expectedRevision: 1,
+    power: "detect-evil",
+    confirmed: true,
+    scanAreaId: "room",
+    scanTargets: members.map((x) => ({
+      characterId: x.characterId,
+      revision: 1,
+      distanceFeet: 25,
+      lineOfEffect: true,
+    })),
+  };
+  const clock = {
+    status: "active",
+    encounterId: mountId,
+    version: 1,
+    round: 1,
+    order: [{ characterId: "paladin" }],
+    turn: 0,
+  };
+  const turn = { ...scan, encounterId: mountId, encounterVersion: 1 };
+  const a = resolvePaladinScan(s, { ...turn, scanRounds: 1 }, members, clock);
+  expect(a?.results).toEqual({ evil: true });
+  const b = resolvePaladinScan(a?.sheet, { ...turn, scanRounds: 2, encounterVersion: 2 }, members, {
+    ...clock,
+    round: 2,
+    version: 2,
+  });
+  expect(b?.results).toEqual({ evil: true, auraCount: 2, strongest: 3 });
+  const c = resolvePaladinScan(b?.sheet, { ...turn, scanRounds: 3, encounterVersion: 3 }, members, {
+    ...clock,
+    round: 3,
+    version: 3,
+  });
+  expect(c?.results).toMatchObject({
+    locations: [
+      { characterId: "a", strength: 2 },
+      { characterId: "b", strength: 3 },
+    ],
+  });
+  expect(resolvePaladinScan(s, { ...turn, scanRounds: 3 }, members, clock)).toBeNull();
+  expect(resolvePaladinScan(s, { ...scan, scanRounds: 1 }, members.slice(0, 1))).toBeNull();
+  expect(resolvePaladinScan(s, { ...scan, scanRounds: 2, scanTargets: [] }, [])).toMatchObject({
+    results: { evil: false, auraCount: 0, strongest: 0 },
+  });
 });

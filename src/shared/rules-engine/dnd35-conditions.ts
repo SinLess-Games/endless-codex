@@ -72,6 +72,11 @@ export function classicConditionState(sheet: Classic) {
   );
   if (paladinFearDiseaseImmune(sheet))
     for (const fear of ["shaken", "frightened", "panicked", "cowering"]) active.delete(fear);
+  if (d?.paladinMountCommand) {
+    if (d.paladinMountCommand.command === "fall") active.add("prone");
+    else if (d.paladinMountCommand.command === "halt") active.add("dazed");
+    else active.add("confused");
+  }
   const unknown = [...active].filter((x) => !ids.has(x));
   const rage = barbarianRage(sheet);
   const rawAbility = (a: Ability) =>

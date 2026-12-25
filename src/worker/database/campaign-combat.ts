@@ -1,4 +1,4 @@
-import { paladinSmite } from "@/shared/rules-engine/dnd35-paladin";
+import { paladinSmite, paladinMountActive } from "@/shared/rules-engine/dnd35-paladin";
 import { verifiedCleric } from "@/shared/rules-engine/dnd35-cleric";
 import {
   applyMonkStrike,
@@ -162,6 +162,16 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           ))
       )
         return null;
+      if (d.fullAttack && actor.success && actor.data.system === CampaignSystem.Dnd35) {
+        const m = paladinMountActive(actor.data);
+        if (
+          m?.mounted &&
+          m.lastMove?.encounterId === d.encounterId &&
+          m.lastMove?.version === d.encounterVersion &&
+          (m.lastMove?.feet ?? 0) > 5
+        )
+          return null;
+      }
       const cleric =
         actor.success && actor.data.system === CampaignSystem.Dnd35
           ? verifiedCleric(actor.data)

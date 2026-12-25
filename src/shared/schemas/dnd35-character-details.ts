@@ -133,6 +133,14 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   druid: druidStateSchema.optional(),
   monk: monkStateSchema.optional(),
   paladin: paladinStateSchema.optional(),
+  paladinMountCommand: z
+    .strictObject({
+      command: z.enum(["approach", "drop", "fall", "flee", "halt"]),
+      sourceId: ref,
+      encounterId: z.uuid(),
+      expiresRound: whole,
+    })
+    .optional(),
   paladinCourage: z
     .array(z.strictObject({ sourceId: ref, encounterId: z.uuid(), expiresRound: whole }))
     .max(32)

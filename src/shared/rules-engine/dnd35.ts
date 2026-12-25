@@ -1,4 +1,11 @@
-import { paladinGrace, activePaladin, paladinProfile, paladinCharisma } from "./dnd35-paladin";
+import {
+  paladinGrace,
+  activePaladin,
+  paladinProfile,
+  paladinCharisma,
+  paladinMountActive,
+  paladinMountStats,
+} from "./dnd35-paladin";
 import {
   monkArmorBonus,
   monkSpeedBonus,
@@ -295,6 +302,14 @@ export const dnd35Rules: RulesetPlugin = {
     const paladin = activePaladin(sheet);
     if (paladin) {
       statistics.push(statistic("paladin.aura-good", { level: paladin.level }));
+      const mount = paladinMountActive(sheet),
+        mp = mount && paladinMountStats(paladin.level, mount.kind);
+      if (mount && mp)
+        statistics.push(
+          statistic("paladin.mount.speed", { feet: mp.speed }),
+          statistic("paladin.mount.link", { feet: 5280 }),
+          statistic("paladin.mount.health", { current: mount.currentHp }),
+        );
       const p = paladinProfile(paladin.level)!;
       statistics.push(
         statistic("paladin.smite.remaining", {

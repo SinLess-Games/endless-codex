@@ -3,6 +3,7 @@ import {
   updatePaladin,
   paladinPowerSchema,
   resolvePaladinPower,
+  resolvePaladinScan,
 } from "@/shared/rules-engine/dnd35-paladin";
 import {
   monkCommandSchema,
@@ -522,23 +523,23 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         .bind(...params)
         .first<{ sheet: string; clock: string | null }>();
       if (!row) return null;
+      const scan = kind === "paladin" && "scanTargets" in d ? d.scanTargets : undefined;
+      const requested =
+        scan ?? (d.targetId ? [{ characterId: d.targetId, revision: d.targetRevision }] : []);
       const targets = (
         await primary()
           .prepare(
             "SELECT ch.id AS characterId,a.sheet,a.revision FROM characters ch JOIN character_sheets a ON ch.id=a.character_id JOIN campaign_members cm ON cm.campaign_id=ch.campaign_id AND cm.user_id=ch.owner_id WHERE ch.campaign_id=? AND ch.deleted_at IS NULL AND cm.joined_at<=? AND a.revision<2147483647 AND ch.id IN(SELECT json_extract(value,'$.characterId') FROM json_each(?))",
           )
-          .bind(
-            campaignId,
-            args[1],
-            JSON.stringify(
-              d.targetId ? [{ characterId: d.targetId, revision: d.targetRevision }] : [],
-            ),
-          )
+          .bind(campaignId, args[1], JSON.stringify(requested))
           .all<{ characterId: string; sheet: string; revision: number }>()
       ).results;
       if (
-        targets.length !== (d.targetId ? 1 : 0) ||
-        targets.some((t) => d.targetId !== t.characterId || d.targetRevision !== t.revision)
+        targets.length !== requested.length ||
+        targets.some(
+          (t) =>
+            !requested.some((x) => x.characterId === t.characterId && x.revision === t.revision),
+        )
       )
         return null;
       const clock = row.clock ? JSON.parse(row.clock) : undefined;
@@ -562,14 +563,21 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       };
       const next =
         kind === "paladin"
-          ? resolvePaladinPower(
-              JSON.parse(row.sheet),
-              d,
-              targets[0] ? JSON.parse(targets[0].sheet) : undefined,
-              clock,
-              roll,
-              evaluate,
-            )
+          ? scan
+            ? resolvePaladinScan(
+                JSON.parse(row.sheet),
+                d,
+                targets.map((t) => ({ ...t, sheet: JSON.parse(t.sheet) })),
+                clock,
+              )
+            : resolvePaladinPower(
+                JSON.parse(row.sheet),
+                d,
+                targets[0] ? JSON.parse(targets[0].sheet) : undefined,
+                clock,
+                roll,
+                evaluate,
+              )
           : resolveClericPower(
               JSON.parse(row.sheet),
               d,
@@ -1018,7 +1026,14 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         actionScope = scope,
         request = JSON.stringify({
           [kind + "Action"]: true,
-          ...(["mount-distance", "mount-time", "mount-injury", "dismiss-mount"].includes(d.action)
+          ...([
+            "mount-distance",
+            "mount-time",
+            "mount-injury",
+            "mount-save",
+            "mount-move",
+            "dismiss-mount",
+          ].includes(d.action)
             ? { conditionAction: true }
             : {}),
           ...d,
@@ -1065,6 +1080,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         JSON.parse(row.sheet),
         d,
         row.clock ? JSON.parse(row.clock) : undefined,
+        roll,
       );
       if (!updated || updated.system !== CampaignSystem.Dnd35) return null;
       const result = {
@@ -1072,9 +1088,25 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         revision: d.expectedRevision + 1,
         [kind]: updated.details?.[kind],
       };
+      const moveGuard =
+        kind === "paladin" &&
+        d.action === "mount-move" &&
+        (updated.details?.paladin?.mount?.lastMove?.feet ?? 0) > 5;
+      const moveGate = moveGuard
+        ? " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+          branch +
+          " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=? AND json_extract(r.request,'$.fullAttack')=1)"
+        : "";
       const actionGate =
         d.encounterId &&
-        !["mount-distance", "mount-time", "mount-injury", "dismiss-mount"].includes(d.action)
+        ![
+          "mount-distance",
+          "mount-time",
+          "mount-injury",
+          "mount-save",
+          "mount-move",
+          "dismiss-mount",
+        ].includes(d.action)
           ? " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
             branch +
             " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
@@ -1097,6 +1129,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               encounter +
               " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000" +
               actionGate +
+              moveGate +
               " ON CONFLICT DO NOTHING",
           )
           .bind(
@@ -1110,6 +1143,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             row.sheet,
             row.clock,
             ...actionArgs,
+            ...(moveGuard ? [d.encounterId, d.encounterVersion] : []),
           ),
         p
           .prepare(

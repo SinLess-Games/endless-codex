@@ -87,6 +87,7 @@ export function paladinMountStats(level: number, kind: "heavy-warhorse" | "warpo
   return {
     ...p,
     hd,
+    speed: (kind === "warpony" ? 40 : 50) + p.speedBonus,
     maximumHp: f.hitPoints + p.bonusHitDice * (5 + Math.floor((con - 10) / 2)),
     str,
     dex: f.abilities.dex.score,
@@ -124,12 +125,21 @@ export function expirePaladinSharedEffects(
         (encounterId !== null && e.encounterId !== encounterId) ||
         (!ended && e.expiresRound > round),
     );
-  const changed = remaining?.length !== courage?.length;
+  const command = q.data.details?.paladinMountCommand,
+    clearCommand =
+      !!command &&
+      (encounterId === null || command.encounterId === encounterId) &&
+      (ended || command.expiresRound <= round);
+  const changed = remaining?.length !== courage?.length || clearCommand;
   if (!b || !m)
     return changed
       ? characterSheetSchema.parse({
           ...q.data,
-          details: { ...q.data.details, paladinCourage: remaining },
+          details: {
+            ...q.data.details,
+            paladinCourage: remaining,
+            ...(clearCommand ? { paladinMountCommand: undefined } : {}),
+          },
         })
       : null;
   const keep = m.sharedEffects.filter(
@@ -145,12 +155,77 @@ export function expirePaladinSharedEffects(
     details: {
       ...q.data.details,
       paladinCourage: remaining,
+      ...(clearCommand ? { paladinMountCommand: undefined } : {}),
       paladin: {
         ...b,
         mount: { ...m, sharedEffects: keep, temporaryHp: Math.max(0, m.temporaryHp - removed) },
       },
     },
   });
+}
+type Point = { x: number; y: number };
+export function paladinPathFeet(from: Point, path: readonly Point[], difficult: boolean) {
+  let prior = from,
+    feet = 0,
+    diags = 0;
+  for (const point of path) {
+    const x = Math.abs(point.x - prior.x),
+      y = Math.abs(point.y - prior.y);
+    if (!Number.isInteger(x) || !Number.isInteger(y) || Math.max(x, y) !== 1) return null;
+    if (x && y) {
+      diags++;
+      feet += diags % 2 === 0 ? 10 : 5;
+    } else feet += 5;
+    prior = point;
+  }
+  return feet * (difficult ? 2 : 1);
+}
+export function paladinMountSavingThrow(
+  s: Classic,
+  kind: "fortitude" | "reflex" | "will",
+  dc: number,
+  damage: number,
+  half: boolean,
+  roll: (sides: number) => number,
+) {
+  const b = activePaladin(s),
+    m = paladinMountActive(s),
+    p = b && m && paladinMountStats(b.level, m.kind);
+  if (!b || !m || !p || !Number.isInteger(dc) || dc < 1 || !Number.isInteger(damage) || damage < 0)
+    return null;
+  const ownBase = kind === "will" ? Math.floor(p.hd / 3) : 2 + Math.floor(p.hd / 2);
+  const masterBase = paladinProfile(b.level)![kind];
+  const score = kind === "fortitude" ? p.con : kind === "reflex" ? p.dex : p.wis;
+  const sharedBase = Math.max(ownBase, masterBase);
+  const modifier =
+    sharedBase +
+    Math.floor((score - 10) / 2) +
+    Math.max(
+      0,
+      ...m.sharedEffects
+        .filter((e) => e.modifier?.statistic === "save." + kind)
+        .map((e) => e.modifier?.amount ?? 0),
+    );
+  const die = roll(20);
+  if (!Number.isInteger(die) || die < 1 || die > 20) throw Error("Invalid game die");
+  const success = die === 20 || (die !== 1 && die + modifier >= dc);
+  return {
+    roll: die,
+    modifier,
+    sharedBase,
+    success,
+    damage: half
+      ? kind === "reflex"
+        ? success
+          ? 0
+          : Math.floor(damage / 2)
+        : success
+          ? Math.floor(damage / 2)
+          : damage
+      : success
+        ? 0
+        : damage,
+  };
 }
 export function paladinMountPenalty(s: Classic, gameDay: number) {
   const b = activePaladin(s);
@@ -179,12 +254,34 @@ export const paladinCommandSchema = z.strictObject({
     "mount-ride",
     "mount-injury",
     "mount-time",
+    "mount-move",
+    "mount-save",
   ]),
   gameDay: z.number().int().positive().optional(),
   gameHour: z.number().int().nonnegative().optional(),
   confirmed: z.literal(true).optional(),
   mountId: z.uuid().optional(),
   distanceFeet: z.number().int().min(0).max(10000).optional(),
+  position: z
+    .strictObject({
+      x: z.number().int().min(-10000).max(10000),
+      y: z.number().int().min(-10000).max(10000),
+    })
+    .optional(),
+  path: z
+    .array(
+      z.strictObject({
+        x: z.number().int().min(-10000).max(10000),
+        y: z.number().int().min(-10000).max(10000),
+      }),
+    )
+    .min(1)
+    .max(40)
+    .optional(),
+  difficultTerrain: z.boolean().optional(),
+  saveKind: z.enum(["fortitude", "reflex", "will"]).optional(),
+  saveDc: z.number().int().min(1).max(1000).optional(),
+  saveForHalf: z.boolean().optional(),
   mounted: z.boolean().optional(),
   amount: z.number().int().positive().optional(),
   encounterId: z.uuid().optional(),
@@ -198,7 +295,12 @@ type Clock = {
   order: { characterId: string }[];
   turn: number;
 };
-export function updatePaladin(raw: unknown, command: unknown, clock?: Clock) {
+export function updatePaladin(
+  raw: unknown,
+  command: unknown,
+  clock?: Clock,
+  roll?: (sides: number) => number,
+) {
   const a = characterSheetSchema.safeParse(raw),
     q = paladinCommandSchema.safeParse(command);
   if (!a.success || a.data.system !== CampaignSystem.Dnd35 || !q.success) return null;
@@ -215,6 +317,8 @@ export function updatePaladin(raw: unknown, command: unknown, clock?: Clock) {
           "mount-ride",
           "mount-injury",
           "mount-time",
+          "mount-move",
+          "mount-save",
           "dismiss-mount",
         ].includes(c.action) ||
         c.encounterId !== clock.encounterId ||
@@ -346,7 +450,14 @@ export function updatePaladin(raw: unknown, command: unknown, clock?: Clock) {
   else {
     if (!activePaladin(s)) return null;
     if (c.action === "recover" && c.confirmed && c.gameDay && c.gameDay > b.lastRecoveryDay)
-      next = { ...b, lastRecoveryDay: c.gameDay, smiteUsed: 0, healingUsed: 0, turningUsed: 0 };
+      next = {
+        ...b,
+        lastRecoveryDay: c.gameDay,
+        smiteUsed: 0,
+        healingUsed: 0,
+        turningUsed: 0,
+        mountCommandUsed: 0,
+      };
     else if (
       c.action === "call-mount" &&
       b.level >= 5 &&
@@ -386,6 +497,7 @@ export function updatePaladin(raw: unknown, command: unknown, clock?: Clock) {
           temporaryHp: 0,
           distanceFeet: 0,
           mounted: false,
+          position: c.position,
           sharedEffects: [],
         },
       };
@@ -432,7 +544,76 @@ export function updatePaladin(raw: unknown, command: unknown, clock?: Clock) {
           distanceFeet: c.mounted ? 0 : b.mount.distanceFeet,
         },
       };
-    else if (
+    else if (c.action === "mount-move") {
+      const m = paladinMountActive(s),
+        p = m && paladinMountStats(b.level, m.kind);
+      if (
+        !m ||
+        !p ||
+        !m.mounted ||
+        !c.confirmed ||
+        !m.position ||
+        !c.path ||
+        !clock ||
+        clock.status !== "active" ||
+        !classicConditionState(s).canAttack
+      )
+        return null;
+      if (m.lastMove?.encounterId === clock.encounterId && m.lastMove.version === clock.version)
+        return null;
+      const feet = paladinPathFeet(m.position, c.path, !!c.difficultTerrain);
+      if (feet === null || feet > p.speed) return null;
+      next = {
+        ...b,
+        mount: {
+          ...m,
+          position: c.path[c.path.length - 1],
+          distanceFeet: 0,
+          lastMove: { encounterId: clock.encounterId, version: clock.version, feet },
+        },
+      };
+    } else if (c.action === "mount-save") {
+      const m = paladinMountActive(s);
+      if (
+        !m ||
+        !c.confirmed ||
+        !c.saveKind ||
+        !c.saveDc ||
+        !c.amount ||
+        !c.gameDay ||
+        !roll ||
+        c.gameDay < b.mountCalledDay
+      )
+        return null;
+      const saved = paladinMountSavingThrow(
+        s,
+        c.saveKind,
+        c.saveDc,
+        c.amount,
+        !!c.saveForHalf,
+        roll,
+      );
+      if (!saved) return null;
+      const hp = Math.max(0, m.currentHp - Math.max(0, saved.damage - m.temporaryHp));
+      next =
+        hp > 0
+          ? {
+              ...b,
+              mount: {
+                ...m,
+                currentHp: hp,
+                temporaryHp: Math.max(0, m.temporaryHp - saved.damage),
+              },
+            }
+          : {
+              ...b,
+              mount: undefined,
+              mountLossDay: c.gameDay,
+              mountLossLevel: b.level,
+              mountIdentity: undefined,
+            };
+      next = { ...next, lastMountSave: saved };
+    } else if (
       c.action === "mount-injury" &&
       c.confirmed &&
       paladinMountActive(s) &&
@@ -512,11 +693,27 @@ export const paladinPowerSchema = z.strictObject({
     "remove-disease",
     "detect-evil",
     "aura-of-courage",
+    "mount-command",
   ]),
   targetId: id.optional(),
   targetRevision: z.number().int().positive().optional(),
   distanceFeet: z.number().int().min(0).max(10000).optional(),
   scanRounds: z.number().int().min(1).max(3).optional(),
+  scanAreaId: id.optional(),
+  scanTargets: z
+    .array(
+      z.strictObject({
+        characterId: id,
+        revision: z.number().int().positive(),
+        distanceFeet: z.number().int().min(0).max(60),
+        lineOfEffect: z.literal(true),
+      }),
+    )
+    .max(20)
+    .optional(),
+  command: z.enum(["approach", "drop", "fall", "flee", "halt"]).optional(),
+  normalAnimalConfirmed: z.literal(true).optional(),
+  languageUnderstood: z.literal(true).optional(),
   lineOfEffect: z.literal(true).optional(),
   amount: z.number().int().positive().optional(),
   gameDay: z.number().int().positive().optional(),
@@ -524,6 +721,110 @@ export const paladinPowerSchema = z.strictObject({
   encounterId: z.uuid().optional(),
   encounterVersion: z.number().int().positive().optional(),
 });
+export function paladinEvilAura(s: Classic) {
+  const d = s.details,
+    alignment = d?.identity?.alignment;
+  if (!alignment) return null;
+  if (!["le", "ne", "ce"].includes(alignment)) return 0;
+  const hd =
+    (d?.advancement?.classLevels ?? []).reduce((n, c) => n + c.level, 0) +
+    (d?.advancement?.racialHitDice ?? 0);
+  const type = d?.identity?.creatureTypeId;
+  const level = d?.cleric && !d.cleric.exCleric ? d.cleric.level : hd;
+  if (type === "outsider") return hd >= 11 ? 4 : hd >= 5 ? 3 : hd >= 2 ? 2 : 1;
+  if (type === "undead" || (d?.cleric && !d.cleric.exCleric))
+    return level >= 21 ? 4 : level >= 11 ? 3 : level >= 3 ? 2 : 1;
+  return hd >= 51 ? 4 : hd >= 26 ? 3 : hd >= 11 ? 2 : hd >= 1 ? 1 : 0;
+}
+export function resolvePaladinScan(
+  raw: unknown,
+  command: unknown,
+  members: readonly { characterId: string; sheet: unknown }[],
+  clock?: Clock,
+) {
+  const q = paladinPowerSchema.safeParse(command),
+    a = characterSheetSchema.safeParse(raw);
+  if (
+    !q.success ||
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !activePaladin(a.data) ||
+    !classicConditionState(a.data).canAttack
+  )
+    return null;
+  const c = q.data,
+    s = a.data;
+  if (
+    c.power !== "detect-evil" ||
+    !c.scanRounds ||
+    !c.scanTargets ||
+    c.targetId ||
+    members.length !== c.scanTargets.length ||
+    new Set(c.scanTargets.map((t) => t.characterId)).size !== members.length ||
+    c.scanTargets.some((t) => t.characterId === c.characterId)
+  )
+    return null;
+  if (
+    clock?.status === "active"
+      ? c.encounterId !== clock.encounterId ||
+        c.encounterVersion !== clock.version ||
+        clock.order[clock.turn]?.characterId !== c.characterId
+      : !!c.encounterId || !!c.encounterVersion
+  )
+    return null;
+  const b = activePaladin(s);
+  if (!b) return null;
+  const prev = b.scan;
+  if (
+    clock?.status === "active" &&
+    (!c.scanAreaId ||
+      (c.scanRounds > 1 &&
+        (!prev ||
+          prev.areaId !== c.scanAreaId ||
+          prev.encounterId !== clock.encounterId ||
+          prev.round + 1 !== clock.round ||
+          prev.stage !== c.scanRounds - 1)))
+  )
+    return null;
+  const found = [];
+  for (const row of c.scanTargets) {
+    const target = characterSheetSchema.safeParse(
+      members.find((m) => m.characterId === row.characterId)?.sheet,
+    );
+    if (!target.success || target.data.system !== CampaignSystem.Dnd35) return null;
+    const aura = paladinEvilAura(target.data);
+    if (aura === null) return null;
+    if (aura > 0) found.push({ characterId: row.characterId, strength: aura });
+  }
+  return {
+    sheet:
+      clock?.status === "active"
+        ? characterSheetSchema.parse({
+            ...s,
+            details: {
+              ...s.details,
+              paladin: {
+                ...b,
+                scan: {
+                  areaId: c.scanAreaId,
+                  encounterId: clock.encounterId,
+                  round: clock.round,
+                  stage: c.scanRounds,
+                },
+              },
+            },
+          })
+        : s,
+    targets: [],
+    results: {
+      evil: found.length > 0,
+      ...(c.scanRounds >= 2
+        ? { auraCount: found.length, strongest: Math.max(0, ...found.map((x) => x.strength)) }
+        : {}),
+      ...(c.scanRounds === 3 ? { locations: found } : {}),
+    },
+  };
+}
 export function resolvePaladinPower(
   raw: unknown,
   command: unknown,
@@ -567,37 +868,8 @@ export function resolvePaladinPower(
     if (c.scanRounds !== undefined) {
       if (!c.targetId || !c.lineOfEffect || c.distanceFeet === undefined || c.distanceFeet > 60)
         return null;
-      const hd =
-        (td.advancement?.classLevels ?? []).reduce((n, r) => n + r.level, 0) +
-        (td.advancement?.racialHitDice ?? 0);
-      const type = td.identity.creatureTypeId;
-      const evilCleric = td.cleric && !td.cleric.exCleric && evil;
-      const auraRank =
-        type === "outsider"
-          ? hd >= 11
-            ? 4
-            : hd >= 5
-              ? 3
-              : hd >= 2
-                ? 2
-                : 1
-          : type === "undead" || evilCleric
-            ? hd >= 21
-              ? 4
-              : hd >= 11
-                ? 3
-                : hd >= 3
-                  ? 2
-                  : 1
-            : hd >= 51
-              ? 4
-              : hd >= 26
-                ? 3
-                : hd >= 11
-                  ? 2
-                  : hd >= 1
-                    ? 1
-                    : 0;
+      const auraRank = paladinEvilAura(t.data);
+      if (auraRank === null) return null;
       result = {
         evil: evil && auraRank > 0,
         ...(c.scanRounds >= 2
@@ -606,6 +878,90 @@ export function resolvePaladinPower(
         ...(c.scanRounds === 3 && evil && auraRank > 0 ? { location: c.targetId } : {}),
       };
     } else result = { evil };
+  } else if (c.power === "mount-command") {
+    const m = paladinMountActive(s),
+      p = m && paladinMountStats(b.level, m.kind);
+    const hd =
+      (td.advancement?.classLevels ?? []).reduce((n, x) => n + x.level, 0) +
+      (td.advancement?.racialHitDice ?? 0);
+    if (
+      !m ||
+      !p ||
+      b.level < 11 ||
+      b.mountCommandUsed >= Math.floor(b.level / 2) ||
+      !c.targetId ||
+      !c.command ||
+      !c.normalAnimalConfirmed ||
+      !c.languageUnderstood ||
+      !c.lineOfEffect ||
+      c.distanceFeet === undefined ||
+      c.distanceFeet > 30 ||
+      td.identity?.creatureTypeId !== "animal" ||
+      ![
+        "horse",
+        "horse-light",
+        "horse-heavy",
+        "warhorse-heavy",
+        "warhorse-light",
+        "pony",
+        "pony-war",
+        "warpony",
+        "donkey",
+        "mule",
+      ].includes(td.identity.raceId ?? "") ||
+      hd <= 0 ||
+      hd >= p.hd ||
+      !clock ||
+      clock.status !== "active" ||
+      !evaluate ||
+      (m.lastCommand?.encounterId === clock.encounterId &&
+        m.lastCommand.version === clock.version) ||
+      (m.lastEncounterId === clock.encounterId && m.lastActedVersion === clock.version)
+    )
+      return null;
+    const will = evaluate(target, "save.will");
+    if (will === undefined) return null;
+    const die = () => {
+      const n = roll(20);
+      if (!Number.isInteger(n) || n < 1 || n > 20) throw Error("Invalid game die");
+      return n;
+    };
+    const concentration = m.mounted ? die() + Math.floor((p.con - 10) / 2) : undefined;
+    next = {
+      ...b,
+      mountCommandUsed: b.mountCommandUsed + 1,
+      mount: {
+        ...m,
+        lastCommand: { encounterId: clock.encounterId, version: clock.version },
+        lastEncounterId: clock.encounterId,
+        lastActedVersion: clock.version,
+      },
+    };
+    if (concentration !== undefined && concentration < 21)
+      result = { concentration, success: false };
+    else {
+      const dc = 10 + Math.floor(b.level / 2) + paladinCharisma(s),
+        n = die(),
+        passed = n === 20 || (n !== 1 && n + will >= dc);
+      if (!passed)
+        target = {
+          ...target,
+          details: {
+            ...td,
+            paladinMountCommand: {
+              command: c.command,
+              sourceId: c.characterId,
+              encounterId: clock.encounterId,
+              expiresRound: clock.round + 1,
+            },
+          },
+        };
+      result = {
+        success: !passed,
+        save: { roll: n, modifier: will, dc, success: passed },
+        ...(concentration !== undefined ? { concentration } : {}),
+      };
+    }
   } else if (c.power === "aura-of-courage") {
     if (
       b.level < 3 ||

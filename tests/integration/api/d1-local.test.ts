@@ -6706,6 +6706,59 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       revision: ++palRev,
       paladin: { mount: { distanceFeet: 6 } },
     });
+    const palSave = {
+      ...palCall,
+      operationId: crypto.randomUUID(),
+      expectedRevision: palRev,
+      action: "mount-save",
+      saveKind: "reflex",
+      saveDc: 100,
+      saveForHalf: true,
+      amount: 10,
+    };
+    const palSaves = await Promise.all([
+      casts.paladinAction(owner.token, campaign.id, palSave, now),
+      casts.paladinAction(owner.token, campaign.id, palSave, now),
+    ]);
+    expect(palSaves[0]).toMatchObject({
+      revision: ++palRev,
+      paladin: { lastMountSave: { success: false, damage: 5 }, mount: { currentHp: 36 } },
+    });
+    expect(palSaves[1]).toEqual(palSaves[0]);
+    const palScan = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      expectedRevision: palRev,
+      characterId: pal.id,
+      power: "detect-evil",
+      confirmed: true,
+      scanRounds: 3,
+      scanTargets: [
+        { characterId: palVictim.id, revision: 3, distanceFeet: 10, lineOfEffect: true },
+      ],
+    };
+    const palScans = await Promise.all([
+      casts.paladinPower(owner.token, campaign.id, palScan, now),
+      casts.paladinPower(owner.token, campaign.id, palScan, now),
+    ]);
+    expect(palScans[0]).toMatchObject({
+      revision: ++palRev,
+      results: { evil: false, auraCount: 0, strongest: 0, locations: [] },
+    });
+    expect(palScans[1]).toEqual(palScans[0]);
+    expect(
+      await casts.paladinPower(
+        owner.token,
+        campaign.id,
+        {
+          ...palScan,
+          operationId: crypto.randomUUID(),
+          expectedRevision: palRev,
+          scanTargets: [{ ...palScan.scanTargets[0], revision: 2 }],
+        },
+        now,
+      ),
+    ).toBeNull();
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");
