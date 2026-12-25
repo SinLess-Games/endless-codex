@@ -551,6 +551,7 @@ export function AuthorizationPreview({
         </nav>
         <div
           className={designedWorkspace ? "campaign-workspace-layout" : "grid gap-4"}
+          data-campaign-open={designedWorkspace && access ? "true" : undefined}
           data-rail-collapsed={designedWorkspace && railCollapsed ? "true" : undefined}
         >
           {designedWorkspace && (
@@ -591,9 +592,14 @@ export function AuthorizationPreview({
               </button>
             </aside>
           )}
-          <div className="campaign-workspace-body" id="campaign-overview">
+          <div
+            className="campaign-workspace-body"
+            id={designedWorkspace ? undefined : "campaign-overview"}
+            tabIndex={designedWorkspace ? 0 : undefined}
+            aria-label={designedWorkspace ? "Campaign content" : undefined}
+          >
             {designedWorkspace && !access && (
-              <div className="campaign-empty-layout">
+              <div className="campaign-empty-layout" id="campaign-overview">
                 <div className="campaign-main-column">
                   <div className="campaign-hero campaign-welcome-hero">
                     <div className="campaign-workspace-kicker">Campaign overview</div>
@@ -655,7 +661,7 @@ export function AuthorizationPreview({
             >
               {hasAccount && campaignView && (
                 <>
-                  {persistencePreview && (
+                  {persistencePreview && (!designedWorkspace || !campaign) && (
                     <CreateCampaignPreview
                       call={call}
                       proof={csrf}
@@ -768,6 +774,7 @@ export function AuthorizationPreview({
             {access && (
               <section
                 aria-label="Current campaign"
+                id={designedWorkspace ? "campaign-overview" : undefined}
                 className={designedWorkspace ? "campaign-current" : "grid gap-3 rounded border p-3"}
               >
                 <div className={designedWorkspace ? "campaign-hero" : undefined}>

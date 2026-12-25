@@ -484,3 +484,82 @@
     flex-wrap: wrap;
   }
 }
+
+/* The campaign is a viewport-fitted application, not a scrolling document.
+   Long content remains accessible in the workspace, with the header and rail fixed. */
+.site-root[data-campaign-workspace="true"] {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.site-root[data-campaign-workspace="true"] > .site-container,
+.site-root[data-campaign-workspace="true"] .site-main,
+.campaign-workspace {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.campaign-workspace > section {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.campaign-topbar,
+.campaign-utility,
+.campaign-workspace-status {
+  flex: 0 0 auto;
+}
+.campaign-workspace-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: stretch;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+.campaign-workspace-rail {
+  position: static;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.campaign-workspace .campaign-workspace-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  display: flex;
+  flex-direction: column;
+}
+.campaign-workspace .campaign-workspace-body > * {
+  flex: 0 0 auto;
+}
+.campaign-workspace-layout[data-campaign-open="true"] .campaign-current {
+  order: -1;
+  padding: 0;
+  border: 0;
+}
+@media (max-width: 760px) {
+  .campaign-workspace-layout {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .campaign-workspace-rail {
+    padding: 0.45rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .campaign-workspace-rail nav {
+    flex-wrap: nowrap;
+  }
+  .campaign-workspace-rail a {
+    white-space: nowrap;
+  }
+  .campaign-workspace .campaign-workspace-body {
+    scrollbar-gutter: auto;
+  }
+}

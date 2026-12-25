@@ -1158,6 +1158,38 @@ try {
   await page.reload();
   await page.getByLabel("Choose a campaign").selectOption({ label: "Waters of the Vale" });
   await world.getByText("Starting location: Stillwater", { exact: true }).waitFor();
+  assert.equal(await page.getByText("Create a campaign", { exact: true }).count(), 0);
+  const originalViewport = page.viewportSize();
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const layout = await page.evaluate(() => {
+      const content = globalThis.document.querySelector(".campaign-workspace-body");
+      const hero = globalThis.document.querySelector(".campaign-current");
+      const tools = globalThis.document.querySelector("#campaign-tools");
+      const root = globalThis.document.scrollingElement;
+      if (!content || !hero || !tools || !root) throw new Error("Missing campaign shell");
+      return {
+        pageFits:
+          root.scrollHeight <= globalThis.innerHeight && root.scrollWidth <= globalThis.innerWidth,
+        contentFits: content.getBoundingClientRect().bottom <= globalThis.innerHeight,
+        scrollable: content.scrollHeight > content.clientHeight,
+        campaignFirst: hero.getBoundingClientRect().top < tools.getBoundingClientRect().top,
+      };
+    });
+    assert.deepEqual(layout, {
+      pageFits: true,
+      contentFits: true,
+      scrollable: true,
+      campaignFirst: true,
+    });
+  }
+  if (originalViewport) await page.setViewportSize(originalViewport);
+  console.log(
+    "PASS: selected campaign uses a viewport-fitted shell, with scroll confined to content",
+  );
   console.log("PASS: selecting a campaign in the header opens it without a second click");
   console.log(
     "PASS: campaign creator selects an enum system and creates, edits, and reloads the private campaign world",
@@ -1719,6 +1751,7 @@ try {
       await memberContext.close();
     }
   }
+  await page.getByLabel("Choose a campaign").selectOption("");
   await page.getByText("Create a campaign", { exact: true }).click();
   await page.getByLabel("Campaign name", { exact: true }).fill("Road to the Keep");
   await page.getByLabel("Campaign system", { exact: true }).selectOption("dnd-3.5");
