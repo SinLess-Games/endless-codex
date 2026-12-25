@@ -1,3 +1,4 @@
+import { clericSpellAllowed, clericCasterBonus } from "./dnd35-cleric";
 import { bardSituationalSave } from "./dnd35-bard";
 import { barbarianEnchantmentSave } from "./dnd35-barbarian";
 import {
@@ -234,6 +235,13 @@ export const classicSpells: SpellPlugin = {
     const matching = sources.filter((s) => s.sourceId === input.sourceId);
     if (matching.length !== 1) return null;
     const source = matching[0];
+    if (source.sourceId === "cleric" && !clericSpellAllowed(caster, rules.descriptors ?? []))
+      return null;
+    const casterLevel =
+      (source.casterLevel ?? 0) +
+      (source.sourceId === "cleric"
+        ? clericCasterBonus(caster, rules.school, rules.subschool, rules.descriptors ?? [])
+        : 0);
     const original = source.sourceId === artificerSource;
     const alchemy = original && verifiedArtificer(caster)?.discipline === "alchemy";
     if (original && !verifiedArtificer(caster)) return null;
@@ -333,11 +341,11 @@ export const classicSpells: SpellPlugin = {
     if (meta.enlarge || input.confirmedDistanceFeet !== undefined) {
       const range = rules.range ?? "";
       const base = /^close\b/i.test(range)
-        ? 25 + 5 * Math.floor((source.casterLevel ?? 0) / 2)
+        ? 25 + 5 * Math.floor(casterLevel / 2)
         : /^medium\b/i.test(range)
-          ? 100 + 10 * (source.casterLevel ?? 0)
+          ? 100 + 10 * casterLevel
           : /^long\b/i.test(range)
-            ? 400 + 40 * (source.casterLevel ?? 0)
+            ? 400 + 40 * casterLevel
             : null;
       if (
         base === null ||
@@ -520,7 +528,7 @@ export const classicSpells: SpellPlugin = {
     };
     if (legacy) {
       if (!e.success) return null;
-      let amount = e.data.modifier + Math.min(source.casterLevel, e.data.casterLevelCap);
+      let amount = e.data.modifier + Math.min(casterLevel, e.data.casterLevelCap);
       for (let i = 0; i < e.data.count; i++) amount += checked(e.data.sides);
       remainingHp = Math.min(hp.maximum, hp.current + amount);
       nonlethalHealed = Math.min(hp.nonlethal ?? 0, amount);
@@ -726,7 +734,7 @@ export const classicSpells: SpellPlugin = {
       ) {
         resistanceRoll = checked(20);
         resisted =
-          resistanceRoll + source.casterLevel + (source.spellResistanceCheck ?? 0) <
+          resistanceRoll + casterLevel + (source.spellResistanceCheck ?? 0) <
           (target.details?.combat?.spellResistance ?? 0);
         if (resisted) factor = 0;
       }
@@ -796,10 +804,8 @@ export const classicSpells: SpellPlugin = {
             ? Math.min(
                 scaling.maximum!,
                 Math.floor(
-                  Math.max(
-                    0,
-                    source.casterLevel - (scaling.basis === "caster-level-minus-one" ? 1 : 0),
-                  ) / scaling.step,
+                  Math.max(0, casterLevel - (scaling.basis === "caster-level-minus-one" ? 1 : 0)) /
+                    scaling.step,
                 ),
               )
             : 0;
@@ -882,7 +888,7 @@ export const classicSpells: SpellPlugin = {
             quantity: mechanic.quantity,
             expiresRound:
               input.encounterRound +
-              Math.min(duration.value, source.casterLevel * (meta.extend ? 2 : 1)) +
+              Math.min(duration.value, casterLevel * (meta.extend ? 2 : 1)) +
               (input.summonReadyVersion ? 1 : 0),
             ...(input.summonReadyVersion ? { readyVersion: input.summonReadyVersion } : {}),
           };
@@ -896,7 +902,7 @@ export const classicSpells: SpellPlugin = {
             continue;
           const n = checked(20),
             dc = 11 + c.spellCasterLevel,
-            success = n + Math.min(source.casterLevel, 10) >= dc;
+            success = n + Math.min(casterLevel, 10) >= dc;
           dispelChecks.push({ conditionId: c.conditionId, roll: n, dc, success });
           if (success) {
             dispelledConditions.push(c.conditionId);
@@ -919,7 +925,7 @@ export const classicSpells: SpellPlugin = {
                 roundsRemaining: duration!.value,
                 spellEncounterId: input.encounterId,
                 spellExpiresRound: input.encounterRound! + duration!.value,
-                spellCasterLevel: source.casterLevel,
+                spellCasterLevel: casterLevel,
                 spellModifier: {
                   statistic: modifier.statistic,
                   type: modifier.type,
@@ -959,7 +965,7 @@ export const classicSpells: SpellPlugin = {
             roundsRemaining: duration!.value,
             spellEncounterId: input.encounterId,
             spellExpiresRound: input.encounterRound! + duration!.value,
-            spellCasterLevel: source.casterLevel,
+            spellCasterLevel: casterLevel,
           },
         ];
       }

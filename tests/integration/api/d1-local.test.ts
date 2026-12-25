@@ -5768,6 +5768,138 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(await casts.bardPerformance(owner.token, campaign.id, stopSong, now)).toMatchObject({
       revision: 6,
     });
+
+    const cleric = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Cleric fixture" },
+      now,
+    );
+    const undead = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Undead fixture" },
+      now,
+    );
+    if (!cleric || !undead) throw Error("Cleric fixtures");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        cleric.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, wis: 18, cha: 14 },
+          details: { identity: { alignment: "ng" }, combat: { initiative: { base: 100 } } },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        undead.id,
+        1,
+        {
+          ...base,
+          details: {
+            identity: { creatureTypeId: "undead" },
+            advancement: { racialHitDice: 1 },
+            combat: { hitPoints: { current: 10, maximum: 10 } },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const cAdvance = {
+      operationId: crypto.randomUUID(),
+      characterId: cleric.id,
+      expectedBranch: 0,
+      expectedRevision: 2,
+      action: "advance",
+      domains: ["healing", "sun"],
+      conversion: "cure",
+      prayerHour: 6,
+    };
+    expect(await casts.clericAction(player.token, campaign.id, cAdvance, now)).toBeNull();
+    const clericAdvanced = await Promise.all([
+      casts.clericAction(owner.token, campaign.id, cAdvance, now),
+      casts.clericAction(owner.token, campaign.id, cAdvance, now),
+    ]);
+    expect(clericAdvanced[0]).toMatchObject({
+      revision: 3,
+      cleric: { level: 1, turningUsed: 0, domains: ["healing", "sun"] },
+    });
+    expect(clericAdvanced[1]).toEqual(clericAdvanced[0]);
+    const preCleric = await barbClock.current(owner.token, campaign.id, now);
+    if (!preCleric) throw Error("missing encounter");
+    const clericEncounter = await barbClock.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: preCleric.version,
+        participants: [
+          { characterId: cleric.id, sheetRevision: 3 },
+          { characterId: undead.id, sheetRevision: 2 },
+        ],
+      },
+      now,
+    );
+    if (!clericEncounter || clericEncounter.order[clericEncounter.turn].characterId !== cleric.id)
+      throw Error("Cleric turn missing");
+    const clericCasts = createCampaignSpellStore(binding, (sides) => sides);
+    const turn = {
+      operationId: crypto.randomUUID(),
+      characterId: cleric.id,
+      expectedBranch: 0,
+      expectedRevision: 3,
+      encounterId: clericEncounter.encounterId,
+      encounterVersion: clericEncounter.version,
+      round: clericEncounter.round,
+      mode: "turn",
+      greater: true,
+      targets: [{ characterId: undead.id, revision: 2, distanceFeet: 5, lineOfEffect: true }],
+    };
+    expect(await clericCasts.clericTurning(owner.token, campaign.id, turn, now)).toBeNull();
+    await sql(
+      "INSERT INTO items(id,name) VALUES('srd35-equipment-holy-symbol-wooden','Holy symbol') ON CONFLICT DO NOTHING",
+    ).run();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity,updated_at) VALUES(?,?,?,?,?)",
+      crypto.randomUUID(),
+      cleric.id,
+      "srd35-equipment-holy-symbol-wooden",
+      1,
+      now.getTime(),
+    ).run();
+    const turned = await Promise.all([
+      clericCasts.clericTurning(owner.token, campaign.id, turn, now),
+      clericCasts.clericTurning(owner.token, campaign.id, turn, now),
+    ]);
+    expect(turned[0]).toMatchObject({
+      revision: 4,
+      targetRevisions: [{ characterId: undead.id, revision: 3 }],
+      results: [expect.any(Object), { characterId: undead.id, outcome: "destroyed", hitDice: 1 }],
+    });
+    expect(turned[1]).toEqual(turned[0]);
+    expect(await store.readSheet(player.token, campaign.id, undead.id, now)).toMatchObject({
+      sheet: { details: { conditions: [{ conditionId: "dead", managedCondition: true }] } },
+    });
+    await barbClock.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: clericEncounter.version,
+        action: "end",
+      },
+      now,
+    );
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

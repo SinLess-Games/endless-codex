@@ -1,3 +1,4 @@
+import { clericAura, clericTurningLimit, verifiedCleric } from "./dnd35-cleric";
 import { bardEffectModifiers, bardKnowledgeBonus } from "./dnd35-bard";
 import {
   barbarianRage,
@@ -273,6 +274,18 @@ export const dnd35Rules: RulesetPlugin = {
           ),
         }),
       );
+    const cleric = verifiedCleric(sheet);
+    if (cleric && !cleric.exCleric) {
+      const limit = clericTurningLimit(sheet);
+      statistics.push(
+        statistic("cleric.turning.maximum", { limit }),
+        statistic("cleric.turning.remaining", {
+          remaining: Math.max(0, limit - cleric.turningUsed),
+        }),
+      );
+      for (const aura of clericAura(sheet))
+        statistics.push(statistic("cleric.aura." + aura, { level: cleric.level }));
+    }
     const bardKnowledge = bardKnowledgeBonus(sheet);
     if (bardKnowledge !== null)
       statistics.push(statistic("skill.bardic-knowledge", { classBonus: bardKnowledge }));

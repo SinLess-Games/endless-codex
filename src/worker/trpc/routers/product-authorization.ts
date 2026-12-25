@@ -1,3 +1,4 @@
+import { clericCommandSchema, clericTurningSchema } from "@/shared/rules-engine/dnd35-cleric";
 import { bardCommandSchema, bardPerformanceSchema } from "@/shared/rules-engine/dnd35-bard";
 import {
   barbarianCommandSchema,
@@ -244,6 +245,26 @@ export const campaignProductRouter = router({
       const { campaignId, ...draft } = input;
       return result(
         await createCampaignSpellStore(db).bardPerformance(token, campaignId, draft, new Date()),
+      );
+    }),
+  clericTurning: publicProcedure
+    .input(scope.extend(clericTurningSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).clericTurning(token, campaignId, draft, new Date()),
+      );
+    }),
+  clericAction: publicProcedure
+    .input(scope.extend(clericCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).clericAction(token, campaignId, draft, new Date()),
       );
     }),
   bardAction: publicProcedure
