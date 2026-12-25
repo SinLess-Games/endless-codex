@@ -1,3 +1,4 @@
+import { accessibleWizardSpell, writeWizardBook } from "./dnd35-spellbooks";
 import { schoolSavantSlots } from "@/shared/rules-engine/original/school-savant";
 import { verifiedWizard, consumeWizardFreeSpells } from "./dnd35-wizard";
 import { learnSorcererSpells } from "./dnd35-sorcerer";
@@ -24,6 +25,7 @@ export const preparationRequestSchema = z.strictObject({
   restOrPrayerConfirmed: z.literal(true),
   authorizeOnly: z.literal(true).optional(),
   withoutSpellbook: z.literal(true).optional(),
+  bookId: z.string().min(1).max(128).optional(),
   learnOnly: z.literal(true).optional(),
   replaceSpellId: z.string().min(1).max(128).optional(),
   preparations: z
@@ -47,6 +49,7 @@ export function prepareClassicSpells(
   raw: unknown,
   request: unknown,
   definitions: readonly unknown[],
+  ownedBookIds?: readonly string[],
 ) {
   const parsed = characterSheetSchema.safeParse(raw),
     cmd = preparationRequestSchema.safeParse(request);
@@ -212,6 +215,12 @@ export function prepareClassicSpells(
       if (used > slot.base + slot.bonus) return null;
       allocated.set(entry.slotLevel, used);
     }
+    if (
+      wizard &&
+      d.sourceId === "wizard" &&
+      !accessibleWizardSpell(wizard, entry.spellId, entry.level, ownedBookIds, !!d.withoutSpellbook)
+    )
+      return null;
     // Arcane spellbooks use the saved known-spell list; divine preparation
     // is class-list based. Read Magic is the standard wizard exception.
     if (
@@ -262,7 +271,12 @@ export function prepareClassicSpells(
 
 // DM-confirmed learning after acquiring/studying a source and accounting for
 // transcription time/cost. The engine verifies identity, school and usable rank.
-export function learnWizardSpells(raw: unknown, request: unknown, definitions: readonly unknown[]) {
+export function learnWizardSpells(
+  raw: unknown,
+  request: unknown,
+  definitions: readonly unknown[],
+  ownedBookIds?: readonly string[],
+) {
   const bard = preparationRequestSchema.safeParse(request);
   if (
     bard.success &&
@@ -338,10 +352,18 @@ export function learnWizardSpells(raw: unknown, request: unknown, definitions: r
       return null;
     spells.push({ spellId: entry.spellId, level: entry.level, known: true });
   }
-  const wizard =
+  const allotment =
     sourceId === "wizard" && details.wizard
       ? consumeWizardFreeSpells(sheet, cmd.data.preparations)
       : undefined;
+  const wizard = allotment
+    ? writeWizardBook(
+        allotment,
+        cmd.data.preparations.map((x) => ({ spellId: x.spellId, level: x.level })),
+        cmd.data.bookId,
+        ownedBookIds,
+      )
+    : undefined;
   if (sourceId === "wizard" && details.wizard && !wizard) return null;
   const next = characterSheetSchema.safeParse({
     ...sheet,

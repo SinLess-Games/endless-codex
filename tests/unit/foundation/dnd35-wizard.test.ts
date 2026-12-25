@@ -1,3 +1,4 @@
+import { bookPages, appendBookEntries } from "@/shared/rules-engine/dnd35-spellbooks";
 import {
   schoolSavantSlots,
   schoolSavantCatalog,
@@ -481,4 +482,116 @@ it("allocates and spends multiple reviewed school slots without permitting other
     roll,
   );
   expect(normal?.casterSheet.details?.spellcasting?.[0].slots?.[1].used).toBe(1);
+});
+
+it("tracks spellbook pages, supports backup books, and refuses absent inventory", () => {
+  const bookId = "10000000-0000-4000-8000-000000000010",
+    backupId = "10000000-0000-4000-8000-000000000011";
+  const enrolled = updateSorcerer(
+    base,
+    cmd,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    "wizard",
+    undefined,
+    { startingBookId: bookId, ownedIds: [] },
+  )!.sheet as Classic;
+  expect(enrolled.details?.wizard?.books?.[0].entries).toHaveLength(19);
+  const w = enrolled.details!.wizard!;
+  expect(bookPages(w.books![0])).toBe(19);
+  const a = def("shock", 1);
+  const learned = learnWizardSpells(
+    enrolled,
+    { ...prep, learnOnly: true, bookId, preparations: [entry(a.id)] },
+    [a],
+    [bookId],
+  ) as Classic;
+  expect(bookPages(learned.details!.wizard!.books![0])).toBe(20);
+  expect(
+    learnWizardSpells(
+      enrolled,
+      { ...prep, learnOnly: true, bookId, preparations: [entry(a.id)] },
+      [a],
+      [],
+    ),
+  ).toBeNull();
+  expect(
+    prepareClassicSpells(learned, { ...prep, preparations: [entry(a.id)] }, [a], []),
+  ).toBeNull();
+  expect(
+    prepareClassicSpells(learned, { ...prep, preparations: [entry(a.id)] }, [a], [bookId]),
+  ).toBeTruthy();
+  const full = {
+    id: bookId,
+    entries: Array.from({ length: 11 }, (_, i) => ({ spellId: "spell" + i, level: 9 })).concat([
+      { spellId: "cantrip", level: 0 },
+    ]),
+  };
+  expect(bookPages(full)).toBe(100);
+  expect(appendBookEntries(full, [entry("over", 1)])).toBeNull();
+  expect(appendBookEntries({ id: bookId, entries: [entry("x")] }, [entry("x")])).toBeNull();
+  const backed = updateSorcerer(
+    learned,
+    { ...cmd, action: "buy-spellbook", confirmed: true },
+    undefined,
+    undefined,
+    undefined,
+    { cp: 0, sp: 0, gp: 65, pp: 0 },
+    "wizard",
+    undefined,
+    { newBookId: backupId, ownedIds: [bookId] },
+  );
+  expect(backed?.wallet?.gp).toBe(50);
+  const duplicate = {
+    ...cmd,
+    action: "duplicate-spell",
+    confirmed: true,
+    copySpellId: a.id,
+    bookId: backupId,
+    studyHours: 24,
+  };
+  const copied = updateSorcerer(
+    backed?.sheet,
+    duplicate,
+    undefined,
+    undefined,
+    undefined,
+    backed?.wallet,
+    "wizard",
+    undefined,
+    { ownedIds: [bookId, backupId] },
+  );
+  expect(copied?.wallet?.gp).toBe(0);
+  expect(copied?.sheet.details?.wizard?.books?.[1].entries).toEqual([{ spellId: a.id, level: 1 }]);
+  expect(
+    prepareClassicSpells(copied?.sheet, { ...prep, preparations: [entry(a.id)] }, [a], [backupId]),
+  ).toBeTruthy();
+  expect(
+    updateSorcerer(
+      backed?.sheet,
+      duplicate,
+      undefined,
+      undefined,
+      undefined,
+      backed?.wallet,
+      "wizard",
+      undefined,
+      { ownedIds: [backupId] },
+    ),
+  ).toBeNull();
+  expect(
+    updateSorcerer(
+      backed?.sheet,
+      duplicate,
+      undefined,
+      undefined,
+      undefined,
+      backed?.wallet,
+      "wizard",
+      undefined,
+      { ownedIds: [bookId] },
+    ),
+  ).toBeNull();
 });

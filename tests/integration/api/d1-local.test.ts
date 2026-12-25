@@ -7449,6 +7449,15 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(endFam).toMatchObject({ status: "ended" });
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?").bind(touchDef.id).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?").bind(sorDef.id).run();
+    const physicalBookId = "srd35-equipment-spellbook-wizard-s-blank";
+    await sql("INSERT INTO items(id,name) VALUES(?,?) ON CONFLICT DO NOTHING")
+      .bind(physicalBookId, "Blank wizard spellbook")
+      .run();
+    await sql(
+      "INSERT INTO ruleset_catalog_items(system,ruleset_version,item_id) VALUES('dnd-3.5',1,?) ON CONFLICT DO NOTHING",
+    )
+      .bind(physicalBookId)
+      .run();
     const wiz = await store.createCharacter(
       player.token,
       campaign.id,
@@ -7490,6 +7499,14 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       wizard: { level: 1, specialization: "evocation", freeSpells: [{ remaining: 7 }] },
     });
     expect(wizStarts[1]).toEqual(wizStarts[0]);
+    expect(
+      await sql(
+        "SELECT quantity FROM character_inventory WHERE id=? AND character_id=? AND item_id=?",
+      )
+        .bind(wizStart.operationId, wiz.id, physicalBookId)
+        .first(),
+    ).toEqual({ quantity: 1 });
+
     const wizDef = {
       ...shareDef,
       id: "synthetic-wizard-known",
@@ -7624,6 +7641,95 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       sharedCompanion: { companionId: wizFam.operationId },
     });
     expect(wizCasts[1]).toEqual(wizCasts[0]);
+    // Purchase, backup and destroy a physical book; keep one usable duplicate.
+    await sql(
+      "UPDATE character_coin_balances SET balance=65 WHERE character_id=? AND denomination='gp'",
+    )
+      .bind(wiz.id)
+      .run();
+    const purchaseBook = {
+      ...sorEnroll,
+      characterId: wiz.id,
+      expectedRevision: 10,
+      operationId: crypto.randomUUID(),
+      action: "buy-spellbook",
+      confirmed: true,
+    };
+    const books = await Promise.all([
+      casts.wizardAction(owner.token, campaign.id, purchaseBook, now),
+      casts.wizardAction(owner.token, campaign.id, purchaseBook, now),
+    ]);
+    expect(books[0]).toMatchObject({
+      revision: 11,
+      wallet: { gp: 50 },
+      wizard: { books: expect.arrayContaining([{ id: purchaseBook.operationId, entries: [] }]) },
+    });
+    expect(books[1]).toEqual(books[0]);
+    const backupBook = {
+      ...purchaseBook,
+      expectedRevision: 11,
+      operationId: crypto.randomUUID(),
+      action: "duplicate-spell",
+      copySpellId: wizDef.id,
+      bookId: purchaseBook.operationId,
+      studyHours: 24,
+    };
+    const backups = await Promise.all([
+      casts.wizardAction(owner.token, campaign.id, backupBook, now),
+      casts.wizardAction(owner.token, campaign.id, backupBook, now),
+    ]);
+    expect(backups[0]).toMatchObject({
+      revision: 12,
+      wallet: { gp: 0 },
+      wizard: {
+        books: expect.arrayContaining([
+          { id: purchaseBook.operationId, entries: [{ spellId: wizDef.id, level: 1 }] },
+        ]),
+      },
+    });
+    expect(backups[1]).toEqual(backups[0]);
+    const loseBook = {
+      ...purchaseBook,
+      expectedRevision: 12,
+      operationId: crypto.randomUUID(),
+      action: "lose-spellbook",
+      bookId: wizStart.operationId,
+    };
+    expect(await casts.wizardAction(owner.token, campaign.id, loseBook, now)).toMatchObject({
+      revision: 13,
+    });
+    expect(
+      await sql("SELECT id FROM character_inventory WHERE id=?").bind(wizStart.operationId).first(),
+    ).toBeNull();
+    const nextPrep = { ...prepWizard, day: 2, expectedRevision: 13, preparations: [] };
+    expect(
+      await casts.prepare(owner.token, campaign.id, { ...nextPrep, authorizeOnly: true }, now),
+    ).toMatchObject({ revision: 14 });
+    expect(
+      await casts.prepare(
+        player.token,
+        campaign.id,
+        {
+          ...nextPrep,
+          expectedRevision: 14,
+          preparations: [{ spellId: wizCopyDef.id, level: 1, slotLevel: 1, count: 1 }],
+        },
+        now,
+      ),
+    ).toBeNull();
+    expect(
+      await casts.prepare(
+        player.token,
+        campaign.id,
+        {
+          ...nextPrep,
+          expectedRevision: 14,
+          preparations: [{ spellId: wizDef.id, level: 1, slotLevel: 1, count: 1 }],
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: 15 });
+
     const savant = await store.createCharacter(
       player.token,
       campaign.id,

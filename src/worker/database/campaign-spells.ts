@@ -1,3 +1,4 @@
+import { wizardBookItemId } from "@/shared/rules-engine/dnd35-spellbooks";
 import { sorcererCommandSchema, updateSorcerer } from "@/shared/rules-engine/dnd35-sorcerer";
 import { fighterCommandSchema, updateFighter } from "@/shared/rules-engine/dnd35-fighter";
 import { rangerCommandSchema, updateRanger } from "@/shared/rules-engine/dnd35-ranger";
@@ -1132,10 +1133,68 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       if (!row) return null;
       const rawSheet = JSON.parse(row.sheet),
         clock = row.clock ? JSON.parse(row.clock) : undefined;
-      const copy = kind === "wizard" && d.action === "copy-spell";
-      const purchase =
-        ((kind === "sorcerer" || kind === "wizard") && d.action === "familiar") || copy;
       const wizardCmd = sorcererCommandSchema.safeParse(d);
+      const copy = kind === "wizard" && d.action === "copy-spell";
+      const startingBook = kind === "wizard" && d.action === "advance" && !rawSheet.details?.wizard,
+        buyBook = kind === "wizard" && d.action === "buy-spellbook",
+        bookMutation =
+          kind === "wizard" &&
+          [
+            "copy-spell",
+            "register-spellbook",
+            "duplicate-spell",
+            "lose-spellbook",
+            "buy-spellbook",
+          ].includes(d.action),
+        bookGate = startingBook || bookMutation;
+      const purchase =
+        ((kind === "sorcerer" || kind === "wizard") && d.action === "familiar") ||
+        copy ||
+        buyBook ||
+        (kind === "wizard" && d.action === "duplicate-spell");
+      let newBookId = startingBook || buyBook ? d.operationId : undefined;
+      const bookRows = bookGate
+        ? (
+            await primary()
+              .prepare(
+                "SELECT id,quantity FROM character_inventory WHERE character_id=? AND item_id=? ORDER BY id",
+              )
+              .bind(d.characterId, wizardBookItemId)
+              .all<{ id: string; quantity: number }>()
+          ).results
+        : [];
+      const ownedIds = bookRows.filter((x) => x.quantity > 0).map((x) => x.id);
+      const selectedBook = wizardCmd.success
+        ? bookRows.find((x) => x.id === wizardCmd.data.bookId)
+        : undefined;
+      const splitBook =
+        kind === "wizard" &&
+        d.action === "register-spellbook" &&
+        selectedBook &&
+        selectedBook.quantity > 1;
+      if (splitBook) newBookId = d.operationId;
+      if (
+        kind === "wizard" &&
+        d.action === "register-spellbook" &&
+        selectedBook?.quantity === 1 &&
+        rawSheet.details?.wizard?.books?.some((b: { id: string }) => b.id === selectedBook.id)
+      )
+        return null;
+
+      if (
+        bookGate &&
+        !startingBook &&
+        !buyBook &&
+        !rawSheet.details?.wizard?.books &&
+        d.action !== "register-spellbook"
+      )
+        return null;
+      const catalogGuard = bookGate
+        ? " AND (SELECT enabled FROM feature_flag_changes WHERE key='inventory' ORDER BY revision DESC LIMIT 1)=1 AND EXISTS(SELECT 1 FROM ruleset_catalog_items i WHERE i.system=p.system AND i.ruleset_version=p.ruleset_version AND i.item_id=?) AND (SELECT count(*) FROM character_inventory WHERE character_id=ch.id)<500 AND (SELECT coalesce(json_group_array(json_object('id',id,'quantity',quantity)),'[]') FROM (SELECT id,quantity FROM character_inventory WHERE character_id=ch.id AND item_id=? ORDER BY id))=?"
+        : "";
+      const bookContext = bookGate
+        ? { startingBookId: startingBook ? newBookId : undefined, newBookId, ownedIds }
+        : undefined;
       let spellDef: unknown, spellFingerprint: string | undefined;
       if (copy) {
         if (!wizardCmd.success || !wizardCmd.data.copySpellId || !wizardCmd.data.copySpellRevision)
@@ -1188,7 +1247,17 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           : undefined;
       const sorcerer =
         kind === "sorcerer" || kind === "wizard"
-          ? updateSorcerer(rawSheet, d, clock, roll, fortitude, wallet ?? undefined, kind, spellDef)
+          ? updateSorcerer(
+              rawSheet,
+              d,
+              clock,
+              roll,
+              fortitude,
+              wallet ?? undefined,
+              kind,
+              spellDef,
+              bookContext,
+            )
           : null;
       const updated =
         kind === "sorcerer" || kind === "wizard"
@@ -1279,6 +1348,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               actionGate +
               moveGate +
               walletGuard +
+              catalogGuard +
               (copy
                 ? " AND EXISTS(SELECT 1 FROM d20_catalog_entities v WHERE v.system=p.system AND v.ruleset_version=p.ruleset_version AND v.sheet_version=p.sheet_version AND v.kind='spell' AND v.entity_id=? AND v.revision=? AND v.fingerprint=? AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=v.system AND n.ruleset_version=v.ruleset_version AND n.sheet_version=v.sheet_version AND n.kind=v.kind AND n.entity_id=v.entity_id AND n.revision>v.revision))"
                 : "") +
@@ -1297,6 +1367,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             ...actionArgs,
             ...(moveGuard ? [d.encounterId, d.encounterVersion] : []),
             ...(walletGuard && wallet ? coins.map((unit) => wallet[unit]) : []),
+            ...(bookGate ? [wizardBookItemId, wizardBookItemId, JSON.stringify(bookRows)] : []),
             ...(copy && wizardCmd.success
               ? [wizardCmd.data.copySpellId!, wizardCmd.data.copySpellRevision!, spellFingerprint!]
               : []),
@@ -1314,6 +1385,71 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.operationId,
             commit,
           ),
+        ...(splitBook
+          ? [
+              p
+                .prepare(
+                  "UPDATE character_inventory SET quantity=quantity-1,updated_at=? WHERE id=? AND character_id=? AND quantity=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+                )
+                .bind(
+                  args[1],
+                  selectedBook.id,
+                  d.characterId,
+                  selectedBook.quantity,
+                  campaignId,
+                  d.operationId,
+                  commit,
+                ),
+            ]
+          : []),
+        ...(newBookId
+          ? [
+              p
+                .prepare(
+                  "INSERT INTO character_inventory(id,character_id,item_id,quantity,created_at,updated_at) SELECT ?,?,?,1,?,? WHERE EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+                )
+                .bind(
+                  newBookId,
+                  d.characterId,
+                  wizardBookItemId,
+                  args[1],
+                  args[1],
+                  campaignId,
+                  d.operationId,
+                  commit,
+                ),
+            ]
+          : []),
+        ...(kind === "wizard" && d.action === "lose-spellbook" && selectedBook
+          ? [
+              selectedBook.quantity === 1
+                ? p
+                    .prepare(
+                      "DELETE FROM character_inventory WHERE id=? AND character_id=? AND item_id=? AND quantity=1 AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+                    )
+                    .bind(
+                      selectedBook.id,
+                      d.characterId,
+                      wizardBookItemId,
+                      campaignId,
+                      d.operationId,
+                      commit,
+                    )
+                : p
+                    .prepare(
+                      "UPDATE character_inventory SET quantity=quantity-1,updated_at=? WHERE id=? AND character_id=? AND quantity=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+                    )
+                    .bind(
+                      args[1],
+                      selectedBook.id,
+                      d.characterId,
+                      selectedBook.quantity,
+                      campaignId,
+                      d.operationId,
+                      commit,
+                    ),
+            ]
+          : []),
         ...(purchase && sorcerer?.wallet
           ? Object.entries(sorcerer.wallet).map(([unit, balance]) =>
               p
@@ -3618,6 +3754,22 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       }
       if (!row.isDM && source[0].preparationAuthorizedDay !== d.day) return null;
       if (d.learnOnly && !row.isDM) return null;
+      const physical = d.sourceId === "wizard" && !!oldSheet.details?.wizard;
+      if (physical && !oldSheet.details?.wizard?.books && (d.learnOnly || !d.withoutSpellbook))
+        return null;
+      const bookRows = physical
+        ? (
+            await primary()
+              .prepare(
+                "SELECT id,quantity FROM character_inventory WHERE character_id=? AND item_id=? ORDER BY id",
+              )
+              .bind(d.characterId, wizardBookItemId)
+              .all<{ id: string; quantity: number }>()
+          ).results
+        : [];
+      const ownedBookIds = physical
+        ? bookRows.filter((x) => x.quantity > 0).map((x) => x.id)
+        : undefined;
       const wanted = [...new Set(d.preparations.map((x) => x.spellId))];
       const rows = (
         await primary()
@@ -3644,8 +3796,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       );
       if (definitions.some((x) => x === null)) return null;
       const sheet = d.learnOnly
-        ? learnWizardSpells(JSON.parse(row.sheet), d, definitions)
-        : prepareClassicSpells(JSON.parse(row.sheet), d, definitions);
+        ? learnWizardSpells(JSON.parse(row.sheet), d, definitions, ownedBookIds)
+        : prepareClassicSpells(JSON.parse(row.sheet), d, definitions, ownedBookIds);
       if (!sheet) return null;
       const updated = await primary()
         .prepare(
@@ -3655,7 +3807,10 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             gate +
             " AND " +
             branch +
-            "=?) AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM d20_catalog_entities v WHERE v.system='dnd-3.5' AND v.ruleset_version=1 AND v.sheet_version=1 AND v.kind='spell' AND v.entity_id=json_extract(j.value,'$.id') AND v.revision=json_extract(j.value,'$.revision') AND v.fingerprint=json_extract(j.value,'$.fingerprint') AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities newer WHERE newer.system=v.system AND newer.ruleset_version=v.ruleset_version AND newer.sheet_version=v.sheet_version AND newer.kind=v.kind AND newer.entity_id=v.entity_id AND newer.revision>v.revision)))",
+            "=?) AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM d20_catalog_entities v WHERE v.system='dnd-3.5' AND v.ruleset_version=1 AND v.sheet_version=1 AND v.kind='spell' AND v.entity_id=json_extract(j.value,'$.id') AND v.revision=json_extract(j.value,'$.revision') AND v.fingerprint=json_extract(j.value,'$.fingerprint') AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities newer WHERE newer.system=v.system AND newer.ruleset_version=v.ruleset_version AND newer.sheet_version=v.sheet_version AND newer.kind=v.kind AND newer.entity_id=v.entity_id AND newer.revision>v.revision)))" +
+            (physical
+              ? " AND (SELECT enabled FROM feature_flag_changes WHERE key='inventory' ORDER BY revision DESC LIMIT 1)=1 AND (SELECT coalesce(json_group_array(json_object('id',id,'quantity',quantity)),'[]') FROM (SELECT id,quantity FROM character_inventory WHERE character_id=? AND item_id=? ORDER BY id))=?"
+              : ""),
         )
         .bind(
           JSON.stringify(sheet),
@@ -3668,6 +3823,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           JSON.stringify(
             rows.map(({ id, revision, fingerprint }) => ({ id, revision, fingerprint })),
           ),
+          ...(physical ? [d.characterId, wizardBookItemId, JSON.stringify(bookRows)] : []),
         )
         .run();
       return updated.meta.changes === 1 ? { revision: d.expectedRevision + 1, day: d.day } : null;

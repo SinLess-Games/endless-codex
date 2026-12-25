@@ -12,6 +12,31 @@ export const wizardSchools = [
 ] as const;
 export const wizardStateSchema = sorcererStateSchema.extend({
   variant: z.literal("school-savant").optional(),
+  unboundEntries: z
+    .array(
+      z.strictObject({
+        spellId: z.string().min(1).max(128),
+        level: z.number().int().min(0).max(9),
+      }),
+    )
+    .max(512)
+    .optional(),
+  books: z
+    .array(
+      z.strictObject({
+        id: z.string().min(1).max(128),
+        entries: z
+          .array(
+            z.strictObject({
+              spellId: z.string().min(1).max(128),
+              level: z.number().int().min(0).max(9),
+            }),
+          )
+          .max(100),
+      }),
+    )
+    .max(64)
+    .optional(),
   specialization: z.enum(wizardSchools).optional(),
   prohibitedSchools: z.array(z.enum(wizardSchools)).max(2).default([]),
   freeSpells: z

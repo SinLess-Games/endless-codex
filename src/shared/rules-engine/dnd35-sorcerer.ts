@@ -334,6 +334,10 @@ export const sorcererCommandSchema = z.strictObject({
     "advance",
     "claim-feat",
     "copy-spell",
+    "buy-spellbook",
+    "register-spellbook",
+    "duplicate-spell",
+    "lose-spellbook",
     "gear",
     "familiar",
     "dismiss-familiar",
@@ -358,6 +362,7 @@ export const sorcererCommandSchema = z.strictObject({
   bonusLevel: z.number().int().min(1).max(20).optional(),
   featId: id.optional(),
   masteredSpells: z.array(id).max(100).optional(),
+  bookId: id.optional(),
   copySpellId: id.optional(),
   copySpellRevision: z.number().int().positive().optional(),
   studyHours: z.number().int().min(1).max(1000).optional(),
@@ -409,6 +414,7 @@ export function updateSorcerer(
   wallet?: CraftingWallet,
   classId: "sorcerer" | "wizard" = "sorcerer",
   definition?: unknown,
+  bookContext?: { startingBookId?: string; ownedIds: readonly string[]; newBookId?: string },
 ) {
   const a = characterSheetSchema.safeParse(raw),
     q = sorcererCommandSchema.safeParse(command);
@@ -445,8 +451,19 @@ export function updateSorcerer(
       : !!c.encounterId || !!c.encounterVersion
   )
     return null;
-  if (classId === "wizard" && ["advance", "claim-feat", "copy-spell"].includes(c.action))
-    return adjustWizard(s, c, definition, roll, wallet);
+  if (
+    classId === "wizard" &&
+    [
+      "advance",
+      "claim-feat",
+      "copy-spell",
+      "buy-spellbook",
+      "register-spellbook",
+      "duplicate-spell",
+      "lose-spellbook",
+    ].includes(c.action)
+  )
+    return adjustWizard(s, c, definition, roll, wallet, bookContext);
   if (c.action === "advance") {
     if (
       d.conditions?.length ||

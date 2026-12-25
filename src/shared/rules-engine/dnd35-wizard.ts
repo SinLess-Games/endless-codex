@@ -1,4 +1,13 @@
-import { schoolSavantSlots, schoolSavantFreeChoices } from "@/shared/rules-engine/original/school-savant";
+import {
+  appendBookEntries,
+  wizardBookPriceCopper,
+  writeWizardBook,
+  spellbookPages,
+} from "./dnd35-spellbooks";
+import {
+  schoolSavantSlots,
+  schoolSavantFreeChoices,
+} from "@/shared/rules-engine/original/school-savant";
 import { type z } from "zod";
 import {
   CampaignSystem,
@@ -97,6 +106,7 @@ export type WizardCommand = {
   bonusLevel?: number;
   featId?: string;
   masteredSpells?: string[];
+  bookId?: string;
   copySpellId?: string;
   copySpellRevision?: number;
   gameDay?: number;
@@ -110,6 +120,7 @@ export function adjustWizard(
   definition?: unknown,
   roll?: (sides: number) => number,
   wallet?: CraftingWallet,
+  bookContext?: { startingBookId?: string; ownedIds: readonly string[]; newBookId?: string },
 ) {
   const s = raw,
     d = s.details,
@@ -171,6 +182,20 @@ export function adjustWizard(
       ...b,
       level,
       variant,
+      ...(level === 1 && bookContext?.startingBookId
+        ? {
+            books: [
+              {
+                id: bookContext.startingBookId,
+                entries: wizardCantrips
+                  .filter(
+                    (x) => !prohibitedSchools.includes(x[1] as (typeof wizardSchools)[number]),
+                  )
+                  .map((x) => ({ spellId: x[0], level: 0 })),
+              },
+            ],
+          }
+        : {}),
       specialization,
       prohibitedSchools,
       freeSpells: [
@@ -295,7 +320,73 @@ export function adjustWizard(
   let w: W = { ...b },
     details = { ...d },
     paid = wallet;
-  if (c.action === "claim-feat" && c.bonusLevel && c.featId) {
+  if (
+    (c.action === "buy-spellbook" || c.action === "register-spellbook") &&
+    c.confirmed &&
+    bookContext
+  ) {
+    const bookId =
+      c.action === "buy-spellbook" ? bookContext.newBookId : (bookContext.newBookId ?? c.bookId);
+    if (
+      !bookId ||
+      w.books?.some((x) => x.id === bookId) ||
+      (c.action === "register-spellbook" && (!c.bookId || !bookContext.ownedIds.includes(c.bookId)))
+    )
+      return null;
+    if (c.action === "buy-spellbook") {
+      if (!wallet) return null;
+      const cost = spendCraftCopper(wallet, wizardBookPriceCopper);
+      if (!cost) return null;
+      paid = cost;
+    }
+    // Legacy enrollment: preserve previously earned spells; allocate them once to actual owned books.
+    const pending =
+      w.unboundEntries ??
+      (!w.books
+        ? [
+            ...new Map(
+              (d.spellcasting?.find((x) => x.sourceId === "wizard")?.spells ?? [])
+                .filter((x) => x.known)
+                .map((x) => [x.spellId, { spellId: x.spellId, level: x.level }]),
+            ).values(),
+          ]
+        : []);
+    let book = { id: bookId, entries: [] as { spellId: string; level: number }[] };
+    const remaining = [];
+    for (const e of pending) {
+      const updated = appendBookEntries(book, [e]);
+      if (updated) book = updated;
+      else remaining.push(e);
+    }
+    w = { ...w, books: [...(w.books ?? []), book], unboundEntries: remaining };
+  } else if (
+    c.action === "lose-spellbook" &&
+    c.confirmed &&
+    c.bookId &&
+    bookContext?.ownedIds.includes(c.bookId) &&
+    w.books?.some((b) => b.id === c.bookId)
+  ) {
+    w = { ...w, books: w.books.filter((b) => b.id !== c.bookId) };
+  } else if (
+    c.action === "duplicate-spell" &&
+    c.confirmed &&
+    c.bookId &&
+    c.copySpellId &&
+    c.studyHours &&
+    c.studyHours >= 24 &&
+    wallet &&
+    bookContext
+  ) {
+    const spell = w.books
+      ?.flatMap((b) => (bookContext.ownedIds.includes(b.id) ? b.entries : []))
+      .find((x) => x.spellId === c.copySpellId);
+    if (!spell) return null;
+    const updated = writeWizardBook(w, [spell], c.bookId, bookContext.ownedIds),
+      money = spendCraftCopper(wallet, 5000 * spellbookPages(spell.level));
+    if (!updated || !money) return null;
+    w = updated;
+    paid = money;
+  } else if (c.action === "claim-feat" && c.bonusLevel && c.featId) {
     if (
       !wizardProfile(b.level)?.bonusFeats.includes(c.bonusLevel) ||
       b.bonusChoices.some((x) => x.level === c.bonusLevel)
@@ -362,7 +453,13 @@ export function adjustWizard(
     if (
       rank === undefined ||
       !def.data.data.traditions?.includes("arcane") ||
-      known(s, c.copySpellId) ||
+      (known(s, c.copySpellId) &&
+        (!w.books ||
+          w.books.some(
+            (b) =>
+              bookContext?.ownedIds.includes(b.id) &&
+              b.entries.some((e) => e.spellId === c.copySpellId),
+          ))) ||
       intelligence(s) < 10 + rank ||
       rank > Math.ceil(b.level / 2) ||
       b.prohibitedSchools.includes(def.data.data.school as (typeof wizardSchools)[number])
@@ -399,8 +496,16 @@ export function adjustWizard(
     if (!Number.isInteger(n) || n < 1 || n > 20) return null;
     const money = spendCraftCopper(wallet, 10000 * Math.max(1, rank));
     if (!money) return null;
+    const physical = writeWizardBook(
+      w,
+      [{ spellId: c.copySpellId, level: rank }],
+      c.bookId,
+      bookContext?.ownedIds,
+    );
+    if (!physical) return null;
     const success = n + modifier >= dc;
     if (success) {
+      w = physical;
       paid = money;
       details = {
         ...details,
@@ -410,7 +515,9 @@ export function adjustWizard(
                 ...x,
                 spells: [
                   ...(x.spells ?? []),
-                  { spellId: c.copySpellId!, level: rank, known: true },
+                  ...(!known(s, c.copySpellId!)
+                    ? [{ spellId: c.copySpellId!, level: rank, known: true }]
+                    : []),
                 ],
               }
             : x,
