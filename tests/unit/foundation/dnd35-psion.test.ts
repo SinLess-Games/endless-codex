@@ -542,3 +542,170 @@ it("chains reviewed Energy Ray damage to distinct nearby targets with one focus 
     resolveTargetedPower(caster, target, { ...action, points: 5 }, clock, (n) => n, secondary),
   ).toBeNull();
 });
+it("creates an actual boosted astral construct, waits a round, uses its slam and expires", async () => {
+  const { astralConstructProfile } = await import("@/shared/rules-engine/dnd35-astral-construct");
+  const { resolveAstralAttack } = await import("@/shared/rules-engine/dnd35-astral-attack");
+  const { expireEncounterSpellEffects } = await import("@/shared/rules-engine/spell-expiration");
+  const advanced = level(5);
+  const shaper = {
+    ...advanced,
+    details: {
+      ...advanced.details,
+      psion: { ...advanced.details?.psion, discipline: "metacreativity" },
+      psionics: { ...advanced.details?.psionics, disciplines: ["metacreativity"] },
+    },
+  };
+  const learned = run(shaper, "learn", {
+    powerIds: ["srd35-power-astral-construct"],
+  }) as typeof advanced;
+  const s = run(learned, "choose-feat", {
+    bonusLevel: 1,
+    featId: "boost-construct",
+  }) as typeof advanced;
+  const enc = crypto.randomUUID(),
+    clock = {
+      status: "active",
+      encounterId: enc,
+      version: 1,
+      round: 1,
+      order: [{ characterId: "one" }, { characterId: "two" }],
+      turn: 0,
+    };
+  const choices = [
+    { menu: "a", ability: "buff" },
+    { menu: "a", ability: "celerity" },
+  ];
+  const action = {
+    ...cmd,
+    action: "astral-construct",
+    confirmed: true,
+    points: 3,
+    distanceFeet: 15,
+    astralChoices: choices,
+    boostConstruct: true,
+    encounterId: enc,
+    encounterVersion: 1,
+  };
+  const created = updatePsion(s, action, clock);
+  expect(created).toMatchObject({
+    details: {
+      summonedCreatures: [
+        { hitPoints: 36, readyVersion: 3, expiresRound: 7, astral: { level: 2, boosted: true } },
+      ],
+    },
+  });
+  expect(astralConstructProfile(2, choices as never, true)).toMatchObject({
+    speed: 50,
+    hitPoints: 36,
+  });
+  expect(updatePsion(learned, action, clock)).toBeNull();
+  expect(updatePsion(s, { ...action, points: 2 }, clock)).toBeNull();
+  expect(
+    updatePsion(s, { ...action, astralChoices: [{ menu: "a", ability: "unknown" }] }, clock),
+  ).toBeNull();
+  const target = {
+    ...base,
+    details: { combat: { armorClass: {}, hitPoints: { current: 50, maximum: 50 } } },
+  };
+  const attack = { summonId: cmd.operationId, encounterId: enc, encounterVersion: 3 };
+  expect(resolveAstralAttack(created, target, attack, 2, (n) => n)).toBeNull();
+  const ready = expireEncounterSpellEffects(created, enc, 2, false, 3);
+  const hit = resolveAstralAttack(ready, target, attack, 2, (n) => n);
+  expect(hit).toMatchObject({ hit: true, damage: 20, remainingHp: 30 });
+  expect(resolveAstralAttack(hit?.casterSheet, target, attack, 2, (n) => n)).toBeNull();
+  expect(expireEncounterSpellEffects(ready, enc, 7, false, 13)).toMatchObject({
+    details: { summonedCreatures: [] },
+  });
+});
+it("applies psionic insight and removes it against a Chaotic Mind opponent", async () => {
+  const { campaignCombatEngine } = await import("@/shared/rules-engine/combat-engine");
+  const { campaignRulesEngine } = await import("@/shared/rules-engine");
+  const s = level(5),
+    learned = run(s, "learn", {
+      powerIds: ["srd35-power-precognition-offensive", "srd35-power-precognition-defensive"],
+    }) as typeof s;
+  const enc = crypto.randomUUID(),
+    clock = {
+      status: "active",
+      encounterId: enc,
+      version: 1,
+      round: 1,
+      order: [{ characterId: "one" }, { characterId: "two" }],
+      turn: 0,
+    };
+  const caster = {
+    ...learned,
+    details: {
+      ...learned.details,
+      combat: {
+        ...learned.details?.combat,
+        attacks: [
+          {
+            id: "sword",
+            label: "Sword",
+            mode: "melee",
+            attackBonuses: [5],
+            damage: "1d6",
+            damageType: ["slashing"],
+          },
+        ],
+      },
+    },
+  };
+  const prep = (powerId: string) =>
+    updatePsion(
+      caster,
+      {
+        ...cmd,
+        action: "precognition",
+        confirmed: true,
+        powerId,
+        points: 4,
+        encounterId: enc,
+        encounterVersion: 1,
+      },
+      clock,
+    );
+  const offensive = prep("srd35-power-precognition-offensive"),
+    defensive = prep("srd35-power-precognition-defensive");
+  expect(offensive).toBeTruthy();
+  expect(defensive).toBeTruthy();
+  const normal = {
+    ...base,
+    abilityScores: { ...base.abilityScores, cha: 16 },
+    details: {
+      identity: { alignment: "cg" },
+      combat: {
+        armorClass: {},
+        hitPoints: { current: 50, maximum: 50 },
+        attacks: [
+          {
+            id: "sword",
+            label: "Sword",
+            mode: "melee",
+            attackBonuses: [5],
+            damage: "1d6",
+            damageType: ["slashing"],
+          },
+        ],
+      },
+    },
+  };
+  const chaotic = {
+    ...normal,
+    details: { ...normal.details, feats: [{ featId: "chaotic-mind" }] },
+  };
+  const attack = (attacker: unknown, target: unknown) =>
+    campaignCombatEngine.attack(
+      pin,
+      { attacker, target, attackId: "sword", attackIndex: 0 },
+      (n) => (n === 20 ? 15 : n),
+    );
+  expect(attack(offensive, normal)?.attackBonus).toBe(7);
+  expect(attack(offensive, chaotic)?.attackBonus).toBe(5);
+  const plain = campaignRulesEngine
+    .evaluate(pin, caster)
+    ?.statistics.find((x) => x.key === "armorClass.normal")?.value;
+  expect(attack(normal, defensive)?.armorClass).toBe((plain ?? 0) + 2);
+  expect(attack(chaotic, defensive)?.armorClass).toBe(plain);
+});

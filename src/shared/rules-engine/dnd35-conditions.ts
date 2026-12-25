@@ -172,7 +172,7 @@ export function classicConditionState(sheet: Classic) {
   );
   const damagePenalty = -sick;
   const speedPercent =
-    noAction || has("pinned", "checked")
+    noAction || has("pinned", "checked") || d?.featContext?.defensiveStanceActive
       ? 0
       : has("blinded", "entangled", "exhausted", "disabled")
         ? has("blinded") && !has("entangled", "exhausted", "disabled") && blindFight(sheet)

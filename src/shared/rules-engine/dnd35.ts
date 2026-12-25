@@ -601,6 +601,7 @@ export const dnd35Rules: RulesetPlugin = {
             (c.spellModifier?.statistic === s.key ||
               (s.key === "save.reflex-trap" && c.spellModifier?.statistic === "save.reflex")) &&
             c.spellEncounterId &&
+            !(c.sourceId === "srd35-power-precognition-defensive" && state.loseDex) &&
             c.spellExpiresRound !== undefined
               ? [{ ...c.spellModifier, sourceId: c.sourceId }]
               : [],

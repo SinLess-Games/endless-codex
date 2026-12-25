@@ -553,6 +553,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             lucky: d.lucky,
             gameDay: d.gameDay,
             awesomeBlow: d.awesomeBlow,
+            awesomeDirection: d.awesomeDirection,
             alignedAttack: d.alignedAttack,
             defending: d.defending,
             target: JSON.parse(row.target),

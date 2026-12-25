@@ -108,7 +108,7 @@ export function expireEncounterSpellEffects(
     JSON.stringify(conditions) === JSON.stringify(nextConditions)
   )
     return null;
-  const nextCombat =
+  let nextCombat =
     (expiredTemp || concentrationExpired || clearReady) && combat
       ? {
           ...combat,
@@ -119,6 +119,21 @@ export function expireEncounterSpellEffects(
           ...(concentrationExpired ? { concentration: undefined } : {}),
         }
       : combat;
+  if (
+    stanceExpired &&
+    nextCombat?.hitPoints?.current !== undefined &&
+    nextCombat.hitPoints.maximum !== undefined
+  ) {
+    const bonus = details.featContext?.defensiveStanceActive?.hpBonus ?? 0;
+    nextCombat = {
+      ...nextCombat,
+      hitPoints: {
+        ...nextCombat.hitPoints,
+        current: Math.max(-99999, nextCombat.hitPoints.current - bonus),
+        maximum: Math.max(1, nextCombat.hitPoints.maximum - bonus),
+      },
+    };
+  }
   return characterSheetSchema.parse({
     ...sheet,
     details: {
@@ -162,7 +177,21 @@ export function expireEncounterSpellEffects(
             },
           }
         : {}),
-      ...(nextConditions ? { conditions: nextConditions } : {}),
+      ...(stanceExpired && !ended
+        ? {
+            conditions: [
+              ...(nextConditions ?? []),
+              {
+                conditionId: "fatigued",
+                sourceId: "defensive-stance-fatigue",
+                managedCondition: true,
+                spellEncounterId: encounterId ?? undefined,
+              },
+            ],
+          }
+        : nextConditions
+          ? { conditions: nextConditions }
+          : {}),
       ...(nextSummons ? { summonedCreatures: nextSummons } : {}),
       ...(nextCombat ? { combat: nextCombat } : {}),
     },

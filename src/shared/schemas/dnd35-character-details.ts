@@ -406,6 +406,13 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         })
         .optional(),
       locationId: ref.optional(),
+      tacticalPosition: z
+        .strictObject({
+          encounterId: z.uuid(),
+          x: z.number().int().min(-10000).max(10000),
+          y: z.number().int().min(-10000).max(10000),
+        })
+        .optional(),
       cloakDance: z
         .strictObject({
           encounterId: z.uuid(),
@@ -414,7 +421,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         })
         .optional(),
       defensiveStanceActive: z
-        .strictObject({ encounterId: z.uuid(), expiresVersion: whole })
+        .strictObject({ encounterId: z.uuid(), expiresVersion: whole, hpBonus: whole.optional() })
         .optional(),
       defensiveStanceDay: whole.optional(),
       defensiveStanceUsed: whole.optional(),
@@ -605,6 +612,8 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
               "save.reflex",
               "save.will",
               "initiative",
+              "attack.melee",
+              "attack.ranged",
             ]),
             type: z.enum([
               "armor",
@@ -653,6 +662,16 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
     .array(
       z.strictObject({
         summonId: z.uuid(),
+        astral: z
+          .strictObject({
+            level: z.number().int().min(1).max(9),
+            choices: z
+              .array(z.strictObject({ menu: z.enum(["a", "b", "c"]), ability: ref }))
+              .min(1)
+              .max(9),
+            boosted: z.boolean(),
+          })
+          .optional(),
         creatureId: ref,
         creatureRevision: whole,
         augmentation: z

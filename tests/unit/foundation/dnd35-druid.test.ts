@@ -88,8 +88,8 @@ it("models all twenty levels, daily shapes, casting ranks, languages and catalog
   });
   expect(s.details?.spellcasting?.[0].slots?.map((x) => x.domain)).toEqual(Array(10).fill(0));
   expect(druidCatalog).toHaveLength(12);
-  expect(druidCreatureCatalog).toHaveLength(103);
-  expect(Object.keys(druidForms)).toHaveLength(103);
+  expect(druidCreatureCatalog).toHaveLength(105);
+  expect(Object.keys(druidForms)).toHaveLength(105);
   expect(updateDruid(s, cmd)).toBeNull();
   expect(druidSense(s, "survival")).toBe(2);
   expect(druidSense(s, "srd35-skill-knowledge-nature")).toBe(2);
@@ -580,4 +580,30 @@ it("companion shared effects reject hostile, concentration, wrong source, distan
   const damage = updateDruid(t?.casterSheet, { ...cmd, action: "companion-damage", amount: 2 });
   expect(damage?.details?.druid?.companion?.temporaryHp).toBe(1);
   expect(damage?.details?.druid?.companion?.currentHp).toBe(3);
+});
+it("allows reviewed Colossal animal forms only after the epic size feats", () => {
+  const s = hero(20);
+  const epic = {
+    ...s,
+    experience: 210000,
+    details: {
+      ...s.details,
+      advancement: {
+        ...s.details?.advancement,
+        classLevels: [
+          ...(s.details?.advancement?.classLevels ?? []),
+          { classId: "fighter", level: 1 },
+        ],
+      },
+      feats: [{ featId: "gargantuan-wild-shape" }, { featId: "colossal-wild-shape" }],
+    },
+  };
+  expect(updateDruid(s, { ...shape, formId: "baleen-whale-colossal" })).toBeNull();
+  expect(updateDruid(epic, { ...shape, formId: "baleen-whale-colossal" })).toMatchObject({
+    details: {
+      identity: { size: "colossal" },
+      druid: { shape: { formId: "baleen-whale-colossal" } },
+      combat: { speed: { swim: 40 } },
+    },
+  });
 });

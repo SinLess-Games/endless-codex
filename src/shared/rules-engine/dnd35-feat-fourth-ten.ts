@@ -143,3 +143,11 @@ export function chaoticMindBlocksInsight(target: Classic, source: "psionic" | "m
     psionicFeatEligibility(target, "chaotic-mind").status === "met"
   );
 }
+
+export function gargantuanWildShape(s: Classic) {
+  return (
+    has(s, "gargantuan-wild-shape") &&
+    (s.details?.druid?.level ?? 0) >= 15 &&
+    (classicRecordedLevel(s)?.characterLevel ?? 0) >= 21
+  );
+}

@@ -17,6 +17,9 @@ export const combatAttackSchema = z
     fullAttack: z.literal(true).optional(),
     cleaveFrom: z.uuid().optional(),
     awesomeBlow: z.literal(true).optional(),
+    awesomeDirection: z
+      .strictObject({ x: z.number().int().min(-1).max(1), y: z.number().int().min(-1).max(1) })
+      .optional(),
     alignedAttack: z.enum(["chaos", "law", "good", "evil", "chaotic", "lawful"]).optional(),
     sunderTargetAttackId: id.optional(),
     gameDay: z.number().int().min(1).max(999999).optional(),
@@ -45,6 +48,7 @@ const attackOutcome = z.strictObject({
       dc: z.number().int(),
       success: z.boolean(),
       pushFeet: z.number().int(),
+      position: z.strictObject({ x: z.number().int(), y: z.number().int() }).optional(),
     })
     .optional(),
   alignedAttack: z

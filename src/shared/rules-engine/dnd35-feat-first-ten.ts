@@ -59,6 +59,9 @@ export function firstTenEligibility(s: Classic, raw: string, choice?: string) {
   } else if (id === "armor-proficiency-heavy") {
     if (!armorProficient(s, "light")) missing.push("feat:armor-proficiency-light");
     if (!armorProficient(s, "medium")) missing.push("feat:armor-proficiency-medium");
+  } else if (id === "gargantuan-wild-shape") {
+    if ((classicRecordedLevel(s)?.characterLevel ?? 0) < 21) missing.push("epic-level:21");
+    if ((s.details?.druid?.level ?? 0) < 15) missing.push("huge-wild-shape");
   } else
     return (
       nextTenEligibility(s, raw, armorProficient(s, "light")) ??
@@ -244,12 +247,19 @@ export const firstTenCommandSchema = z.strictObject({
     "blinding-speed",
     "cloak-dance",
     "defensive-stance",
+    "tactical-position",
   ]),
   confirmed: z.literal(true),
   spell: z.enum([...jauntSpells, ...extraExposureSpells]).optional(),
   fullConcealment: z.boolean().optional(),
   units: z.number().int().min(1).max(20).optional(),
   gameDay: z.number().int().positive().optional(),
+  tacticalPosition: z
+    .strictObject({
+      x: z.number().int().min(-10000).max(10000),
+      y: z.number().int().min(-10000).max(10000),
+    })
+    .optional(),
   failedSave: z.boolean().optional(),
   saveRequired: z.boolean().optional(),
   featId: z.string().min(1).max(128).optional(),
@@ -326,13 +336,17 @@ export function updateFirstTen(
     a.data.system !== CampaignSystem.Dnd35 ||
     !q.success ||
     (clock?.status === "active"
-      ? !["blinding-speed", "cloak-dance", "defensive-stance"].includes(q.data.action) ||
+      ? !["blinding-speed", "cloak-dance", "defensive-stance", "tactical-position"].includes(
+          q.data.action,
+        ) ||
         q.data.encounterId !== clock.encounterId ||
         q.data.encounterVersion !== clock.version ||
         clock.order?.[clock.turn ?? -1]?.characterId !== q.data.characterId
       : !!q.data.encounterId ||
         !!q.data.encounterVersion ||
-        ["blinding-speed", "cloak-dance", "defensive-stance"].includes(q.data.action))
+        ["blinding-speed", "cloak-dance", "defensive-stance", "tactical-position"].includes(
+          q.data.action,
+        ))
   )
     return null;
   const s = a.data,
@@ -340,6 +354,22 @@ export function updateFirstTen(
     c = q.data,
     context = d?.featContext ?? {};
   if (!d) return null;
+  if (c.action === "tactical-position") {
+    if (!c.tacticalPosition || !clock?.encounterId || context.defensiveStanceActive) return null;
+    return {
+      sheet: {
+        ...s,
+        details: {
+          ...d,
+          featContext: {
+            ...context,
+            tacticalPosition: { encounterId: clock.encounterId, ...c.tacticalPosition },
+          },
+        },
+      },
+      result: { tacticalPosition: c.tacticalPosition },
+    };
+  }
   if (c.action === "cloak-dance") {
     if (
       !has(s, "cloak-dance") ||
@@ -379,6 +409,28 @@ export function updateFirstTen(
       !c.gameDay
     )
       return null;
+    const hp = d.combat?.hitPoints,
+      hd = classicRecordedLevel(s)?.characterLevel ?? 0;
+    if (
+      !hp ||
+      hp.current === undefined ||
+      hp.maximum === undefined ||
+      hp.current <= 0 ||
+      !hd ||
+      d.conditions?.some((x) => ["fatigued", "exhausted"].includes(x.conditionId))
+    )
+      return null;
+    const hpBonus = 3 * hd,
+      conMod = Math.floor(
+        (s.abilityScores.con +
+          (d.abilities?.inherent?.con ?? 0) -
+          (d.abilities?.damage?.con ?? 0) -
+          (d.abilities?.drain?.con ?? 0) +
+          6 -
+          10) /
+          2,
+      );
+    const rounds = Math.max(1, 3 + conMod);
     const old = context.defensiveStanceActive,
       used = context.defensiveStanceDay === c.gameDay ? (context.defensiveStanceUsed ?? 0) : 0,
       limit = d.features?.find((x) => x.featureId === "defensive-stance")?.uses?.maximum ?? 0;
@@ -388,13 +440,18 @@ export function updateFirstTen(
         ...s,
         details: {
           ...d,
+          combat: {
+            ...d.combat,
+            hitPoints: { ...hp, current: hp.current + hpBonus, maximum: hp.maximum + hpBonus },
+          },
           featContext: {
             ...context,
             defensiveStanceDay: c.gameDay,
             defensiveStanceUsed: used + 1,
             defensiveStanceActive: {
               encounterId: clock.encounterId,
-              expiresVersion: clock.version + clock.order.length,
+              expiresVersion: clock.version + clock.order.length * rounds,
+              hpBonus,
             },
           },
         },
@@ -652,7 +709,11 @@ export function updateFirstTen(
     };
   }
   const feat = norm(c.featId ?? "");
-  if (![...firstTenIds, ...nextTenIds, ...thirdTenIds, ...fourthTenIds].some((x) => x === feat))
+  if (
+    ![...firstTenIds, ...nextTenIds, ...thirdTenIds, ...fourthTenIds, "gargantuan-wild-shape"].some(
+      (x) => x === feat,
+    )
+  )
     return null;
   const repeat =
     feat === "ability-focus" || feat === "additional-magic-item-space" || feat === "bonus-domain";

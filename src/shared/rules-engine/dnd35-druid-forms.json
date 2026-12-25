@@ -3612,5 +3612,77 @@
     },
     "sourceBlob": "df00459d0f8773f46eb7d5f079833b627c57c939",
     "path": "02.conversion/MonstersT-Z.md"
+  },
+  "baleen-whale-colossal": {
+    "name": "Advanced Baleen Whale (Colossal)",
+    "level": 19,
+    "hitDice": 19,
+    "hitPoints": 243,
+    "armorClass": 17,
+    "size": "colossal",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 43
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 26
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Tail slap",
+      "bonus": 22,
+      "damage": "2d6+24"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "cachalot-whale-colossal": {
+    "name": "Advanced Cachalot Whale (Colossal)",
+    "level": 19,
+    "hitDice": 19,
+    "hitPoints": 259,
+    "armorClass": 17,
+    "size": "colossal",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 43
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 28
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 14
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 22,
+      "damage": "6d6+16"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
   }
 }

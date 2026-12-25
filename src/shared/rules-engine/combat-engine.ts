@@ -1,4 +1,4 @@
-import { chaoticRage } from "./dnd35-feat-fourth-ten";
+import { chaoticRage, chaoticMindBlocksInsight, bulwarkDefense } from "./dnd35-feat-fourth-ten";
 import {
   baneEnemy,
   bladeproofSkin,
@@ -63,6 +63,7 @@ type Input = {
   gameDay?: number;
   alignedAttack?: string;
   awesomeBlow?: true;
+  awesomeDirection?: { x: number; y: number };
   defending?: number;
   target: unknown;
   attackId: string;
@@ -105,7 +106,13 @@ type Result = {
   weaponImpact?: WeaponImpact;
   luckyRerolled?: boolean;
   alignedAttack?: { tag: string; extraDamage: number };
-  awesomeBlow?: { roll: number; dc: number; success: boolean; pushFeet: number };
+  awesomeBlow?: {
+    roll: number;
+    dc: number;
+    success: boolean;
+    pushFeet: number;
+    position?: { x: number; y: number };
+  };
   psychicStrike?: {
     dice: number;
     damage: number;
@@ -154,6 +161,30 @@ export const classicCombat: CombatPlugin = {
       input.distanceFeet !== undefined &&
       input.distanceFeet > 0 &&
       input.distanceFeet <= blindsightRange(sheet);
+    const withoutPsionicInsight = (sheet: typeof attacker, opponent: typeof target) =>
+      chaoticMindBlocksInsight(opponent, "psionic")
+        ? {
+            ...sheet,
+            details: {
+              ...sheet.details,
+              conditions: sheet.details?.conditions?.filter(
+                (c) =>
+                  !(c.spellModifier?.type === "insight" && c.sourceId?.startsWith("srd35-power-")),
+              ),
+            },
+          }
+        : sheet;
+    const psychicAttackInsight = Math.max(
+      0,
+      ...(withoutPsionicInsight(attacker, target).details?.conditions ?? [])
+        .filter(
+          (c) =>
+            c.sourceId?.startsWith("srd35-power-") &&
+            c.spellModifier?.type === "insight" &&
+            c.spellModifier.statistic === "attack.melee",
+        )
+        .map((c) => c.spellModifier!.amount),
+    );
     const attackerSenses = sensed(attacker),
       targetSenses = sensed(target);
     const blade = isMindBlade(input.attackId);
@@ -210,6 +241,32 @@ export const classicCombat: CombatPlugin = {
     const anarchic = chaoticRage(attacker, target);
     const bane = baneEnemy(attacker, target) && ["melee", "ranged"].includes(attack.mode);
     const awesome = !!input.awesomeBlow;
+    const dir = input.awesomeDirection,
+      ap = ad.featContext?.tacticalPosition,
+      tp = td.featContext?.tacticalPosition;
+    const newPosition = dir && tp ? { x: tp.x + 2 * dir.x, y: tp.y + 2 * dir.y } : undefined;
+    if (
+      dir &&
+      (!awesome ||
+        !ap ||
+        !tp ||
+        ap.encounterId !== input.encounter?.id ||
+        tp.encounterId !== input.encounter?.id ||
+        !newPosition ||
+        !Number.isInteger(dir.x) ||
+        !Number.isInteger(dir.y) ||
+        Math.abs(dir.x) > 1 ||
+        Math.abs(dir.y) > 1 ||
+        (!dir.x && !dir.y) ||
+        Math.max(Math.abs(newPosition.x), Math.abs(newPosition.y)) > 10000 ||
+        [1, 2].some(
+          (n) =>
+            Math.max(Math.abs(tp.x + n * dir.x - ap.x), Math.abs(tp.y + n * dir.y - ap.y)) <
+            Math.max(Math.abs(tp.x - ap.x), Math.abs(tp.y - ap.y)),
+        ))
+    )
+      return null;
+
     if (
       awesome &&
       (!awesomeBlowEligible(attacker, target) ||
@@ -422,6 +479,8 @@ export const classicCombat: CombatPlugin = {
           power +
           actorState.attackPenalty +
           (bane ? 2 : 0) +
+          psychicAttackInsight +
+          (ability === "str" ? Math.floor((bulwarkDefense(attacker)?.str ?? 0) / 2) : 0) +
           (awesome ? -4 : 0) +
           Number(blindingSpeedActive(attacker)) +
           (actorState.has("invisible") &&
@@ -447,12 +506,12 @@ export const classicCombat: CombatPlugin = {
             ...target,
             details: {
               ...td,
-              conditions: td.conditions?.filter(
+              conditions: withoutPsionicInsight(target, attacker).details?.conditions?.filter(
                 (x) => x.conditionId.replace(/^srd35-condition-/, "") !== "blinded",
               ),
             },
           }
-        : target,
+        : withoutPsionicInsight(target, attacker),
     );
     const baseAc = evalTarget?.statistics.find(
       (x) => x.key === (attack.mode === "touch" ? "armorClass.touch" : "armorClass.normal"),
@@ -555,7 +614,8 @@ export const classicCombat: CombatPlugin = {
           bardCourageDamage(attacker) +
           (attack.mode === "melee" || attack.mode === "natural"
             ? Math.floor(
-                (barbarianAbilityBonus(attacker, "str") / 2) *
+                ((barbarianAbilityBonus(attacker, "str") + (bulwarkDefense(attacker)?.str ?? 0)) /
+                  2) *
                   (attack.wielding === "two-handed" ? 1.5 : 1),
               )
             : 0);
@@ -658,7 +718,13 @@ export const classicCombat: CombatPlugin = {
       if (modifier === undefined) return null;
       const n = checked(20),
         success = n === 20 || (n !== 1 && n + modifier >= damage);
-      awesomeResult = { roll: n, dc: damage, success, pushFeet: success ? 0 : 10 };
+      awesomeResult = {
+        roll: n,
+        dc: damage,
+        success,
+        pushFeet: success ? 0 : 10,
+        ...(!success && newPosition ? { position: newPosition } : {}),
+      };
     }
     const next = characterSheetSchema.safeParse({
       ...target,
@@ -666,6 +732,14 @@ export const classicCombat: CombatPlugin = {
         ...td,
         ...(awesomeResult && !awesomeResult.success
           ? {
+              ...(awesomeResult.position && tp
+                ? {
+                    featContext: {
+                      ...td.featContext,
+                      tacticalPosition: { ...tp, ...awesomeResult.position },
+                    },
+                  }
+                : {}),
               conditions: [
                 ...(td.conditions ?? []),
                 {

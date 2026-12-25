@@ -467,7 +467,9 @@ it("verifies positive epic domain and favored enemy admission and defensive stan
   expect(bulwarkDefense(started)).toMatchObject({ str: 4, con: 6, resistance: 4, dodge: 6 });
   expect(updateFirstTen(started, action, clock)).toBeNull();
   expect(
-    bulwarkDefense(expireEncounterSpellEffects(started, clock.encounterId, 2, false, 6) as Classic),
+    bulwarkDefense(
+      expireEncounterSpellEffects(started, clock.encounterId, 20, false, 50) as Classic,
+    ),
   ).toBeNull();
   const wild = {
     ...base,
@@ -491,4 +493,45 @@ it("uses confirmed distance to bypass concealment with Blindsight and rejects ex
   const unknown = campaignCombatEngine.attack(pin, attack, roll);
   // Blind-Fight already protects the defender from invisible melee attacks.
   expect(nearby?.attackBonus).toBe(unknown?.attackBonus);
+});
+it("persists Awesome Blow displacement from confirmed grid positions and rejects pushing closer", () => {
+  const enemy = {
+    ...base,
+    details: {
+      ...base.details,
+      identity: { ...base.details?.identity, size: "medium" },
+      combat: { ...base.details?.combat, savingThrows: { reflex: { base: 0 } } },
+    },
+  } as Classic;
+  const a = grant(base, "awesome-blow");
+  const place = (s: Classic, x: number) =>
+    updateFirstTen(
+      s,
+      { ...cmd, ...mark, action: "tactical-position", tacticalPosition: { x, y: 0 } },
+      clock,
+    )?.sheet as Classic;
+  const attacker = place(a, 0),
+    target = place(enemy, 1);
+  const input = {
+    attacker,
+    target,
+    attackId: "sword",
+    attackIndex: 0,
+    awesomeBlow: true as const,
+    encounter: { id: clock.encounterId, round: 1 },
+  };
+  let dice = 0;
+  const roll = (n: number) => (n === 20 ? (++dice === 1 ? 15 : 1) : n);
+  const resolved = campaignCombatEngine.attack(
+    pin,
+    { ...input, awesomeDirection: { x: 1, y: 0 } },
+    roll,
+  );
+  expect(resolved).toMatchObject({
+    awesomeBlow: { success: false, pushFeet: 10, position: { x: 3, y: 0 } },
+    targetSheet: { details: { featContext: { tacticalPosition: { x: 3, y: 0 } } } },
+  });
+  expect(
+    campaignCombatEngine.attack(pin, { ...input, awesomeDirection: { x: -1, y: 0 } }, roll),
+  ).toBeNull();
 });

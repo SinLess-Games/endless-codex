@@ -1,3 +1,4 @@
+import { astralChoicesSchema, createAstralConstruct } from "./dnd35-astral-construct";
 import { psionicFeatEligibility, psionicFeatRule, psionicFeatIds } from "./dnd35-psionic-feats";
 import { availablePowerPoints, spendPowerPoints } from "./dnd35-weapon-properties";
 import { paladinPathFeet } from "./dnd35-paladin";
@@ -160,6 +161,8 @@ export const psionCommandSchema = z.strictObject({
     "choose-feat",
     "recover",
     "manifest",
+    "astral-construct",
+    "precognition",
     "create-crystal",
     "crystal-distance",
     "crystal-injury",
@@ -183,6 +186,8 @@ export const psionCommandSchema = z.strictObject({
   powerId: id.optional(),
   metapsionic: z.enum(["empower-power", "maximize-power"]).optional(),
   points: z.number().int().min(1).max(100).optional(),
+  astralChoices: astralChoicesSchema.optional(),
+  boostConstruct: z.literal(true).optional(),
   featId: id.optional(),
   bonusLevel: z.number().int().min(1).max(20).optional(),
   confirmed: z.literal(true).optional(),
@@ -259,6 +264,8 @@ export function updatePsion(
   if (!d || (d.psion && !b)) return null;
   const active = clock?.status === "active";
   const crystalActions = [
+    "astral-construct",
+    "precognition",
     "crystal-save",
     "crystal-resistance",
     "crystal-skill",
@@ -554,6 +561,91 @@ export function updatePsion(
         psionicFocus: false,
       },
     );
+  }
+  if (c.action === "precognition") {
+    const offensive = c.powerId === "srd35-power-precognition-offensive";
+    if (
+      !active ||
+      !clock?.encounterId ||
+      !clock.round ||
+      !c.confirmed ||
+      !c.points ||
+      c.points > b.level ||
+      c.points > availablePowerPoints(psi) ||
+      (c.points - 1) % 3 !== 0 ||
+      effectiveInt < 11 ||
+      incapacitated ||
+      d.conditions?.some((x) => !x.spellModifier) ||
+      !c.powerId ||
+      (!offensive && c.powerId !== "srd35-power-precognition-defensive") ||
+      !learned.some((x) => x.powerId === c.powerId && x.level === 1)
+    )
+      return null;
+    const keys = offensive
+      ? ["attack.melee", "attack.ranged"]
+      : ["armorClass.normal", "armorClass.touch", "save.fortitude", "save.reflex", "save.will"];
+    const amount = 1 + Math.floor((c.points - 1) / 3);
+    return save({
+      ...d,
+      psionics: spendPowerPoints(psi, c.points),
+      conditions: [
+        ...(d.conditions ?? []).filter((x) => x.sourceId !== c.powerId),
+        ...keys.map((statistic) => ({
+          conditionId: "psionic-insight",
+          sourceId: c.powerId,
+          managedCondition: true,
+          spellEncounterId: clock.encounterId,
+          spellExpiresRound: clock.round! + 10 * b.level,
+          roundsRemaining: 10 * b.level,
+          spellModifier: { statistic, type: "insight", amount },
+        })),
+      ] as NonNullable<Classic["details"]>["conditions"],
+    });
+  }
+  if (c.action === "astral-construct") {
+    if (
+      !active ||
+      !clock?.encounterId ||
+      !clock.round ||
+      !clock.version ||
+      !clock.order ||
+      !c.confirmed ||
+      !c.points ||
+      c.points > b.level ||
+      c.points > availablePowerPoints(psi) ||
+      !c.astralChoices ||
+      c.distanceFeet === undefined ||
+      c.distanceFeet > 25 + 5 * Math.floor(b.level / 2) ||
+      effectiveInt < 11 ||
+      incapacitated ||
+      d.conditions?.length ||
+      !learned.some((x) => x.powerId === "srd35-power-astral-construct" && x.level === 1) ||
+      (d.summonedCreatures?.length ?? 0) >= 20
+    )
+      return null;
+    const construct = createAstralConstruct(
+      s,
+      c.points,
+      c.astralChoices,
+      !!c.boostConstruct,
+      c.operationId,
+      {
+        encounterId: clock.encounterId,
+        round: clock.round,
+        version: clock.version,
+        order: clock.order,
+      },
+    );
+    if (!construct) return null;
+    return save({
+      ...d,
+      psionics: spendPowerPoints(psi, c.points),
+      summonedCreatures: [...(d.summonedCreatures ?? []), construct],
+      psion: {
+        ...b,
+        ...(b.psicrystal ? { psicrystal: { ...b.psicrystal, heldTouch: undefined } } : {}),
+      },
+    });
   }
   if (c.action === "manifest" && c.powerId === "srd35-power-body-purification") {
     const known = learned.find((x) => x.powerId === c.powerId);

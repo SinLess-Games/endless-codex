@@ -1,3 +1,4 @@
+import { resolveAstralAttack } from "@/shared/rules-engine/dnd35-astral-attack";
 import {
   targetedPowerSchema,
   resolveTargetedPower,
@@ -5047,15 +5048,24 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const summon = caster.data.details?.summonedCreatures?.find((x) => x.summonId === d.summonId);
       if (
         d.fullNaturalAttack &&
-        (summon ||
-          (!caster.data.details?.ranger?.companion &&
+        ((summon && !summon.astral) ||
+          (!summon?.astral &&
+            !caster.data.details?.ranger?.companion &&
             !caster.data.details?.druid?.companion &&
             !caster.data.details?.sorcerer?.familiar &&
             !caster.data.details?.wizard?.familiar))
       )
         return null;
       let resolved;
-      if (!summon) {
+      if (summon?.astral) {
+        resolved = resolveAstralAttack(
+          caster.data,
+          JSON.parse(row.target),
+          d,
+          JSON.parse(row.clock).round,
+          roll,
+        );
+      } else if (!summon) {
         if (row.system !== "dnd-3.5" || row.rulesetVersion !== 1 || row.sheetVersion !== 1)
           return null;
         resolved =

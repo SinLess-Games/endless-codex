@@ -1,4 +1,4 @@
-import { colossalWildShape } from "./dnd35-feat-fourth-ten";
+import { colossalWildShape, gargantuanWildShape } from "./dnd35-feat-fourth-ten";
 import { expireFamiliarEffects } from "./dnd35-sorcerer";
 import { expirePaladinSharedEffects } from "./dnd35-paladin";
 import { z } from "zod";
@@ -603,7 +603,10 @@ export function updateDruid(raw: unknown, command: unknown, clock?: Clock) {
             ...(b.level >= 8 ? ["large"] : []),
             ...(b.level >= 11 ? ["tiny"] : []),
             ...(b.level >= 15 ? ["huge"] : []),
-            ...(f.type === "animal" && colossalWildShape(s) ? ["colossal"] : []),
+            ...(f.type === "animal" && gargantuanWildShape(s) ? ["gargantuan"] : []),
+            ...(f.type === "animal" && colossalWildShape(s) && gargantuanWildShape(s)
+              ? ["colossal"]
+              : []),
           ].includes(f.size);
     if (!allowed || (elemental ? b.elementalUsed >= p.elementalUses : b.shapeUsed >= p.shapeUses))
       return null;
@@ -658,7 +661,7 @@ export function updateDruid(raw: unknown, command: unknown, clock?: Clock) {
           hitPoints: restored,
           armorClass: { natural, size },
           attacks: attackProfile,
-          speed: undefined,
+          speed: /whale/.test(cmd.formId) ? { swim: 40, land: 0 } : undefined,
         },
       },
     });
@@ -768,8 +771,9 @@ export const druidCreatureCatalog = Object.entries(druidForms).map(([key, f]) =>
     revision: 1,
     ruleset: pin,
     name: f.name,
-    summary:
-      "Licensed core creature statistics for reviewed Druid forms; special abilities remain separately adjudicated.",
+    summary: key.endsWith("-colossal")
+      ? "Advanced animal form derived from the licensed monster advancement and size rules; special abilities separately adjudicated."
+      : "Licensed core creature statistics for reviewed Druid forms; special abilities remain separately adjudicated.",
     metadata: {
       visibility: "catalog",
       tags: [

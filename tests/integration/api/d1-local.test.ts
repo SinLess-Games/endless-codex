@@ -8377,6 +8377,169 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ status: "ended" });
+
+    // The shaper is a separately advanced actual class, not a forged sheet.
+    const shaper = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Astral construct fixture" },
+      now,
+    );
+    if (!shaper) throw Error("shaper");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        shaper.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, int: 18 },
+          details: { identity: { languages: ["common"] } },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const shaperCmd = { ...psionAdvance, characterId: shaper.id, discipline: "metacreativity" };
+    let shaperRevision = 2;
+    const shaperAct = (action: string, extra: Record<string, unknown> = {}) =>
+      crystalDiceStore.psionAction(
+        owner.token,
+        campaign.id,
+        {
+          ...shaperCmd,
+          operationId: crypto.randomUUID(),
+          expectedRevision: shaperRevision,
+          action,
+          confirmed: true,
+          ...extra,
+        },
+        now,
+      );
+    expect(await shaperAct("advance")).toMatchObject({ revision: ++shaperRevision });
+    expect(await shaperAct("learn", { powerIds: ["srd35-power-astral-construct"] })).toMatchObject({
+      revision: ++shaperRevision,
+    });
+    expect(
+      await shaperAct("choose-feat", { bonusLevel: 1, featId: "boost-construct" }),
+    ).toMatchObject({ revision: ++shaperRevision });
+    const oldClock = await barbClock.current(owner.token, campaign.id, now);
+    const astralTarget = await store.readSheet(player.token, campaign.id, arcTarget.id, now);
+    if (!oldClock || !astralTarget) throw Error("astral setup");
+    let astralClock = await createCampaignEncounterStore(
+      binding,
+      (() => {
+        let n = 0;
+        return () => (++n === 1 ? 20 : 1);
+      })(),
+    ).start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: oldClock.version,
+        participants: [
+          { characterId: shaper.id, sheetRevision: shaperRevision },
+          { characterId: arcTarget.id, sheetRevision: astralTarget.revision },
+        ],
+      },
+      now,
+    );
+    if (!astralClock) throw Error("astral clock");
+    if (astralClock.order[astralClock.turn].characterId !== shaper.id) {
+      astralClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: astralClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!astralClock) throw Error("astral turn");
+    }
+    const astralAction = {
+      ...shaperCmd,
+      operationId: crypto.randomUUID(),
+      expectedRevision: shaperRevision,
+      action: "astral-construct",
+      confirmed: true,
+      points: 1,
+      distanceFeet: 10,
+      astralChoices: [
+        { menu: "a", ability: "buff" },
+        { menu: "a", ability: "celerity" },
+      ],
+      boostConstruct: true,
+      encounterId: astralClock.encounterId,
+      encounterVersion: astralClock.version,
+    };
+    const astralPair = await Promise.all([
+      crystalDiceStore.psionAction(owner.token, campaign.id, astralAction, now),
+      crystalDiceStore.psionAction(owner.token, campaign.id, astralAction, now),
+    ]);
+    expect(astralPair[0]).toMatchObject({ revision: ++shaperRevision });
+    expect(astralPair[1]).toEqual(astralPair[0]);
+    const madeAstral = await store.readSheet(player.token, campaign.id, shaper.id, now);
+    expect(madeAstral).toMatchObject({
+      sheet: {
+        details: {
+          summonedCreatures: [
+            { summonId: astralAction.operationId, hitPoints: 20, astral: { boosted: true } },
+          ],
+          psionics: { currentPowerPoints: 3 },
+        },
+      },
+    });
+    for (let i = 0; i < 2; i++) {
+      astralClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: astralClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!astralClock) throw Error("astral advance");
+    }
+    const readyAstral = await store.readSheet(player.token, campaign.id, shaper.id, now);
+    if (!readyAstral) throw Error("astral ready");
+    const astralStrike = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      casterId: shaper.id,
+      casterRevision: readyAstral.revision,
+      targetId: arcTarget.id,
+      targetRevision: astralTarget.revision,
+      summonId: astralAction.operationId,
+      encounterId: astralClock.encounterId,
+      encounterVersion: astralClock.version,
+    };
+    const strikePair = await Promise.all([
+      crystalDiceStore.summonAttack(owner.token, campaign.id, astralStrike, now),
+      crystalDiceStore.summonAttack(owner.token, campaign.id, astralStrike, now),
+    ]);
+    expect(strikePair[0]).toMatchObject({ damage: 14, remainingHp: 16 });
+    expect(strikePair[1]).toEqual(strikePair[0]);
+    expect(
+      await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: astralClock.version,
+          action: "end",
+        },
+        now,
+      ),
+    ).toMatchObject({ status: "ended" });
     const warrior = await store.createCharacter(
       player.token,
       campaign.id,
