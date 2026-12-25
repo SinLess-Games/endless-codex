@@ -2056,3 +2056,28 @@ export const campaignActionChecks = sqliteTable(
     ),
   ],
 );
+
+export const campaignCombatReceipts = sqliteTable(
+  "campaign_combat_receipts",
+  {
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    operationId: text("operation_id").notNull(),
+    actorId: text("actor_id").notNull(),
+    attackerId: text("attacker_id").notNull(),
+    targetId: text("target_id").notNull(),
+    branch: integer("branch").notNull(),
+    request: text("request").notNull(),
+    result: text("result").notNull(),
+    commitId: text("commit_id").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.operationId] }),
+    check(
+      "combat_receipt_valid",
+      sql`${t.branch}>=0 AND ${t.attackerId}<>${t.targetId} AND json_valid(${t.request}) AND json_valid(${t.result}) AND length(${t.request})<4000 AND length(${t.result})<4000`,
+    ),
+  ],
+);

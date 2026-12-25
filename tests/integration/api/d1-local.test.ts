@@ -1,3 +1,4 @@
+import { createCampaignCombatStore } from "@/worker/database/campaign-combat";
 import { createCampaignActionChecks } from "@/worker/database/campaign-action-checks";
 import { createCampaignMemoryStore } from "@/worker/database/campaign-memory";
 import {
@@ -173,6 +174,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       "0058_campaign_memory.sql",
       "0059_ai_development_runs.sql",
       "0060_campaign_action_checks.sql",
+      "0061_campaign_combat_receipts.sql",
     ]) {
       if (name === "0030_campaign_material_rewards.sql") {
         // Simulate an existing local campaign that already earned XP before the
@@ -1916,6 +1918,160 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     }
   });
 
+  it("applies a DM-authorized fictional combat hit once with atomic HP and memory, rejects stale revisions", async () => {
+    const now = new Date(),
+      at = now.getTime(),
+      ids = ["combat-owner", "combat-player", "combat-outsider"];
+    await Promise.all(ids.map((id) => createAuthorizationUser(binding, id, at)));
+    const auth = createAuthWebSessionStore(binding);
+    const [owner, player, outsider] = await Promise.all(
+      ids.map((id) => auth.create(id, now, new Date(at + 600000))),
+    );
+    const sql = (s: string, ...a: (string | number)[]) => binding.prepare(s).bind(...a);
+    for (const key of ["campaigns", "characters"])
+      await sql(
+        "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) SELECT ?,coalesce(max(revision),0)+1,1,?,'Synthetic combat test' FROM feature_flag_changes WHERE key=?",
+        key,
+        ids[0],
+        key,
+      ).run();
+    const store = createCampaignPersistenceStore(binding),
+      campaign = await store.createCampaign(
+        owner.token,
+        { name: "Combat fixture", system: CampaignSystem.Dnd35 },
+        now,
+      );
+    if (!campaign) throw new Error("Missing campaign");
+    await sql(
+      "INSERT INTO campaign_members(campaign_id,user_id,joined_at) VALUES(?,?,?)",
+      campaign.id,
+      ids[1],
+      at,
+    ).run();
+    const a = await store.createCharacter(player.token, campaign.id, { name: "Attacker" }, now);
+    const t = await store.createCharacter(owner.token, campaign.id, { name: "Target" }, now);
+    if (!a || !t) throw new Error("Missing combatants");
+    const base = newBuiltInSheet(CampaignSystem.Dnd35);
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        a.id,
+        1,
+        {
+          ...base,
+          details: {
+            combat: {
+              hitPoints: { current: 10, maximum: 10 },
+              attacks: [
+                {
+                  id: "strike",
+                  label: "Training strike",
+                  mode: "melee",
+                  damage: "1d6+2",
+                  damageType: ["bludgeoning"],
+                  attackBonuses: [5],
+                },
+              ],
+            },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    expect(
+      await store.saveSheet(
+        owner.token,
+        campaign.id,
+        t.id,
+        1,
+        {
+          ...base,
+          details: {
+            combat: {
+              armorClass: { armor: 4 },
+              hitPoints: { current: 20, maximum: 20, temporary: 3 },
+            },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const rolls = vi.fn((sides: number) => (sides === 20 ? 10 : 4)),
+      combat = createCampaignCombatStore(binding, rolls);
+    const attack = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      attackerId: a.id,
+      targetId: t.id,
+      attackerRevision: 2,
+      targetRevision: 2,
+      attackId: "strike",
+      attackIndex: 0,
+    };
+    expect(await combat.attack(player.token, campaign.id, attack, now)).toBeNull();
+    expect(await combat.attack(outsider.token, campaign.id, attack, now)).toBeNull();
+    expect(
+      await combat.attack(owner.token, campaign.id, { ...attack, targetId: a.id }, now),
+    ).toBeNull();
+    expect(
+      await combat.attack(owner.token, campaign.id, { ...attack, expectedBranch: 1 }, now),
+    ).toBeNull();
+    const [hit, retry] = await Promise.all([
+      combat.attack(owner.token, campaign.id, attack, now),
+      combat.attack(owner.token, campaign.id, attack, now),
+    ]);
+    expect(hit).toMatchObject({
+      hit: true,
+      damage: 6,
+      remainingHp: 17,
+      temporaryAbsorbed: 3,
+      targetRevision: 3,
+    });
+    expect(retry).toEqual(hit);
+    expect(await store.readSheet(owner.token, campaign.id, t.id, now)).toMatchObject({
+      revision: 3,
+      sheet: { details: { combat: { hitPoints: { current: 17, temporary: 0 } } } },
+    });
+    expect(
+      await sql(
+        "SELECT count(*) n FROM campaign_memories WHERE campaign_id=? AND operation_id=?",
+        campaign.id,
+        attack.operationId,
+      ).first("n"),
+    ).toBe(1);
+    const count = rolls.mock.calls.length;
+    expect(await combat.attack(owner.token, campaign.id, attack, now)).toEqual(hit);
+    expect(rolls.mock.calls.length).toBe(count);
+    expect(
+      await combat.attack(owner.token, campaign.id, { ...attack, attackId: "different" }, now),
+    ).toBeNull();
+    expect(
+      await combat.attack(
+        owner.token,
+        campaign.id,
+        { ...attack, operationId: crypto.randomUUID() },
+        now,
+      ),
+    ).toBeNull();
+    const miss = createCampaignCombatStore(binding, () => 1);
+    expect(
+      await miss.attack(
+        owner.token,
+        campaign.id,
+        { ...attack, operationId: crypto.randomUUID(), targetRevision: 3 },
+        now,
+      ),
+    ).toMatchObject({ hit: false, targetRevision: 3 });
+    await sql("DELETE FROM campaign_memories WHERE campaign_id=?", campaign.id).run();
+    for (const key of ["campaigns", "characters"])
+      await sql(
+        "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) SELECT ?,coalesce(max(revision),0)+1,0,?,'Synthetic combat test complete' FROM feature_flag_changes WHERE key=?",
+        key,
+        ids[0],
+        key,
+      ).run();
+  });
   it("commits one server-issued gameplay check and memory under concurrent retries, refuses stale and unauthorized actions", async () => {
     const now = new Date(),
       at = now.getTime();

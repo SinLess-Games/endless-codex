@@ -1,0 +1,180 @@
+import { combatAttackSchema, combatAttackResultSchema } from "@/shared/schemas/combat-actions";
+import { campaignCombatEngine } from "@/shared/rules-engine/combat-engine";
+import { authenticated, eligible, sessionArgs } from "./authorization";
+import { characterRelease, requireReleaseFlags } from "./authorization-release";
+import { campaignMemoryDraftSchema } from "@/shared/schemas/campaign-memory";
+import { memoryFingerprint } from "./campaign-memory";
+const branch =
+  "coalesce((SELECT max(branch) FROM campaign_memory_restores WHERE campaign_id=c.id),0)";
+const scope =
+  authenticated +
+  " JOIN campaigns c ON c.id=? AND c.owner_id=s.user_id AND c.deleted_at IS NULL JOIN campaign_members m ON m.campaign_id=c.id AND m.user_id=s.user_id AND m.joined_at<=?";
+const pair =
+  " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters attacker ON attacker.campaign_id=c.id AND attacker.id=? AND attacker.deleted_at IS NULL JOIN character_sheets a ON a.character_id=attacker.id JOIN characters target ON target.campaign_id=c.id AND target.id=? AND target.deleted_at IS NULL JOIN character_sheets t ON t.character_id=target.id JOIN campaign_members am ON am.campaign_id=c.id AND am.user_id=attacker.owner_id JOIN campaign_members tm ON tm.campaign_id=c.id AND tm.user_id=target.owner_id";
+export function secureDie(sides: number) {
+  if (!Number.isInteger(sides) || sides < 2 || sides > 100) throw new RangeError("Invalid die");
+  const word = new Uint32Array(1),
+    limit = Math.floor(4294967296 / sides) * sides;
+  do {
+    crypto.getRandomValues(word);
+  } while (word[0] >= limit);
+  return (word[0] % sides) + 1;
+}
+export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
+  const primary = () => db.withSession("first-primary");
+  return {
+    async attack(token: string, campaignId: string, raw: unknown, now: Date) {
+      const parsed = combatAttackSchema.safeParse(raw),
+        args = await sessionArgs(token, now);
+      if (!parsed.success || !args) return null;
+      const d = parsed.data,
+        request = JSON.stringify(d);
+      const read = () =>
+        primary()
+          .prepare(
+            "SELECT r.request,r.result" +
+              scope +
+              " JOIN campaign_combat_receipts r ON r.campaign_id=c.id AND r.operation_id=?" +
+              eligible +
+              requireReleaseFlags(characterRelease) +
+              " AND r.actor_id=s.user_id AND r.branch=" +
+              branch,
+          )
+          .bind(campaignId, args[1], d.operationId, ...args, ...characterRelease)
+          .first<{ request: string; result: string }>();
+      const existing = await read();
+      if (existing)
+        return existing.request === request
+          ? combatAttackResultSchema.parse(JSON.parse(existing.result))
+          : null;
+      const guard =
+        eligible +
+        requireReleaseFlags(characterRelease) +
+        " AND a.revision=? AND t.revision=? AND t.revision<2147483647 AND " +
+        branch +
+        "=? AND am.joined_at<=? AND tm.joined_at<=?";
+      const params = [
+        campaignId,
+        args[1],
+        d.attackerId,
+        d.targetId,
+        ...args,
+        ...characterRelease,
+        d.attackerRevision,
+        d.targetRevision,
+        d.expectedBranch,
+        args[1],
+        args[1],
+      ] as const;
+      const row = await primary()
+        .prepare(
+          "SELECT p.system,p.ruleset_version AS rulesetVersion,p.sheet_version AS sheetVersion,a.sheet AS attacker,t.sheet AS target" +
+            scope +
+            pair +
+            guard,
+        )
+        .bind(...params)
+        .first<{
+          system: string;
+          rulesetVersion: number;
+          sheetVersion: number;
+          attacker: string;
+          target: string;
+        }>();
+      if (!row) return null;
+      const computed = campaignCombatEngine.attack(
+        { system: row.system, rulesetVersion: row.rulesetVersion, sheetVersion: row.sheetVersion },
+        {
+          attacker: JSON.parse(row.attacker),
+          target: JSON.parse(row.target),
+          attackId: d.attackId,
+          attackIndex: d.attackIndex,
+        },
+        roll,
+      );
+      if (!computed) return null;
+      const { targetSheet, ...out } = computed;
+      const result = combatAttackResultSchema.parse({
+        operationId: d.operationId,
+        branch: d.expectedBranch,
+        attackerId: d.attackerId,
+        targetId: d.targetId,
+        attackId: d.attackId,
+        targetRevision: d.targetRevision + (computed.hit ? 1 : 0),
+        ...out,
+      });
+      const serialized = JSON.stringify(result),
+        commitId = crypto.randomUUID();
+      const memory = campaignMemoryDraftSchema.parse({
+        operationId: d.operationId,
+        expectedBranch: d.expectedBranch,
+        key: "combat-" + d.operationId,
+        kind: "story-event",
+        audience: "party",
+        title: "Confirmed combat roll",
+        summary: computed.hit
+          ? "An approved attack hit its target."
+          : "An approved attack missed its target.",
+        characterId: d.targetId,
+      });
+      const document = JSON.stringify(memory),
+        fingerprint = await memoryFingerprint(campaignId, document);
+      const p = primary();
+      // The receipt is inserted only if the same exact sheet revisions and DM
+      // authority remain. All writes share one atomic transaction and winner ID.
+      await p.batch([
+        p
+          .prepare(
+            "INSERT INTO campaign_combat_receipts(campaign_id,operation_id,actor_id,attacker_id,target_id,branch,request,result,commit_id,created_at) SELECT c.id,?,s.user_id,attacker.id,target.id,?,?,?,?,?" +
+              scope +
+              pair +
+              guard +
+              " AND a.sheet=? AND t.sheet=? AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_combat_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT(campaign_id,operation_id) DO NOTHING",
+          )
+          .bind(
+            d.operationId,
+            d.expectedBranch,
+            request,
+            serialized,
+            commitId,
+            args[1],
+            ...params,
+            row.attacker,
+            row.target,
+          ),
+        p
+          .prepare(
+            "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND ?=1 AND EXISTS(SELECT 1 FROM campaign_combat_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+          )
+          .bind(
+            JSON.stringify(targetSheet),
+            args[1],
+            d.targetId,
+            d.targetRevision,
+            computed.hit ? 1 : 0,
+            campaignId,
+            d.operationId,
+            commitId,
+          ),
+        p
+          .prepare(
+            "INSERT INTO campaign_memories(campaign_id,operation_id,sequence,branch,memory_key,character_id,audience,fingerprint,document,recorded_at,next_attempt_at) SELECT r.campaign_id,r.operation_id,(SELECT coalesce(max(sequence),0)+1 FROM campaign_memories WHERE campaign_id=r.campaign_id),r.branch,?,r.target_id,'party',?,?,?,? FROM campaign_combat_receipts r WHERE r.campaign_id=? AND r.operation_id=? AND r.commit_id=?",
+          )
+          .bind(
+            memory.key,
+            fingerprint,
+            document,
+            args[1],
+            args[1],
+            campaignId,
+            d.operationId,
+            commitId,
+          ),
+      ]);
+      const stored = await read();
+      return stored?.request === request
+        ? combatAttackResultSchema.parse(JSON.parse(stored.result))
+        : null;
+    },
+  };
+}
