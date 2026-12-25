@@ -16,6 +16,14 @@ export const spellCastSchema = z.strictObject({
   conversionSpellId: id.optional(),
   confirmedDistanceFeet: z.number().int().min(0).max(10000).optional(),
   confirmedAreaRadiusFeet: z.number().int().min(0).max(10000).optional(),
+  summonChoice: z
+    .strictObject({
+      creatureId: id,
+      quantity: z.enum(["one", "lower-d3", "lower-d4-plus-one"]),
+      aquaticConfirmed: z.boolean().optional(),
+      focusId: id.optional(),
+    })
+    .optional(),
   counterspell: z
     .strictObject({
       characterId: id,

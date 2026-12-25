@@ -396,6 +396,23 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
     .max(64)
     .optional(),
   resources: z.array(limitedUse).max(128).optional(),
+  planarAllies: z
+    .array(
+      z.strictObject({
+        contractId: z.uuid(),
+        creatureId: ref,
+        creatureRevision: whole,
+        quantity: z.number().int().min(1).max(3),
+        task: z.string().max(240),
+        term: z.enum(["minutes", "hours", "days"]),
+        maximumDuration: whole,
+        paymentGp: whole,
+        experienceCost: whole,
+        status: z.enum(["agreed", "completed", "departed", "died"]),
+      }),
+    )
+    .max(20)
+    .optional(),
   summonedCreatures: z
     .array(
       z.strictObject({
@@ -406,6 +423,11 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         encounterId: z.uuid(),
         expiresRound: whole,
         readyVersion: whole.optional(),
+        spellLevel: whole.optional(),
+        concentrationModifier: signed.optional(),
+        hitPoints: whole.optional(),
+        maximumHitPoints: whole.optional(),
+        lastActedVersion: whole.optional(),
         quantity: z.number().int().min(1).max(10),
       }),
     )

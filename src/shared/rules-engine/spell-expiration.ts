@@ -6,6 +6,7 @@ export function expireEncounterSpellEffects(
   encounterId: string | null,
   round: number,
   ended: boolean,
+  version?: number,
 ) {
   const parsed = characterSheetSchema.safeParse(raw);
   if (!parsed.success || parsed.data.system !== CampaignSystem.Dnd35 || !parsed.data.details)
@@ -16,11 +17,20 @@ export function expireEncounterSpellEffects(
     temp = combat?.temporarySpellHp;
   const conditions = details.conditions;
   const summons = details.summonedCreatures;
-  const nextSummons = summons?.filter(
-    (s) =>
-      !(encounterId === null || s.encounterId === encounterId) ||
-      (!ended && s.expiresRound > round),
-  );
+  const nextSummons = summons
+    ?.filter(
+      (s) =>
+        !(encounterId === null || s.encounterId === encounterId) ||
+        (!ended && s.expiresRound > round),
+    )
+    .map((s) =>
+      s.encounterId === encounterId &&
+      s.readyVersion !== undefined &&
+      version !== undefined &&
+      version >= s.readyVersion
+        ? { ...s, readyVersion: undefined }
+        : s,
+    );
   const ready = combat?.readiedCounterspell;
   const clearReady =
     !!ready &&

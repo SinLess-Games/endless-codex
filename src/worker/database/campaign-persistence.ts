@@ -341,6 +341,8 @@ export function createCampaignPersistenceStore(binding: D1Database) {
         if (previous.sheet.system === "dnd-3.5") {
           const old = previous.sheet.details,
             next = sheet.details;
+          if (JSON.stringify(old?.planarAllies) !== JSON.stringify(next?.planarAllies))
+            return { state: "invalid" } as const;
           if (JSON.stringify(old?.summonedCreatures) !== JSON.stringify(next?.summonedCreatures))
             return { state: "invalid" } as const;
           if (

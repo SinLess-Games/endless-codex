@@ -3210,6 +3210,304 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       revision: 4,
       sheet: { details: { spellcasting: [{ slots: [{ used: 1 }], spells: [{ expended: 1 }] }] } },
     });
+    // Separate encounter for summon readiness, autonomous basic action and expiration.
+    const endedCounter = await currentOrder.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: cc.version,
+        action: "end",
+      },
+      now,
+    );
+    if (!endedCounter) throw Error("counter encounter not ended");
+    const summonCreature = {
+      schemaVersion: 1,
+      kind: "creature",
+      id: "synthetic-summon-wolf",
+      revision: 1,
+      ruleset: exactDef.ruleset,
+      name: "Fixture wolf",
+      metadata: exactDef.metadata,
+      data: { type: "animal", level: 2, hitPoints: 13, armorClass: 14 },
+      extension: { srd35Source: { attack: { label: "Bite", bonus: 3, damage: "1d6+1" } } },
+    };
+    const summonDef = {
+      ...exactDef,
+      id: "synthetic-summon",
+      data: {
+        ...exactDef.data,
+        targeting: { mode: "self" },
+        casting: { action: "full-round" },
+        persistence: { mode: "timed", duration: { value: 100, unit: "round" } },
+        resolution: {
+          effects: [
+            {
+              kind: "summon",
+              creature: {
+                kind: "creature",
+                id: summonCreature.id,
+                revision: 1,
+                ruleset: exactDef.ruleset,
+              },
+              quantity: 1,
+            },
+          ],
+        },
+      },
+    };
+    await createD20CatalogStore(binding).publish(summonCreature);
+    await createD20CatalogStore(binding).publish(summonDef);
+    const sr = await store.readSheet(player.token, campaign.id, a.id, now),
+      tr = await store.readSheet(owner.token, campaign.id, t.id, now);
+    if (!sr || !tr) throw Error("missing summon sheets");
+    const preparedSummon = {
+      ...spellFixture,
+      details: {
+        ...spellFixture.details,
+        spellcasting: [
+          {
+            ...spellFixture.details.spellcasting[0],
+            spells: [{ spellId: summonDef.id, level: 1, prepared: 1 }],
+          },
+        ],
+      },
+    };
+    expect(
+      await store.saveSheet(player.token, campaign.id, a.id, sr.revision, preparedSummon, now),
+    ).toMatchObject({ state: "saved" });
+    // Restore target's calculable AC without changing other participants.
+    expect(
+      await store.saveSheet(
+        owner.token,
+        campaign.id,
+        t.id,
+        tr.revision,
+        {
+          ...base,
+          details: {
+            identity: { creatureTypeId: "humanoid" },
+            combat: { hitPoints: { current: 20, maximum: 20 }, armorClass: { armor: 2 } },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const simOrder = createCampaignEncounterStore(
+      binding,
+      vi.fn().mockReturnValueOnce(10).mockReturnValueOnce(12),
+    );
+    let sc = await simOrder.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: endedCounter.version,
+        participants: [
+          { characterId: a.id, sheetRevision: sr.revision + 1 },
+          { characterId: t.id, sheetRevision: tr.revision + 1 },
+        ],
+      },
+      now,
+    );
+    if (!sc) throw Error("summon encounter");
+    async function nextSummoner() {
+      for (let k = 0; k < 3; k++) {
+        if (sc?.order[sc.turn].characterId === a.id) return;
+        if (!sc) throw Error("summon encounter");
+        sc = await simOrder.transition(
+          owner.token,
+          campaign.id,
+          {
+            operationId: crypto.randomUUID(),
+            expectedBranch: 0,
+            expectedVersion: sc.version,
+            action: "advance",
+          },
+          now,
+        );
+      }
+      throw Error("summon turn");
+    }
+    await nextSummoner();
+    if (!sc) throw Error("summon turn");
+    const summonCast = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      casterId: a.id,
+      targetId: a.id,
+      casterRevision: sr.revision + 1,
+      targetRevision: sr.revision + 1,
+      sourceId: "wizard",
+      spellId: summonDef.id,
+      spellRevision: 1,
+      level: 1,
+      encounterId: sc.encounterId,
+      encounterVersion: sc.version,
+    };
+    const summoned = await casts.cast(owner.token, campaign.id, summonCast, now);
+    expect(summoned).toMatchObject({
+      summoned: { creatureId: summonCreature.id, readyVersion: sc.version + 2 },
+    });
+    const summonAction = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      casterId: a.id,
+      targetId: t.id,
+      casterRevision: sr.revision + 2,
+      targetRevision: tr.revision + 1,
+      summonId: summonCast.operationId,
+      encounterId: sc.encounterId,
+      encounterVersion: sc.version,
+    };
+    expect(await casts.summonAttack(owner.token, campaign.id, summonAction, now)).toBeNull();
+    sc = await simOrder.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: sc.version,
+        action: "advance",
+      },
+      now,
+    );
+    await nextSummoner();
+    if (!sc) throw Error("summon turn");
+    const activeSummon = await store.readSheet(player.token, campaign.id, a.id, now);
+    if (!activeSummon) throw Error("missing active summon");
+    const action = {
+      ...summonAction,
+      encounterVersion: sc.version,
+      casterRevision: activeSummon.revision,
+    };
+    const attackStore = createCampaignSpellStore(binding, (sides) => (sides === 20 ? 15 : 4));
+    const summonHit = await attackStore.summonAttack(owner.token, campaign.id, action, now);
+    expect(summonHit).toMatchObject({ hit: true, damage: 5, remainingHp: 15 });
+    expect(await attackStore.summonAttack(owner.token, campaign.id, action, now)).toEqual(
+      summonHit,
+    );
+    await simOrder.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: sc.version,
+        action: "end",
+      },
+      now,
+    );
+    expect(await store.readSheet(player.token, campaign.id, a.id, now)).toMatchObject({
+      sheet: { details: { summonedCreatures: [] } },
+    });
+    // Planar ally contract is a paid calling, not a timed summon.
+    const planarCharacter = await store.createCharacter(
+      owner.token,
+      campaign.id,
+      { name: "Planar fixture" },
+      now,
+    );
+    if (!planarCharacter) throw Error("missing planar fixture");
+    const allyDef = {
+      ...exactDef,
+      id: "planar-ally-lesser",
+      revision: 2,
+      data: { level: 4, subschool: "calling", traditions: ["divine"] },
+    };
+    const outsiderDef = {
+      ...summonCreature,
+      id: "synthetic-planar-outsider",
+      data: { type: "outsider", level: 4, hitPoints: 20, armorClass: 14 },
+    };
+    await createD20CatalogStore(binding).publish(allyDef);
+    await createD20CatalogStore(binding).publish(outsiderDef);
+    expect(
+      await store.saveSheet(
+        owner.token,
+        campaign.id,
+        planarCharacter.id,
+        1,
+        {
+          ...base,
+          experience: 1000,
+          abilityScores: { str: 10, dex: 10, con: 10, int: 10, wis: 18, cha: 10 },
+          details: {
+            spellcasting: [
+              {
+                sourceId: "cleric",
+                tradition: "divine",
+                ability: "wis",
+                castingMode: "prepared",
+                casterLevel: 8,
+                slots: [{ level: 4, base: 1 }],
+                spells: [{ spellId: allyDef.id, level: 4, prepared: 1 }],
+              },
+            ],
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const focus = "srd35-equipment-holy-symbol-wooden";
+    await sql(
+      "INSERT INTO items(id,name) VALUES(?,?) ON CONFLICT DO NOTHING",
+      focus,
+      "Fixture holy symbol",
+    ).run();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES(?,?,?,1)",
+      "planar-focus-owned",
+      planarCharacter.id,
+      focus,
+    ).run();
+    await sql(
+      "INSERT INTO character_coin_balances(character_id,denomination,balance,updated_at) VALUES(?,'gp',2000,?)",
+      planarCharacter.id,
+      at,
+    ).run();
+    const negotiation = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      casterId: planarCharacter.id,
+      casterRevision: 2,
+      spellId: allyDef.id,
+      spellRevision: 2,
+      creatureId: outsiderDef.id,
+      creatureRevision: 1,
+      quantity: 1,
+      task: "Guard a gate",
+      term: "hours",
+      hazard: "safe",
+      focusId: focus,
+      bargainConfirmed: true,
+      castingTimeConfirmed: true,
+    };
+    expect(await casts.planarAlly(player.token, campaign.id, negotiation, now)).toBeNull();
+    const contract = await casts.planarAlly(owner.token, campaign.id, negotiation, now);
+    expect(contract).toMatchObject({
+      goldRemaining: 1000,
+      revision: 3,
+      contract: { paymentGp: 1000, experienceCost: 100, status: "agreed" },
+    });
+    expect(await casts.planarAlly(owner.token, campaign.id, negotiation, now)).toEqual(contract);
+    expect(
+      await sql(
+        "SELECT balance FROM character_coin_balances WHERE character_id=? AND denomination='gp'",
+        planarCharacter.id,
+      ).first("balance"),
+    ).toBe(1000);
+    expect(await store.readSheet(owner.token, campaign.id, planarCharacter.id, now)).toMatchObject({
+      sheet: { experience: 900, details: { planarAllies: [{ status: "agreed" }] } },
+    });
+    await sql("DELETE FROM character_inventory WHERE id=?", "planar-focus-owned").run();
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", allyDef.id).run();
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", outsiderDef.id).run();
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", summonDef.id).run();
+    await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", summonCreature.id).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", incomingId).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", concId).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", areaId).run();

@@ -11,7 +11,31 @@ export function concentrationAfterDamage(
   const sheet = parsed.data,
     combat = sheet.details?.combat,
     c = combat?.concentration;
-  if (!combat || !c || damage <= 0) return { sheet };
+  if (!combat || damage <= 0) return { sheet };
+  // Pending one-round summons can be disrupted before their activation; the
+  // slot was already consumed at the start of casting.
+  const pending =
+    sheet.details?.summonedCreatures?.filter((s) => s.readyVersion !== undefined) ?? [];
+  if (!c && pending.length) {
+    const next = [...(sheet.details?.summonedCreatures ?? [])];
+    let check: { roll: number; dc: number; success: boolean } | undefined;
+    for (const summon of pending) {
+      const die = roll(20);
+      if (!Number.isInteger(die) || die < 1 || die > 20) return null;
+      const dc = 10 + damage + (summon.spellLevel ?? 0),
+        success = die + (summon.concentrationModifier ?? 0) >= dc;
+      check = { roll: die, dc, success };
+      if (!success) next.splice(next.indexOf(summon), 1);
+    }
+    return {
+      sheet: characterSheetSchema.parse({
+        ...sheet,
+        details: { ...sheet.details, summonedCreatures: next },
+      }),
+      check,
+    };
+  }
+  if (!c) return { sheet };
   const die = roll(20);
   if (!Number.isInteger(die) || die < 1 || die > 20) return null;
   const dc = 10 + damage + c.level,

@@ -157,7 +157,7 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
           : { turn: next, round: previous.round + (next === 0 ? 1 : 0) }),
       };
       if (state.round > 10000) return null;
-      if (state.round !== previous.round || state.status === "ended") {
+      if (state.version !== previous.version || state.status === "ended") {
         const ids = previous.order.map((x) => x.characterId);
         const rows = (
           await primary()
@@ -180,6 +180,7 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
             previous.encounterId,
             state.round,
             state.status === "ended",
+            state.version,
           );
           return next ? [{ ...r, next: JSON.stringify(next) }] : [];
         });

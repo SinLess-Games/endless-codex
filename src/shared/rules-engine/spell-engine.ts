@@ -26,7 +26,7 @@ type Input = {
   confirmedAreaRadiusFeet?: number;
   verifiedFocusIds?: readonly string[];
   verifiedMaterialIds?: readonly string[];
-  verifiedSummon?: { id: string; revision: number };
+  verifiedSummon?: { id: string; revision: number; hitPoints?: number };
   summonId?: string;
   summonReadyVersion?: number;
   self: boolean;
@@ -814,7 +814,24 @@ export const classicSpells: SpellPlugin = {
           ? {
               summonedCreatures: [
                 ...(caster.details?.summonedCreatures ?? []),
-                { ...summoned, spellId: input.spellId, encounterId: input.encounterId },
+                {
+                  ...summoned,
+                  spellId: input.spellId,
+                  encounterId: input.encounterId,
+                  spellLevel: input.level,
+                  concentrationModifier:
+                    source.concentrationModifier ??
+                    campaignRulesEngine
+                      .evaluate(this.pin, caster)
+                      ?.statistics.find((x) => x.key === "skill.concentration")?.value ??
+                    0,
+                  ...(input.verifiedSummon?.hitPoints !== undefined
+                    ? {
+                        hitPoints: input.verifiedSummon.hitPoints * summoned.quantity,
+                        maximumHitPoints: input.verifiedSummon.hitPoints * summoned.quantity,
+                      }
+                    : {}),
+                },
               ],
             }
           : {}),

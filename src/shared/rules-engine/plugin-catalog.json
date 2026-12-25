@@ -25,7 +25,9 @@
       "Atomic inventory-linked consumable components and reusable focus possession",
       "Targeted dispel of known round-bound magical conditions",
       "Readied single-target counterspell with matching spell or Dispel Magic and atomic receipts",
-      "Pinned temporary summoning records with encounter expiry and wolf option"
+      "All 18 core summon spell lists and 3 Planar Ally ranks with verified catalog eligibility",
+      "Pending summoning interruption, encounter activation, basic single-creature attacks and expiration",
+      "DM-confirmed Planar Ally calling contracts with atomic gold, XP and prepared slots"
     ],
     "limitations": [
       "Preserves recorded components by default; derived feat mode excludes already-recorded feat bonuses. Does not adjudicate general stacking, special grants, class progression, conditional effects or unreviewed prerequisites.",

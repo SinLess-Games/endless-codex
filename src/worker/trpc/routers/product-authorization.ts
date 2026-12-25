@@ -3,6 +3,8 @@ import {
   spellCastSchema,
   spellAreaCastSchema,
 } from "@/shared/schemas/spell-actions";
+import { planarAllySchema } from "@/shared/rules-engine/dnd35-planar-ally";
+import { summonActionSchema } from "@/shared/rules-engine/dnd35-summon-actions";
 import { preparationRequestSchema } from "@/shared/rules-engine/dnd35-preparation";
 import { createCampaignSpellStore } from "@/worker/database/campaign-spells";
 import { encounterStartSchema, encounterTransitionSchema } from "@/shared/schemas/combat-encounter";
@@ -165,6 +167,26 @@ export const aiProductRouter = router({
     }),
 });
 export const campaignProductRouter = router({
+  planarAlly: publicProcedure
+    .input(scope.extend(planarAllySchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).planarAlly(token, campaignId, draft, new Date()),
+      );
+    }),
+  summonAttack: publicProcedure
+    .input(scope.extend(summonActionSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).summonAttack(token, campaignId, draft, new Date()),
+      );
+    }),
   prepareSpells: publicProcedure
     .input(scope.extend(preparationRequestSchema.shape))
     .mutation(async ({ ctx, input }) => {

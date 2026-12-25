@@ -12,6 +12,12 @@ import {
   spellAreaCastSchema,
   spellAreaCastResultSchema,
 } from "@/shared/schemas/spell-actions";
+import {
+  summonActionSchema,
+  resolveSummonAttack,
+} from "@/shared/rules-engine/dnd35-summon-actions";
+import { planarAllySchema, negotiatePlanarAlly } from "@/shared/rules-engine/dnd35-planar-ally";
+import { selectSummonOption } from "@/shared/rules-engine/dnd35-summon-options";
 import { resolveClassicCounterspell } from "@/shared/rules-engine/dnd35-counterspell";
 import { campaignSpellEngine, castSpellArea } from "@/shared/rules-engine/spell-engine";
 import { createD20CatalogStore, d20Fingerprint } from "./d20-catalog";
@@ -57,7 +63,7 @@ const turnGuard =
   branch +
   " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS (SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
   branch +
-  " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)))";
+  " AND coalesce(json_extract(r.request,'$.summonAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)))";
 function requiredFocusIds(entity: unknown): string[] {
   const parsed = d20EntitySchema.safeParse(entity);
   if (!parsed.success || parsed.data.kind !== "spell") return [];
@@ -86,6 +92,312 @@ const focusGuard =
 export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
   const primary = () => db.withSession("first-primary");
   return {
+    async planarAlly(token: string, campaignId: string, raw: unknown, now: Date) {
+      const parsed = planarAllySchema.safeParse(raw),
+        args = await sessionArgs(token, now);
+      if (!parsed.success || !args) return null;
+      const d = parsed.data,
+        request = JSON.stringify({ planarAlly: true, ...d });
+      const read = () =>
+        primary()
+          .prepare(
+            "SELECT r.request,r.result" +
+              scope +
+              " JOIN campaign_spell_receipts r ON r.campaign_id=c.id AND r.operation_id=?" +
+              eligible +
+              requireReleaseFlags(characterRelease) +
+              " AND r.actor_id=s.user_id AND r.branch=" +
+              branch,
+          )
+          .bind(campaignId, args[1], d.operationId, ...args, ...characterRelease)
+          .first<{ request: string; result: string }>();
+      const existing = await read();
+      if (existing) return existing.request === request ? JSON.parse(existing.result) : null;
+      const joins =
+        " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters caster ON caster.campaign_id=c.id AND caster.id=? AND caster.deleted_at IS NULL JOIN character_sheets a ON a.character_id=caster.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=caster.owner_id JOIN character_coin_balances gold ON gold.character_id=caster.id AND gold.denomination='gp'";
+      const gate =
+        eligible +
+        requireReleaseFlags(characterRelease) +
+        " AND a.revision=? AND a.revision<2147483647 AND cm.joined_at<=? AND " +
+        branch +
+        "=? AND p.system='dnd-3.5' AND p.ruleset_version=1 AND p.sheet_version=1 AND coalesce(json_extract(" +
+        encounter +
+        ",'$.status'),'ended')<>'active' AND EXISTS(SELECT 1 FROM character_inventory iv WHERE iv.character_id=caster.id AND iv.item_id=? AND iv.quantity>0)";
+      const params = [
+        campaignId,
+        args[1],
+        d.casterId,
+        ...args,
+        ...characterRelease,
+        d.casterRevision,
+        args[1],
+        d.expectedBranch,
+        d.focusId,
+      ] as const;
+      const row = await primary()
+        .prepare("SELECT a.sheet,gold.balance" + scope + joins + gate)
+        .bind(...params)
+        .first<{ sheet: string; balance: number }>();
+      if (!row) return null;
+      const pin = { system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 };
+      const catalog = async (kind: "spell" | "creature", id: string, revision: number) => {
+        const f = await primary()
+          .prepare(
+            "SELECT fingerprint FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind=? AND entity_id=? AND revision=?",
+          )
+          .bind(pin.system, kind, id, revision)
+          .first<{ fingerprint: string }>();
+        return f
+          ? createD20CatalogStore(db).resolveMatch(
+              { kind, id, revision, ...pin, fingerprint: f.fingerprint, visibility: "catalog" },
+              f.fingerprint,
+              pin,
+            )
+          : null;
+      };
+      const [spell, creature] = await Promise.all([
+        catalog("spell", d.spellId, d.spellRevision),
+        catalog("creature", d.creatureId, d.creatureRevision),
+      ]);
+      if (!spell || !creature) return null;
+      const next = negotiatePlanarAlly(JSON.parse(row.sheet), spell, creature, d, row.balance);
+      if (!next) return null;
+      const p = primary(),
+        commit = crypto.randomUUID(),
+        result = {
+          contract: next.contract,
+          goldRemaining: next.goldRemaining,
+          revision: d.casterRevision + 1,
+        };
+      await p.batch([
+        p
+          .prepare(
+            "INSERT INTO campaign_spell_receipts(campaign_id,operation_id,actor_id,caster_id,target_id,branch,request,result,commit_id,created_at) SELECT c.id,?,s.user_id,caster.id,caster.id,?,?,?,?,?" +
+              scope +
+              joins +
+              gate +
+              " AND a.sheet=? AND gold.balance=? ON CONFLICT DO NOTHING",
+          )
+          .bind(
+            d.operationId,
+            d.expectedBranch,
+            request,
+            JSON.stringify(result),
+            commit,
+            args[1],
+            ...params,
+            row.sheet,
+            row.balance,
+          ),
+        p
+          .prepare(
+            "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+          )
+          .bind(
+            JSON.stringify(next.sheet),
+            args[1],
+            d.casterId,
+            d.casterRevision,
+            campaignId,
+            d.operationId,
+            commit,
+          ),
+        p
+          .prepare(
+            "UPDATE character_coin_balances SET balance=?,updated_at=? WHERE character_id=? AND denomination='gp' AND balance=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+          )
+          .bind(
+            next.goldRemaining,
+            args[1],
+            d.casterId,
+            row.balance,
+            campaignId,
+            d.operationId,
+            commit,
+          ),
+      ]);
+      const saved = await read();
+      return saved?.request === request ? JSON.parse(saved.result) : null;
+    },
+    async summonAttack(token: string, campaignId: string, raw: unknown, now: Date) {
+      const parsed = summonActionSchema.safeParse(raw),
+        args = await sessionArgs(token, now);
+      if (!parsed.success || !args) return null;
+      const d = parsed.data,
+        request = JSON.stringify({ summonAction: true, ...d });
+      const read = () =>
+        primary()
+          .prepare(
+            "SELECT r.request,r.result" +
+              scope +
+              " JOIN campaign_spell_receipts r ON r.campaign_id=c.id AND r.operation_id=?" +
+              eligible +
+              requireReleaseFlags(characterRelease) +
+              " AND r.actor_id=s.user_id AND r.branch=" +
+              branch,
+          )
+          .bind(campaignId, args[1], d.operationId, ...args, ...characterRelease)
+          .first<{ request: string; result: string }>();
+      const existing = await read();
+      if (existing) return existing.request === request ? JSON.parse(existing.result) : null;
+      const joins =
+        " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters caster ON caster.campaign_id=c.id AND caster.id=? AND caster.deleted_at IS NULL JOIN character_sheets a ON a.character_id=caster.id JOIN campaign_members am ON am.campaign_id=c.id AND am.user_id=caster.owner_id JOIN characters target ON target.campaign_id=c.id AND target.id=? AND target.deleted_at IS NULL JOIN character_sheets t ON t.character_id=target.id JOIN campaign_members tm ON tm.campaign_id=c.id AND tm.user_id=target.owner_id";
+      const gate =
+        eligible +
+        requireReleaseFlags(characterRelease) +
+        " AND a.revision=? AND t.revision=? AND am.joined_at<=? AND tm.joined_at<=? AND " +
+        branch +
+        "=? AND json_extract(" +
+        encounter +
+        ",'$.status')='active' AND json_extract(" +
+        encounter +
+        ",'$.encounterId')=? AND json_extract(" +
+        encounter +
+        ",'$.version')=? AND json_extract(" +
+        encounter +
+        ",'$.order['||json_extract(" +
+        encounter +
+        ",'$.turn')||'].characterId')=caster.id AND EXISTS(SELECT 1 FROM json_each(json_extract(" +
+        encounter +
+        ",'$.order')) j WHERE json_extract(j.value,'$.characterId')=target.id)";
+      const params = [
+        campaignId,
+        args[1],
+        d.casterId,
+        d.targetId,
+        ...args,
+        ...characterRelease,
+        d.casterRevision,
+        d.targetRevision,
+        args[1],
+        args[1],
+        d.expectedBranch,
+        d.encounterId,
+        d.encounterVersion,
+      ] as const;
+      const row = await primary()
+        .prepare(
+          "SELECT a.sheet caster,t.sheet target," +
+            encounter +
+            " AS clock,p.system,p.ruleset_version AS rulesetVersion,p.sheet_version AS sheetVersion" +
+            scope +
+            joins +
+            gate,
+        )
+        .bind(...params)
+        .first<{
+          caster: string;
+          target: string;
+          clock: string;
+          system: string;
+          rulesetVersion: number;
+          sheetVersion: number;
+        }>();
+      if (!row) return null;
+      const caster = characterSheetSchema.safeParse(JSON.parse(row.caster));
+      if (!caster.success || caster.data.system !== CampaignSystem.Dnd35) return null;
+      const summon = caster.data.details?.summonedCreatures?.find((x) => x.summonId === d.summonId);
+      if (!summon) return null;
+      const pin = {
+        system: row.system,
+        rulesetVersion: row.rulesetVersion,
+        sheetVersion: row.sheetVersion,
+      };
+      const f = await primary()
+        .prepare(
+          "SELECT fingerprint FROM d20_catalog_entities WHERE system=? AND ruleset_version=? AND sheet_version=? AND kind='creature' AND entity_id=? AND revision=?",
+        )
+        .bind(
+          pin.system,
+          pin.rulesetVersion,
+          pin.sheetVersion,
+          summon.creatureId,
+          summon.creatureRevision,
+        )
+        .first<{ fingerprint: string }>();
+      if (!f) return null;
+      const creature = await createD20CatalogStore(db).resolveMatch(
+        {
+          kind: "creature",
+          id: summon.creatureId,
+          revision: summon.creatureRevision,
+          ...pin,
+          fingerprint: f.fingerprint,
+          visibility: "catalog",
+        },
+        f.fingerprint,
+        pin,
+      );
+      if (!creature) return null;
+      const resolved = resolveSummonAttack(
+        caster.data,
+        JSON.parse(row.target),
+        creature,
+        d,
+        JSON.parse(row.clock).round,
+        roll,
+      );
+      if (!resolved) return null;
+      const { casterSheet, targetSheet, ...out } = resolved,
+        commit = crypto.randomUUID(),
+        p = primary();
+      const result = {
+        ...out,
+        casterRevision: d.casterRevision + 1,
+        targetRevision: d.targetRevision + (out.hit ? 1 : 0),
+        summonId: d.summonId,
+      };
+      await p.batch([
+        p
+          .prepare(
+            "INSERT INTO campaign_spell_receipts(campaign_id,operation_id,actor_id,caster_id,target_id,branch,request,result,commit_id,created_at) SELECT c.id,?,s.user_id,caster.id,target.id,?,?,?,?,?" +
+              scope +
+              joins +
+              gate +
+              " AND a.sheet=? AND t.sheet=? AND a.revision<2147483647 AND t.revision<2147483647 ON CONFLICT DO NOTHING",
+          )
+          .bind(
+            d.operationId,
+            d.expectedBranch,
+            request,
+            JSON.stringify(result),
+            commit,
+            args[1],
+            ...params,
+            row.caster,
+            row.target,
+          ),
+        p
+          .prepare(
+            "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+          )
+          .bind(
+            JSON.stringify(casterSheet),
+            args[1],
+            d.casterId,
+            d.casterRevision,
+            campaignId,
+            d.operationId,
+            commit,
+          ),
+        p
+          .prepare(
+            "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND ?=1 AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+          )
+          .bind(
+            JSON.stringify(targetSheet),
+            args[1],
+            d.targetId,
+            d.targetRevision,
+            out.hit ? 1 : 0,
+            campaignId,
+            d.operationId,
+            commit,
+          ),
+      ]);
+      const saved = await read();
+      return saved?.request === request ? JSON.parse(saved.result) : null;
+    },
     async prepare(token: string, campaignId: string, raw: unknown, now: Date) {
       const parsed = preparationRequestSchema.safeParse(raw),
         args = await sessionArgs(token, now);
@@ -411,6 +723,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const d = parsed.data;
       if (
         !!d.counterspell ||
+        !!d.summonChoice ||
         new Set(d.targets.map((t) => t.targetId)).size !== d.targets.length ||
         !d.encounterId ||
         !d.encounterVersion
@@ -774,7 +1087,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         rulesetVersion: row.rulesetVersion,
         sheetVersion: row.sheetVersion,
       };
-      const definition = await createD20CatalogStore(db).resolveMatch(
+      let definition = await createD20CatalogStore(db).resolveMatch(
         {
           kind: "spell",
           id: d.spellId,
@@ -787,11 +1100,21 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         pin,
       );
       if (!definition) return null;
+      if (definition.kind === "spell" && definition.extension?.summonOptions) {
+        if (!d.summonChoice) return null;
+        const caster = characterSheetSchema.safeParse(JSON.parse(row.caster));
+        if (!caster.success || caster.data.system !== CampaignSystem.Dnd35) return null;
+        const source = caster.data.details?.spellcasting?.find((s) => s.sourceId === d.sourceId);
+        if (!source) return null;
+        definition = selectSummonOption(definition, d.summonChoice, source.tradition, roll);
+        if (!definition) return null;
+      } else if (d.summonChoice) return null;
       const verifiedFocusIds = requiredFocusIds(definition);
       const materials = materialCosts(definition),
         verifiedMaterialIds = materials.map((m) => m.id);
       const clock = row.encounterState ? JSON.parse(row.encounterState) : null;
-      let verifiedSummon: { id: string; revision: number; fingerprint: string } | undefined;
+      let verifiedSummon:
+        { id: string; revision: number; fingerprint: string; hitPoints?: number } | undefined;
       if (definition.kind === "spell") {
         const summons =
           definition.data.resolution?.effects.filter((e) => e.kind === "summon") ?? [];
@@ -805,23 +1128,33 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             )
             .bind(pin.system, pin.rulesetVersion, pin.sheetVersion, ref.id, ref.revision)
             .first<{ fingerprint: string }>();
+          const summonEntity = row
+            ? await createD20CatalogStore(db).resolveMatch(
+                {
+                  kind: "creature",
+                  id: ref.id,
+                  revision: ref.revision,
+                  ...pin,
+                  fingerprint: row.fingerprint,
+                  visibility: "catalog",
+                },
+                row.fingerprint,
+                pin,
+              )
+            : null;
           if (
             !row ||
-            !(await createD20CatalogStore(db).resolveMatch(
-              {
-                kind: "creature",
-                id: ref.id,
-                revision: ref.revision,
-                ...pin,
-                fingerprint: row.fingerprint,
-                visibility: "catalog",
-              },
-              row.fingerprint,
-              pin,
-            ))
+            !summonEntity ||
+            summonEntity.kind !== "creature" ||
+            !summonEntity.data.hitPoints
           )
             return null;
-          verifiedSummon = { id: ref.id, revision: ref.revision, fingerprint: row.fingerprint };
+          verifiedSummon = {
+            id: ref.id,
+            revision: ref.revision,
+            fingerprint: row.fingerprint,
+            hitPoints: summonEntity.data.hitPoints,
+          };
         }
       }
       const computed = campaignSpellEngine.cast(
