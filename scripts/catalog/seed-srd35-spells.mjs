@@ -204,8 +204,8 @@ try {
       await new Promise((r) => setTimeout(r, 5000));
     }
     // Exact vector readback in small batches: count and metadata identity.
-    for (let i = 0; i < rows.length; i += 50) {
-      const group = rows.slice(i, i + 50);
+    for (let i = 0; i < rows.length; i += 20) {
+      const group = rows.slice(i, i + 20);
       let verified = false;
       for (let attempt = 0; attempt < 36; attempt++) {
         const matches = await index.getByIds(group.map((r) => r.meta.fingerprint));
