@@ -1,3 +1,4 @@
+import { companionCombatProfile } from "./dnd35-companion-combat";
 import { verifiedRanger } from "./dnd35-ranger";
 import { activePaladin, paladinMountActive, paladinMountStats } from "./dnd35-paladin";
 import { verifiedDruid, druidCompanionProfile } from "./dnd35-druid";
@@ -16,6 +17,8 @@ export const summonActionSchema = z.strictObject({
   targetId: z.string().min(1).max(128),
   targetRevision: z.number().int().positive(),
   summonId: z.uuid(),
+  fullNaturalAttack: z.literal(true).optional(),
+  naturalOption: z.number().int().min(0).max(4).optional(),
   encounterId: z.uuid(),
   encounterVersion: z.number().int().positive(),
 });
@@ -257,12 +260,18 @@ export function resolveDruidCompanionAttack(
           ? paladinMountStats(paladin.level, mount.kind)
           : null,
     attack = p?.attack;
-  if (!p || !attack) return null;
-  const damageType = /bite|gore/i.test(attack.label)
-    ? "piercing"
-    : /claw|talon/i.test(attack.label)
-      ? "slashing"
-      : "bludgeoning";
+  if (!p) return null;
+  const natural = ranger?.companion
+    ? companionCombatProfile(Math.floor(ranger.level / 2), ranger.companion.creatureId)
+    : state?.companion
+      ? companionCombatProfile(state.level, state.companion.creatureId)
+      : null;
+  const attacks = d.fullNaturalAttack
+    ? natural?.attacks[d.naturalOption ?? 0]
+    : attack
+      ? [attack]
+      : natural?.attacks[0]?.slice(0, 1);
+  if (!attacks?.length || (!d.fullNaturalAttack && d.naturalOption !== undefined)) return null;
   const actor = {
     system: CampaignSystem.Dnd35,
     sheetVersion: 1,
@@ -281,24 +290,42 @@ export function resolveDruidCompanionAttack(
         })),
       combat: {
         hitPoints: { current: c.currentHp, maximum: c.maximumHp, temporary: c.temporaryHp },
-        attacks: [
-          {
-            id: "companion-primary",
-            label: attack.label,
-            mode: "natural",
-            attackBonuses: [attack.bonus],
-            damage: attack.damage,
-            damageType: [damageType],
-          },
-        ],
+        attacks: attacks.map((attack, i) => ({
+          id: "companion-" + i,
+          label: attack.label,
+          mode: "natural",
+          attackBonuses: [attack.bonus],
+          damage: attack.damage,
+          damageType: [
+            /bite|gore/i.test(attack.label)
+              ? "piercing"
+              : /claw|talon/i.test(attack.label)
+                ? "slashing"
+                : "bludgeoning",
+          ],
+        })),
       },
     },
   };
-  const resolved = campaignCombatEngine.attack(
-    { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
-    { attacker: actor, target: t.data, attackId: "companion-primary", attackIndex: 0 },
-    roll,
-  );
+  let targetSheet: unknown = t.data,
+    resolved: ReturnType<typeof campaignCombatEngine.attack> = null;
+  const outcomes = [];
+  for (let i = 0; i < attacks.length; i++) {
+    resolved = campaignCombatEngine.attack(
+      { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
+      { attacker: actor, target: targetSheet, attackId: "companion-" + i, attackIndex: 0 },
+      roll,
+    );
+    if (!resolved) return null;
+    outcomes.push({
+      hit: resolved.hit,
+      critical: resolved.critical,
+      roll: resolved.attackRoll,
+      damage: resolved.damage,
+    });
+    targetSheet = resolved.targetSheet;
+    if (resolved.remainingHp <= -10) break;
+  }
   if (!resolved) return null;
   const casterSheet = characterSheetSchema.parse({
     ...a.data,
@@ -341,10 +368,11 @@ export function resolveDruidCompanionAttack(
   return {
     casterSheet,
     targetSheet: resolved.targetSheet,
-    hit: resolved.hit,
+    hit: outcomes.some((x) => x.hit),
     critical: resolved.critical,
     roll: resolved.attackRoll,
-    damage: resolved.damage,
+    damage: outcomes.reduce((n, x) => n + x.damage, 0),
+    ...(d.fullNaturalAttack ? { attacks: outcomes } : {}),
     remainingHp: resolved.remainingHp,
   };
 }

@@ -243,7 +243,8 @@ export function applyClassicSkillEffect(input: {
     record.kind === "journey" &&
     record.characterId === input.actorId &&
     record.status === "active" &&
-    ["climb", "swim", "jump", "balance", "tumble"].includes(check.skillId)
+    (["climb", "swim", "jump", "balance", "tumble"].includes(check.skillId) ||
+      (check.skillId === "survival" && check.task === "track" && !!input.actor.details?.ranger))
   ) {
     // Any movement distance must come from a DM-authored journey; do not invent
     // map geometry from a check. Success completes the confirmed segment.

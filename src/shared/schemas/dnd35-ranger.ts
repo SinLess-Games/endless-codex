@@ -38,4 +38,25 @@ export const rangerStateSchema = z.strictObject({
   style: z.enum(["archery", "two-weapon"]).optional(),
   armor: z.enum(["none", "light", "medium", "heavy"]).default("none"),
   companion: animalCompanionStateSchema.optional(),
+  lastCompanionSave: z
+    .strictObject({
+      roll: z.number().int().min(1).max(20),
+      modifier: z.number().int(),
+      success: z.boolean(),
+      damage: z.number().int().nonnegative(),
+    })
+    .optional(),
+  position: z
+    .strictObject({
+      x: z.number().int().min(-10000).max(10000),
+      y: z.number().int().min(-10000).max(10000),
+    })
+    .optional(),
+  lastMove: z
+    .strictObject({
+      encounterId: z.uuid(),
+      version: z.number().int().positive(),
+      feet: z.number().int().nonnegative(),
+    })
+    .optional(),
 });

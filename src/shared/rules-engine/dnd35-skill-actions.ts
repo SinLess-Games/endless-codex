@@ -1,4 +1,10 @@
-import { verifiedRanger, rangerTerrain, rangerFavoredSkill } from "./dnd35-ranger";
+import {
+  verifiedRanger,
+  rangerTerrain,
+  rangerFavoredSkill,
+  rangerTrackContextSchema,
+  rangerTrackDifficulty,
+} from "./dnd35-ranger";
 import { verifiedDruid } from "./dnd35-druid";
 import { skillEffectTargetSchema } from "./dnd35-skill-effects";
 import { z } from "zod";
@@ -39,6 +45,7 @@ export const classicSkillActionSchema = z.strictObject({
       observed: z.boolean().optional(),
       cover: z.boolean().optional(),
       trackingSpeed: z.enum(["half", "normal", "double"]).optional(),
+      trail: rangerTrackContextSchema.optional(),
       toolQuality: z.enum(["ordinary", "masterwork", "improvised"]).optional(),
       specialtyMatched: z.boolean().optional(),
     })
@@ -404,7 +411,20 @@ export function resolveClassicSkillAction(
     (d.mode === "take-20" && !task.retry)
   )
     return null;
-  const dc = trustedDifficulty ?? task.dc ?? task.formula?.(d.context);
+  const trail = d.context.trail;
+  if (trail && (s.key !== "survival" || d.task !== "track")) return null;
+  const trailDc = trail ? rangerTrackDifficulty(trail) : undefined;
+  if (trail && trailDc === null) return null;
+  const dc = trustedDifficulty ?? trailDc ?? task.dc ?? task.formula?.(d.context);
+  if (
+    s.key === "survival" &&
+    d.task === "track" &&
+    dc !== undefined &&
+    dc > 10 &&
+    !a.data.details?.feats?.some((f) => f.featId.replace(/^srd35-feat-/, "") === "track") &&
+    trail
+  )
+    return null;
   if (
     dc === undefined ||
     !Number.isInteger(dc) ||

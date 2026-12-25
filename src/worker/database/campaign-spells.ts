@@ -1039,6 +1039,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           ...([
             "companion-distance",
             "companion-damage",
+            "companion-save",
+            "wilderness-move",
             "mount-distance",
             "mount-time",
             "mount-injury",
@@ -1098,9 +1100,12 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         [kind]: updated.details?.[kind],
       };
       const moveGuard =
-        kind === "paladin" &&
-        d.action === "mount-move" &&
-        (updated.details?.paladin?.mount?.lastMove?.feet ?? 0) > 5;
+        (kind === "paladin" &&
+          d.action === "mount-move" &&
+          (updated.details?.paladin?.mount?.lastMove?.feet ?? 0) > 5) ||
+        (kind === "ranger" &&
+          d.action === "wilderness-move" &&
+          (updated.details?.ranger?.lastMove?.feet ?? 0) > 5);
       const moveGate = moveGuard
         ? " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
           branch +
@@ -1111,6 +1116,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         ![
           "companion-distance",
           "companion-damage",
+          "companion-save",
+          "wilderness-move",
           "mount-distance",
           "mount-time",
           "mount-injury",
@@ -3245,6 +3252,12 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const caster = characterSheetSchema.safeParse(JSON.parse(row.caster));
       if (!caster.success || caster.data.system !== CampaignSystem.Dnd35) return null;
       const summon = caster.data.details?.summonedCreatures?.find((x) => x.summonId === d.summonId);
+      if (
+        d.fullNaturalAttack &&
+        (summon ||
+          (!caster.data.details?.ranger?.companion && !caster.data.details?.druid?.companion))
+      )
+        return null;
       let resolved;
       if (!summon) {
         if (row.system !== "dnd-3.5" || row.rulesetVersion !== 1 || row.sheetVersion !== 1)

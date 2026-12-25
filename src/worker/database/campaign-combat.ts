@@ -1,3 +1,4 @@
+import { verifiedRanger } from "@/shared/rules-engine/dnd35-ranger";
 import { paladinSmite, paladinMountActive } from "@/shared/rules-engine/dnd35-paladin";
 import { verifiedCleric } from "@/shared/rules-engine/dnd35-cleric";
 import {
@@ -164,6 +165,13 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         return null;
       if (d.fullAttack && actor.success && actor.data.system === CampaignSystem.Dnd35) {
         const m = paladinMountActive(actor.data);
+        const r = verifiedRanger(actor.data)?.lastMove;
+        if (
+          r?.encounterId === d.encounterId &&
+          r?.version === d.encounterVersion &&
+          (r?.feet ?? 0) > 5
+        )
+          return null;
         if (
           m?.mounted &&
           m.lastMove?.encounterId === d.encounterId &&
@@ -213,6 +221,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           paladinSmite: ps ? { attack: ps.attack, damage: ps.damage } : undefined,
           rangerStyle: d.rangerStyle,
           rangerOffhandId: d.rangerOffhandId,
+          rangerArrowCount: d.rangerArrowCount,
           coverBonus: d.coverBonus,
           concealmentPercent: d.concealmentPercent,
         },

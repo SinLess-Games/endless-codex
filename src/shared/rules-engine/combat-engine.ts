@@ -35,6 +35,7 @@ type Input = {
   monkMixedIndex?: number;
   rangerStyle?: "rapid-shot" | "manyshot" | "two-weapon";
   rangerOffhandId?: string;
+  rangerArrowCount?: number;
   coverBonus?: 0 | 4 | 8;
   concealmentPercent?: 0 | 20 | 50;
   rangerStep?: { attackBonus: number; attackId: string; damageScale?: number };
@@ -285,6 +286,7 @@ export const classicCombat: CombatPlugin = {
     const confirmation = coup ? null : hit && attackRoll >= threat ? checked(20) : null;
     const critical = coup || (confirmation !== null && hits(confirmation));
     let damage = 0;
+    const arrowDamage: number[] = [];
     if (hit) {
       for (let i = 0; i < (critical ? mult : 1) + (input.rangerStep?.damageScale ?? 1) - 1; i++) {
         let sum =
@@ -306,7 +308,12 @@ export const classicCombat: CombatPlugin = {
               )
             : 0);
         for (let j = 0; j < formula.count; j++) sum += checked(formula.sides);
-        damage += Math.max(1, sum);
+        const applied = Math.max(1, sum);
+        damage += applied;
+        if (input.rangerStep?.damageScale) {
+          if (i < (critical ? mult : 1)) arrowDamage[0] = (arrowDamage[0] ?? 0) + applied;
+          else arrowDamage.push(applied);
+        }
       }
     }
     // Only typed, reviewed physical DR; legacy free text remains unsupported.
@@ -334,7 +341,9 @@ export const classicCombat: CombatPlugin = {
             }),
           )
         : 0;
-    const damageReduced = Math.min(damage, reduction);
+    const damageReduced = arrowDamage.length
+      ? arrowDamage.reduce((n, x) => n + Math.min(x, reduction), 0)
+      : Math.min(damage, reduction);
     damage -= damageReduced;
     const nonlethal = attack.nonlethal ? damage : 0;
     const lethal = attack.nonlethal ? 0 : damage;
@@ -436,22 +445,18 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
               input.fullAttack ||
               p.mode !== "ranged" ||
               p.rangeKind !== "projectile" ||
+              !/\bbow\b|longbow|shortbow/i.test(p.label) ||
+              /crossbow/i.test(p.label) ||
               !input.distanceFeet ||
               input.distanceFeet > 30 ||
               bab < 6 ||
               input.rangerOffhandId
             )
               return null;
-            const victim = characterSheetSchema.safeParse(input.target);
-            if (
-              !victim.success ||
-              victim.data.system !== CampaignSystem.Dnd35 ||
-              victim.data.details?.combat?.physicalDamageReduction?.length ||
-              barbarianDamageReduction(victim.data) ||
-              monkDamageReduction(victim.data, new Set(p.damageBypassTags ?? []))
-            )
+            const maximum = Math.min(4, 2 + Math.floor((bab - 6) / 5));
+            const arrows = input.rangerArrowCount ?? maximum;
+            if (arrows < 2 || arrows > maximum || !Number.isInteger(arrows) || input.powerAttack)
               return null;
-            const arrows = Math.min(4, 2 + Math.floor((bab - 6) / 5));
             return plugin.attack(
               {
                 ...input,
@@ -465,7 +470,7 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
               roll,
             );
           }
-          if (!input.fullAttack) return null;
+          if (!input.fullAttack || input.rangerArrowCount !== undefined) return null;
           const iterative = Array.from(
             { length: Math.min(4, Math.max(1, Math.ceil(bab / 5))) },
             (_, i) => first - i * 5,
@@ -484,7 +489,7 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
               off.id === p.id ||
               off.mode !== "melee" ||
               !off.attackBonuses?.length ||
-              off.wielding !== "light" ||
+              !["light", "one-handed"].includes(off.wielding ?? "") ||
               !["light", "one-handed"].includes(p.wielding ?? "")
             )
               return null;
@@ -493,11 +498,12 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
               : style.includes("improved-two-weapon-fighting")
                 ? 2
                 : 1;
+            const penalty = off.wielding === "light" ? 2 : 4;
             steps = [
-              ...iterative.map((n) => ({ attackId: p.id, attackBonus: n - 2 })),
+              ...iterative.map((n) => ({ attackId: p.id, attackBonus: n - penalty })),
               ...Array.from({ length: count }, (_, i) => ({
                 attackId: off.id,
-                attackBonus: off.attackBonuses![0] - 2 - i * 5,
+                attackBonus: off.attackBonuses![0] - penalty - i * 5,
               })),
             ];
           }

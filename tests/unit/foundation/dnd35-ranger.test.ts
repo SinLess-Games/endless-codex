@@ -1,3 +1,7 @@
+import {
+  companionCombatProfile,
+  resolveCompanionSave,
+} from "@/shared/rules-engine/dnd35-companion-combat";
 import { campaignSpellEngine } from "@/shared/rules-engine/spell-engine";
 import { resolveClassicSkillAction } from "@/shared/rules-engine/dnd35-skill-actions";
 import { expireDruidSharedEffects } from "@/shared/rules-engine/dnd35-druid";
@@ -15,6 +19,7 @@ import {
   rangerFavoredEnemy,
   rangerFavoredSkill,
   rangerTerrain,
+  rangerTrackDifficulty,
   rangerEvasion,
   updateRanger,
 } from "@/shared/rules-engine/dnd35-ranger";
@@ -422,4 +427,182 @@ it("shares personal spells and expiry with the ranger's own companion", () => {
     expireDruidSharedEffects(b?.casterSheet, enc, 4, false)?.details?.ranger?.companion
       ?.sharedEffects,
   ).toEqual([]);
+});
+
+it("companion saves use source stats, evasion, devotion and durable damage", () => {
+  const p = companionCombatProfile(10, "wolf");
+  expect(p).toMatchObject({ effective: 10, saves: { fortitude: 8, reflex: 10, will: 3 } });
+  expect(p?.attacks[0]).toHaveLength(2);
+  expect(companionCombatProfile(1, "badger")?.attacks[0]).toHaveLength(3);
+  expect(companionCombatProfile(10, "dire-rat")?.attacks).toEqual([]);
+  expect(companionCombatProfile(1, "ape")).toBeNull();
+  expect(resolveCompanionSave(10, "wolf", "reflex", 12, 10, true, false, () => 20)).toMatchObject({
+    success: true,
+    damage: 0,
+  });
+  expect(resolveCompanionSave(10, "wolf", "reflex", 12, 10, true, false, () => 1)).toMatchObject({
+    success: false,
+    damage: 10,
+  });
+  expect(resolveCompanionSave(10, "wolf", "will", 20, 10, false, true, () => 10)).toMatchObject({
+    modifier: 7,
+    damage: 10,
+  });
+  const s = updateRanger(hero(20), {
+    ...cmd,
+    action: "companion",
+    formId: "wolf",
+    ceremonyConfirmed: true,
+  }) as Classic;
+  const max = s.details!.ranger!.companion!.maximumHp;
+  const n = updateRanger(
+    s,
+    {
+      ...cmd,
+      action: "companion-save",
+      confirmed: true,
+      saveKind: "reflex",
+      saveDc: 100,
+      saveForHalf: true,
+      amount: 10,
+    },
+    undefined,
+    () => 1,
+  );
+  expect(n?.details?.ranger).toMatchObject({
+    lastCompanionSave: { success: false, damage: 10 },
+    companion: { currentHp: max - 10 },
+  });
+  const act = {
+    operationId: enc,
+    expectedBranch: 0,
+    casterId: "ranger",
+    casterRevision: 1,
+    targetId: "target",
+    targetRevision: 1,
+    summonId: op,
+    encounterId: enc,
+    encounterVersion: 1,
+    fullNaturalAttack: true,
+  };
+  const r = resolveDruidCompanionAttack(s, victim(), act, (sides) => (sides === 20 ? 16 : 2));
+  expect(r?.attacks).toHaveLength(2);
+  expect(resolveDruidCompanionAttack(r?.casterSheet, victim(), act, () => 2)).toBeNull();
+  expect(
+    resolveDruidCompanionAttack(s, victim(), { ...act, naturalOption: 4 }, () => 2),
+  ).toBeNull();
+});
+it("validates tracking DC, retries, distance and woodland movement", () => {
+  const context = {
+    surface: "firm",
+    groupSize: 3,
+    largestSize: "large",
+    trailHours: 48,
+    rainHours: 2,
+    freshSnow: true,
+    visibility: "fog",
+    hiddenTrail: true,
+  };
+  expect(rangerTrackDifficulty(context)).toBe(35);
+  expect(rangerTrackDifficulty({ ...context, passWithoutTrace: true })).toBeNull();
+  expect(
+    rangerTrackDifficulty({ ...context, previousFailure: true, retrySearchMinutes: 59 }),
+  ).toBeNull();
+  expect(rangerTrackDifficulty({ ...context, previousFailure: true, retrySearchMinutes: 60 })).toBe(
+    35,
+  );
+  const c = {
+    operationId: op,
+    expectedBranch: 0,
+    expectedRevision: 1,
+    characterId: "ranger",
+    skillId: "survival",
+    task: "track",
+    mode: "roll",
+    context: { trail: context, trackingSpeed: "normal" },
+  };
+  expect(resolveClassicSkillAction(hero(8), c, undefined, () => 10)).toMatchObject({
+    difficulty: 35,
+    modifier: 3,
+  });
+  const s = updateRanger(hero(7), {
+    ...cmd,
+    action: "position",
+    confirmed: true,
+    position: { x: 0, y: 0 },
+  }) as Classic;
+  const clock = {
+    status: "active",
+    encounterId: enc,
+    version: 1,
+    round: 1,
+    order: [{ characterId: "ranger" }],
+    turn: 0,
+  };
+  const move = {
+    ...cmd,
+    action: "wilderness-move",
+    confirmed: true,
+    terrain: "natural-undergrowth",
+    path: Array.from({ length: 5 }, (_, i) => ({ x: i + 1, y: 0 })),
+    encounterId: enc,
+    encounterVersion: 1,
+  };
+  const n = updateRanger(s, move, clock);
+  expect(n?.details?.ranger).toMatchObject({ position: { x: 5, y: 0 }, lastMove: { feet: 25 } });
+  expect(updateRanger(n, move, clock)).toBeNull();
+  expect(updateRanger(s, { ...move, terrain: "magical-undergrowth" }, clock)).toBeNull();
+  expect(updateRanger(s, { ...move, path: [{ x: 8, y: 0 }] }, clock)).toBeNull();
+});
+it("manyshot chooses arrow count with separate reduction; one-handed offhand uses heavier penalty", () => {
+  const target = {
+    ...victim(),
+    details: {
+      ...victim().details,
+      combat: {
+        ...victim().details!.combat,
+        physicalDamageReduction: [{ amount: 3, bypass: [], match: "any" }],
+      },
+    },
+  };
+  const s = hero(11);
+  const shot = {
+    attacker: s,
+    target,
+    attackId: "bow",
+    attackIndex: 0,
+    rangerStyle: "manyshot" as const,
+    rangerArrowCount: 2,
+    distanceFeet: 20,
+  };
+  const r = campaignCombatEngine.attack(pin, shot, (sides) => (sides === 20 ? 10 : 2));
+  expect(r).toMatchObject({ attackBonus: 16, damage: 12, damageReduced: 6 });
+  expect(campaignCombatEngine.attack(pin, { ...shot, rangerArrowCount: 4 }, () => 2)).toBeNull();
+  const t = hero(11, "two-weapon");
+  const heavy = {
+    ...t,
+    details: {
+      ...t.details,
+      combat: {
+        ...t.details!.combat,
+        attacks: t.details!.combat!.attacks!.map((a) =>
+          a.id === "dagger" ? { ...a, wielding: "one-handed" } : a,
+        ),
+      },
+    },
+  };
+  const w = campaignCombatEngine.attack(
+    pin,
+    {
+      attacker: heavy,
+      target: victim(),
+      attackId: "sword",
+      attackIndex: 0,
+      rangerStyle: "two-weapon",
+      rangerOffhandId: "dagger",
+      fullAttack: true,
+    },
+    (sides) => (sides === 20 ? 10 : 2),
+  );
+  expect(w?.fullAttack?.[0].attackBonus).toBe(16);
 });

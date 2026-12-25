@@ -1,3 +1,6 @@
+import { resolveCompanionSave } from "./dnd35-companion-combat";
+import { paladinPathFeet } from "./dnd35-paladin";
+import { classicConditionState } from "./dnd35-conditions";
 import { z } from "zod";
 import {
   CampaignSystem,
@@ -107,6 +110,56 @@ export function rangerTerrain(
           : 0,
   };
 }
+export const rangerTrackContextSchema = z.strictObject({
+  surface: z.enum(["very-soft", "soft", "firm", "hard"]),
+  groupSize: z.number().int().min(1).max(1000),
+  largestSize: z.enum([
+    "fine",
+    "diminutive",
+    "tiny",
+    "small",
+    "medium",
+    "large",
+    "huge",
+    "gargantuan",
+    "colossal",
+  ]),
+  trailHours: z.number().int().min(0).max(10000).default(0),
+  rainHours: z.number().int().min(0).max(10000).default(0),
+  freshSnow: z.boolean().default(false),
+  visibility: z.enum(["clear", "moonlight", "fog", "moonless"]).default("clear"),
+  hiddenTrail: z.boolean().default(false),
+  passWithoutTrace: z.boolean().default(false),
+  indoors: z.boolean().default(false),
+  previousFailure: z.boolean().default(false),
+  retrySearchMinutes: z.number().int().nonnegative().default(0),
+});
+export function rangerTrackDifficulty(raw: unknown) {
+  const q = rangerTrackContextSchema.safeParse(raw);
+  if (!q.success || q.data.passWithoutTrace) return null;
+  const c = q.data;
+  if (c.previousFailure && c.retrySearchMinutes < (c.indoors ? 10 : 60)) return null;
+  const dc =
+    { "very-soft": 5, soft: 10, firm: 15, hard: 20 }[c.surface] +
+    {
+      fine: 8,
+      diminutive: 4,
+      tiny: 2,
+      small: 1,
+      medium: 0,
+      large: -1,
+      huge: -2,
+      gargantuan: -4,
+      colossal: -8,
+    }[c.largestSize] -
+    Math.floor(c.groupSize / 3) +
+    Math.floor(c.trailHours / 24) +
+    c.rainHours +
+    (c.freshSnow ? 10 : 0) +
+    { clear: 0, moonlight: 3, fog: 3, moonless: 6 }[c.visibility] +
+    (c.hiddenTrail ? 5 : 0);
+  return Math.max(0, dc);
+}
 const id = z.string().min(1).max(128);
 export const rangerCommandSchema = z.strictObject({
   operationId: z.uuid(),
@@ -122,12 +175,39 @@ export const rangerCommandSchema = z.strictObject({
     "companion-care",
     "companion-distance",
     "companion-damage",
+    "companion-save",
+    "position",
+    "wilderness-move",
   ]),
   enemy: z.enum(rangerEnemies).optional(),
   increaseEnemy: z.enum(rangerEnemies).optional(),
   style: z.enum(["archery", "two-weapon"]).optional(),
   armor: z.enum(["none", "light", "medium", "heavy"]).optional(),
   formId: id.optional(),
+  position: z
+    .strictObject({
+      x: z.number().int().min(-10000).max(10000),
+      y: z.number().int().min(-10000).max(10000),
+    })
+    .optional(),
+  path: z
+    .array(
+      z.strictObject({
+        x: z.number().int().min(-10000).max(10000),
+        y: z.number().int().min(-10000).max(10000),
+      }),
+    )
+    .min(1)
+    .max(40)
+    .optional(),
+  terrain: z
+    .enum(["ordinary", "natural-undergrowth", "magical-undergrowth", "difficult"])
+    .optional(),
+  confirmed: z.literal(true).optional(),
+  saveKind: z.enum(["fortitude", "reflex", "will"]).optional(),
+  saveDc: z.number().int().min(1).max(1000).optional(),
+  saveForHalf: z.boolean().optional(),
+  enchantment: z.boolean().optional(),
   aquaticConfirmed: z.boolean().default(false),
   ceremonyConfirmed: z.literal(true).optional(),
   trick: id.optional(),
@@ -146,7 +226,12 @@ type Clock = {
   order: { characterId: string }[];
   turn: number;
 };
-export function updateRanger(raw: unknown, command: unknown, clock?: Clock) {
+export function updateRanger(
+  raw: unknown,
+  command: unknown,
+  clock?: Clock,
+  roll?: (sides: number) => number,
+) {
   const a = characterSheetSchema.safeParse(raw),
     q = rangerCommandSchema.safeParse(command);
   if (!a.success || a.data.system !== CampaignSystem.Dnd35 || !q.success) return null;
@@ -157,7 +242,9 @@ export function updateRanger(raw: unknown, command: unknown, clock?: Clock) {
   if (!d || (d.ranger && !b)) return null;
   if (
     clock?.status === "active"
-      ? !["companion-distance", "companion-damage"].includes(c.action) ||
+      ? !["companion-distance", "companion-damage", "companion-save", "wilderness-move"].includes(
+          c.action,
+        ) ||
         c.encounterId !== clock.encounterId ||
         c.encounterVersion !== clock.version ||
         clock.order[clock.turn]?.characterId !== c.characterId
@@ -301,7 +388,32 @@ export function updateRanger(raw: unknown, command: unknown, clock?: Clock) {
   if (!b) return null;
   let next = { ...b };
   if (c.action === "gear" && c.armor !== undefined) next = { ...b, armor: c.armor };
-  else {
+  else if (c.action === "position" && c.confirmed && c.position)
+    next = { ...b, position: c.position };
+  else if (c.action === "wilderness-move") {
+    if (
+      !c.confirmed ||
+      !c.path ||
+      !c.terrain ||
+      !b.position ||
+      !clock ||
+      clock.status !== "active" ||
+      (b.lastMove?.encounterId === clock.encounterId && b.lastMove.version === clock.version)
+    )
+      return null;
+    const state = classicConditionState(s),
+      base = d.combat?.speed?.land;
+    if (base === undefined || !state.canAttack) return null;
+    const difficult =
+      c.terrain !== "ordinary" && !(c.terrain === "natural-undergrowth" && b.level >= 7);
+    const feet = paladinPathFeet(b.position, c.path, difficult);
+    if (feet === null || feet > Math.floor((base * state.speedPercent) / 100)) return null;
+    next = {
+      ...b,
+      position: c.path[c.path.length - 1],
+      lastMove: { encounterId: clock.encounterId, version: clock.version, feet },
+    };
+  } else {
     const old = b.companion,
       p = old && druidCompanionProfile(Math.floor(b.level / 2), old.creatureId, true);
     if (c.action === "companion") {
@@ -358,7 +470,41 @@ export function updateRanger(raw: unknown, command: unknown, clock?: Clock) {
           distanceFeet: c.distanceFeet,
           ...(c.distanceFeet > 5 ? { temporaryHp: 0, sharedEffects: [] } : {}),
         };
-      else if (c.action === "companion-damage" && c.amount && old.currentHp)
+      else if (
+        c.action === "companion-save" &&
+        old.currentHp &&
+        c.confirmed &&
+        c.saveKind &&
+        c.saveDc &&
+        c.amount !== undefined &&
+        roll
+      ) {
+        const pending = old.sharedEffects.filter(
+          (e) => e.modifier?.statistic === "save." + c.saveKind,
+        );
+        const bonus = Math.max(0, ...pending.map((e) => e.modifier?.amount ?? 0));
+        const save = resolveCompanionSave(
+          Math.floor(b.level / 2),
+          old.creatureId,
+          c.saveKind,
+          c.saveDc,
+          c.amount,
+          !!c.saveForHalf,
+          !!c.enchantment,
+          roll,
+          bonus,
+        );
+        if (!save) return null;
+        next = {
+          ...b,
+          lastCompanionSave: save,
+          companion: {
+            ...old,
+            currentHp: Math.max(0, old.currentHp - Math.max(0, save.damage - old.temporaryHp)),
+            temporaryHp: Math.max(0, old.temporaryHp - save.damage),
+          },
+        };
+      } else if (c.action === "companion-damage" && c.amount && old.currentHp)
         next.companion = {
           ...old,
           currentHp: Math.max(0, old.currentHp - Math.max(0, c.amount - old.temporaryHp)),

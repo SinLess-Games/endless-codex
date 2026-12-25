@@ -6780,6 +6780,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
             combat: {
               armorClass: {},
               initiative: { base: 100 },
+              speed: { land: 30 },
               hitPoints: { current: 10, maximum: 10 },
               attacks: [
                 {
@@ -6896,6 +6897,43 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ state: "saved" });
+    const rngSave = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      expectedRevision: rngRev,
+      characterId: rng.id,
+      action: "companion-save",
+      confirmed: true,
+      saveKind: "reflex",
+      saveDc: 100,
+      saveForHalf: true,
+      amount: 4,
+    };
+    const rngSaves = await Promise.all([
+      casts.rangerAction(owner.token, campaign.id, rngSave, now),
+      casts.rangerAction(owner.token, campaign.id, rngSave, now),
+    ]);
+    expect(rngSaves[0]).toMatchObject({
+      revision: ++rngRev,
+      ranger: { lastCompanionSave: { success: false, damage: 4 }, companion: { currentHp: 9 } },
+    });
+    expect(rngSaves[1]).toEqual(rngSaves[0]);
+    expect(
+      await casts.rangerAction(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedRevision: rngRev,
+          characterId: rng.id,
+          action: "position",
+          confirmed: true,
+          position: { x: 0, y: 0 },
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: ++rngRev, ranger: { position: { x: 0, y: 0 } } });
     const rngPrior = await barbClock.current(owner.token, campaign.id, now);
     if (!rngPrior) throw Error("Ranger clock");
     const rngClock = await barbClock.start(
@@ -6939,6 +6977,30 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       fullAttack: [expect.objectContaining({ damage: 5 }), expect.objectContaining({ damage: 5 })],
     });
     expect(rngHits[1]).toEqual(rngHits[0]);
+    const rngNatural = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      casterId: rng.id,
+      casterRevision: rngRev,
+      targetId: rangerTarget.id,
+      targetRevision: 3,
+      summonId: rngComp.operationId,
+      encounterId: rngClock.encounterId,
+      encounterVersion: rngClock.version,
+      fullNaturalAttack: true,
+    };
+    const rngNaturalStore = createCampaignSpellStore(binding, (sides) => (sides === 20 ? 15 : 2));
+    const rngNaturals = await Promise.all([
+      rngNaturalStore.summonAttack(owner.token, campaign.id, rngNatural, now),
+      rngNaturalStore.summonAttack(owner.token, campaign.id, rngNatural, now),
+    ]);
+    expect(rngNaturals[0]).toMatchObject({
+      hit: true,
+      casterRevision: ++rngRev,
+      targetRevision: 4,
+      attacks: [expect.objectContaining({ damage: 3 })],
+    });
+    expect(rngNaturals[1]).toEqual(rngNaturals[0]);
     const rngEnd = await barbClock.transition(
       owner.token,
       campaign.id,
