@@ -1,3 +1,5 @@
+import { encounterStartSchema, encounterTransitionSchema } from "@/shared/schemas/combat-encounter";
+import { createCampaignEncounterStore } from "@/worker/database/campaign-encounters";
 import { combatAttackSchema } from "@/shared/schemas/combat-actions";
 import { createCampaignCombatStore } from "@/worker/database/campaign-combat";
 import { createCampaignActionChecks } from "@/worker/database/campaign-action-checks";
@@ -156,6 +158,33 @@ export const aiProductRouter = router({
     }),
 });
 export const campaignProductRouter = router({
+  startEncounter: publicProcedure
+    .input(scope.extend(encounterStartSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignEncounterStore(db).start(token, campaignId, draft, new Date()),
+      );
+    }),
+  advanceEncounter: publicProcedure
+    .input(scope.extend(encounterTransitionSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignEncounterStore(db).transition(token, campaignId, draft, new Date()),
+      );
+    }),
+  encounter: publicProcedure.input(scope).query(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = await productContext(ctx);
+    return result(
+      await createCampaignEncounterStore(db).current(token, input.campaignId, new Date()),
+    );
+  }),
   resolveAttack: publicProcedure
     .input(scope.extend(combatAttackSchema.shape))
     .mutation(async ({ ctx, input }) => {

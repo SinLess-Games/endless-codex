@@ -47,12 +47,46 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         return existing.request === request
           ? combatAttackResultSchema.parse(JSON.parse(existing.result))
           : null;
+      // Active encounters require the exact current turn and permit one attack per turn.
+      const encounter =
+        "(SELECT state FROM campaign_combat_encounters WHERE campaign_id=c.id AND branch=" +
+        branch +
+        " ORDER BY version DESC LIMIT 1)";
+      const turnGuard =
+        " AND ((coalesce(json_extract(" +
+        encounter +
+        ",'$.status'),'ended')<>'active' AND ? IS NULL AND ? IS NULL) OR (json_extract(" +
+        encounter +
+        ",'$.status')='active' AND json_extract(" +
+        encounter +
+        ",'$.encounterId')=? AND json_extract(" +
+        encounter +
+        ",'$.version')=? AND json_extract(" +
+        encounter +
+        ",'$.order['||json_extract(" +
+        encounter +
+        ",'$.turn')||'].characterId')=attacker.id AND json_extract(" +
+        encounter +
+        ",'$.order') IS NOT NULL AND EXISTS (SELECT 1 FROM json_each(json_extract(" +
+        encounter +
+        ",'$.order')) j WHERE json_extract(j.value,'$.characterId')=target.id) AND NOT EXISTS (SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+        branch +
+        " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)))";
+      const turnParams = [
+        d.encounterId ?? null,
+        d.encounterVersion ?? null,
+        d.encounterId ?? null,
+        d.encounterVersion ?? null,
+        d.encounterId ?? null,
+        d.encounterVersion ?? null,
+      ] as const;
       const guard =
         eligible +
         requireReleaseFlags(characterRelease) +
         " AND a.revision=? AND t.revision=? AND t.revision<2147483647 AND " +
         branch +
-        "=? AND am.joined_at<=? AND tm.joined_at<=?";
+        "=? AND am.joined_at<=? AND tm.joined_at<=?" +
+        turnGuard;
       const params = [
         campaignId,
         args[1],
@@ -65,6 +99,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         d.expectedBranch,
         args[1],
         args[1],
+        ...turnParams,
       ] as const;
       const row = await primary()
         .prepare(

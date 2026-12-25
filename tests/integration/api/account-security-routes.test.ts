@@ -939,6 +939,34 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
     };
     await rpc("campaigns.resolveAttack", malformedAttack, "POST", owner.token, 404);
     await rpc("campaigns.resolveAttack", malformedAttack, "POST", visitor.token, 404);
+    expect(await rpc("campaigns.encounter", scope)).toMatchObject({ version: 0, encounter: null });
+    await rpc("campaigns.encounter", scope, "GET", visitor.token, 404);
+    const encounterStart = {
+      ...scope,
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      expectedVersion: 0,
+      participants: [
+        { characterId: hero.id, sheetRevision: 1 },
+        { characterId: hero.id, sheetRevision: 1 },
+      ],
+    };
+    await rpc("campaigns.startEncounter", encounterStart, "POST", owner.token, 404);
+    await rpc("campaigns.startEncounter", encounterStart, "POST", visitor.token, 404);
+    await rpc(
+      "campaigns.advanceEncounter",
+      {
+        ...scope,
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: 0,
+        action: "advance",
+      },
+      "POST",
+      owner.token,
+      404,
+    );
+
     expect(await rpc("campaigns.pendingActions", scope)).toEqual([]);
     expect(await rpc("campaigns.submitAction", action, "POST")).toMatchObject({
       operationId: action.operationId,

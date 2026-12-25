@@ -8,6 +8,8 @@ export const combatAttackSchema = z
     targetId: id,
     attackerRevision: z.number().int().positive(),
     targetRevision: z.number().int().positive(),
+    encounterId: z.uuid().optional(),
+    encounterVersion: z.number().int().positive().optional(),
     attackId: z.string().min(1).max(128),
     attackIndex: z.number().int().min(0).max(19).default(0),
   })

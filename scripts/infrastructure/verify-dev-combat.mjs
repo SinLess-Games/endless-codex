@@ -43,7 +43,7 @@ try {
   await build({
     stdin: {
       contents:
-        'export {createCampaignCombatStore} from "./src/worker/database/campaign-combat";export {createCampaignMemoryStore} from "./src/worker/database/campaign-memory";export {newBuiltInSheet,CampaignSystem} from "./src/shared/schemas/campaign-persistence";',
+        'export {createCampaignEncounterStore} from "./src/worker/database/campaign-encounters";export {createCampaignCombatStore} from "./src/worker/database/campaign-combat";export {createCampaignMemoryStore} from "./src/worker/database/campaign-memory";export {newBuiltInSheet,CampaignSystem} from "./src/shared/schemas/campaign-persistence";',
       resolveDir: process.cwd(),
       loader: "ts",
     },
@@ -54,8 +54,13 @@ try {
     logLevel: "silent",
     tsconfig: "tsconfig.worker.json",
   });
-  const { createCampaignCombatStore, createCampaignMemoryStore, newBuiltInSheet, CampaignSystem } =
-    await import("file://" + file);
+  const {
+    createCampaignEncounterStore,
+    createCampaignCombatStore,
+    createCampaignMemoryStore,
+    newBuiltInSheet,
+    CampaignSystem,
+  } = await import("file://" + file);
   proxy = await getPlatformProxy({
     configPath,
     envFiles: [],
@@ -190,6 +195,69 @@ try {
   assert.equal(
     await checks.attack(tokens[0], campaign, { ...draft, operationId: randomUUID() }, now),
     null,
+  );
+  let dice = 0;
+  const encounters = createCampaignEncounterStore(db, () => (++dice === 1 ? 15 : 5));
+  const start = {
+    operationId: randomUUID(),
+    expectedBranch: 0,
+    expectedVersion: 0,
+    participants: [
+      { characterId: hero, sheetRevision: 1 },
+      { characterId: target, sheetRevision: 2 },
+    ],
+  };
+  assert.equal(await encounters.start(tokens[1], campaign, start, now), null);
+  const encounter = await encounters.start(tokens[0], campaign, start, now);
+  assert.equal(encounter.version, 1);
+  assert.deepEqual(await encounters.start(tokens[0], campaign, start, now), encounter);
+  assert.deepEqual((await encounters.current(tokens[1], campaign, now)).encounter, encounter);
+  assert.equal(await encounters.current(tokens[2], campaign, now), null);
+  const roll = { ...draft, operationId: randomUUID(), targetRevision: 2 };
+  assert.equal(await checks.attack(tokens[0], campaign, roll, now), null);
+  const transition = {
+    operationId: randomUUID(),
+    expectedBranch: 0,
+    expectedVersion: 1,
+    action: "advance",
+  };
+  const results = await Promise.all([
+    encounters.transition(tokens[0], campaign, transition, now),
+    encounters.transition(tokens[0], campaign, { ...transition, operationId: randomUUID() }, now),
+  ]);
+  assert.equal(results.filter(Boolean).length, 1);
+  const current = results.find(Boolean);
+  assert.equal(current.turn, 1);
+  const second = await encounters.transition(
+    tokens[0],
+    campaign,
+    { ...transition, operationId: randomUUID(), expectedVersion: 2 },
+    now,
+  );
+  assert.equal(second.round, 2);
+  assert.equal(second.turn, 0);
+  assert.equal(
+    await checks.attack(
+      tokens[0],
+      campaign,
+      { ...roll, encounterId: encounter.encounterId, encounterVersion: 1 },
+      now,
+    ),
+    null,
+  );
+  assert.equal(
+    (
+      await encounters.transition(
+        tokens[0],
+        campaign,
+        { ...transition, operationId: randomUUID(), expectedVersion: 3, action: "end" },
+        now,
+      )
+    ).status,
+    "ended",
+  );
+  console.log(
+    "Verified live initiative: current party visibility, unauthorized denial, concurrent turn CAS, round wrap, stale attack rejection and encounter end.",
   );
   console.log(
     "Verified live development combat: DM authorization, one concurrent receipt, atomic HP and memory, stale revision denial.",

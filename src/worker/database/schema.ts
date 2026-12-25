@@ -2081,3 +2081,28 @@ export const campaignCombatReceipts = sqliteTable(
     ),
   ],
 );
+
+// Append-only encounter transitions scoped to the current restore branch.
+export const campaignCombatEncounters = sqliteTable(
+  "campaign_combat_encounters",
+  {
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    operationId: text("operation_id").notNull(),
+    actorId: text("actor_id").notNull(),
+    branch: integer("branch").notNull(),
+    version: integer("version").notNull(),
+    request: text("request").notNull(),
+    state: text("state").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.operationId] }),
+    uniqueIndex("campaign_encounter_revision").on(t.campaignId, t.branch, t.version),
+    check(
+      "campaign_encounter_valid",
+      sql`${t.branch}>=0 AND ${t.version}>0 AND json_valid(${t.request}) AND json_valid(${t.state}) AND length(${t.request})<12000 AND length(${t.state})<16000`,
+    ),
+  ],
+);

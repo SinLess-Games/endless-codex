@@ -1,3 +1,4 @@
+import { createCampaignEncounterStore } from "@/worker/database/campaign-encounters";
 import { createCampaignCombatStore } from "@/worker/database/campaign-combat";
 import { createCampaignActionChecks } from "@/worker/database/campaign-action-checks";
 import { createCampaignMemoryStore } from "@/worker/database/campaign-memory";
@@ -175,6 +176,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       "0059_ai_development_runs.sql",
       "0060_campaign_action_checks.sql",
       "0061_campaign_combat_receipts.sql",
+      "0062_campaign_combat_encounters.sql",
     ]) {
       if (name === "0030_campaign_material_rewards.sql") {
         // Simulate an existing local campaign that already earned XP before the
@@ -2063,6 +2065,136 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ hit: false, targetRevision: 3 });
+    const initiative = createCampaignEncounterStore(
+      binding,
+      vi.fn().mockReturnValueOnce(14).mockReturnValueOnce(8).mockReturnValue(7),
+    );
+    const start = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      expectedVersion: 0,
+      participants: [
+        { characterId: a.id, sheetRevision: 2 },
+        { characterId: t.id, sheetRevision: 3 },
+      ],
+    };
+    expect(await initiative.current(owner.token, campaign.id, now)).toEqual({
+      branch: 0,
+      version: 0,
+      encounter: null,
+    });
+    expect(await initiative.current(outsider.token, campaign.id, now)).toBeNull();
+    expect(await initiative.start(player.token, campaign.id, start, now)).toBeNull();
+    expect(
+      await initiative.start(
+        owner.token,
+        campaign.id,
+        { ...start, participants: [start.participants[0], start.participants[0]] },
+        now,
+      ),
+    ).toBeNull();
+    expect(
+      await initiative.start(
+        owner.token,
+        campaign.id,
+        {
+          ...start,
+          participants: [start.participants[0], { ...start.participants[1], sheetRevision: 2 }],
+        },
+        now,
+      ),
+    ).toBeNull();
+    const encounter = await initiative.start(owner.token, campaign.id, start, now);
+    if (!encounter) throw new Error("Missing encounter");
+    expect(encounter).toMatchObject({ version: 1, round: 1, turn: 0, status: "active" });
+    expect(await initiative.current(player.token, campaign.id, now)).toMatchObject({ encounter });
+    expect(await initiative.start(owner.token, campaign.id, start, now)).toEqual(encounter);
+    expect(
+      await initiative.start(
+        owner.token,
+        campaign.id,
+        { ...start, operationId: crypto.randomUUID(), expectedVersion: 1 },
+        now,
+      ),
+    ).toBeNull();
+    const active = encounter.order[0].characterId;
+    const advance = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      expectedVersion: 1,
+      action: "advance",
+    };
+    expect(await initiative.transition(player.token, campaign.id, advance, now)).toBeNull();
+    const before = { ...attack, operationId: crypto.randomUUID(), targetRevision: 3 };
+    expect(await combat.attack(owner.token, campaign.id, before, now)).toBeNull();
+    // Move to the attacker's turn if initiative put the target first.
+    let version = 1;
+    if (active !== a.id) {
+      expect(await initiative.transition(owner.token, campaign.id, advance, now)).toMatchObject({
+        turn: 1,
+        version: 2,
+      });
+      version = 2;
+    }
+    const turnAttack = { ...before, encounterId: encounter.encounterId, encounterVersion: version };
+    expect(
+      await combat.attack(
+        owner.token,
+        campaign.id,
+        { ...turnAttack, encounterVersion: version + 1 },
+        now,
+      ),
+    ).toBeNull();
+    expect(await miss.attack(owner.token, campaign.id, turnAttack, now)).toMatchObject({
+      hit: false,
+    });
+    expect(
+      await miss.attack(
+        owner.token,
+        campaign.id,
+        { ...turnAttack, operationId: crypto.randomUUID() },
+        now,
+      ),
+    ).toBeNull();
+    const step = { ...advance, operationId: crypto.randomUUID(), expectedVersion: version };
+    const [one, two] = await Promise.all([
+      initiative.transition(owner.token, campaign.id, step, now),
+      initiative.transition(
+        owner.token,
+        campaign.id,
+        { ...step, operationId: crypto.randomUUID() },
+        now,
+      ),
+    ]);
+    expect([one, two].filter(Boolean)).toHaveLength(1);
+    const winner = one ?? two;
+    expect(winner?.version).toBe(version + 1);
+    expect(await initiative.transition(owner.token, campaign.id, step, now)).toEqual(one);
+    expect(
+      await miss.attack(
+        owner.token,
+        campaign.id,
+        { ...turnAttack, operationId: crypto.randomUUID() },
+        now,
+      ),
+    ).toBeNull();
+    const end = {
+      ...step,
+      operationId: crypto.randomUUID(),
+      expectedVersion: version + 1,
+      action: "end",
+    };
+    expect(await initiative.transition(owner.token, campaign.id, end, now)).toMatchObject({
+      status: "ended",
+    });
+    expect(
+      await initiative.transition(
+        owner.token,
+        campaign.id,
+        { ...end, operationId: crypto.randomUUID(), expectedVersion: version + 2 },
+        now,
+      ),
+    ).toBeNull();
     await sql("DELETE FROM campaign_memories WHERE campaign_id=?", campaign.id).run();
     for (const key of ["campaigns", "characters"])
       await sql(
