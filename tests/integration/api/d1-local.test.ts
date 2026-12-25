@@ -5900,6 +5900,124 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       },
       now,
     );
+
+    const druid = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Druid fixture" },
+      now,
+    );
+    if (!druid) throw Error("Druid fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        druid.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, wis: 18 },
+          details: {
+            identity: { alignment: "ng", size: "medium" },
+            combat: { armorClass: { armor: 2 }, initiative: { base: 100 }, speed: { land: 30 } },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const druidAdvance = {
+      operationId: crypto.randomUUID(),
+      characterId: druid.id,
+      expectedBranch: 0,
+      expectedRevision: 2,
+      action: "advance",
+    };
+    expect(await casts.druidAction(player.token, campaign.id, druidAdvance, now)).toBeNull();
+    expect(await casts.druidAction(owner.token, campaign.id, druidAdvance, now)).toMatchObject({
+      revision: 3,
+      druid: { level: 1 },
+    });
+    expect(
+      await createCampaignGameplayStore(binding).grantExperience(
+        owner.token,
+        campaign.id,
+        { operationId: crypto.randomUUID(), characterId: druid.id, amount: 10000 },
+        now,
+      ),
+    ).toMatchObject({ state: "granted" });
+    let druidRev = 4;
+    for (let level = 2; level <= 5; level++) {
+      expect(
+        await casts.druidAction(
+          owner.token,
+          campaign.id,
+          { ...druidAdvance, operationId: crypto.randomUUID(), expectedRevision: druidRev },
+          now,
+        ),
+      ).toMatchObject({ revision: druidRev + 1, druid: { level } });
+      druidRev++;
+    }
+    const companionOp = {
+      ...druidAdvance,
+      operationId: crypto.randomUUID(),
+      expectedRevision: druidRev,
+      action: "companion",
+      formId: "wolf",
+      ceremonyConfirmed: true,
+    };
+    expect(await casts.druidAction(owner.token, campaign.id, companionOp, now)).toMatchObject({
+      revision: ++druidRev,
+      druid: { companion: { creatureId: "wolf" } },
+    });
+    const shapeOp = {
+      ...druidAdvance,
+      operationId: crypto.randomUUID(),
+      expectedRevision: druidRev,
+      action: "shape",
+      formId: "wolf",
+      familiarConfirmed: true,
+      gameHour: 1,
+    };
+    const changes = await Promise.all([
+      casts.druidAction(owner.token, campaign.id, shapeOp, now),
+      casts.druidAction(owner.token, campaign.id, shapeOp, now),
+    ]);
+    expect(changes[0]).toMatchObject({
+      revision: ++druidRev,
+      druid: { shapeUsed: 1, shape: { formId: "wolf", expiresHour: 6 } },
+    });
+    expect(changes[1]).toEqual(changes[0]);
+    const shaped = await store.readSheet(player.token, campaign.id, druid.id, now);
+    expect(shaped).toMatchObject({
+      sheet: {
+        abilityScores: { str: 13, dex: 15, con: 15 },
+        details: { combat: { attacks: [{ id: "wild-natural" }] } },
+      },
+    });
+    expect(
+      await casts.druidAction(
+        owner.token,
+        campaign.id,
+        {
+          ...druidAdvance,
+          operationId: crypto.randomUUID(),
+          expectedRevision: druidRev,
+          action: "time",
+          gameHour: 6,
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: ++druidRev });
+    expect(await store.readSheet(player.token, campaign.id, druid.id, now)).toMatchObject({
+      sheet: {
+        abilityScores: {
+          str: base.abilityScores.str,
+          dex: base.abilityScores.dex,
+          con: base.abilityScores.con,
+        },
+        details: { combat: { armorClass: { armor: 2 } } },
+      },
+    });
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

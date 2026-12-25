@@ -1,3 +1,4 @@
+import { druidSense } from "./dnd35-druid";
 import catalog from "./dnd35-skill-catalog.json";
 import {
   CampaignSystem,
@@ -135,6 +136,7 @@ export function classicSkillStatistics(
         ability: modifiers[sk.ability],
         miscellaneous: e?.miscellaneous ?? 0,
         temporary: e?.temporary ?? 0,
+        natureSense: druidSense(sheet, id),
         armorCheckPenalty: penalty,
         synergy:
           2 *

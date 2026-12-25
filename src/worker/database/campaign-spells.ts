@@ -1,3 +1,4 @@
+import { druidCommandSchema, updateDruid } from "@/shared/rules-engine/dnd35-druid";
 import {
   clericCommandSchema,
   updateCleric,
@@ -68,6 +69,7 @@ import {
   summonActionSchema,
   resolveSummonAttack,
   resolveArtificerConstructAttack,
+  resolveDruidCompanionAttack,
 } from "@/shared/rules-engine/dnd35-summon-actions";
 import {
   magicItemActivationSchema,
@@ -620,6 +622,116 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               commit,
             ),
         ),
+      ]);
+      const saved = await read();
+      return saved?.request === request ? JSON.parse(saved.result) : null;
+    },
+    async druidAction(token: string, campaignId: string, raw: unknown, now: Date) {
+      const parsed = druidCommandSchema.safeParse(raw),
+        args = await sessionArgs(token, now);
+      if (!parsed.success || !args) return null;
+      const d = parsed.data,
+        actionScope = scope,
+        request = JSON.stringify({ druidAction: true, ...d });
+      const read = () =>
+        primary()
+          .prepare(
+            "SELECT r.request,r.result" +
+              actionScope +
+              " JOIN campaign_spell_receipts r ON r.campaign_id=c.id AND r.operation_id=?" +
+              eligible +
+              requireReleaseFlags(characterRelease) +
+              " AND r.actor_id=s.user_id AND r.branch=" +
+              branch,
+          )
+          .bind(campaignId, args[1], d.operationId, ...args, ...characterRelease)
+          .first<{ request: string; result: string }>();
+      const existing = await read();
+      if (existing) return existing.request === request ? JSON.parse(existing.result) : null;
+      const joins =
+        " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters ch ON ch.campaign_id=c.id AND ch.id=? AND ch.deleted_at IS NULL JOIN character_sheets a ON a.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id";
+      const gate =
+        eligible +
+        requireReleaseFlags(characterRelease) +
+        " AND cm.joined_at<=? AND a.revision=? AND a.revision<2147483647 AND " +
+        branch +
+        "=? AND p.system='dnd-3.5' AND p.ruleset_version=1 AND p.sheet_version=1 AND (c.owner_id=s.user_id OR ch.owner_id=s.user_id)";
+      const params = [
+        campaignId,
+        args[1],
+        d.characterId,
+        ...args,
+        ...characterRelease,
+        args[1],
+        d.expectedRevision,
+        d.expectedBranch,
+      ] as const;
+      const row = await primary()
+        .prepare("SELECT a.sheet," + encounter + " AS clock" + actionScope + joins + gate)
+        .bind(...params)
+        .first<{ sheet: string; clock: string | null }>();
+      if (!row) return null;
+      const updated = updateDruid(
+        JSON.parse(row.sheet),
+        d,
+        row.clock ? JSON.parse(row.clock) : undefined,
+      );
+      if (!updated || updated.system !== CampaignSystem.Dnd35) return null;
+      const result = {
+        operationId: d.operationId,
+        revision: d.expectedRevision + 1,
+        druid: updated.details?.druid,
+      };
+      const actionGate = d.encounterId
+        ? " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+          branch +
+          " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+          branch +
+          " AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)"
+        : "";
+      const actionArgs = d.encounterId
+        ? [d.encounterId, d.encounterVersion, d.encounterId, d.encounterVersion]
+        : [];
+      const commit = crypto.randomUUID(),
+        p = primary();
+      await p.batch([
+        p
+          .prepare(
+            "INSERT INTO campaign_spell_receipts(campaign_id,operation_id,actor_id,caster_id,target_id,branch,request,result,commit_id,created_at) SELECT c.id,?,s.user_id,ch.id,ch.id,?,?,?,?,?" +
+              actionScope +
+              joins +
+              gate +
+              " AND a.sheet=? AND " +
+              encounter +
+              " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000" +
+              actionGate +
+              " ON CONFLICT DO NOTHING",
+          )
+          .bind(
+            d.operationId,
+            d.expectedBranch,
+            request,
+            JSON.stringify(result),
+            commit,
+            args[1],
+            ...params,
+            row.sheet,
+            row.clock,
+            ...actionArgs,
+          ),
+        p
+          .prepare(
+            "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+          )
+          .bind(
+            JSON.stringify(updated),
+            args[1],
+            d.characterId,
+            d.expectedRevision,
+            campaignId,
+            d.operationId,
+            commit,
+          ),
       ]);
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;
@@ -2560,7 +2672,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       if (!summon) {
         if (row.system !== "dnd-3.5" || row.rulesetVersion !== 1 || row.sheetVersion !== 1)
           return null;
-        resolved = resolveArtificerConstructAttack(caster.data, JSON.parse(row.target), d, roll);
+        resolved =
+          resolveArtificerConstructAttack(caster.data, JSON.parse(row.target), d, roll) ??
+          resolveDruidCompanionAttack(caster.data, JSON.parse(row.target), d, roll);
       } else {
         const pin = {
           system: row.system,

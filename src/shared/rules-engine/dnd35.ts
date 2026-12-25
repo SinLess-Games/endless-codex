@@ -1,3 +1,4 @@
+import { verifiedDruid, druidProfile } from "./dnd35-druid";
 import { clericAura, clericTurningLimit, verifiedCleric } from "./dnd35-cleric";
 import { bardEffectModifiers, bardKnowledgeBonus } from "./dnd35-bard";
 import {
@@ -274,6 +275,20 @@ export const dnd35Rules: RulesetPlugin = {
           ),
         }),
       );
+    const druid = verifiedDruid(sheet);
+    if (druid && !druid.exDruid) {
+      const profile = druidProfile(druid.level);
+      if (profile)
+        statistics.push(
+          statistic("druid.wildShape.remaining", {
+            remaining: Math.max(0, profile.shapeUses - druid.shapeUsed),
+          }),
+          statistic("druid.elementalShape.remaining", {
+            remaining: Math.max(0, profile.elementalUses - druid.elementalUsed),
+          }),
+          statistic("skill.wild-empathy", { classBonus: druid.level, ability: modifiers.cha }),
+        );
+    }
     const cleric = verifiedCleric(sheet);
     if (cleric && !cleric.exCleric) {
       const limit = clericTurningLimit(sheet);

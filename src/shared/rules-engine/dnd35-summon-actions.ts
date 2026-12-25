@@ -1,3 +1,4 @@
+import { verifiedDruid, druidCompanionProfile } from "./dnd35-druid";
 import { barbarianDamageReduction } from "./dnd35-barbarian";
 import { campaignCombatEngine } from "./combat-engine";
 import { verifiedArtificer } from "@/shared/rules-engine/original/artificer-runtime";
@@ -200,6 +201,93 @@ export function resolveArtificerConstructAttack(
           lastEncounterId: d.data.encounterId,
           lastActedVersion: d.data.encounterVersion,
         },
+      },
+    },
+  });
+  return {
+    casterSheet,
+    targetSheet: resolved.targetSheet,
+    hit: resolved.hit,
+    critical: resolved.critical,
+    roll: resolved.attackRoll,
+    damage: resolved.damage,
+    remainingHp: resolved.remainingHp,
+  };
+}
+
+export function resolveDruidCompanionAttack(
+  raw: unknown,
+  target: unknown,
+  command: unknown,
+  roll: (sides: number) => number,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    t = characterSheetSchema.safeParse(target),
+    q = summonActionSchema.safeParse(command);
+  if (
+    !a.success ||
+    !t.success ||
+    !q.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    t.data.system !== CampaignSystem.Dnd35 ||
+    q.data.casterId === q.data.targetId
+  )
+    return null;
+  const state = verifiedDruid(a.data),
+    c = state?.companion,
+    d = q.data;
+  if (
+    !state ||
+    state.exDruid ||
+    !c ||
+    !c.currentHp ||
+    c.id !== d.summonId ||
+    (c.lastEncounterId === d.encounterId && c.lastActedVersion === d.encounterVersion)
+  )
+    return null;
+  const p = druidCompanionProfile(state.level, c.creatureId, true),
+    attack = p?.attack;
+  if (!p || !attack) return null;
+  const damageType = /bite|gore/i.test(attack.label)
+    ? "piercing"
+    : /claw|talon/i.test(attack.label)
+      ? "slashing"
+      : "bludgeoning";
+  const actor = {
+    system: CampaignSystem.Dnd35,
+    sheetVersion: 1,
+    experience: 0,
+    abilityScores: { str: p.str, dex: p.dex, con: 10, int: 2, wis: 10, cha: 10 },
+    skillRankHalves: [],
+    details: {
+      combat: {
+        hitPoints: { current: c.currentHp, maximum: c.maximumHp },
+        attacks: [
+          {
+            id: "companion-primary",
+            label: attack.label,
+            mode: "natural",
+            attackBonuses: [attack.bonus],
+            damage: attack.damage,
+            damageType: [damageType],
+          },
+        ],
+      },
+    },
+  };
+  const resolved = campaignCombatEngine.attack(
+    { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
+    { attacker: actor, target: t.data, attackId: "companion-primary", attackIndex: 0 },
+    roll,
+  );
+  if (!resolved) return null;
+  const casterSheet = characterSheetSchema.parse({
+    ...a.data,
+    details: {
+      ...a.data.details,
+      druid: {
+        ...state,
+        companion: { ...c, lastEncounterId: d.encounterId, lastActedVersion: d.encounterVersion },
       },
     },
   });

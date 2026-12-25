@@ -1,3 +1,4 @@
+import { verifiedDruid } from "./dnd35-druid";
 import type { z } from "zod";
 import {
   characterSheetSchema,
@@ -113,7 +114,12 @@ export function updateClassicAffliction(
     profile.kind === "poison" ? (active ? clock!.round : (d.elapsedRounds ?? 0)) : d.gameDay!;
   if (d.action === "expose") {
     if (current || rows.length >= 64) return null;
-    if (combat?.immunities?.includes(profile.kind)) return { sheet, save: null, outcome: "immune" };
+    const druid = verifiedDruid(sheet);
+    if (
+      (profile.kind === "poison" && druid && !druid.exDruid && druid.level >= 9) ||
+      combat?.immunities?.includes(profile.kind)
+    )
+      return { sheet, save: null, outcome: "immune" };
     const check = save(sheet, profile.dc, roll);
     if (!check) return null;
     if (profile.kind === "disease" && check.success)

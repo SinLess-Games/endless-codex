@@ -1,0 +1,3616 @@
+{
+  "ape": {
+    "name": "APE",
+    "level": 4,
+    "hitDice": 4,
+    "hitPoints": 29,
+    "armorClass": 14,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 21
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 14
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 7
+      }
+    },
+    "attack": {
+      "label": "Claws",
+      "bonus": 7,
+      "damage": "1d6+5"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "baboon": {
+    "name": "BABOON",
+    "level": 1,
+    "hitDice": 1,
+    "hitPoints": 5,
+    "armorClass": 13,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 15
+      },
+      "dex": {
+        "score": 14
+      },
+      "con": {
+        "score": 12
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 4
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 2,
+      "damage": "1d6+3"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "badger": {
+    "name": "BADGER",
+    "level": 1,
+    "hitDice": 1,
+    "hitPoints": 6,
+    "armorClass": 15,
+    "size": "small",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 8
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 15
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Claw",
+      "bonus": 4,
+      "damage": "1d2-1"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "bat": {
+    "name": "BAT",
+    "level": 1,
+    "hitDice": 0.25,
+    "hitPoints": 1,
+    "armorClass": 16,
+    "size": "diminutive",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 1
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 10
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 14
+      },
+      "cha": {
+        "score": 4
+      }
+    },
+    "attack": null,
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "bear-black": {
+    "name": "BEAR, BLACK",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 19,
+    "armorClass": 13,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 19
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 15
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Claw",
+      "bonus": 6,
+      "damage": "1d4+4"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "bear-brown": {
+    "name": "BEAR, BROWN",
+    "level": 6,
+    "hitDice": 6,
+    "hitPoints": 51,
+    "armorClass": 15,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 27
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 19
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Claw",
+      "bonus": 11,
+      "damage": "1d8+8"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "bear-polar": {
+    "name": "BEAR, POLAR",
+    "level": 8,
+    "hitDice": 8,
+    "hitPoints": 68,
+    "armorClass": 15,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 27
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 19
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": null,
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "bison": {
+    "name": "BISON",
+    "level": 5,
+    "hitDice": 5,
+    "hitPoints": 37,
+    "armorClass": 13,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 22
+      },
+      "dex": {
+        "score": 10
+      },
+      "con": {
+        "score": 16
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 4
+      }
+    },
+    "attack": {
+      "label": "Gore",
+      "bonus": 8,
+      "damage": "1d8+9"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "boar": {
+    "name": "BOAR",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 25,
+    "armorClass": 16,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 15
+      },
+      "dex": {
+        "score": 10
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 13
+      },
+      "cha": {
+        "score": 4
+      }
+    },
+    "attack": {
+      "label": "Gore",
+      "bonus": 4,
+      "damage": "1d8+3"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "camel": {
+    "name": "CAMEL",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 19,
+    "armorClass": 13,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 18
+      },
+      "dex": {
+        "score": 16
+      },
+      "con": {
+        "score": 14
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 4
+      }
+    },
+    "attack": null,
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "cat": {
+    "name": "CAT",
+    "level": 1,
+    "hitDice": 0.5,
+    "hitPoints": 2,
+    "armorClass": 14,
+    "size": "tiny",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 3
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 10
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 7
+      }
+    },
+    "attack": {
+      "label": "Claw",
+      "bonus": 4,
+      "damage": "1d2-4"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "cheetah": {
+    "name": "CHEETAH",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 19,
+    "armorClass": 15,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 16
+      },
+      "dex": {
+        "score": 19
+      },
+      "con": {
+        "score": 15
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": null,
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "crocodile": {
+    "name": "CROCODILE",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 22,
+    "armorClass": 15,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 19
+      },
+      "dex": {
+        "score": 12
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 6,
+      "damage": "1d8+6"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "crocodile-giant": {
+    "name": "CROCODILE, GIANT",
+    "level": 7,
+    "hitDice": 7,
+    "hitPoints": 59,
+    "armorClass": 16,
+    "size": "huge",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 27
+      },
+      "dex": {
+        "score": 12
+      },
+      "con": {
+        "score": 19
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 11,
+      "damage": "2d8+12"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "dog": {
+    "name": "DOG",
+    "level": 1,
+    "hitDice": 1,
+    "hitPoints": 6,
+    "armorClass": 15,
+    "size": "small",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 13
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 15
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 2,
+      "damage": "1d4+1"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "dog-riding": {
+    "name": "DOG, RIDING",
+    "level": 2,
+    "hitDice": 2,
+    "hitPoints": 13,
+    "armorClass": 16,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 15
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 15
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 3,
+      "damage": "1d6+3"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "donkey": {
+    "name": "DONKEY",
+    "level": 2,
+    "hitDice": 2,
+    "hitPoints": 11,
+    "armorClass": 13,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 10
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 12
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 4
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 1,
+      "damage": "1d2"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "eagle": {
+    "name": "EAGLE",
+    "level": 1,
+    "hitDice": 1,
+    "hitPoints": 5,
+    "armorClass": 14,
+    "size": "small",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 10
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 12
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 14
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Talons",
+      "bonus": 3,
+      "damage": "1d4"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "elephant": {
+    "name": "ELEPHANT",
+    "level": 11,
+    "hitDice": 11,
+    "hitPoints": 104,
+    "armorClass": 15,
+    "size": "huge",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 30
+      },
+      "dex": {
+        "score": 10
+      },
+      "con": {
+        "score": 21
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 13
+      },
+      "cha": {
+        "score": 7
+      }
+    },
+    "attack": {
+      "label": "Gore",
+      "bonus": 16,
+      "damage": "2d8+15"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "hawk": {
+    "name": "HAWK",
+    "level": 1,
+    "hitDice": 1,
+    "hitPoints": 4,
+    "armorClass": 17,
+    "size": "tiny",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 6
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 10
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 14
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Talons",
+      "bonus": 5,
+      "damage": "1d4-2"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "horse": {
+    "name": "HORSE",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 22,
+    "armorClass": 14,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 16
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 13
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Hoof",
+      "bonus": 4,
+      "damage": "1d4+3"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "hyena": {
+    "name": "HYENA",
+    "level": 2,
+    "hitDice": 2,
+    "hitPoints": 13,
+    "armorClass": 14,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 14
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 15
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 13
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 3,
+      "damage": "1d6+3"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "leopard": {
+    "name": "LEOPARD",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 19,
+    "armorClass": 15,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 16
+      },
+      "dex": {
+        "score": 19
+      },
+      "con": {
+        "score": 15
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 6,
+      "damage": "1d6+3"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "lion": {
+    "name": "LION",
+    "level": 5,
+    "hitDice": 5,
+    "hitPoints": 32,
+    "armorClass": 15,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 21
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 15
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Claw",
+      "bonus": 7,
+      "damage": "1d4+5"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "lizard": {
+    "name": "LIZARD",
+    "level": 1,
+    "hitDice": 0.5,
+    "hitPoints": 2,
+    "armorClass": 14,
+    "size": "tiny",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 3
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 10
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 4,
+      "damage": "1d4-4"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "lizard-monitor": {
+    "name": "LIZARD, MONITOR",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 22,
+    "armorClass": 15,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 17
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 5,
+      "damage": "1d8+4"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "manta-ray": {
+    "name": "MANTA RAY",
+    "level": 4,
+    "hitDice": 4,
+    "hitPoints": 18,
+    "armorClass": 12,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 15
+      },
+      "dex": {
+        "score": 11
+      },
+      "con": {
+        "score": 10
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": null,
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "monkey": {
+    "name": "MONKEY",
+    "level": 1,
+    "hitDice": 1,
+    "hitPoints": 4,
+    "armorClass": 14,
+    "size": "tiny",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 3
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 10
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 5
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 4,
+      "damage": "1d3-4"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "mule": {
+    "name": "MULE",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 22,
+    "armorClass": 13,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 16
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Hoof",
+      "bonus": 4,
+      "damage": "1d4+3"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "octopus": {
+    "name": "OCTOPUS",
+    "level": 2,
+    "hitDice": 2,
+    "hitPoints": 9,
+    "armorClass": 16,
+    "size": "small",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 12
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 11
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 3
+      }
+    },
+    "attack": null,
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "octopus-giant": {
+    "name": "OCTOPUS, GIANT",
+    "level": 8,
+    "hitDice": 8,
+    "hitPoints": 47,
+    "armorClass": 18,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 20
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 13
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 3
+      }
+    },
+    "attack": {
+      "label": "Tentacle",
+      "bonus": 10,
+      "damage": "1d4+5"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "owl": {
+    "name": "OWL",
+    "level": 1,
+    "hitDice": 1,
+    "hitPoints": 4,
+    "armorClass": 17,
+    "size": "tiny",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 4
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 10
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 14
+      },
+      "cha": {
+        "score": 4
+      }
+    },
+    "attack": {
+      "label": "Talons",
+      "bonus": 5,
+      "damage": "1d4-3"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "pony": {
+    "name": "PONY",
+    "level": 2,
+    "hitDice": 2,
+    "hitPoints": 11,
+    "armorClass": 13,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 13
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 12
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 4
+      }
+    },
+    "attack": null,
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "pony-war": {
+    "name": "PONY, WAR",
+    "level": 2,
+    "hitDice": 2,
+    "hitPoints": 13,
+    "armorClass": 13,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 15
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 14
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 4
+      }
+    },
+    "attack": {
+      "label": "Hoof",
+      "bonus": 3,
+      "damage": "1d3+2"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "porpoise": {
+    "name": "PORPOISE",
+    "level": 2,
+    "hitDice": 2,
+    "hitPoints": 11,
+    "armorClass": 15,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 11
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 13
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Slam",
+      "bonus": 4,
+      "damage": "2d4"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "rat": {
+    "name": "RAT",
+    "level": 1,
+    "hitDice": 0.25,
+    "hitPoints": 1,
+    "armorClass": 14,
+    "size": "tiny",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 2
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 10
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 4,
+      "damage": "1d3-4"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "raven": {
+    "name": "RAVEN",
+    "level": 1,
+    "hitDice": 0.25,
+    "hitPoints": 1,
+    "armorClass": 14,
+    "size": "tiny",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 1
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 10
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 14
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Claws",
+      "bonus": 4,
+      "damage": "1d2-5"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "rhinoceros": {
+    "name": "RHINOCEROS",
+    "level": 8,
+    "hitDice": 8,
+    "hitPoints": 76,
+    "armorClass": 16,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 26
+      },
+      "dex": {
+        "score": 10
+      },
+      "con": {
+        "score": 21
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 13
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": {
+      "label": "Gore",
+      "bonus": 13,
+      "damage": "2d6+12"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "squid": {
+    "name": "SQUID",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 13,
+    "armorClass": 16,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 14
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 11
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": null,
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "squid-giant": {
+    "name": "SQUID, GIANT",
+    "level": 12,
+    "hitDice": 12,
+    "hitPoints": 72,
+    "armorClass": 17,
+    "size": "huge",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 26
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 13
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": {
+      "label": "Tentacle",
+      "bonus": 15,
+      "damage": "1d6+8"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "tiger": {
+    "name": "TIGER",
+    "level": 6,
+    "hitDice": 6,
+    "hitPoints": 45,
+    "armorClass": 14,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 23
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Claw",
+      "bonus": 9,
+      "damage": "1d8+6"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "toad": {
+    "name": "TOAD",
+    "level": 1,
+    "hitDice": 0.25,
+    "hitPoints": 1,
+    "armorClass": 15,
+    "size": "diminutive",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 1
+      },
+      "dex": {
+        "score": 12
+      },
+      "con": {
+        "score": 11
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 14
+      },
+      "cha": {
+        "score": 4
+      }
+    },
+    "attack": null,
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "weasel": {
+    "name": "WEASEL",
+    "level": 1,
+    "hitDice": 0.5,
+    "hitPoints": 2,
+    "armorClass": 14,
+    "size": "tiny",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 3
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 10
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 5
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 4,
+      "damage": "1d3-4"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "whale": {
+    "name": "WHALE",
+    "level": 9,
+    "hitDice": 9,
+    "hitPoints": 88,
+    "armorClass": 16,
+    "size": "gargantuan",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 27
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 21
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 14
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 12,
+      "damage": "2d6+12"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "wolf": {
+    "name": "WOLF",
+    "level": 2,
+    "hitDice": 2,
+    "hitPoints": 13,
+    "armorClass": 14,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 13
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 15
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 3,
+      "damage": "1d6+1"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "wolverine": {
+    "name": "WOLVERINE",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 28,
+    "armorClass": 14,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 14
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 19
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 10
+      }
+    },
+    "attack": {
+      "label": "Claw",
+      "bonus": 4,
+      "damage": "1d4+2"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "horse-heavy": {
+    "name": "Horse, Heavy",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 19,
+    "armorClass": 13,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 16
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 15
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": null,
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "horse-light": {
+    "name": "Horse, Light",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 19,
+    "armorClass": 13,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 14
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 15
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": null,
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "warhorse-heavy": {
+    "name": "Warhorse, Heavy",
+    "level": 4,
+    "hitDice": 4,
+    "hitPoints": 30,
+    "armorClass": 14,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 18
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 13
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Hoof",
+      "bonus": 6,
+      "damage": "1d6+4"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "warhorse-light": {
+    "name": "Warhorse, Light",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 22,
+    "armorClass": 14,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 16
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 13
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Hoof",
+      "bonus": 4,
+      "damage": "1d4+3"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "shark-medium": {
+    "name": "Shark, Medium",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 16,
+    "armorClass": 15,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 13
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 13
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 4,
+      "damage": "1d6+1"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "shark-large": {
+    "name": "Shark, Large",
+    "level": 7,
+    "hitDice": 7,
+    "hitPoints": 38,
+    "armorClass": 15,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 17
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 13
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 7,
+      "damage": "1d8+4"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "shark-huge": {
+    "name": "Shark, Huge",
+    "level": 10,
+    "hitDice": 10,
+    "hitPoints": 65,
+    "armorClass": 15,
+    "size": "huge",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 21
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 15
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 10,
+      "damage": "2d6+7"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "constrictor-snake": {
+    "name": "Constrictor Snake",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 19,
+    "armorClass": 15,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 17
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 13
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 5,
+      "damage": "1d3+4"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "constrictor-snake-giant": {
+    "name": "Constrictor Snake, Giant",
+    "level": 11,
+    "hitDice": 11,
+    "hitPoints": 63,
+    "armorClass": 15,
+    "size": "huge",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 25
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 13
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 13,
+      "damage": "1d8+10"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "snake-tiny-viper": {
+    "name": "Snake, Tiny Viper",
+    "level": 1,
+    "hitDice": 0.25,
+    "hitPoints": 1,
+    "armorClass": 17,
+    "size": "tiny",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 4
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 11
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": null,
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "snake-small-viper": {
+    "name": "Snake, Small Viper",
+    "level": 1,
+    "hitDice": 1,
+    "hitPoints": 4,
+    "armorClass": 17,
+    "size": "small",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 6
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 11
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": null,
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "snake-medium-viper": {
+    "name": "Snake, Medium Viper",
+    "level": 2,
+    "hitDice": 2,
+    "hitPoints": 9,
+    "armorClass": 16,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 8
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 11
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": null,
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "snake-large-viper": {
+    "name": "Snake, Large Viper",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 13,
+    "armorClass": 15,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 10
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 11
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": null,
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "snake-huge-viper": {
+    "name": "Snake, Huge Viper",
+    "level": 6,
+    "hitDice": 6,
+    "hitPoints": 33,
+    "armorClass": 15,
+    "size": "huge",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 16
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 13
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 2
+      }
+    },
+    "attack": null,
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "baleen-whale": {
+    "name": "Baleen Whale",
+    "level": 12,
+    "hitDice": 12,
+    "hitPoints": 132,
+    "armorClass": 16,
+    "size": "gargantuan",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 35
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 22
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Tail slap",
+      "bonus": 17,
+      "damage": "1d8+18"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "cachalot-whale": {
+    "name": "Cachalot Whale",
+    "level": 12,
+    "hitDice": 12,
+    "hitPoints": 141,
+    "armorClass": 16,
+    "size": "gargantuan",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 35
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 24
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 14
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 17,
+      "damage": "4d6+12"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "orca": {
+    "name": "Orca",
+    "level": 9,
+    "hitDice": 9,
+    "hitPoints": 88,
+    "armorClass": 16,
+    "size": "huge",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 27
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 21
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 14
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 12,
+      "damage": "2d6+12"
+    },
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190",
+    "path": "02.conversion/MonstersAnimals.md"
+  },
+  "deinonychus": {
+    "name": "DEINONYCHUS",
+    "level": 4,
+    "hitDice": 4,
+    "hitPoints": 34,
+    "armorClass": 16,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 19
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 19
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 10
+      }
+    },
+    "attack": {
+      "label": "Talons",
+      "bonus": 6,
+      "damage": "2d6+4"
+    },
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "elasmosaurus": {
+    "name": "ELASMOSAURUS",
+    "level": 10,
+    "hitDice": 10,
+    "hitPoints": 111,
+    "armorClass": 13,
+    "size": "huge",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 26
+      },
+      "dex": {
+        "score": 14
+      },
+      "con": {
+        "score": 22
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 13
+      },
+      "cha": {
+        "score": 9
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 13,
+      "damage": "2d8+12"
+    },
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "megaraptor": {
+    "name": "MEGARAPTOR",
+    "level": 8,
+    "hitDice": 8,
+    "hitPoints": 79,
+    "armorClass": 16,
+    "size": "huge",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 21
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 21
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 15
+      },
+      "cha": {
+        "score": 10
+      }
+    },
+    "attack": {
+      "label": "Talons",
+      "bonus": 9,
+      "damage": "2d8+5"
+    },
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "triceratops": {
+    "name": "TRICERATOPS",
+    "level": 16,
+    "hitDice": 16,
+    "hitPoints": 196,
+    "armorClass": 18,
+    "size": "huge",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 30
+      },
+      "dex": {
+        "score": 9
+      },
+      "con": {
+        "score": 25
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 7
+      }
+    },
+    "attack": {
+      "label": "Gore",
+      "bonus": 20,
+      "damage": "2d8+15"
+    },
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "tyrannosaurus": {
+    "name": "TYRANNOSAURUS",
+    "level": 18,
+    "hitDice": 18,
+    "hitPoints": 180,
+    "armorClass": 14,
+    "size": "huge",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 28
+      },
+      "dex": {
+        "score": 12
+      },
+      "con": {
+        "score": 21
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 15
+      },
+      "cha": {
+        "score": 10
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 20,
+      "damage": "3d6+13"
+    },
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "dire-ape": {
+    "name": "DIRE APE",
+    "level": 5,
+    "hitDice": 5,
+    "hitPoints": 35,
+    "armorClass": 15,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 22
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 14
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 7
+      }
+    },
+    "attack": {
+      "label": "Claw",
+      "bonus": 8,
+      "damage": "1d6+6"
+    },
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "dire-badger": {
+    "name": "DIRE BADGER",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 28,
+    "armorClass": 16,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 14
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 19
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 10
+      }
+    },
+    "attack": {
+      "label": "Claw",
+      "bonus": 4,
+      "damage": "1d4+2"
+    },
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "dire-bat": {
+    "name": "DIRE BAT",
+    "level": 4,
+    "hitDice": 4,
+    "hitPoints": 30,
+    "armorClass": 20,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 17
+      },
+      "dex": {
+        "score": 22
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 14
+      },
+      "cha": {
+        "score": 6
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 5,
+      "damage": "1d8+4"
+    },
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "dire-bear": {
+    "name": "DIRE BEAR",
+    "level": 12,
+    "hitDice": 12,
+    "hitPoints": 105,
+    "armorClass": 17,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 31
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 19
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 10
+      }
+    },
+    "attack": {
+      "label": "Claw",
+      "bonus": 19,
+      "damage": "2d4+10"
+    },
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "dire-boar": {
+    "name": "DIRE BOAR",
+    "level": 7,
+    "hitDice": 7,
+    "hitPoints": 52,
+    "armorClass": 15,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 27
+      },
+      "dex": {
+        "score": 10
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 13
+      },
+      "cha": {
+        "score": 8
+      }
+    },
+    "attack": {
+      "label": "Gore",
+      "bonus": 12,
+      "damage": "1d8+12"
+    },
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "dire-lion": {
+    "name": "DIRE LION",
+    "level": 8,
+    "hitDice": 8,
+    "hitPoints": 60,
+    "armorClass": 15,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 25
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 10
+      }
+    },
+    "attack": {
+      "label": "Claw",
+      "bonus": 13,
+      "damage": "1d6+7"
+    },
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "dire-rat": {
+    "name": "DIRE RAT",
+    "level": 1,
+    "hitDice": 1,
+    "hitPoints": 5,
+    "armorClass": 15,
+    "size": "small",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 10
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 12
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 4
+      }
+    },
+    "attack": null,
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "dire-shark": {
+    "name": "DIRE SHARK",
+    "level": 18,
+    "hitDice": 18,
+    "hitPoints": 147,
+    "armorClass": 17,
+    "size": "huge",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 23
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 1
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 10
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 18,
+      "damage": "2d8+9"
+    },
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "dire-tiger": {
+    "name": "DIRE TIGER",
+    "level": 16,
+    "hitDice": 16,
+    "hitPoints": 120,
+    "armorClass": 17,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 27
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 10
+      }
+    },
+    "attack": {
+      "label": "Claw",
+      "bonus": 20,
+      "damage": "2d4+8"
+    },
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "dire-weasel": {
+    "name": "DIRE WEASEL",
+    "level": 3,
+    "hitDice": 3,
+    "hitPoints": 13,
+    "armorClass": 16,
+    "size": "medium",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 14
+      },
+      "dex": {
+        "score": 19
+      },
+      "con": {
+        "score": 10
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 6,
+      "damage": "1d6+3"
+    },
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "dire-wolf": {
+    "name": "DIRE WOLF",
+    "level": 6,
+    "hitDice": 6,
+    "hitPoints": 45,
+    "armorClass": 14,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 25
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 10
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 11,
+      "damage": "1d8+10"
+    },
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "dire-wolverine": {
+    "name": "DIRE WOLVERINE",
+    "level": 5,
+    "hitDice": 5,
+    "hitPoints": 45,
+    "armorClass": 16,
+    "size": "large",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 22
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 19
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 12
+      },
+      "cha": {
+        "score": 10
+      }
+    },
+    "attack": {
+      "label": "Claw",
+      "bonus": 8,
+      "damage": "1d6+6"
+    },
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400",
+    "path": "02.conversion/MonstersDi-Do.md"
+  },
+  "air-elemental-small": {
+    "name": "Air Elemental, Small",
+    "level": 2,
+    "hitDice": 2,
+    "hitPoints": 9,
+    "armorClass": 17,
+    "size": "small",
+    "type": "elemental",
+    "abilities": {
+      "str": {
+        "score": 10
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 10
+      },
+      "int": {
+        "score": 4
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": {
+      "label": "Slam",
+      "bonus": 5,
+      "damage": "1d4"
+    },
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "air-elemental-medium": {
+    "name": "Air Elemental, Medium",
+    "level": 4,
+    "hitDice": 4,
+    "hitPoints": 26,
+    "armorClass": 18,
+    "size": "medium",
+    "type": "elemental",
+    "abilities": {
+      "str": {
+        "score": 12
+      },
+      "dex": {
+        "score": 21
+      },
+      "con": {
+        "score": 14
+      },
+      "int": {
+        "score": 4
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": {
+      "label": "Slam",
+      "bonus": 8,
+      "damage": "1d6+1"
+    },
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "air-elemental-large": {
+    "name": "Air Elemental, Large",
+    "level": 8,
+    "hitDice": 8,
+    "hitPoints": 60,
+    "armorClass": 20,
+    "size": "large",
+    "type": "elemental",
+    "abilities": {
+      "str": {
+        "score": 14
+      },
+      "dex": {
+        "score": 25
+      },
+      "con": {
+        "score": 16
+      },
+      "int": {
+        "score": 6
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": {
+      "label": "Slam",
+      "bonus": 12,
+      "damage": "2d6+2"
+    },
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "air-elemental-huge": {
+    "name": "Air Elemental, Huge",
+    "level": 16,
+    "hitDice": 16,
+    "hitPoints": 136,
+    "armorClass": 21,
+    "size": "huge",
+    "type": "elemental",
+    "abilities": {
+      "str": {
+        "score": 18
+      },
+      "dex": {
+        "score": 29
+      },
+      "con": {
+        "score": 18
+      },
+      "int": {
+        "score": 6
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": {
+      "label": "Slam",
+      "bonus": 19,
+      "damage": "2d8+4"
+    },
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "earth-elemental-small": {
+    "name": "Earth Elemental, Small",
+    "level": 2,
+    "hitDice": 2,
+    "hitPoints": 11,
+    "armorClass": 17,
+    "size": "small",
+    "type": "elemental",
+    "abilities": {
+      "str": {
+        "score": 17
+      },
+      "dex": {
+        "score": 8
+      },
+      "con": {
+        "score": 13
+      },
+      "int": {
+        "score": 4
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": {
+      "label": "Slam",
+      "bonus": 5,
+      "damage": "1d6+4"
+    },
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "earth-elemental-medium": {
+    "name": "Earth Elemental, Medium",
+    "level": 4,
+    "hitDice": 4,
+    "hitPoints": 30,
+    "armorClass": 18,
+    "size": "medium",
+    "type": "elemental",
+    "abilities": {
+      "str": {
+        "score": 21
+      },
+      "dex": {
+        "score": 8
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 4
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": {
+      "label": "Slam",
+      "bonus": 8,
+      "damage": "1d8+7"
+    },
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "earth-elemental-large": {
+    "name": "Earth Elemental, Large",
+    "level": 8,
+    "hitDice": 8,
+    "hitPoints": 68,
+    "armorClass": 18,
+    "size": "large",
+    "type": "elemental",
+    "abilities": {
+      "str": {
+        "score": 25
+      },
+      "dex": {
+        "score": 8
+      },
+      "con": {
+        "score": 19
+      },
+      "int": {
+        "score": 6
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": {
+      "label": "Slam",
+      "bonus": 12,
+      "damage": "2d8+7"
+    },
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "earth-elemental-huge": {
+    "name": "Earth Elemental, Huge",
+    "level": 16,
+    "hitDice": 16,
+    "hitPoints": 152,
+    "armorClass": 18,
+    "size": "huge",
+    "type": "elemental",
+    "abilities": {
+      "str": {
+        "score": 29
+      },
+      "dex": {
+        "score": 8
+      },
+      "con": {
+        "score": 21
+      },
+      "int": {
+        "score": 6
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": {
+      "label": "Slam",
+      "bonus": 19,
+      "damage": "2d10+9"
+    },
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "fire-elemental-small": {
+    "name": "Fire Elemental, Small",
+    "level": 2,
+    "hitDice": 2,
+    "hitPoints": 9,
+    "armorClass": 15,
+    "size": "small",
+    "type": "elemental",
+    "abilities": {
+      "str": {
+        "score": 10
+      },
+      "dex": {
+        "score": 13
+      },
+      "con": {
+        "score": 10
+      },
+      "int": {
+        "score": 4
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": null,
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "fire-elemental-medium": {
+    "name": "Fire Elemental, Medium",
+    "level": 4,
+    "hitDice": 4,
+    "hitPoints": 26,
+    "armorClass": 16,
+    "size": "medium",
+    "type": "elemental",
+    "abilities": {
+      "str": {
+        "score": 12
+      },
+      "dex": {
+        "score": 17
+      },
+      "con": {
+        "score": 14
+      },
+      "int": {
+        "score": 4
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": null,
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "fire-elemental-large": {
+    "name": "Fire Elemental, Large",
+    "level": 8,
+    "hitDice": 8,
+    "hitPoints": 60,
+    "armorClass": 18,
+    "size": "large",
+    "type": "elemental",
+    "abilities": {
+      "str": {
+        "score": 14
+      },
+      "dex": {
+        "score": 21
+      },
+      "con": {
+        "score": 16
+      },
+      "int": {
+        "score": 6
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": null,
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "fire-elemental-huge": {
+    "name": "Fire Elemental, Huge",
+    "level": 16,
+    "hitDice": 16,
+    "hitPoints": 136,
+    "armorClass": 19,
+    "size": "huge",
+    "type": "elemental",
+    "abilities": {
+      "str": {
+        "score": 18
+      },
+      "dex": {
+        "score": 25
+      },
+      "con": {
+        "score": 18
+      },
+      "int": {
+        "score": 6
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": null,
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "water-elemental-small": {
+    "name": "Water Elemental, Small",
+    "level": 2,
+    "hitDice": 2,
+    "hitPoints": 11,
+    "armorClass": 17,
+    "size": "small",
+    "type": "elemental",
+    "abilities": {
+      "str": {
+        "score": 14
+      },
+      "dex": {
+        "score": 10
+      },
+      "con": {
+        "score": 13
+      },
+      "int": {
+        "score": 4
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": {
+      "label": "Slam",
+      "bonus": 4,
+      "damage": "1d6+3"
+    },
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "water-elemental-medium": {
+    "name": "Water Elemental, Medium",
+    "level": 4,
+    "hitDice": 4,
+    "hitPoints": 30,
+    "armorClass": 19,
+    "size": "medium",
+    "type": "elemental",
+    "abilities": {
+      "str": {
+        "score": 16
+      },
+      "dex": {
+        "score": 12
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 4
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": {
+      "label": "Slam",
+      "bonus": 6,
+      "damage": "1d8+4"
+    },
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "water-elemental-large": {
+    "name": "Water Elemental, Large",
+    "level": 8,
+    "hitDice": 8,
+    "hitPoints": 68,
+    "armorClass": 20,
+    "size": "large",
+    "type": "elemental",
+    "abilities": {
+      "str": {
+        "score": 20
+      },
+      "dex": {
+        "score": 14
+      },
+      "con": {
+        "score": 19
+      },
+      "int": {
+        "score": 6
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": {
+      "label": "Slam",
+      "bonus": 10,
+      "damage": "2d8+5"
+    },
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "water-elemental-huge": {
+    "name": "Water Elemental, Huge",
+    "level": 16,
+    "hitDice": 16,
+    "hitPoints": 152,
+    "armorClass": 21,
+    "size": "huge",
+    "type": "elemental",
+    "abilities": {
+      "str": {
+        "score": 24
+      },
+      "dex": {
+        "score": 18
+      },
+      "con": {
+        "score": 21
+      },
+      "int": {
+        "score": 6
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": {
+      "label": "Slam",
+      "bonus": 17,
+      "damage": "2d10+7"
+    },
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "violet-fungus": {
+    "name": "Violet Fungus",
+    "level": 2,
+    "hitDice": 2,
+    "hitPoints": 15,
+    "armorClass": 13,
+    "size": "medium",
+    "type": "plant",
+    "abilities": {
+      "str": {
+        "score": 14
+      },
+      "dex": {
+        "score": 8
+      },
+      "con": {
+        "score": 16
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 9
+      }
+    },
+    "attack": null,
+    "sourceBlob": "7524f2a8b8b50df105d5e8c70bd53952713adb58",
+    "path": "02.conversion/MonstersE-F.md"
+  },
+  "assassin-vine": {
+    "name": "ASSASSIN VINE",
+    "level": 4,
+    "hitDice": 4,
+    "hitPoints": 30,
+    "armorClass": 15,
+    "size": "large",
+    "type": "plant",
+    "abilities": {
+      "str": {
+        "score": 20
+      },
+      "dex": {
+        "score": 10
+      },
+      "con": {
+        "score": 16
+      },
+      "wis": {
+        "score": 13
+      },
+      "cha": {
+        "score": 9
+      }
+    },
+    "attack": {
+      "label": "Slam",
+      "bonus": 7,
+      "damage": "1d6+7"
+    },
+    "sourceBlob": "0346907c4bbd4c672e41563d02d0925ff6c7b9e3",
+    "path": "02.conversion/MonstersIntro-A.md"
+  },
+  "phantom-fungus": {
+    "name": "PHANTOM FUNGUS",
+    "level": 2,
+    "hitDice": 2,
+    "hitPoints": 15,
+    "armorClass": 14,
+    "size": "medium",
+    "type": "plant",
+    "abilities": {
+      "str": {
+        "score": 14
+      },
+      "dex": {
+        "score": 10
+      },
+      "con": {
+        "score": 16
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 11
+      },
+      "cha": {
+        "score": 9
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 3,
+      "damage": "1d6+3"
+    },
+    "sourceBlob": "9bf9d244b4b2b2403c2e264e3b8b775ebee23302",
+    "path": "02.conversion/MonstersO-R.md"
+  },
+  "roc": {
+    "name": "ROC",
+    "level": 18,
+    "hitDice": 18,
+    "hitPoints": 207,
+    "armorClass": 17,
+    "size": "gargantuan",
+    "type": "animal",
+    "abilities": {
+      "str": {
+        "score": 34
+      },
+      "dex": {
+        "score": 15
+      },
+      "con": {
+        "score": 24
+      },
+      "int": {
+        "score": 2
+      },
+      "wis": {
+        "score": 13
+      },
+      "cha": {
+        "score": 11
+      }
+    },
+    "attack": {
+      "label": "Talon",
+      "bonus": 21,
+      "damage": "2d6+12"
+    },
+    "sourceBlob": "9bf9d244b4b2b2403c2e264e3b8b775ebee23302",
+    "path": "02.conversion/MonstersO-R.md"
+  },
+  "shambling-mound": {
+    "name": "SHAMBLING MOUND",
+    "level": 8,
+    "hitDice": 8,
+    "hitPoints": 60,
+    "armorClass": 20,
+    "size": "large",
+    "type": "plant",
+    "abilities": {
+      "str": {
+        "score": 21
+      },
+      "dex": {
+        "score": 10
+      },
+      "con": {
+        "score": 17
+      },
+      "int": {
+        "score": 7
+      },
+      "wis": {
+        "score": 10
+      },
+      "cha": {
+        "score": 9
+      }
+    },
+    "attack": {
+      "label": "Slam",
+      "bonus": 11,
+      "damage": "2d6+5"
+    },
+    "sourceBlob": "dfa57cc514418e1e71df1606a2a12ef69a32e8ed",
+    "path": "02.conversion/MonstersS.md"
+  },
+  "tendriculos": {
+    "name": "TENDRICULOS",
+    "level": 9,
+    "hitDice": 9,
+    "hitPoints": 94,
+    "armorClass": 16,
+    "size": "huge",
+    "type": "plant",
+    "abilities": {
+      "str": {
+        "score": 28
+      },
+      "dex": {
+        "score": 9
+      },
+      "con": {
+        "score": 22
+      },
+      "int": {
+        "score": 3
+      },
+      "wis": {
+        "score": 8
+      },
+      "cha": {
+        "score": 3
+      }
+    },
+    "attack": {
+      "label": "Bite",
+      "bonus": 13,
+      "damage": "2d8+9"
+    },
+    "sourceBlob": "df00459d0f8773f46eb7d5f079833b627c57c939",
+    "path": "02.conversion/MonstersT-Z.md"
+  },
+  "treant": {
+    "name": "TREANT",
+    "level": 7,
+    "hitDice": 7,
+    "hitPoints": 66,
+    "armorClass": 20,
+    "size": "huge",
+    "type": "plant",
+    "abilities": {
+      "str": {
+        "score": 29
+      },
+      "dex": {
+        "score": 8
+      },
+      "con": {
+        "score": 21
+      },
+      "int": {
+        "score": 12
+      },
+      "wis": {
+        "score": 16
+      },
+      "cha": {
+        "score": 12
+      }
+    },
+    "attack": {
+      "label": "Slam",
+      "bonus": 12,
+      "damage": "2d6+9"
+    },
+    "sourceBlob": "df00459d0f8773f46eb7d5f079833b627c57c939",
+    "path": "02.conversion/MonstersT-Z.md"
+  }
+}

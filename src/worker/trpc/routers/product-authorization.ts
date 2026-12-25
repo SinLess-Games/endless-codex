@@ -1,3 +1,4 @@
+import { druidCommandSchema } from "@/shared/rules-engine/dnd35-druid";
 import { clericCommandSchema, clericTurningSchema } from "@/shared/rules-engine/dnd35-cleric";
 import { bardCommandSchema, bardPerformanceSchema } from "@/shared/rules-engine/dnd35-bard";
 import {
@@ -255,6 +256,16 @@ export const campaignProductRouter = router({
       const { campaignId, ...draft } = input;
       return result(
         await createCampaignSpellStore(db).clericTurning(token, campaignId, draft, new Date()),
+      );
+    }),
+  druidAction: publicProcedure
+    .input(scope.extend(druidCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).druidAction(token, campaignId, draft, new Date()),
       );
     }),
   clericAction: publicProcedure

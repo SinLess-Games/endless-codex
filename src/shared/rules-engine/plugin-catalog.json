@@ -50,7 +50,8 @@
       "Original Artificer: ten bankable crafting-only feats at levels 2\u201320, 75% charge-adjusted salvage, and repeatable paid wondrous enchantments on owned non-artifact magic items with typed effect stacking",
       "SRD Barbarian levels 1\u201320 with ledger advancement, player-controlled turn-bound rage, daily recovery, fatigue/tireless rage, class DR, conditional movement, literacy purchase, uncanny dodge and contextual trap/flanking defenses",
       "SRD Bard levels 1–20 with Charisma spontaneous casting, learned spell slots, bardic knowledge, equipment failure rules and nine reviewed performance actions with atomic party effects",
-      "SRD Cleric 1–20, all 22 core domains and 198 spell associations, alignment/domain selection, conversion, domain caster-level bonuses, daily recovery and atomic turning/rebuking with elemental domain pools"
+      "SRD Cleric 1–20, all 22 core domains and 198 spell associations, alignment/domain selection, conversion, domain caster-level bonuses, daily recovery and atomic turning/rebuking with elemental domain pools",
+      "SRD Druid levels 1–20, divine prepared casting and nature summoning conversion, 103 mapped creature forms, daily wild shape and elemental pools, persistent companion progression and reviewed basic attacks"
     ],
     "limitations": [
       "Preserves recorded components by default; derived feat mode excludes already-recorded feat bonuses. Reviewed timed modifiers stack by type; general class progression and unreviewed conditional effects remain open.",
@@ -64,7 +65,8 @@
       "Crafting is distinct from activation: only reviewed recipe definitions are executable; unreviewed named recipes, unreviewed additional magical abilities and additional item effects remain pending.",
       "Barbarian core mechanics are implemented; full multiclass uncanny-dodge stacking, automatic map flanking and trap attack targeting remain DM-adjudicated.",
       "Bard targeted Suggestion proposals, spell-specific Song of Freedom eligibility, ongoing countersong effects, noncombat timing and multiclass interactions require DM adjudication; reviewed performance automation is bounded.",
-      "Cleric domain records include all core granted powers; unreviewed activated powers, command/bolster behavior, domain-specific spell exceptions and noncore supplemental domains remain open."
+      "Cleric domain records include all core granted powers; unreviewed activated powers, command/bolster behavior, domain-specific spell exceptions and noncore supplemental domains remain open.",
+      "Druid transformation automates reviewed physical ability and primary attack stats, not all creature movement/special abilities or equipment exceptions; companion advanced actions/share spells and terrain geometry are adjudicated."
     ],
     "source": "src/shared/rules-engine/dnd35.ts",
     "contentScope": "Original implementation metadata only; licensed rule text is not indexed."

@@ -342,6 +342,44 @@ export function createCampaignPersistenceStore(binding: D1Database) {
           const old = previous.sheet.details,
             next = sheet.details;
           if (
+            JSON.stringify(old?.druid) !== JSON.stringify(next?.druid) ||
+            (old?.druid &&
+              JSON.stringify(old.advancement?.classLevels) !==
+                JSON.stringify(next?.advancement?.classLevels)) ||
+            (old?.druid &&
+              (previous.sheet.experience !== sheet.experience ||
+                old.identity?.alignment !== next?.identity?.alignment ||
+                old.identity?.deity !== next?.identity?.deity ||
+                (old.druid.shape &&
+                  (JSON.stringify(previous.sheet.abilityScores) !==
+                    JSON.stringify(sheet.abilityScores) ||
+                    JSON.stringify(old.combat?.armorClass) !==
+                      JSON.stringify(next?.combat?.armorClass) ||
+                    JSON.stringify(old.combat?.attacks) !== JSON.stringify(next?.combat?.attacks) ||
+                    old.identity?.size !== next?.identity?.size ||
+                    JSON.stringify(old.combat?.speed) !== JSON.stringify(next?.combat?.speed))) ||
+                JSON.stringify(
+                  old.feats?.filter(
+                    (f) =>
+                      f.sourceId === "druid" ||
+                      ["natural-spell", "srd35-feat-natural-spell"].includes(f.featId),
+                  ),
+                ) !==
+                  JSON.stringify(
+                    next?.feats?.filter(
+                      (f) =>
+                        f.sourceId === "druid" ||
+                        ["natural-spell", "srd35-feat-natural-spell"].includes(f.featId),
+                    ),
+                  ) ||
+                old.combat?.baseAttackBonus !== next?.combat?.baseAttackBonus ||
+                old.combat?.hitPoints?.maximum !== next?.combat?.hitPoints?.maximum ||
+                JSON.stringify(old.combat?.savingThrows) !==
+                  JSON.stringify(next?.combat?.savingThrows) ||
+                JSON.stringify(old.spellcasting) !== JSON.stringify(next?.spellcasting)))
+          )
+            return { state: "invalid" } as const;
+          if (
             JSON.stringify(old?.cleric) !== JSON.stringify(next?.cleric) ||
             (old?.cleric &&
               JSON.stringify(old.advancement?.classLevels) !==

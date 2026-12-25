@@ -1,3 +1,4 @@
+import { druidMagicAllowed } from "./dnd35-druid";
 import { clericSpellAllowed, clericCasterBonus } from "./dnd35-cleric";
 import { bardSituationalSave } from "./dnd35-bard";
 import { barbarianEnchantmentSave } from "./dnd35-barbarian";
@@ -235,6 +236,8 @@ export const classicSpells: SpellPlugin = {
     const matching = sources.filter((s) => s.sourceId === input.sourceId);
     if (matching.length !== 1) return null;
     const source = matching[0];
+    if (source.sourceId === "druid" && !druidMagicAllowed(caster, rules.descriptors ?? [], true))
+      return null;
     if (source.sourceId === "cleric" && !clericSpellAllowed(caster, rules.descriptors ?? []))
       return null;
     const casterLevel =

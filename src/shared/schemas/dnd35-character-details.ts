@@ -1,3 +1,4 @@
+import { druidStateSchema } from "./dnd35-druid";
 import { clericStateSchema } from "./dnd35-cleric";
 import { bardStateSchema, bardEffectSchema } from "./dnd35-bard";
 import { barbarianStateSchema } from "./dnd35-barbarian";
@@ -121,6 +122,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   barbarian: barbarianStateSchema.optional(),
   bard: bardStateSchema.optional(),
   cleric: clericStateSchema.optional(),
+  druid: druidStateSchema.optional(),
   bardEffects: z.array(bardEffectSchema).max(64).optional(),
   bardFascinationImmunity: z
     .array(z.strictObject({ sourceCharacterId: ref, throughDay: whole }))

@@ -1,3 +1,4 @@
+import { druidMagicAllowed } from "./dnd35-druid";
 import { clericSpellAllowed } from "./dnd35-cleric";
 import { learnBardSpells } from "./dnd35-bard";
 import {
@@ -62,6 +63,7 @@ export function prepareClassicSpells(
     return null;
   const sources = details.spellcasting?.filter((s) => s.sourceId === d.sourceId) ?? [];
   const classes = details.advancement?.classLevels?.filter((c) => c.classId === d.sourceId) ?? [];
+  if (d.sourceId === "druid" && !druidMagicAllowed(sheet, [])) return null;
   if (d.sourceId === "cleric" && details.cleric?.exCleric) return null;
   if (sources.length !== 1 || classes.length !== 1) return null;
   const source = sources[0];
@@ -124,6 +126,7 @@ export function prepareClassicSpells(
     const slot = slots.find((s) => s.level === entry.slotLevel);
     const key = entry.spellId + "@" + entry.level + "@" + entry.slotLevel;
     if (
+      (d.sourceId === "druid" && !druidMagicAllowed(sheet, def.data.descriptors ?? [])) ||
       (d.sourceId === "cleric" && !clericSpellAllowed(sheet, def.data.descriptors ?? [])) ||
       !meta ||
       (meta.quicken && (def.data.casting?.action ?? "standard") !== "standard") ||
