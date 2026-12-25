@@ -2026,3 +2026,33 @@ export const aiDevelopmentRuns = sqliteTable(
     ),
   ],
 );
+
+// Player-requested, DM-approved checks. Results are immutable to product routes.
+export const campaignActionChecks = sqliteTable(
+  "campaign_action_checks",
+  {
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    operationId: text("operation_id").notNull(),
+    characterId: text("character_id").notNull(),
+    actorId: text("actor_id").notNull(),
+    branch: integer("branch").notNull(),
+    sheetRevision: integer("sheet_revision").notNull(),
+    statistic: text("statistic").notNull(),
+    action: text("action").notNull(),
+    difficulty: integer("difficulty"),
+    approvedBy: text("approved_by"),
+    result: text("result"),
+    createdAt: integer("created_at").notNull(),
+    resolvedAt: integer("resolved_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.operationId] }),
+    index("campaign_action_check_pending").on(t.campaignId, t.branch, t.createdAt),
+    check(
+      "campaign_action_check_valid",
+      sql`${t.branch}>=0 AND ${t.sheetRevision}>0 AND length(${t.action}) BETWEEN 1 AND 500 AND (${t.difficulty} IS NULL OR ${t.difficulty} BETWEEN 0 AND 1000) AND ((${t.difficulty} IS NULL AND ${t.approvedBy} IS NULL) OR (${t.difficulty} IS NOT NULL AND ${t.approvedBy} IS NOT NULL)) AND ((${t.result} IS NULL AND ${t.resolvedAt} IS NULL) OR (${t.result} IS NOT NULL AND json_valid(${t.result}) AND ${t.resolvedAt} IS NOT NULL AND ${t.difficulty} IS NOT NULL))`,
+    ),
+  ],
+);

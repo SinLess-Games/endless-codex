@@ -1,3 +1,4 @@
+import { createCampaignActionChecks } from "@/worker/database/campaign-action-checks";
 import { createCampaignMemoryStore } from "@/worker/database/campaign-memory";
 import {
   createCampaignMemorySearch,
@@ -171,6 +172,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       "0057_d20_catalog_entities.sql",
       "0058_campaign_memory.sql",
       "0059_ai_development_runs.sql",
+      "0060_campaign_action_checks.sql",
     ]) {
       if (name === "0030_campaign_material_rewards.sql") {
         // Simulate an existing local campaign that already earned XP before the
@@ -1914,6 +1916,121 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     }
   });
 
+  it("commits one server-issued gameplay check and memory under concurrent retries, refuses stale and unauthorized actions", async () => {
+    const now = new Date(),
+      at = now.getTime();
+    const ids = ["action-owner", "action-player", "action-visitor"];
+    await Promise.all(ids.map((id) => createAuthorizationUser(binding, id, at)));
+    const auth = createAuthWebSessionStore(binding);
+    const [owner, player, visitor] = await Promise.all(
+      ids.map((id) => auth.create(id, now, new Date(at + 600000))),
+    );
+    const sql = (s: string, ...a: (string | number)[]) => binding.prepare(s).bind(...a);
+    for (const key of ["campaigns", "characters"])
+      await sql(
+        "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) SELECT ?,coalesce(max(revision),0)+1,1,?,'Synthetic check test' FROM feature_flag_changes WHERE key=?",
+        key,
+        ids[0],
+        key,
+      ).run();
+    const store = createCampaignPersistenceStore(binding);
+    const campaign = await store.createCampaign(
+      owner.token,
+      { name: "Check fixture", system: CampaignSystem.Dnd35 },
+      now,
+    );
+    if (!campaign) throw new Error("Missing campaign");
+    await sql(
+      "INSERT INTO campaign_members(campaign_id,user_id,joined_at) VALUES(?,?,?)",
+      campaign.id,
+      ids[1],
+      at,
+    ).run();
+    const hero = await store.createCharacter(player.token, campaign.id, { name: "Hero" }, now);
+    if (!hero) throw new Error("Missing hero");
+    const rolls = vi.fn().mockReturnValueOnce(17).mockReturnValue(2);
+    const checks = createCampaignActionChecks(binding, rolls);
+    const draft = {
+      operationId: crypto.randomUUID(),
+      characterId: hero.id,
+      expectedBranch: 0,
+      expectedRevision: 1,
+      statistic: "ability.str.modifier",
+      action: "Move a fictional boulder",
+    };
+    expect(await checks.pending(visitor.token, campaign.id, now)).toBeNull();
+    expect(await checks.submit(visitor.token, campaign.id, draft, now)).toBeNull();
+    expect(await checks.submit(owner.token, campaign.id, draft, now)).toBeNull();
+    expect(
+      await checks.submit(player.token, campaign.id, { ...draft, statistic: "skill.unknown" }, now),
+    ).toBeNull();
+    expect(
+      await checks.submit(player.token, campaign.id, { ...draft, expectedBranch: 1 }, now),
+    ).toBeNull();
+    expect(await checks.submit(player.token, campaign.id, draft, now)).toMatchObject({
+      operationId: draft.operationId,
+    });
+    expect(
+      await checks.submit(player.token, campaign.id, { ...draft, action: "Different action" }, now),
+    ).toBeNull();
+    const approval = { operationId: draft.operationId, difficulty: 10 },
+      receipt = { operationId: draft.operationId };
+    expect(await checks.approve(player.token, campaign.id, approval, now)).toBeNull();
+    expect(await checks.resolve(player.token, campaign.id, receipt, now)).toBeNull();
+    expect(rolls).not.toHaveBeenCalled();
+    expect(await checks.approve(owner.token, campaign.id, approval, now)).toMatchObject({
+      difficulty: 10,
+    });
+    const [a, b] = await Promise.all([
+      checks.resolve(player.token, campaign.id, receipt, now),
+      checks.resolve(player.token, campaign.id, receipt, now),
+    ]);
+    expect(a).toEqual(b);
+    expect(a).toMatchObject({ operationId: draft.operationId });
+    expect(
+      await sql(
+        "SELECT count(*) n FROM campaign_memories WHERE campaign_id=? AND operation_id=?",
+        campaign.id,
+        draft.operationId,
+      ).first("n"),
+    ).toBe(1);
+    const prior = rolls.mock.calls.length;
+    expect(await checks.resolve(player.token, campaign.id, receipt, now)).toEqual(a);
+    expect(rolls.mock.calls.length).toBe(prior);
+    const next = { ...draft, operationId: crypto.randomUUID() };
+    expect(await checks.submit(player.token, campaign.id, next, now)).toBeTruthy();
+    expect(
+      await checks.approve(
+        owner.token,
+        campaign.id,
+        { operationId: next.operationId, difficulty: 10 },
+        now,
+      ),
+    ).toBeTruthy();
+    const saved = await store.saveSheet(
+      player.token,
+      campaign.id,
+      hero.id,
+      1,
+      newBuiltInSheet(CampaignSystem.Dnd35),
+      now,
+    );
+    expect(saved).toMatchObject({ state: "saved" });
+    expect(
+      await checks.resolve(player.token, campaign.id, { operationId: next.operationId }, now),
+    ).toBeNull();
+    await sql("UPDATE auth_web_sessions SET revoked_at=? WHERE user_id=?", at, ids[1]).run();
+    expect(await checks.resolve(player.token, campaign.id, receipt, now)).toBeNull();
+    expect(await checks.pending(player.token, campaign.id, now)).toBeNull();
+    await sql("DELETE FROM campaign_memories WHERE campaign_id=?", campaign.id).run();
+    for (const key of ["campaigns", "characters"])
+      await sql(
+        "INSERT INTO feature_flag_changes(key,revision,enabled,actor_id,reason) SELECT ?,coalesce(max(revision),0)+1,0,?,'Synthetic check test complete' FROM feature_flag_changes WHERE key=?",
+        key,
+        ids[0],
+        key,
+      ).run();
+  });
   it("journals XP once per action and enforces recipient, campaign, and reward authority", async () => {
     const ownerId = "reward-test-owner";
     const memberId = "reward-test-member";

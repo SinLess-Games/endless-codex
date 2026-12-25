@@ -917,6 +917,49 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
       id: string;
     };
     const h = { ...scope, characterId: hero.id };
+    const action = {
+      ...h,
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      expectedRevision: 1,
+      statistic: "ability.str.modifier",
+      action: "Lift the fictional stone",
+    };
+    const approval = { ...scope, operationId: action.operationId, difficulty: 10 };
+    const resolution = { ...scope, operationId: action.operationId };
+    expect(await rpc("campaigns.pendingActions", scope)).toEqual([]);
+    expect(await rpc("campaigns.submitAction", action, "POST")).toMatchObject({
+      operationId: action.operationId,
+      difficulty: null,
+    });
+    expect(await rpc("campaigns.pendingActions", scope)).toHaveLength(1);
+    await rpc("campaigns.resolveAction", resolution, "POST", owner.token, 404);
+    await rpc("campaigns.approveAction", approval, "POST", visitor.token, 404);
+    expect(await rpc("campaigns.approveAction", approval, "POST")).toMatchObject({
+      difficulty: 10,
+    });
+    await rpc("campaigns.approveAction", { ...approval, difficulty: 11 }, "POST", owner.token, 404);
+    const outcome = await rpc("campaigns.resolveAction", resolution, "POST");
+    expect(outcome).toMatchObject({ operationId: action.operationId, modifier: 0, difficulty: 10 });
+    expect(await rpc("campaigns.resolveAction", resolution, "POST")).toEqual(outcome);
+    expect(await rpc("campaigns.pendingActions", scope)).toEqual([]);
+    expect(await rpc("campaigns.memories", scope)).toMatchObject({
+      memories: expect.arrayContaining([
+        expect.objectContaining({
+          operationId: action.operationId,
+          title: "Confirmed gameplay check",
+        }),
+      ]),
+    });
+    await rpc("campaigns.resolveAction", resolution, "POST", visitor.token, 404);
+    await rpc(
+      "campaigns.submitAction",
+      { ...action, operationId: crypto.randomUUID(), expectedRevision: 2 },
+      "POST",
+      owner.token,
+      404,
+    );
+
     // Exercise authorization at the room boundary. The namespace stub records
     // forwarding only; actual WebSocket/DO execution has a separate Worker gate.
     const internal = vi.fn(async () => new Response(null, { status: 204 }));

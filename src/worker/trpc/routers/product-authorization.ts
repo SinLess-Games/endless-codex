@@ -1,3 +1,9 @@
+import { createCampaignActionChecks } from "@/worker/database/campaign-action-checks";
+import {
+  gameplayActionDraftSchema,
+  gameplayApprovalSchema,
+  gameplayRollSchema,
+} from "@/shared/schemas/gameplay-actions";
 import { executeDevelopmentTurn } from "@/worker/lib/rules/ai-narrator";
 import { aiTurnDraftSchema } from "@/shared/schemas/ai-gameplay";
 import { createCampaignMemoryStore } from "@/worker/database/campaign-memory";
@@ -148,6 +154,43 @@ export const aiProductRouter = router({
     }),
 });
 export const campaignProductRouter = router({
+  submitAction: publicProcedure
+    .input(scope.extend(gameplayActionDraftSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignActionChecks(db).submit(token, campaignId, draft, new Date()),
+      );
+    }),
+  approveAction: publicProcedure
+    .input(scope.extend(gameplayApprovalSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignActionChecks(db).approve(token, campaignId, draft, new Date()),
+      );
+    }),
+  pendingActions: publicProcedure.input(scope).query(async ({ ctx, input }) => {
+    requirePersistencePreview(ctx);
+    const { db, token } = await productContext(ctx);
+    return result(
+      await createCampaignActionChecks(db).pending(token, input.campaignId, new Date()),
+    );
+  }),
+  resolveAction: publicProcedure
+    .input(scope.extend(gameplayRollSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignActionChecks(db).resolve(token, campaignId, draft, new Date()),
+      );
+    }),
   memories: publicProcedure.input(scope).query(async ({ ctx, input }) => {
     requirePersistencePreview(ctx);
     const { db, token } = await productContext(ctx);
