@@ -1,3 +1,4 @@
+import { psionicContextBonus } from "./dnd35-psionic-feats";
 import { availablePowerPoints } from "./dnd35-weapon-properties";
 import { familiarMasterBonus } from "./dnd35-sorcerer";
 import {
@@ -424,14 +425,12 @@ export function resolveClassicSkillAction(
   const recordedFeats = a.data.details?.feats;
   const feat = (name: string) =>
     recordedFeats?.some((f) => f.featId.replace(/^srd35-feat-/, "") === name);
-  if (["psicraft", "use-psionic-device"].includes(s.key) && feat("psionic-affinity")) modifier += 2;
   if (
-    s.key === "concentration" &&
-    d.task === "gain-psionic-focus" &&
-    feat("narrow-mind") &&
-    a.data.abilityScores.wis >= 13
+    a.data.details?.featRulesMode !== "derived" &&
+    ["psicraft", "use-psionic-device"].includes(s.key) &&
+    feat("psionic-affinity")
   )
-    modifier += 4;
+    modifier += 2;
   if (
     s.key === "psicraft" &&
     d.context.psionicDiscipline &&
@@ -443,12 +442,7 @@ export function resolveClassicSkillAction(
       d.context.psionicDiscipline
   )
     modifier += 2;
-  if (
-    s.key === "concentration" &&
-    ["manifest-defensively", "manifest-grappled"].includes(d.task) &&
-    feat("combat-manifestation")
-  )
-    modifier += 4;
+  if (s.key === "concentration") modifier += psionicContextBonus(a.data, d.task);
   if (
     s.key === "concentration" &&
     d.task === "gain-psionic-focus" &&

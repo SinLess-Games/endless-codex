@@ -1,3 +1,4 @@
+import { psionicFeatEligibility, psionicFeatPassive, psionicFeatRule } from "./dnd35-psionic-feats";
 import { fighterFeatEligibility, verifiedFighter } from "./dnd35-fighter";
 import { rangerStyleFeats } from "./dnd35-ranger";
 import type { CampaignSystem, CharacterSheet } from "@/shared/schemas/campaign-persistence";
@@ -123,6 +124,7 @@ export function classicFeatEligibility(
       missing.push("recorded-skill-choice");
     return { status: missing.length ? "unmet" : "met", missing };
   }
+  if (psionicFeatRule(rawId)) return psionicFeatEligibility(sheet, rawId, choice);
   const fighterLike =
     verifiedFighter(sheet) ||
     (sheet.details?.psychicWarrior &&
@@ -145,5 +147,5 @@ export function classicFeatBonuses(sheet: Classic, statistic: string): Record<st
       rule.skillChoice && statistic === "skill." + entry.choice ? 3 : rule.passive?.[statistic];
     if (amount !== undefined) parts["feat." + id] = amount;
   }
-  return parts;
+  return { ...parts, ...psionicFeatPassive(sheet, statistic) };
 }

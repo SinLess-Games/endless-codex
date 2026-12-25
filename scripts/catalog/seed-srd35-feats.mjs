@@ -10,7 +10,12 @@ import { getPlatformProxy } from "wrangler";
 import { pin } from "./srd35-spells.mjs";
 const [rawMode, sourceDir] = process.argv.slice(2);
 const variant = rawMode?.startsWith("--variant-");
-const mode = variant ? rawMode.replace("--variant-", "--") : rawMode;
+const psionic = rawMode?.startsWith("--psionic-");
+const mode = variant
+  ? rawMode.replace("--variant-", "--")
+  : psionic
+    ? rawMode.replace("--psionic-", "--")
+    : rawMode;
 assert.ok(
   ["--validate", "--run-dev", "--verify-dev"].includes(mode) &&
     (variant ? process.argv.length === 3 : sourceDir && process.argv.length === 4),
@@ -45,9 +50,21 @@ try {
     createPluginEmbedder,
     pluginEmbeddingDimensions,
   } = await import("file://" + file);
-  const raw = variant ? variantFeats() : importFeats(sourceDir);
-  const query = variant ? "photosynthetic skin spelltouched" : "power attack general feat";
-  const expected = variant ? "srd35-variant-feat-photosynthetic-skin" : "srd35-feat-power-attack";
+  const raw = variant
+    ? variantFeats()
+    : importFeats(sourceDir).filter(
+        (x) => !psionic || x.extension.srd35Source.file === "PsionicsFeats.md",
+      );
+  const query = variant
+    ? "photosynthetic skin spelltouched"
+    : psionic
+      ? "psionic meditation psionic focus feat"
+      : "power attack general feat";
+  const expected = variant
+    ? "srd35-variant-feat-photosynthetic-skin"
+    : psionic
+      ? "srd35-feat-psionic-meditation"
+      : "srd35-feat-power-attack";
   const rows = await Promise.all(
     raw.map(async (raw) => {
       const parsed = d20EntitySchema.safeParse(raw);

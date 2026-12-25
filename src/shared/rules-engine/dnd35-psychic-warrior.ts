@@ -1,3 +1,4 @@
+import { psionicFeatEligibility, psionicFeatRule } from "./dnd35-psionic-feats";
 import { z } from "zod";
 import {
   CampaignSystem,
@@ -66,110 +67,26 @@ export function psychicWarriorPowerLevel(id: string, expanded = false) {
       : (p.lists["psychic-warrior"] ?? null)
     : null;
 }
-type Requirement =
-  | { ability: keyof Classic["abilityScores"]; minimum: number }
-  | { feat: string }
-  | { bab: number }
-  | { level: number }
-  | { skill: string; ranks: number }
-  | { reserve: true };
-const a = (ability: keyof Classic["abilityScores"], minimum: number): Requirement => ({
-  ability,
-  minimum,
-});
-const f = (feat: string): Requirement => ({ feat });
-const b = (bab: number): Requirement => ({ bab });
-const reviewed: Record<string, Requirement[]> = {
-  "aligned-attack": [b(6)],
-  "body-fuel": [],
-  "boost-construct": [],
-  "focused-sunder": [a("str", 13), f("power-attack"), f("improved-sunder")],
-  "ghost-attack": [b(3)],
-  inquisitor: [a("wis", 13)],
-  "mental-leap": [a("str", 13), { skill: "jump", ranks: 5 }],
-  "metamorphic-transfer": [a("wis", 13), { level: 5 }],
-  "psicrystal-affinity": [{ level: 1 }],
-  "psicrystal-containment": [f("psicrystal-affinity"), { level: 3 }],
-  "improved-psicrystal": [f("psicrystal-affinity")],
-  "psionic-charge": [a("dex", 13), f("speed-of-thought")],
-  "psionic-dodge": [a("dex", 13), f("dodge")],
-  "return-shot": [f("point-blank-shot"), f("psionic-shot"), f("fell-shot"), b(3)],
-  "sidestep-charge": [a("dex", 13), f("dodge")],
-  "speed-of-thought": [a("wis", 13)],
-  "up-the-walls": [a("wis", 13)],
-  "wounding-attack": [b(8)],
-  "power-specialization": [{ level: 4 }],
-  "greater-power-specialization": [{ level: 12 }, f("power-specialization")],
-  "combat-manifestation": [],
-  "psionic-body": [],
-  "psionic-talent": [{ reserve: true }],
-  "expanded-knowledge": [{ level: 3 }],
-  "power-penetration": [],
-  "greater-power-penetration": [f("power-penetration")],
-  "psionic-endowment": [],
-  "greater-psionic-endowment": [f("psionic-endowment")],
-  "psionic-weapon": [a("str", 13)],
-  "greater-psionic-weapon": [a("str", 13), f("psionic-weapon"), b(5)],
-  "deep-impact": [a("str", 13), f("psionic-weapon"), b(5)],
-  "psionic-fist": [a("str", 13)],
-  "greater-psionic-fist": [a("str", 13), f("psionic-fist"), b(5)],
-  "unavoidable-strike": [a("str", 13), f("psionic-fist"), b(5)],
-  "psionic-shot": [f("point-blank-shot")],
-  "greater-psionic-shot": [f("point-blank-shot"), f("psionic-shot"), b(5)],
-  "fell-shot": [a("dex", 13), f("point-blank-shot"), f("psionic-shot"), b(5)],
-  "narrow-mind": [a("wis", 13)],
-  "psionic-meditation": [a("wis", 13), { skill: "concentration", ranks: 7 }],
-  overchannel: [],
-  talented: [f("overchannel")],
-};
 export function psychicWarriorFeatEligibility(s: Classic, raw: string, choice?: string) {
   const feat = norm(raw),
-    rules = Object.prototype.hasOwnProperty.call(reviewed, feat) ? reviewed[feat] : undefined;
-  if (!rules)
-    return fighterBonusFeats.includes(feat)
-      ? fighterFeatEligibility(s, feat, choice)
-      : { status: "unknown" as const, missing: ["unreviewed-psychic-warrior-feat"] };
-  const missing: string[] = [];
-  const d = s.details;
-  for (const r of rules) {
-    if ("ability" in r) {
-      if (
-        s.abilityScores[r.ability] +
-          (d?.abilities?.inherent?.[r.ability] ?? 0) -
-          (d?.abilities?.drain?.[r.ability] ?? 0) <
-        r.minimum
-      )
-        missing.push(r.ability + ":" + r.minimum);
-    } else if ("feat" in r) {
-      if (!fighterHasFeat(s, r.feat)) missing.push("feat:" + r.feat);
-    } else if ("bab" in r) {
-      if ((d?.combat?.baseAttackBonus ?? 0) < r.bab) missing.push("bab:" + r.bab);
-    } else if ("level" in r) {
-      if ((d?.psionics?.manifesterLevel ?? 0) < r.level) missing.push("manifester:" + r.level);
-    } else if ("reserve" in r) {
-      if (!(d?.psionics?.maximumPowerPoints ?? 0)) missing.push("power-reserve");
-    } else if (
-      !s.skillRankHalves.some(
-        (x) => x.skillId.replace(/^srd35-skill-/, "") === r.skill && x.halves >= r.ranks * 2,
-      )
+    rule = psionicFeatRule(feat);
+  if (rule?.category === "psionic") {
+    const result = psionicFeatEligibility(s, feat, choice);
+    if (
+      choice &&
+      ![
+        "expanded-knowledge",
+        "aligned-attack",
+        "improved-psicrystal",
+        "metamorphic-transfer",
+      ].includes(feat)
     )
-      missing.push("skill:" + r.skill);
+      return { status: "unmet" as const, missing: [...result.missing, "unexpected-choice"] };
+    return result;
   }
-  if (
-    ["power-specialization", "greater-power-specialization"].includes(feat) &&
-    !fighterHasFeat(s, "weapon-focus", "ray")
-  )
-    missing.push("feat:weapon-focus-ray");
-  if (
-    feat === "aligned-attack" &&
-    (!choice ||
-      !["good", "evil", "lawful", "chaotic"].includes(choice) ||
-      !(d?.identity?.alignment ?? "").includes(choice[0]))
-  )
-    missing.push("alignment-choice");
-  if (choice && !["expanded-knowledge", "aligned-attack"].includes(feat))
-    missing.push("unexpected-choice");
-  return { status: missing.length ? ("unmet" as const) : ("met" as const), missing };
+  return fighterBonusFeats.includes(feat)
+    ? fighterFeatEligibility(s, feat, choice)
+    : { status: "unknown" as const, missing: ["unreviewed-psychic-warrior-feat"] };
 }
 export const psychicWarriorCommandSchema = z.strictObject({
   operationId: z.uuid(),
@@ -382,7 +299,7 @@ export function updatePsychicWarrior(raw: unknown, command: unknown, clock?: { s
     !c.bonusLevel ||
     !p.bonusFeats.includes(c.bonusLevel) ||
     old.bonusChoices.some((x) => x.level === c.bonusLevel) ||
-    (fighterHasFeat(s, feat, choice) && !["psionic-talent", "expanded-knowledge"].includes(feat)) ||
+    (fighterHasFeat(s, feat, choice) && !psionicFeatRule(feat)?.repeatable) ||
     psychicWarriorFeatEligibility(s, feat, choice).status !== "met"
   )
     return null;
@@ -412,7 +329,7 @@ export function updatePsychicWarrior(raw: unknown, command: unknown, clock?: { s
     };
   }
   const hp = d.combat?.hitPoints,
-    psionic = (x: string) => Object.prototype.hasOwnProperty.call(reviewed, norm(x));
+    psionic = (x: string) => psionicFeatRule(norm(x))?.category === "psionic";
   const gain =
     feat === "psionic-body"
       ? 2 * (1 + (d.feats ?? []).filter((x) => psionic(x.featId)).length)

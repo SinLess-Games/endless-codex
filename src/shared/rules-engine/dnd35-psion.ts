@@ -1,3 +1,4 @@
+import { psionicFeatEligibility, psionicFeatRule, psionicFeatIds } from "./dnd35-psionic-feats";
 import { availablePowerPoints, spendPowerPoints } from "./dnd35-weapon-properties";
 import { paladinPathFeet } from "./dnd35-paladin";
 import { z } from "zod";
@@ -235,22 +236,6 @@ export const psionCommandSchema = z.strictObject({
   encounterId: z.uuid().optional(),
   encounterVersion: z.number().int().positive().optional(),
 });
-const reviewedFeats = new Set([
-  "psicrystal-affinity",
-  "psionic-talent",
-  "combat-manifestation",
-  "expanded-knowledge",
-  "psicrystal-containment",
-  "extend-power",
-  "empower-power",
-  "maximize-power",
-  "quicken-power",
-  "enlarge-power",
-  "widen-power",
-  "twin-power",
-  "unconditional-power",
-  "psionic-body",
-]);
 export function updatePsion(
   raw: unknown,
   command: unknown,
@@ -472,8 +457,10 @@ export function updatePsion(
       !c.bonusLevel ||
       !p.bonusFeats.includes(c.bonusLevel) ||
       b.bonusChoices.some((x) => x.level === c.bonusLevel) ||
-      !reviewedFeats.has(f) ||
-      (has(f) && !["psionic-talent", "expanded-knowledge"].includes(f))
+      !psionicFeatRule(f) ||
+      psionicFeatRule(f)?.category === "general" ||
+      (has(f) && !psionicFeatRule(f)?.repeatable) ||
+      psionicFeatEligibility(s, f, c.powerId).status !== "met"
     )
       return null;
     if (f === "psicrystal-containment" && (!has("psicrystal-affinity") || b.level < 3)) return null;
@@ -493,7 +480,13 @@ export function updatePsion(
         ...psi,
         powers: [...learned, { powerId: c.powerId, level: rank, sourceId: "expanded-knowledge" }],
       };
-    } else if (c.powerId) return null;
+    } else if (
+      c.powerId &&
+      f !== "aligned-attack" &&
+      f !== "improved-psicrystal" &&
+      f !== "metamorphic-transfer"
+    )
+      return null;
     if (f === "psionic-talent") {
       const n = 2 + (d.feats ?? []).filter((x) => normal(x.featId) === f).length;
       next = {
@@ -503,14 +496,9 @@ export function updatePsion(
         bonusPowerPoints: (psi.bonusPowerPoints ?? 0) + n,
       };
     }
-    const psionicCategory = new Set([
-      "psicrystal-affinity",
-      "psicrystal-containment",
-      "psionic-talent",
-      "combat-manifestation",
-      "expanded-knowledge",
-      "psionic-body",
-    ]);
+    const psionicCategory = new Set(
+      psionicFeatIds.filter((id) => psionicFeatRule(id)?.category === "psionic"),
+    );
     const hp = d.combat?.hitPoints;
     const hpGain =
       f === "psionic-body"
