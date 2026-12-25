@@ -125,6 +125,9 @@ const armor = item.extend({
   armorBonus: signed.optional(),
   maximumDexterity: signed.optional(),
   checkPenalty: signed.optional(),
+  arcaneSpellFailurePercent: z.number().int().min(0).max(100).optional(),
+  speed30Feet: whole.optional(),
+  speed20Feet: whole.optional(),
   category: id.optional(),
 });
 const magicItem = item.extend({
