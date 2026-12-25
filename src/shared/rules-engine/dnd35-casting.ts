@@ -1,3 +1,4 @@
+import { schoolSavantSlots } from "@/shared/rules-engine/original/school-savant";
 import { verifiedWizard } from "./dnd35-wizard";
 import { verifiedSorcerer, sorcererProfile } from "./dnd35-sorcerer";
 import { activePaladin } from "./dnd35-paladin";
@@ -264,10 +265,20 @@ export function validateClassicCasting(
     return false;
   const allowed = p.slots.find((s) => s.level === spellLevel);
   const slot = source.slots?.find((s) => s.level === spellLevel);
+  const schoolSlots =
+    allowed &&
+    schoolSavantSlots(
+      cls[0].level,
+      spellLevel,
+      allowed.base,
+      source.sourceId === "wizard" ? verifiedWizard(sheet)?.variant : undefined,
+      source.specialization,
+    );
   return (
     !!allowed &&
     !!slot &&
-    (slot.base ?? 0) <= allowed.base &&
+    !!schoolSlots &&
+    (slot.base ?? 0) <= schoolSlots.base &&
     (slot.bonus ?? 0) <=
       allowed.bonus +
         (original &&
@@ -277,6 +288,6 @@ export function validateClassicCasting(
           ? 1
           : 0) &&
     (slot.domain ?? 0) <= allowed.domain &&
-    (slot.specialist ?? 0) <= (source.specialization ? 1 : 0)
+    (slot.specialist ?? 0) <= schoolSlots.specialist
   );
 }

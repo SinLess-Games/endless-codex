@@ -60,7 +60,7 @@
       "Ranger twenty-level progression and half-level companion, favored enemies and conditional damage/skill bonuses, light-armor style features, Rapid Shot/Manyshot/two-weapon full attack, evasion and wilderness tracking/hiding rules, source-matched companion saves and natural multiattack, terrain movement budgets, condition-based track DCs and individual-arrow damage reduction",
       "Fighter level one through twenty, eleven combat-only bonus feat choices, source-matched weapon prerequisite catalog, weapon focus/specialization/critical threat and reviewed ranged feat mechanics",
       "Sorcerer twenty-level spontaneous Charisma casting, exact known spell limits and even-level swaps, familiar acquisition and loss, shared spells, proximity benefits, touch-spell storage/delivery, communication, spell resistance, inherited skills, grid movement, natural attacks and reviewed familiar creature-specific effects",
-      "Wizard twenty-level Intelligence prepared casting, fixed initial cantrips and spellbook allotments, school specialization, bonus feats, Spell Mastery, reviewed paid copying and shared familiar mechanics"
+      "Wizard twenty-level Intelligence prepared casting, fixed initial cantrips and spellbook allotments, school specialization, bonus feats, Spell Mastery, reviewed paid copying and shared familiar mechanics; original School Savant with progression-based school-only slots and reduced unrestricted study"
     ],
     "limitations": [
       "Preserves recorded components by default; derived feat mode excludes already-recorded feat bonuses. Reviewed timed modifiers stack by type; general class progression and unreviewed conditional effects remain open.",

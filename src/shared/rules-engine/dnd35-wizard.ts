@@ -1,3 +1,4 @@
+import { schoolSavantSlots, schoolSavantFreeChoices } from "@/shared/rules-engine/original/school-savant";
 import { type z } from "zod";
 import {
   CampaignSystem,
@@ -90,6 +91,7 @@ const intelligence = (s: Classic) =>
   (s.details?.abilities?.drain?.int ?? 0);
 export type WizardCommand = {
   action: string;
+  wizardVariant?: "school-savant";
   specialization?: (typeof wizardSchools)[number];
   prohibitedSchools?: (typeof wizardSchools)[number][];
   bonusLevel?: number;
@@ -137,7 +139,10 @@ export function adjustWizard(
       xp === null ||
       s.experience < xp ||
       int < 10 ||
-      (b && (c.specialization !== undefined || c.prohibitedSchools !== undefined))
+      (b &&
+        (c.specialization !== undefined ||
+          c.prohibitedSchools !== undefined ||
+          c.wizardVariant !== undefined))
     )
       return null;
     const specialization = b?.specialization ?? c.specialization,
@@ -149,7 +154,8 @@ export function adjustWizard(
       specialization,
       prohibitedSchools,
     };
-    if (!validWizardSpecialization(schoolSource)) return null;
+    const variant = b?.variant ?? c.wizardVariant;
+    if (!validWizardSpecialization(schoolSource) || (variant && !specialization)) return null;
     const hp = d.combat?.hitPoints,
       gain = Math.max(1, (level === 1 ? 4 : 3) + Math.floor((s.abilityScores.con - 10) / 2)),
       f = b?.familiar;
@@ -164,13 +170,18 @@ export function adjustWizard(
     const w = {
       ...b,
       level,
+      variant,
       specialization,
       prohibitedSchools,
       freeSpells: [
         ...(b?.freeSpells ?? []),
         {
           level,
-          remaining: level === 1 ? 3 + Math.max(0, Math.floor((int - 10) / 2)) : 2,
+          remaining: schoolSavantFreeChoices(
+            level,
+            level === 1 ? 3 + Math.max(0, Math.floor((int - 10) / 2)) : 2,
+            variant,
+          ),
           maximumRank: rank,
         },
       ],
@@ -242,6 +253,9 @@ export function adjustWizard(
                 }),
               )
             : []),
+          ...(level === 1 && variant
+            ? [{ featureId: "ec-school-savant", sourceId: "wizard", category: "class" }]
+            : []),
           ...(p.bonusFeats.includes(level)
             ? [{ featureId: "srd35-wizard-bonus-feat", sourceId: "wizard", category: "class" }]
             : []),
@@ -255,10 +269,12 @@ export function adjustWizard(
             casterLevel: level,
             slots: cast.slots.map((x) => ({
               ...x,
+              ...schoolSavantSlots(level, x.level, x.base, variant, specialization),
               used: source?.slots?.find((y) => y.level === x.level)?.used ?? 0,
               ...(specialization
                 ? {
-                    specialist: 1,
+                    specialist: schoolSavantSlots(level, x.level, x.base, variant, specialization)
+                      .specialist,
                     specialistUsed:
                       source?.slots?.find((y) => y.level === x.level)?.specialistUsed ?? 0,
                   }

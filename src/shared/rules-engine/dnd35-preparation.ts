@@ -1,3 +1,4 @@
+import { schoolSavantSlots } from "@/shared/rules-engine/original/school-savant";
 import { verifiedWizard, consumeWizardFreeSpells } from "./dnd35-wizard";
 import { learnSorcererSpells } from "./dnd35-sorcerer";
 import { activePaladin } from "./dnd35-paladin";
@@ -108,6 +109,7 @@ export function prepareClassicSpells(
   if (source.castingMode === "spontaneous" && d.preparations.length) return null;
   const slots = profile.slots.map((s) => ({
     ...s,
+    ...schoolSavantSlots(classes[0].level, s.level, s.base, wizard?.variant, source.specialization),
     bonus:
       s.bonus +
       (d.sourceId === artificerSource &&
@@ -118,11 +120,22 @@ export function prepareClassicSpells(
         : 0),
     used: 0,
     domainUsed: 0,
-    ...(source.specialization ? { specialist: 1, specialistUsed: 0 } : {}),
+    ...(source.specialization
+      ? {
+          specialist: schoolSavantSlots(
+            classes[0].level,
+            s.level,
+            s.base,
+            wizard?.variant,
+            source.specialization,
+          ).specialist,
+          specialistUsed: 0,
+        }
+      : {}),
   }));
   const allocated = new Map<number, number>(),
     domainAllocated = new Set<number>(),
-    specialistAllocated = new Set<number>(),
+    specialistAllocated = new Map<number, number>(),
     keys = new Set<string>();
   const prepared: NonNullable<typeof source.spells> = [];
   for (const entry of d.preparations) {
@@ -175,11 +188,13 @@ export function prepareClassicSpells(
         entry.domainId ||
         !source.specialization ||
         def.data.school !== source.specialization ||
-        entry.count !== 1 ||
-        specialistAllocated.has(entry.slotLevel)
+        (specialistAllocated.get(entry.slotLevel) ?? 0) + entry.count > (slot.specialist ?? 0)
       )
         return null;
-      specialistAllocated.add(entry.slotLevel);
+      specialistAllocated.set(
+        entry.slotLevel,
+        (specialistAllocated.get(entry.slotLevel) ?? 0) + entry.count,
+      );
     } else if (entry.domainId) {
       if (
         d.sourceId !== "cleric" ||

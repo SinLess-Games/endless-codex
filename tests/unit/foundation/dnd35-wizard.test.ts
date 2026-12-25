@@ -1,3 +1,8 @@
+import {
+  schoolSavantSlots,
+  schoolSavantCatalog,
+} from "@/shared/rules-engine/original/school-savant";
+import { validateClassicCasting } from "@/shared/rules-engine/dnd35-casting";
 import { it, expect } from "vitest";
 import {
   CampaignSystem,
@@ -43,8 +48,13 @@ const action = (
   definition?: unknown,
   roll?: (sides: number) => number,
 ) => updateSorcerer(s, c, undefined, roll, 2, wallet, "wizard", definition);
-function hero(level: number, specialization?: string, prohibitedSchools?: string[]) {
-  let s = action(base, { ...cmd, specialization, prohibitedSchools })?.sheet;
+function hero(
+  level: number,
+  specialization?: string,
+  prohibitedSchools?: string[],
+  wizardVariant?: "school-savant",
+) {
+  let s = action(base, { ...cmd, specialization, prohibitedSchools, wizardVariant })?.sheet;
   if (!s) throw Error("wizard 1");
   for (let n = 2; n <= level; n++) {
     s = action({ ...s, experience: 500 * n * (n - 1) }, cmd)?.sheet;
@@ -336,4 +346,139 @@ it("shares the same advanced familiar engine with wizard and preserves one famil
   expect(delivered?.casterSheet.details?.spellcasting?.[0].slots?.[1].used).toBe(1);
   expect(delivered?.casterSheet.details?.wizard?.familiar?.heldTouch).toBeUndefined();
   expect(dnd35Rules.evaluate(w)?.statistics.some((x) => x.key === "familiar.health")).toBe(true);
+});
+
+it("implements original savant slot progression and first-level-only choice", () => {
+  expect(schoolSavantCatalog[0].metadata.source.license).toBe("original");
+  expect(schoolSavantSlots(1, 1, 1, undefined, undefined)).toEqual({ base: 1, specialist: 0 });
+  expect(schoolSavantSlots(1, 1, 1, undefined, "evocation")).toEqual({ base: 1, specialist: 1 });
+  expect(schoolSavantSlots(1, 1, 1, "school-savant", "evocation")).toEqual({
+    base: 1,
+    specialist: 2,
+  });
+  expect(schoolSavantSlots(8, 1, 4, "school-savant", "evocation")).toEqual({
+    base: 3,
+    specialist: 3,
+  });
+  expect(schoolSavantSlots(15, 1, 4, "school-savant", "evocation")).toEqual({
+    base: 3,
+    specialist: 4,
+  });
+  expect(schoolSavantSlots(20, 9, 4, "school-savant", "evocation")).toEqual({
+    base: 3,
+    specialist: 4,
+  });
+  expect(schoolSavantSlots(20, 0, 4, "school-savant", "evocation")).toEqual({
+    base: 4,
+    specialist: 1,
+  });
+  expect(action(base, { ...cmd, wizardVariant: "school-savant" })).toBeNull();
+  expect(
+    action(base, {
+      ...cmd,
+      wizardVariant: "school-savant",
+      specialization: "evocation",
+      prohibitedSchools: ["illusion"],
+    }),
+  ).toBeNull();
+  expect(
+    action(base, {
+      ...cmd,
+      wizardVariant: "school-savant",
+      specialization: "evocation",
+      prohibitedSchools: ["illusion", "divination"],
+    }),
+  ).toBeNull();
+  const div = hero(1, "divination", ["illusion"], "school-savant");
+  expect(div.details?.wizard?.variant).toBe("school-savant");
+  expect(div.details?.wizard?.prohibitedSchools).toEqual(["illusion"]);
+  expect(
+    action({ ...hero(1), experience: 1000 }, { ...cmd, wizardVariant: "school-savant" }),
+  ).toBeNull();
+  const s = hero(20, "evocation", ["illusion", "necromancy"], "school-savant");
+  expect(s.details?.wizard?.freeSpells.reduce((n, x) => n + x.remaining, 0)).toBe(26);
+  expect(s.details?.spellcasting?.[0].slots?.[9]).toMatchObject({ base: 3, specialist: 4 });
+  expect(s.details?.features?.some((f) => f.featureId === "ec-school-savant")).toBe(true);
+  const source = s.details!.spellcasting![0];
+  expect(validateClassicCasting(s, source, 9)).toBe(true);
+  expect(
+    validateClassicCasting(
+      s,
+      { ...source, slots: source.slots?.map((x) => (x.level === 9 ? { ...x, base: 4 } : x)) },
+      9,
+    ),
+  ).toBe(false);
+  expect(
+    validateClassicCasting(
+      s,
+      { ...source, slots: source.slots?.map((x) => (x.level === 9 ? { ...x, specialist: 5 } : x)) },
+      9,
+    ),
+  ).toBe(false);
+});
+it("allocates and spends multiple reviewed school slots without permitting other schools", () => {
+  const a = def("shock", 1),
+    b = def("shock-two", 1),
+    other = def("other", 1, "abjuration"),
+    s = learn(
+      hero(8, "evocation", ["illusion", "necromancy"], "school-savant"),
+      [entry(a.id), entry(b.id), entry(other.id)],
+      [a, b, other],
+    );
+  const spec = (spellId: string, count: number) => ({
+    ...entry(spellId),
+    count,
+    specialistSlot: true as const,
+  });
+  expect(
+    prepareClassicSpells(s, { ...prep, preparations: [spec(other.id, 1)] }, [other]),
+  ).toBeNull();
+  expect(
+    prepareClassicSpells(s, { ...prep, preparations: [spec(a.id, 3), spec(b.id, 1)] }, [a, b]),
+  ).toBeNull();
+  const p = prepareClassicSpells(
+    s,
+    { ...prep, preparations: [spec(a.id, 2), spec(b.id, 1), entry(a.id)] },
+    [a, b],
+  ) as Classic;
+  expect(p?.details?.spellcasting?.[0].slots?.[1]).toMatchObject({
+    specialist: 3,
+    specialistUsed: 0,
+  });
+  const target = hero(8),
+    input = {
+      caster: p,
+      target,
+      definition: a,
+      sourceId: "wizard",
+      spellId: a.id,
+      spellRevision: 1,
+      level: 1,
+      self: false,
+      specialistSlot: true as const,
+    };
+  const roll = (n: number) => (n === 20 ? 15 : 3);
+  const cast1 = campaignSpellEngine.cast(pin, input, roll);
+  const cast2 = campaignSpellEngine.cast(pin, { ...input, caster: cast1?.casterSheet }, roll);
+  expect(cast2?.casterSheet.details?.spellcasting?.[0].slots?.[1].specialistUsed).toBe(2);
+  expect(campaignSpellEngine.cast(pin, { ...input, caster: cast2?.casterSheet }, roll)).toBeNull();
+  const third = campaignSpellEngine.cast(
+    pin,
+    { ...input, caster: cast2?.casterSheet, definition: b, spellId: b.id },
+    roll,
+  );
+  expect(third?.casterSheet.details?.spellcasting?.[0].slots?.[1].specialistUsed).toBe(3);
+  expect(
+    campaignSpellEngine.cast(
+      pin,
+      { ...input, caster: third?.casterSheet, definition: b, spellId: b.id },
+      roll,
+    ),
+  ).toBeNull();
+  const normal = campaignSpellEngine.cast(
+    pin,
+    { ...input, caster: third?.casterSheet, specialistSlot: undefined },
+    roll,
+  );
+  expect(normal?.casterSheet.details?.spellcasting?.[0].slots?.[1].used).toBe(1);
 });

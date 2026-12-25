@@ -352,6 +352,7 @@ export const sorcererCommandSchema = z.strictObject({
     "familiar-move",
     "familiar-detach",
   ]),
+  wizardVariant: z.literal("school-savant").optional(),
   specialization: z.enum(wizardSchools).optional(),
   prohibitedSchools: z.array(z.enum(wizardSchools)).max(2).optional(),
   bonusLevel: z.number().int().min(1).max(20).optional(),

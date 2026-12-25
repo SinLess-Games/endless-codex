@@ -594,7 +594,7 @@ export const classicSpells: SpellPlugin = {
         !source.specialization ||
         rules.school !== source.specialization ||
         source.castingMode !== "prepared" ||
-        (slot.specialist ?? 0) !== 1)
+        (slot.specialist ?? 0) < 1)
     )
       return null;
     const used = domainCast
@@ -604,7 +604,7 @@ export const classicSpells: SpellPlugin = {
         : (slot.used ?? 0);
     if (
       (domainCast && ((slot.domain ?? 0) !== 1 || used >= 1)) ||
-      (!deliver && specialistCast && used >= 1) ||
+      (!deliver && specialistCast && used >= (slot.specialist ?? 0)) ||
       (!deliver &&
         !domainCast &&
         !specialistCast &&

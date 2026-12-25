@@ -7624,6 +7624,98 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       sharedCompanion: { companionId: wizFam.operationId },
     });
     expect(wizCasts[1]).toEqual(wizCasts[0]);
+    const savant = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "School Savant fixture" },
+      now,
+    );
+    if (!savant) throw Error("savant fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        savant.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, int: 18, con: 12 },
+          details: {
+            identity: { creatureTypeId: "humanoid", alignment: "ng" },
+            combat: { armorClass: {}, hitPoints: { current: 10, maximum: 10 } },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const savantStart = {
+      ...wizStart,
+      characterId: savant.id,
+      operationId: crypto.randomUUID(),
+      wizardVariant: "school-savant",
+    };
+    expect(await casts.wizardAction(owner.token, campaign.id, savantStart, now)).toMatchObject({
+      revision: 3,
+      wizard: { variant: "school-savant", prohibitedSchools: ["illusion", "necromancy"] },
+    });
+    expect(
+      await casts.prepare(owner.token, campaign.id, { ...wizLearn, characterId: savant.id }, now),
+    ).toMatchObject({ revision: 4 });
+    const savantPrep = { ...wizPrep, characterId: savant.id, expectedRevision: 4 };
+    expect(await casts.prepare(owner.token, campaign.id, savantPrep, now)).toMatchObject({
+      revision: 5,
+      authorized: true,
+    });
+    expect(
+      await casts.prepare(
+        player.token,
+        campaign.id,
+        {
+          ...savantPrep,
+          expectedRevision: 5,
+          authorizeOnly: undefined,
+          preparations: [
+            { spellId: wizDef.id, level: 1, slotLevel: 1, count: 2, specialistSlot: true },
+          ],
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: 6 });
+    const savantCast = {
+      ...wizCast,
+      operationId: crypto.randomUUID(),
+      casterId: savant.id,
+      targetId: savant.id,
+      casterRevision: 6,
+      targetRevision: 6,
+      shareCompanion: undefined,
+    };
+    const savantCasts = await Promise.all([
+      casts.cast(owner.token, campaign.id, savantCast, now),
+      casts.cast(owner.token, campaign.id, savantCast, now),
+    ]);
+    expect(savantCasts[0]).toMatchObject({
+      casterRevision: 7,
+      slotsUsed: 1,
+      specialistSlotUsed: true,
+    });
+    expect(savantCasts[1]).toEqual(savantCasts[0]);
+    expect(
+      await casts.cast(
+        owner.token,
+        campaign.id,
+        { ...savantCast, operationId: crypto.randomUUID(), casterRevision: 7, targetRevision: 7 },
+        now,
+      ),
+    ).toMatchObject({ casterRevision: 8, slotsUsed: 2, specialistSlotUsed: true });
+    expect(
+      await casts.cast(
+        owner.token,
+        campaign.id,
+        { ...savantCast, operationId: crypto.randomUUID(), casterRevision: 8, targetRevision: 8 },
+        now,
+      ),
+    ).toBeNull();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?").bind(wizDef.id).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?").bind(wizCopyDef.id).run();
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);

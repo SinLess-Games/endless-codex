@@ -11,6 +11,7 @@ export const wizardSchools = [
   "transmutation",
 ] as const;
 export const wizardStateSchema = sorcererStateSchema.extend({
+  variant: z.literal("school-savant").optional(),
   specialization: z.enum(wizardSchools).optional(),
   prohibitedSchools: z.array(z.enum(wizardSchools)).max(2).default([]),
   freeSpells: z
