@@ -237,3 +237,164 @@ it("handles personal purification and metapsionic costs, focus, and resource den
     },
   );
 });
+it("uses crystal construct defense, skills, focus, grid movement, and reviewed powers", async () => {
+  const { resolveCrystalDelivery } = await import("@/shared/rules-engine/dnd35-psion");
+  const { expireEncounterSpellEffects } = await import("@/shared/rules-engine/spell-expiration");
+  const s = level(15);
+  const f = run(s, "choose-feat", { bonusLevel: 1, featId: "psicrystal-affinity" });
+  const g = run(f, "choose-feat", { bonusLevel: 5, featId: "psicrystal-containment" });
+  const l = run(g, "learn", {
+    powerIds: ["srd35-power-vigor", "srd35-power-dissipating-touch", "srd35-power-energy-ray"],
+  });
+  const c = run(l, "create-crystal", {
+    personality: "single-minded",
+    language: "common",
+  }) as typeof s;
+  const r = (x: unknown, action: string, extra: Record<string, unknown> = {}, n = 20) =>
+    updatePsion(x, { ...cmd, action, confirmed: true, ...extra }, undefined, () => n);
+  expect(
+    r(c, "crystal-save", { saveKind: "fortitude", effect: "poison", dc: 99, damage: 50 }),
+  ).toMatchObject({
+    details: { psion: { psicrystal: { lastSave: { immune: true, damage: 0 } } } },
+  });
+  expect(
+    r(c, "crystal-save", { saveKind: "reflex", dc: 99, saveForHalf: true, damage: 30 }, 1),
+  ).toMatchObject({
+    details: { psion: { psicrystal: { lastSave: { damage: 7, success: false } } } },
+  });
+  expect(r(c, "crystal-resistance", { manifesterLevel: 2 }, 1)).toMatchObject({
+    details: { psion: { psicrystal: { lastResistance: { resisted: true } } } },
+  });
+  expect(r(c, "crystal-skill", { skillId: "search", dc: 10 })).toMatchObject({
+    details: { psion: { psicrystal: { lastSkill: { modifier: 5 } } } },
+  });
+  expect(r(c, "crystal-skill", { skillId: "climb", dc: 10 })).toBeNull();
+  const walking = r(c, "crystal-propel") as typeof c;
+  expect(r(walking, "crystal-skill", { skillId: "climb", dc: 20, take10: true })).toMatchObject({
+    details: { psion: { psicrystal: { lastSkill: { roll: 10, modifier: 10, success: true } } } },
+  });
+  expect(
+    r(c, "crystal-communicate", {
+      communicationMode: "speech",
+      message: "Hello",
+      target: "npc",
+      targetLanguage: true,
+      targetDistance: 31,
+    }),
+  ).toBeNull();
+  expect(
+    r(c, "crystal-communicate", { communicationMode: "link", message: "Hello" }),
+  ).toMatchObject({
+    details: { psion: { psicrystal: { lastCommunication: { message: "Hello" } } } },
+  });
+  const focused = r(c, "crystal-focus") as typeof c;
+  expect(focused.details?.psion?.psicrystal?.focus).toBe(true);
+  expect(r(focused, "crystal-focus")).toBeNull();
+  expect(r(focused, "crystal-spend-focus", { dc: 20 })).toMatchObject({
+    details: { psion: { psicrystal: { focus: false, lastSkill: { roll: 15 } } } },
+  });
+  const enc = "00000000-0000-4000-8000-000000000002";
+  const clock = {
+    status: "active",
+    encounterId: enc,
+    version: 1,
+    round: 1,
+    order: [{ characterId: "one" }],
+    turn: 0,
+  };
+  const e = (x: unknown, action: string, extra: Record<string, unknown> = {}, version = 1) =>
+    updatePsion(
+      x,
+      { ...cmd, action, confirmed: true, encounterId: enc, encounterVersion: version, ...extra },
+      { ...clock, version },
+      () => 20,
+    );
+  const positioned = e(walking, "crystal-position", {
+    position: { x: 0, y: 0 },
+    masterPosition: { x: 0, y: 0 },
+  });
+  expect(
+    e(positioned, "crystal-move", { movementMode: "walk", path: [{ x: 2, y: 0 }] }),
+  ).toBeNull();
+  const moved = e(positioned, "crystal-move", {
+    movementMode: "walk",
+    path: [
+      { x: 1, y: 0 },
+      { x: 2, y: 0 },
+    ],
+  }) as typeof c;
+  expect(moved.details?.psion?.psicrystal?.distanceFeet).toBe(10);
+  expect(e(moved, "crystal-move", { movementMode: "walk", path: [{ x: 3, y: 0 }] })).toBeNull();
+  const vigor = e(positioned, "crystal-vigor", { points: 2, shareMode: "both" }) as typeof c;
+  expect(vigor.details?.psion?.psicrystal?.temporaryHp).toBe(10);
+  expect(vigor.details?.combat?.hitPoints?.temporary).toBe(10);
+  expect(
+    e(vigor, "crystal-position", { position: { x: 2, y: 0 }, masterPosition: { x: 0, y: 0 } }, 2),
+  ).toMatchObject({ details: { psion: { psicrystal: { temporaryHp: 0 } } } });
+  expect(expireEncounterSpellEffects(vigor, enc, 151, false)).toMatchObject({
+    details: { psion: { psicrystal: { temporaryHp: 0 } }, combat: { hitPoints: { temporary: 0 } } },
+  });
+  const charged = e(positioned, "crystal-touch-charge", { points: 2 }) as typeof c;
+  expect(charged.details?.psion?.psicrystal?.heldTouch?.points).toBe(2);
+  const target = {
+    ...s,
+    details: {
+      ...s.details,
+      combat: { ...s.details?.combat, hitPoints: { maximum: 30, current: 30 } },
+    },
+  };
+  const delivery = {
+    ...cmd,
+    targetId: "two",
+    targetRevision: 1,
+    encounterId: enc,
+    encounterVersion: 2,
+    mode: "touch",
+    confirmed: true,
+    distanceFeet: 0,
+  };
+  const miss = resolveCrystalDelivery(
+    charged,
+    target,
+    delivery,
+    { ...clock, version: 2 },
+    10,
+    0,
+    () => 1,
+  );
+  expect(miss).toMatchObject({
+    hit: false,
+    damage: 0,
+    sheet: { details: { psion: { psicrystal: { heldTouch: { points: 2 } } } } },
+  });
+  const hit = resolveCrystalDelivery(
+    charged,
+    target,
+    delivery,
+    { ...clock, version: 2 },
+    10,
+    0,
+    (sides) => sides,
+  );
+  expect(hit).toMatchObject({
+    hit: true,
+    damage: 12,
+    targetSheet: { details: { combat: { hitPoints: { current: 18 } } } },
+  });
+  const channel = resolveCrystalDelivery(
+    positioned,
+    target,
+    {
+      ...delivery,
+      mode: "channel",
+      powerId: "srd35-power-energy-ray",
+      points: 3,
+      distanceFeet: 20,
+    },
+    { ...clock, version: 2 },
+    10,
+    0,
+    (sides) => sides,
+  );
+  expect(channel).toMatchObject({ hit: true, damage: 15 });
+});

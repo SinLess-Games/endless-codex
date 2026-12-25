@@ -1,4 +1,4 @@
-import { psionCommandSchema } from "@/shared/rules-engine/dnd35-psion";
+import { crystalDeliverySchema, psionCommandSchema } from "@/shared/rules-engine/dnd35-psion";
 import { sorcererCommandSchema } from "@/shared/rules-engine/dnd35-sorcerer";
 import { fighterCommandSchema } from "@/shared/rules-engine/dnd35-fighter";
 import { rangerCommandSchema } from "@/shared/rules-engine/dnd35-ranger";
@@ -286,6 +286,16 @@ export const campaignProductRouter = router({
       const { campaignId, ...draft } = input;
       return result(
         await createCampaignSpellStore(db).monkPalmRelease(token, campaignId, draft, new Date()),
+      );
+    }),
+  crystalDelivery: publicProcedure
+    .input(scope.extend(crystalDeliverySchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).crystalDelivery(token, campaignId, draft, new Date()),
       );
     }),
   psionAction: publicProcedure

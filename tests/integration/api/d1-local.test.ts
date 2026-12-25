@@ -8057,6 +8057,159 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ state: "invalid" });
+    const crystalCall = async (action: string, extra: Record<string, unknown> = {}) =>
+      psionStore.psionAction(
+        owner.token,
+        campaign.id,
+        {
+          ...psionAdvance,
+          operationId: crypto.randomUUID(),
+          expectedRevision: psionRev,
+          action,
+          confirmed: true,
+          ...extra,
+        },
+        now,
+      );
+    expect(
+      await crystalCall("choose-feat", { featId: "psicrystal-containment", bonusLevel: 5 }),
+    ).toMatchObject({ revision: ++psionRev });
+    expect(
+      await crystalCall("learn", {
+        powerIds: ["srd35-power-dissipating-touch", "srd35-power-vigor"],
+      }),
+    ).toMatchObject({ revision: ++psionRev });
+    expect(await crystalCall("crystal-propel")).toMatchObject({ revision: ++psionRev });
+    const crystalFocus = {
+      ...psionAdvance,
+      operationId: crypto.randomUUID(),
+      expectedRevision: psionRev,
+      action: "crystal-focus",
+      confirmed: true,
+    };
+    const crystalDiceStore = createCampaignSpellStore(binding, (sides) => sides);
+    const crystalFocusPair = await Promise.all([
+      crystalDiceStore.psionAction(owner.token, campaign.id, crystalFocus, now),
+      crystalDiceStore.psionAction(owner.token, campaign.id, crystalFocus, now),
+    ]);
+    expect(crystalFocusPair[0]).toMatchObject({
+      revision: ++psionRev,
+      psion: { psicrystal: { focus: true } },
+    });
+    expect(crystalFocusPair[1]).toEqual(crystalFocusPair[0]);
+    expect(await crystalCall("crystal-spend-focus", { dc: 15 })).toMatchObject({
+      revision: ++psionRev,
+      psion: { psicrystal: { focus: false, lastSkill: { roll: 15 } } },
+    });
+    const crystalPrior = await barbClock.current(owner.token, campaign.id, now);
+    if (!crystalPrior) throw Error("crystal prior");
+    const crystalTarget = await store.readSheet(player.token, campaign.id, figTarget.id, now);
+    if (!crystalTarget) throw Error("crystal target");
+    let crystalClock = await createCampaignEncounterStore(
+      binding,
+      (() => {
+        let n = 0;
+        return () => (++n === 1 ? 20 : 1);
+      })(),
+    ).start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: crystalPrior.version,
+        participants: [
+          { characterId: psionHero.id, sheetRevision: psionRev },
+          { characterId: figTarget.id, sheetRevision: crystalTarget.revision },
+        ],
+      },
+      now,
+    );
+    if (!crystalClock) throw Error("crystal encounter");
+    if (crystalClock.order[crystalClock.turn].characterId !== psionHero.id) {
+      crystalClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: crystalClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!crystalClock || crystalClock.order[crystalClock.turn].characterId !== psionHero.id)
+        throw Error("crystal turn");
+    }
+    const clockFields = {
+      encounterId: crystalClock.encounterId,
+      encounterVersion: crystalClock.version,
+    };
+    expect(await crystalCall("crystal-touch-charge", { ...clockFields, points: 2 })).toMatchObject({
+      revision: ++psionRev,
+      psion: { psicrystal: { heldTouch: { points: 2 } } },
+    });
+    for (let n = 0; n < 2; n++) {
+      crystalClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: crystalClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!crystalClock) throw Error("advance crystal");
+    }
+    const afterTarget = await store.readSheet(player.token, campaign.id, figTarget.id, now);
+    if (!afterTarget) throw Error("missing target");
+    const crystalDelivery = {
+      operationId: crypto.randomUUID(),
+      characterId: psionHero.id,
+      targetId: figTarget.id,
+      expectedRevision: psionRev,
+      targetRevision: afterTarget.revision,
+      expectedBranch: 0,
+      encounterId: crystalClock.encounterId,
+      encounterVersion: crystalClock.version,
+      mode: "touch",
+      confirmed: true,
+      distanceFeet: 0,
+    };
+    expect(
+      await crystalDiceStore.crystalDelivery(outsider.token, campaign.id, crystalDelivery, now),
+    ).toBeNull();
+    const deliveredCrystal = await Promise.all([
+      crystalDiceStore.crystalDelivery(owner.token, campaign.id, crystalDelivery, now),
+      crystalDiceStore.crystalDelivery(owner.token, campaign.id, crystalDelivery, now),
+    ]);
+    expect(deliveredCrystal[0]).toMatchObject({
+      revision: ++psionRev,
+      hit: true,
+      damage: 12,
+      targetRevision: afterTarget.revision + 1,
+    });
+    expect(deliveredCrystal[1]).toEqual(deliveredCrystal[0]);
+    const crystalAfter = await store.readSheet(player.token, campaign.id, psionHero.id, now);
+    if (!crystalAfter || crystalAfter.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("crystal saved");
+    expect(crystalAfter.sheet.details?.psionics?.currentPowerPoints).toBe(28);
+    expect(crystalAfter.sheet.details?.psion?.psicrystal?.heldTouch).toBeUndefined();
+    expect(
+      await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: crystalClock.version,
+          action: "end",
+        },
+        now,
+      ),
+    ).toMatchObject({ status: "ended" });
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

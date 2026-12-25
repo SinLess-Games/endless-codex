@@ -40,6 +40,9 @@ export function expireEncounterSpellEffects(
     id !== undefined &&
     (encounterId === null || id === encounterId) &&
     (ended || (expires !== undefined && expires <= round));
+  const crystal = details.psion?.psicrystal;
+  const crystalExpired =
+    !!crystal?.vigor && expired(crystal.vigor.encounterId, crystal.vigor.expiresRound);
   const nextConditions = conditions
     ?.filter((c) => !expired(c.spellEncounterId, c.spellExpiresRound))
     .map((c) =>
@@ -56,6 +59,7 @@ export function expireEncounterSpellEffects(
     !!temp && (expired(temp.encounterId, temp.expiresRound) || concentrationExpired);
   if (
     JSON.stringify(summons) === JSON.stringify(nextSummons) &&
+    !crystalExpired &&
     !clearReady &&
     !expiredTemp &&
     !concentrationExpired &&
@@ -77,6 +81,14 @@ export function expireEncounterSpellEffects(
     ...sheet,
     details: {
       ...details,
+      ...(crystalExpired && details.psion && crystal
+        ? {
+            psion: {
+              ...details.psion,
+              psicrystal: { ...crystal, vigor: undefined, temporaryHp: 0 },
+            },
+          }
+        : {}),
       ...(nextConditions ? { conditions: nextConditions } : {}),
       ...(nextSummons ? { summonedCreatures: nextSummons } : {}),
       ...(nextCombat ? { combat: nextCombat } : {}),

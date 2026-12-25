@@ -1,10 +1,15 @@
+import { paladinPathFeet } from "./dnd35-paladin";
 import { z } from "zod";
 import {
   CampaignSystem,
   characterSheetSchema,
   type CharacterSheet,
 } from "@/shared/schemas/campaign-persistence";
-import { psionDisciplines, psicrystalPersonalities } from "@/shared/schemas/dnd35-psion";
+import {
+  crystalPointSchema,
+  psionDisciplines,
+  psicrystalPersonalities,
+} from "@/shared/schemas/dnd35-psion";
 import { classicMinimumExperience } from "./dnd35-progression";
 import { classicSkill, classicSkillPointBudget } from "./dnd35-skills";
 import { d20EntitySchema } from "@/shared/d20/entities";
@@ -78,6 +83,11 @@ export function psicrystalProfile(s: Classic) {
     maximumHp: Math.max(1, Math.floor(hp / 2)),
     naturalArmor: n,
     intelligence: 6 + n,
+    size: "diminutive",
+    hardness: 8,
+    construct: true,
+    armorClass: 14 + n + (c.propulsionDay === day ? 2 : 0),
+    touchArmorClass: 14 + (c.propulsionDay === day ? 2 : 0),
     improvedEvasion: true,
     sightedFeet: 40,
     landSpeed: c.propulsionDay !== undefined && c.propulsionDay === day ? 30 : 0,
@@ -92,6 +102,11 @@ export function psicrystalProfile(s: Classic) {
     sightLink: b.level >= 13,
     channelPower: b.level >= 15,
   };
+}
+function gridDistance(a: { x: number; y: number }, b: { x: number; y: number }) {
+  const dx = Math.abs(a.x - b.x),
+    dy = Math.abs(a.y - b.y);
+  return 5 * Math.max(dx, dy) + 5 * Math.floor(Math.min(dx, dy) / 2);
 }
 const personalityModifiers: Record<string, string> = {
   artiste: "skill.craft",
@@ -149,6 +164,17 @@ export const psionCommandSchema = z.strictObject({
     "crystal-propel",
     "crystal-flight",
     "crystal-sight",
+    "crystal-save",
+    "crystal-resistance",
+    "crystal-skill",
+    "crystal-communicate",
+    "crystal-position",
+    "crystal-move",
+    "crystal-focus",
+    "crystal-spend-focus",
+    "crystal-repair",
+    "crystal-vigor",
+    "crystal-touch-charge",
   ]),
   discipline: z.enum(psionDisciplines).optional(),
   powerIds: z.array(id).min(1).max(36).optional(),
@@ -166,6 +192,45 @@ export const psionCommandSchema = z.strictObject({
   ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]).optional(),
   damage: z.number().int().min(1).max(1000000).optional(),
   location: id.optional(),
+  skillId: id.optional(),
+  dc: z.number().int().min(0).max(1000).optional(),
+  take10: z.literal(true).optional(),
+  saveKind: z.enum(["fortitude", "reflex", "will"]).optional(),
+  saveForHalf: z.boolean().optional(),
+  effect: z
+    .enum([
+      "ordinary",
+      "poison",
+      "disease",
+      "sleep",
+      "paralysis",
+      "stun",
+      "death",
+      "necromancy",
+      "mind-affecting",
+      "nonlethal",
+      "ability-damage",
+      "ability-drain",
+      "fatigue",
+      "exhaustion",
+      "energy-drain",
+    ])
+    .optional(),
+  affectsObjects: z.literal(true).optional(),
+  harmless: z.literal(true).optional(),
+  ignoreHardness: z.literal(true).optional(),
+  manifesterLevel: z.number().int().min(1).max(200).optional(),
+  communicationMode: z.enum(["link", "speech"]).optional(),
+  message: z.string().min(1).max(500).optional(),
+  target: id.optional(),
+  targetLanguage: z.literal(true).optional(),
+  targetDistance: z.number().int().min(0).max(1000).optional(),
+  position: crystalPointSchema.optional(),
+  masterPosition: crystalPointSchema.optional(),
+  path: z.array(crystalPointSchema).min(1).max(60).optional(),
+  movementMode: z.enum(["walk", "climb", "fly"]).optional(),
+  difficultTerrain: z.literal(true).optional(),
+  shareMode: z.enum(["both", "crystal"]).optional(),
   encounterId: z.uuid().optional(),
   encounterVersion: z.number().int().positive().optional(),
 });
@@ -188,25 +253,63 @@ const reviewedFeats = new Set([
 export function updatePsion(
   raw: unknown,
   command: unknown,
-  clock?: { status: string },
+  clock?: {
+    status: string;
+    encounterId?: string;
+    version?: number;
+    round?: number;
+    order?: { characterId: string }[];
+    turn?: number;
+  },
   roll: (sides: number) => number = () => 1,
 ) {
   const a = characterSheetSchema.safeParse(raw),
     q = psionCommandSchema.safeParse(command);
-  if (
-    !a.success ||
-    a.data.system !== CampaignSystem.Dnd35 ||
-    !q.success ||
-    clock?.status === "active" ||
-    q.data.encounterId ||
-    q.data.encounterVersion
-  )
-    return null;
+  if (!a.success || a.data.system !== CampaignSystem.Dnd35 || !q.success) return null;
   const s = a.data,
     d = s.details,
     c = q.data,
     b = verifiedPsion(s);
   if (!d || (d.psion && !b)) return null;
+  const active = clock?.status === "active";
+  const crystalActions = [
+    "crystal-save",
+    "crystal-resistance",
+    "crystal-skill",
+    "crystal-communicate",
+    "crystal-position",
+    "crystal-move",
+    "crystal-propel",
+    "crystal-flight",
+    "crystal-focus",
+    "crystal-spend-focus",
+    "crystal-repair",
+    "crystal-vigor",
+    "crystal-touch-charge",
+    "crystal-injury",
+  ];
+  if (active) {
+    if (
+      !crystalActions.includes(c.action) ||
+      !clock?.encounterId ||
+      !clock.version ||
+      !clock.round ||
+      clock.encounterId !== c.encounterId ||
+      clock.version !== c.encounterVersion
+    )
+      return null;
+    if (
+      ![
+        "crystal-save",
+        "crystal-resistance",
+        "crystal-injury",
+        "crystal-communicate",
+        "crystal-position",
+      ].includes(c.action) &&
+      clock.order?.[clock.turn ?? -1]?.characterId !== c.characterId
+    )
+      return null;
+  } else if (c.encounterId || c.encounterVersion) return null;
   const psi = d.psionics,
     int = s.abilityScores.int;
   const effectiveInt = Math.max(
@@ -439,7 +542,21 @@ export function updatePsion(
   if (c.action === "recover") {
     if (!c.confirmed || !c.gameDay || c.gameDay <= (b.lastRecoveryDay ?? 0)) return null;
     return update(
-      { ...b, lastRecoveryDay: c.gameDay },
+      {
+        ...b,
+        lastRecoveryDay: c.gameDay,
+        ...(b.psicrystal
+          ? {
+              psicrystal: {
+                ...b.psicrystal,
+                focus: false,
+                heldTouch: undefined,
+                temporaryHp: 0,
+                vigor: undefined,
+              },
+            }
+          : {}),
+      },
       { ...psi, currentPowerPoints: psi.maximumPowerPoints, psionicFocus: false },
     );
   }
@@ -461,6 +578,10 @@ export function updatePsion(
     const current = (psi.currentPowerPoints ?? 0) - c.points;
     return save({
       ...d,
+      psion: {
+        ...b,
+        ...(b.psicrystal ? { psicrystal: { ...b.psicrystal, heldTouch: undefined } } : {}),
+      },
       psionics: {
         ...psi,
         currentPowerPoints: current,
@@ -510,6 +631,10 @@ export function updatePsion(
     const current = (psi.currentPowerPoints ?? 0) - c.points;
     return save({
       ...d,
+      psion: {
+        ...b,
+        ...(b.psicrystal ? { psicrystal: { ...b.psicrystal, heldTouch: undefined } } : {}),
+      },
       psionics: {
         ...psi,
         currentPowerPoints: current,
@@ -557,15 +682,293 @@ export function updatePsion(
   const crystal = b.psicrystal,
     cp = psicrystalProfile(s);
   if (!crystal || !cp || !c.confirmed || crystal.currentHp <= 0) return null;
+  const die = (sides: number) => {
+    const n = roll(sides);
+    return Number.isInteger(n) && n >= 1 && n <= sides ? n : null;
+  };
+  const mutate = (patch: Partial<typeof crystal>, newPsi = psi) =>
+    update({ ...b, psicrystal: { ...crystal, ...patch } }, newPsi);
+  const mark =
+    active && clock?.encounterId && clock.version
+      ? { lastActed: { encounterId: clock.encounterId, version: clock.version } }
+      : {};
+  const acted =
+    active &&
+    crystal.lastActed?.encounterId === clock?.encounterId &&
+    crystal.lastActed?.version === clock?.version;
+  const injury = (damage: number) => ({
+    temporaryHp: Math.max(0, (crystal.temporaryHp ?? 0) - damage),
+    currentHp: Math.max(0, crystal.currentHp - Math.max(0, damage - (crystal.temporaryHp ?? 0))),
+  });
+  const abilityMod = (ability: keyof Classic["abilityScores"]) =>
+    Math.floor(
+      (s.abilityScores[ability] +
+        (d.abilities?.inherent?.[ability] ?? 0) +
+        (d.abilities?.temporary?.[ability] ?? 0) -
+        (d.abilities?.damage?.[ability] ?? 0) -
+        (d.abilities?.drain?.[ability] ?? 0) -
+        10) /
+        2,
+    );
+  const concentration = () =>
+    Math.floor(
+      (s.skillRankHalves.find((r) => r.skillId.replace(/^srd35-skill-/, "") === "concentration")
+        ?.halves ?? 0) / 2,
+    ) +
+    abilityMod("con") +
+    (psicrystalBonuses(s, "skill.concentration").psicrystalPersonality ?? 0);
+  const clearShared = (distance: number) =>
+    distance > 5 && crystal.vigor?.shared ? { temporaryHp: 0, vigor: undefined } : {};
+  if (c.action === "crystal-position" && c.position && c.masterPosition) {
+    const distance = gridDistance(c.position, c.masterPosition);
+    return mutate({
+      position: c.position,
+      masterPosition: c.masterPosition,
+      distanceFeet: distance,
+      ...clearShared(distance),
+    });
+  }
+  if (c.action === "crystal-move") {
+    if (
+      !active ||
+      !clock?.encounterId ||
+      !clock.version ||
+      !crystal.position ||
+      !crystal.masterPosition ||
+      !c.path ||
+      !c.movementMode ||
+      (crystal.move?.encounterId === clock.encounterId && crystal.move.version === clock.version)
+    )
+      return null;
+    const speed =
+      c.movementMode === "fly"
+        ? cp.flySpeed
+        : c.movementMode === "climb"
+          ? cp.climbSpeed
+          : cp.landSpeed;
+    const feet = paladinPathFeet(crystal.position, c.path, !!c.difficultTerrain);
+    if (feet === null || feet > speed || (acted && feet > 5)) return null;
+    const position = c.path[c.path.length - 1],
+      distance = gridDistance(position, crystal.masterPosition);
+    return mutate({
+      position,
+      distanceFeet: distance,
+      move: { encounterId: clock.encounterId, version: clock.version, feet },
+      ...clearShared(distance),
+    });
+  }
+  if (c.action === "crystal-skill") {
+    const skill = c.skillId ? classicSkill(c.skillId) : null;
+    if (!skill?.ability || c.dc === undefined || acted || (c.take10 && skill.key !== "climb"))
+      return null;
+    const prop = cp.landSpeed > 0,
+      minimum = ["spot", "listen", "move-silently", "search"].includes(skill.key) ? 4 : 0;
+    const ranks = Math.max(
+      minimum,
+      Math.floor(
+        (s.skillRankHalves.find((r) => r.skillId.replace(/^srd35-skill-/, "") === skill.key)
+          ?.halves ?? 0) / 2,
+      ),
+    );
+    if ((skill.trained && ranks < 1) || (["str", "dex"].includes(skill.ability) && !prop))
+      return null;
+    const mod =
+      skill.key === "climb"
+        ? 2 + 8
+        : skill.ability === "str"
+          ? -5
+          : skill.ability === "dex"
+            ? 2
+            : skill.ability === "int"
+              ? Math.floor((cp.intelligence - 10) / 2)
+              : 0;
+    const modifier =
+      ranks +
+      mod +
+      (["listen", "spot"].includes(skill.key) ? 2 : 0) +
+      (skill.key === "hide" ? 12 : 0);
+    const n = c.take10 ? 10 : die(20);
+    if (n === null) return null;
+    return mutate({
+      lastSkill: { skillId: skill.key, roll: n, modifier, dc: c.dc, success: n + modifier >= c.dc },
+      ...mark,
+    });
+  }
+  if (c.action === "crystal-communicate" && c.communicationMode && c.message && cp.telepathy) {
+    if (
+      c.communicationMode === "speech" &&
+      (!cp.speech ||
+        !c.target ||
+        !c.targetLanguage ||
+        c.targetDistance === undefined ||
+        c.targetDistance > 30)
+    )
+      return null;
+    return mutate({
+      lastCommunication: { mode: c.communicationMode, message: c.message, target: c.target },
+    });
+  }
+  if (c.action === "crystal-resistance" && c.manifesterLevel && cp.powerResistance) {
+    const n = die(20);
+    if (n === null) return null;
+    return mutate({
+      lastResistance: {
+        roll: n,
+        manifesterLevel: c.manifesterLevel,
+        resisted: n + c.manifesterLevel < cp.powerResistance,
+      },
+    });
+  }
+  if (c.action === "crystal-save" && c.saveKind && c.dc !== undefined && c.damage !== undefined) {
+    const immune =
+      (!!c.effect && c.effect !== "ordinary") ||
+      (c.saveKind === "fortitude" && !c.affectsObjects && !c.harmless);
+    const ability = c.saveKind === "fortitude" ? "con" : c.saveKind === "reflex" ? "dex" : "wis";
+    const modifier = (d.combat?.savingThrows?.[c.saveKind]?.base ?? 0) + abilityMod(ability);
+    const n = immune ? undefined : die(20);
+    if (n === null) return null;
+    const success = immune || n === 20 || (n !== 1 && (n ?? 0) + modifier >= c.dc);
+    const damage = immune
+      ? 0
+      : success
+        ? c.saveForHalf && c.saveKind !== "reflex"
+          ? Math.floor(c.damage / 2)
+          : 0
+        : c.saveForHalf && c.saveKind === "reflex"
+          ? Math.floor(c.damage / 2)
+          : c.damage;
+    return mutate({
+      ...injury(Math.max(0, damage - (c.ignoreHardness ? 0 : 8))),
+      lastSave: {
+        kind: c.saveKind,
+        roll: n,
+        modifier,
+        success,
+        immune,
+        damage: Math.max(0, damage - (c.ignoreHardness ? 0 : 8)),
+      },
+    });
+  }
+  if (c.action === "crystal-focus" || c.action === "crystal-spend-focus") {
+    if (
+      !has("psicrystal-containment") ||
+      crystal.distanceFeet > 5 ||
+      !(psi.currentPowerPoints ?? 0) ||
+      acted
+    )
+      return null;
+    if (c.action === "crystal-focus") {
+      if (crystal.focus) return null;
+      const n = die(20);
+      if (n === null) return null;
+      return mutate({ focus: n + concentration() >= 20, ...mark });
+    }
+    if (!crystal.focus || c.dc === undefined) return null;
+    const modifier = concentration();
+    return mutate({
+      focus: false,
+      lastSkill: {
+        skillId: "concentration",
+        roll: 15,
+        modifier,
+        dc: c.dc,
+        success: 15 + modifier >= c.dc,
+      },
+      ...mark,
+    });
+  }
+  if (["crystal-repair", "crystal-vigor", "crystal-touch-charge"].includes(c.action)) {
+    const powerId =
+      c.action === "crystal-repair"
+        ? "srd35-power-psionic-repair-damage"
+        : c.action === "crystal-vigor"
+          ? "srd35-power-vigor"
+          : "srd35-power-dissipating-touch";
+    const known = learned.find((x) => x.powerId === powerId);
+    if (
+      !known ||
+      effectiveInt < 10 + known.level ||
+      !c.points ||
+      c.points > b.level ||
+      c.points > (psi.currentPowerPoints ?? 0) ||
+      crystal.distanceFeet > 5 ||
+      incapacitated ||
+      acted ||
+      d.conditions?.length
+    )
+      return null;
+    const nextPsi = {
+      ...psi,
+      currentPowerPoints: (psi.currentPowerPoints ?? 0) - c.points,
+      psionicFocus: (psi.currentPowerPoints ?? 0) > c.points && !!psi.psionicFocus,
+    };
+    if (c.action === "crystal-touch-charge") {
+      if (!cp.touchDelivery || crystal.heldTouch) return null;
+      return mutate(
+        { heldTouch: { powerId: "srd35-power-dissipating-touch", points: c.points }, ...mark },
+        nextPsi,
+      );
+    }
+    if (c.action === "crystal-repair") {
+      if (c.points < 3 || (c.points - 3) % 2 !== 0) return null;
+      let total = b.level;
+      for (let j = 0; j < 3 + (c.points - 3) / 2; j++) {
+        const n = die(8);
+        if (n === null) return null;
+        total += n;
+      }
+      const amount = Math.min(total, Math.max(0, cp.maximumHp - crystal.currentHp));
+      return mutate(
+        {
+          currentHp: crystal.currentHp + amount,
+          heldTouch: undefined,
+          lastPower: { powerId, amount },
+          ...mark,
+        },
+        nextPsi,
+      );
+    }
+    if (!active || !clock?.encounterId || !clock.round || !c.shareMode) return null;
+    const temporaryHp = c.points * 5,
+      expiresRound = clock.round + b.level * 10;
+    const crystalNext = {
+      ...crystal,
+      heldTouch: undefined,
+      temporaryHp,
+      vigor: { encounterId: clock.encounterId, expiresRound, shared: c.shareMode === "both" },
+      lastPower: { powerId, amount: temporaryHp },
+      ...mark,
+    };
+    if (c.shareMode === "crystal") return update({ ...b, psicrystal: crystalNext }, nextPsi);
+    const hp = d.combat?.hitPoints;
+    if (!hp) return null;
+    return save({
+      ...d,
+      psion: { ...b, psicrystal: crystalNext },
+      psionics: nextPsi,
+      combat: {
+        ...d.combat,
+        hitPoints: { ...hp, temporary: temporaryHp },
+        temporarySpellHp: { encounterId: clock.encounterId, expiresRound },
+      },
+    });
+  }
   if (c.action === "crystal-distance" && c.distanceFeet !== undefined)
     return update({
       ...b,
-      psicrystal: { ...crystal, distanceFeet: c.distanceFeet, location: c.location },
+      psicrystal: {
+        ...crystal,
+        distanceFeet: c.distanceFeet,
+        location: c.location,
+        position: undefined,
+        masterPosition: undefined,
+        ...clearShared(c.distanceFeet),
+      },
     });
   if (c.action === "crystal-injury" && c.damage)
     return update({
       ...b,
-      psicrystal: { ...crystal, currentHp: Math.max(0, crystal.currentHp - c.damage) },
+      psicrystal: { ...crystal, ...injury(Math.max(0, c.damage - (c.ignoreHardness ? 0 : 8))) },
     });
   if (c.action === "crystal-propel")
     return update({ ...b, psicrystal: { ...crystal, propulsionDay: b.lastRecoveryDay ?? 0 } });
@@ -654,3 +1057,189 @@ export const psionCatalog = [
     },
   }),
 ];
+
+export const crystalDeliverySchema = z.strictObject({
+  operationId: z.uuid(),
+  characterId: id,
+  targetId: id,
+  expectedRevision: z.number().int().positive(),
+  targetRevision: z.number().int().positive(),
+  expectedBranch: z.number().int().nonnegative(),
+  encounterId: z.uuid(),
+  encounterVersion: z.number().int().positive(),
+  mode: z.enum(["touch", "channel"]),
+  confirmed: z.literal(true),
+  distanceFeet: z.number().int().min(0).max(1000),
+  powerId: id.optional(),
+  points: z.number().int().min(1).max(20).optional(),
+});
+export function resolveCrystalDelivery(
+  raw: unknown,
+  targetRaw: unknown,
+  command: unknown,
+  clock: {
+    status: string;
+    encounterId: string;
+    version: number;
+    round: number;
+    order: { characterId: string }[];
+    turn: number;
+  },
+  touchAC: number | undefined,
+  resistance: number,
+  roll: (sides: number) => number,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    t = characterSheetSchema.safeParse(targetRaw),
+    q = crystalDeliverySchema.safeParse(command);
+  if (
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !t.success ||
+    t.data.system !== CampaignSystem.Dnd35 ||
+    !q.success
+  )
+    return null;
+  const s = a.data,
+    d = s.details,
+    b = verifiedPsion(s),
+    p = psicrystalProfile(s),
+    c = q.data,
+    crystal = b?.psicrystal,
+    psi = d?.psionics;
+  if (
+    !b ||
+    !crystal ||
+    !p ||
+    !psi ||
+    !d ||
+    crystal.currentHp <= 0 ||
+    c.characterId === c.targetId ||
+    clock.status !== "active" ||
+    c.encounterId !== clock.encounterId ||
+    c.encounterVersion !== clock.version ||
+    clock.order[clock.turn]?.characterId !== c.characterId ||
+    (crystal.lastActed?.encounterId === clock.encounterId &&
+      crystal.lastActed.version === clock.version) ||
+    touchAC === undefined
+  )
+    return null;
+  const target = t.data,
+    hp = target.details?.combat?.hitPoints;
+  if (!hp || hp.current === undefined || hp.maximum === undefined || hp.current <= -10) return null;
+  const int =
+    s.abilityScores.int +
+    (d.abilities?.inherent?.int ?? 0) +
+    (d.abilities?.temporary?.int ?? 0) -
+    (d.abilities?.damage?.int ?? 0) -
+    (d.abilities?.drain?.int ?? 0);
+  let points: number,
+    nextPsi = psi,
+    bonus: number;
+  if (c.mode === "touch") {
+    if (
+      !p.touchDelivery ||
+      !crystal.heldTouch ||
+      c.distanceFeet !== 0 ||
+      c.powerId ||
+      c.points ||
+      p.landSpeed === 0
+    )
+      return null;
+    points = crystal.heldTouch.points;
+    bonus = 4 + 2 + Math.floor(b.level / 2);
+  } else {
+    if (
+      !p.channelPower ||
+      !p.telepathy ||
+      c.powerId !== "srd35-power-energy-ray" ||
+      !c.points ||
+      c.points > b.level ||
+      c.points > (psi.currentPowerPoints ?? 0) ||
+      c.distanceFeet > 25 + 5 * Math.floor(b.level / 2) ||
+      !psi.powers?.some((x) => x.powerId === c.powerId && int >= 10 + x.level) ||
+      d.conditions?.length ||
+      (d.combat?.hitPoints?.current ?? 0) <= 0
+    )
+      return null;
+    points = c.points;
+    bonus = (d.combat?.baseAttackBonus ?? 0) + Math.floor((s.abilityScores.dex - 10) / 2);
+    nextPsi = {
+      ...psi,
+      currentPowerPoints: (psi.currentPowerPoints ?? 0) - points,
+      psionicFocus: (psi.currentPowerPoints ?? 0) > points && !!psi.psionicFocus,
+    };
+  }
+  const die = roll(20);
+  if (!Number.isInteger(die) || die < 1 || die > 20) return null;
+  const hit = die === 20 || (die !== 1 && die + bonus >= touchAC);
+  let resisted = false,
+    damage = 0;
+  if (hit && resistance > 0) {
+    const n = roll(20);
+    if (n < 1 || n > 20 || !Number.isInteger(n)) return null;
+    resisted = n + b.level < resistance;
+  }
+  if (hit && !resisted) {
+    for (let i = 0; i < points; i++) {
+      const n = roll(6);
+      if (n < 1 || n > 6 || !Number.isInteger(n)) return null;
+      damage += n;
+    }
+    // Channeled Energy Ray uses the reviewed sonic option (one less damage per die, minimum zero).
+    if (c.mode === "channel") {
+      const resist =
+        target.details?.combat?.energyResistance?.filter((r) => r.typeId === "sonic") ?? [];
+      if (resist.length > 1) return null;
+      damage = Math.max(0, damage - points - (resist[0]?.amount ?? 0));
+    }
+  }
+  const next = characterSheetSchema.safeParse({
+    ...s,
+    details: {
+      ...d,
+      psionics: nextPsi,
+      psion: {
+        ...b,
+        psicrystal: {
+          ...crystal,
+          heldTouch: c.mode === "touch" && !hit ? crystal.heldTouch : undefined,
+          lastActed: { encounterId: clock.encounterId, version: clock.version },
+          lastPower: {
+            powerId:
+              c.mode === "touch" ? "srd35-power-dissipating-touch" : "srd35-power-energy-ray",
+            amount: damage,
+          },
+        },
+      },
+    },
+  });
+  const temporary = hp.temporary ?? 0,
+    remaining = hp.current - Math.max(0, damage - temporary);
+  const targetNext = characterSheetSchema.safeParse({
+    ...target,
+    details: {
+      ...target.details,
+      combat: {
+        ...target.details?.combat,
+        hitPoints: {
+          ...hp,
+          current: remaining,
+          temporary: Math.max(0, temporary - damage),
+          stable: remaining < 0 && damage > 0 ? false : hp.stable,
+        },
+      },
+    },
+  });
+  return next.success && targetNext.success
+    ? {
+        sheet: next.data,
+        targetSheet: targetNext.data,
+        hit,
+        resisted,
+        damage,
+        roll: die,
+        modifier: bonus,
+      }
+    : null;
+}
