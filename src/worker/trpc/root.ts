@@ -1,5 +1,6 @@
 import {
   authorityProductRouter,
+  aiProductRouter,
   campaignProductRouter,
   characterProductRouter,
   inventoryProductRouter,
@@ -9,6 +10,7 @@ import { createCallerFactory, router } from "@/worker/trpc/trpc";
 
 export const appRouter = router({
   system: systemRouter,
+  ai: aiProductRouter,
   campaigns: campaignProductRouter,
   characters: characterProductRouter,
   inventory: inventoryProductRouter,

@@ -11,6 +11,7 @@ describe("operation deadlines", () => {
     expect(selectHttpTimeout("/api/v1/health", "HEAD")).toBe(5_000);
     expect(selectHttpTimeout("/api/v1/version", "GET")).toBe(15_000);
     expect(selectHttpTimeout("/api/v1/example", "POST")).toBe(30_000);
+    expect(selectHttpTimeout("/api/v1/trpc/ai.narrate", "POST")).toBe(120_000);
     expect(OPERATION_TIMEOUT_MS.ai).toBe(120_000);
     expect(OPERATION_TIMEOUT_MS.database).toBe(10_000);
   });

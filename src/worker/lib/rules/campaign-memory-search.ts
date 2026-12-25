@@ -39,14 +39,21 @@ export function createCampaignMemorySearch(store: Store, index: Index, embed: Em
       await store.markIndexed(memory, now);
       return true;
     },
-    async recall(token: string, campaignId: string, query: string, now: Date, limit = 8) {
+    async recall(
+      token: string,
+      campaignId: string,
+      query: string,
+      now: Date,
+      limit = 8,
+      partyOnly = false,
+    ) {
       const text = query.trim();
       if (!text || text.length > 500 || !Number.isInteger(limit) || limit < 1 || limit > 10)
         throw new RangeError("Invalid memory query.");
       const access = await store.authorized(token, campaignId, now);
       if (!access) return null;
       const values = await vector(embed, text);
-      const groups = access.owner ? ["party", "owner"] : ["party"];
+      const groups = access.owner && !partyOnly ? ["party", "owner"] : ["party"];
       const matches = (
         await Promise.all(
           groups.map(
@@ -84,6 +91,7 @@ export function createCampaignMemorySearch(store: Store, index: Index, embed: Em
         const memory = known.get(match.id);
         if (
           !memory ||
+          (partyOnly && memory.audience !== "party") ||
           seen.has(match.id) ||
           memory.sequence !== match.metadata?.sequence ||
           memory.branch !== match.metadata?.branch

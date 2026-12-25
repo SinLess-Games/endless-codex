@@ -1,3 +1,5 @@
+import { executeDevelopmentTurn } from "@/worker/lib/rules/ai-narrator";
+import { aiTurnDraftSchema } from "@/shared/schemas/ai-gameplay";
 import { createCampaignMemoryStore } from "@/worker/database/campaign-memory";
 import { campaignMemoryDraftSchema } from "@/shared/schemas/campaign-memory";
 import { projectD20Character } from "@/shared/d20/character-projection";
@@ -123,6 +125,28 @@ function requirePersistencePreview(ctx: RequestContext) {
 
 const lifecycleCommand = { action: z.enum(["delete", "recover"]), confirm: z.literal(true) };
 
+export const aiProductRouter = router({
+  narrate: publicProcedure
+    .input(scope.extend(aiTurnDraftSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const flags = ctx.env as Record<string, unknown>;
+      if (flags.AUTH_AI_NARRATOR_DEV_ENABLED !== "true") throw new TRPCError({ code: "NOT_FOUND" });
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return executeDevelopmentTurn(
+        {
+          DB: db,
+          RULESET_EMBEDDINGS: ctx.env.RULESET_EMBEDDINGS,
+          RULESET_PLUGIN_INDEX: ctx.env.RULESET_PLUGIN_INDEX,
+        },
+        token,
+        campaignId,
+        draft,
+        ctx.deadline,
+      );
+    }),
+});
 export const campaignProductRouter = router({
   memories: publicProcedure.input(scope).query(async ({ ctx, input }) => {
     requirePersistencePreview(ctx);

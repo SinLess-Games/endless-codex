@@ -819,6 +819,72 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
     );
     await rpc("campaigns.remember", { ...scope, ...memory }, "POST", visitor.token, 404);
     await rpc("campaigns.memories", scope, "GET", visitor.token, 404);
+    const aiInput = {
+      ...scope,
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      action: "Describe the fictional crossroads",
+    };
+    const model = vi.fn(async (name: string) =>
+      name.includes("bge")
+        ? { data: [Array.from({ length: 1024 }, (_, i) => (i === 0 ? 1 : 0))] }
+        : {
+            choices: [
+              {
+                message: {
+                  content:
+                    "Snow falls over the ancient crossroads. A lantern flickers beside the eastern road.",
+                },
+                finish_reason: "stop",
+              },
+            ],
+            usage: { prompt_tokens: 90, completion_tokens: 20 },
+          },
+    );
+    const aiEnv = {
+      ...env,
+      AUTH_AI_NARRATOR_DEV_ENABLED: "true",
+      RULESET_EMBEDDINGS: { run: model },
+      RULESET_PLUGIN_INDEX: { query: vi.fn(async () => ({ matches: [], count: 0 })) },
+    } as unknown as Env;
+    await rpc("ai.narrate", aiInput, "POST", owner.token, 404);
+    await rpc("ai.narrate", aiInput, "POST", visitor.token, 404, aiEnv);
+    await rpc("ai.narrate", { ...aiInput, expectedBranch: 1 }, "POST", owner.token, 409, aiEnv);
+    await rpc("ai.narrate", aiInput, "POST", owner.token, 503, {
+      ...aiEnv,
+      RULESET_EMBEDDINGS: undefined,
+    });
+    expect(model).not.toHaveBeenCalled();
+    expect(await rpc("ai.narrate", aiInput, "POST", owner.token, 200, aiEnv)).toMatchObject({
+      state: "proposed",
+      branch: 0,
+      model: "@cf/openai/gpt-oss-120b",
+      usage: { inputTokens: 90, outputTokens: 20 },
+    });
+    const count = model.mock.calls.length;
+    await rpc("ai.narrate", aiInput, "POST", owner.token, 429, aiEnv);
+    expect(model.mock.calls.length).toBe(count);
+    await rpc(
+      "ai.narrate",
+      { ...aiInput, operationId: crypto.randomUUID() },
+      "POST",
+      owner.token,
+      502,
+      {
+        ...aiEnv,
+        RULESET_EMBEDDINGS: {
+          run: vi.fn().mockRejectedValue(new Error("fixture outage")),
+        } as unknown as Ai,
+      },
+    );
+    expect(
+      await db
+        .prepare(
+          "SELECT state,input_tokens,output_tokens FROM ai_development_runs WHERE campaign_id=? AND operation_id=?",
+        )
+        .bind(c.id, aiInput.operationId)
+        .first(),
+    ).toEqual({ state: "completed", input_tokens: 90, output_tokens: 20 });
 
     expect(await rpc("campaigns.ruleset", scope)).toMatchObject({ system: CampaignSystem.Dnd35 });
     await rpc("campaigns.ruleset", scope, "GET", visitor.token, 404);

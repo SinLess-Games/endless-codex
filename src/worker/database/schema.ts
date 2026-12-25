@@ -2000,3 +2000,29 @@ export const campaignMemoryRestores = sqliteTable(
     ),
   ],
 );
+
+// Development AI execution receipts. No prompts, generated prose or secrets.
+export const aiDevelopmentRuns = sqliteTable(
+  "ai_development_runs",
+  {
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    operationId: text("operation_id").notNull(),
+    userId: text("user_id").notNull(),
+    day: text("day").notNull(),
+    requestHash: text("request_hash").notNull(),
+    state: text("state", { enum: ["started", "completed", "failed"] }).notNull(),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.operationId] }),
+    index("ai_development_day").on(t.day),
+    check(
+      "ai_development_receipt",
+      sql`length(${t.requestHash})=64 AND ${t.state} IN ('started','completed','failed') AND (${t.inputTokens} IS NULL OR ${t.inputTokens}>=0) AND (${t.outputTokens} IS NULL OR ${t.outputTokens}>=0)`,
+    ),
+  ],
+);
