@@ -181,6 +181,18 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   magicCraftProjects: z.array(magicCraftProjectSchema).max(2).optional(),
   magicCraftLastDay: whole.optional(),
   mundaneCraftProjects: z.array(mundaneCraftProjectSchema).max(2).optional(),
+  augmentedAlchemyItems: z
+    .array(
+      z.strictObject({
+        inventoryEntryId: ref,
+        itemId: ref,
+        damage: whole.optional(),
+        durationRounds: whole.optional(),
+        areaFeet: whole.optional(),
+      }),
+    )
+    .max(128)
+    .optional(),
   wondrousEnchantments: z.array(wondrousEnchantmentSchema).optional(),
   identity: z
     .strictObject({
@@ -552,6 +564,15 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         summonId: z.uuid(),
         creatureId: ref,
         creatureRevision: whole,
+        augmentation: z
+          .strictObject({
+            strength: whole,
+            constitution: whole,
+            bonusHp: whole,
+            attackBonus: whole,
+            damageBonus: whole,
+          })
+          .optional(),
         spellId: ref,
         encounterId: z.uuid(),
         expiresRound: whole,

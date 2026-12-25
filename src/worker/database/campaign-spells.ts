@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { firstTenCommandSchema, updateFirstTen } from "@/shared/rules-engine/dnd35-feat-first-ten";
 import { wilderCommandSchema, updateWilder } from "@/shared/rules-engine/dnd35-wilder";
 import { campaignCombatEngine } from "@/shared/rules-engine/combat-engine";
@@ -3618,7 +3619,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const { sheet: baseSheet, ...paid } = next,
         inventoryEntryId = d.upgradeEntryId ?? crypto.randomUUID(),
         commit = crypto.randomUUID();
-      const sheet =
+      const craftedSheet =
         baseSheet.system === CampaignSystem.Dnd35 &&
         baseSheet.details?.artificer &&
         !d.addEnchantment &&
@@ -3645,6 +3646,35 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               },
             })
           : baseSheet;
+      const alchemyInstance =
+        "augmentedAlchemy" in paid
+          ? z
+              .object({
+                damage: z.number().optional(),
+                durationRounds: z.number().optional(),
+                areaFeet: z.number().optional(),
+              })
+              .safeParse(paid.augmentedAlchemy)
+          : undefined;
+      const sheet =
+        alchemyInstance?.success &&
+        paid.quantity === 1 &&
+        craftedSheet.system === CampaignSystem.Dnd35
+          ? characterSheetSchema.parse({
+              ...craftedSheet,
+              details: {
+                ...craftedSheet.details,
+                augmentedAlchemyItems: [
+                  ...(craftedSheet.details?.augmentedAlchemyItems ?? []),
+                  {
+                    inventoryEntryId,
+                    itemId: d.itemId,
+                    ...alchemyInstance.data,
+                  },
+                ],
+              },
+            })
+          : craftedSheet;
       const result = {
           ...paid,
           ...(paid.quantity === 1 ? { inventoryEntryId } : {}),
@@ -4981,7 +5011,16 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const verifiedMaterialIds = materials.map((m) => m.id);
       const clock = row.encounterState ? JSON.parse(row.encounterState) : null;
       let verifiedSummon:
-        { id: string; revision: number; fingerprint: string; hitPoints?: number } | undefined;
+        | {
+            id: string;
+            revision: number;
+            fingerprint: string;
+            hitPoints?: number;
+            hitDice?: number;
+            str?: number;
+            con?: number;
+          }
+        | undefined;
       if (definition.kind === "spell") {
         const summons =
           definition.data.resolution?.effects.filter((e) => e.kind === "summon") ?? [];
@@ -5021,6 +5060,15 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             revision: ref.revision,
             fingerprint: row.fingerprint,
             hitPoints: summonEntity.data.hitPoints,
+            hitDice:
+              typeof summonEntity.extension?.srd35Source === "object" &&
+              summonEntity.extension.srd35Source !== null &&
+              "hitDice" in summonEntity.extension.srd35Source &&
+              typeof summonEntity.extension.srd35Source.hitDice === "number"
+                ? summonEntity.extension.srd35Source.hitDice
+                : summonEntity.data.level,
+            str: summonEntity.data.abilities?.str?.score,
+            con: summonEntity.data.abilities?.con?.score,
           };
         }
       }

@@ -344,6 +344,8 @@ export function createCampaignPersistenceStore(binding: D1Database) {
             next = sheet.details;
           if (
             !validWearableSlots(sheet) ||
+            JSON.stringify(old?.augmentedAlchemyItems) !==
+              JSON.stringify(next?.augmentedAlchemyItems) ||
             JSON.stringify(old?.feats?.filter((x) => x.sourceId === "dm-confirmed-feat") ?? []) !==
               JSON.stringify(
                 next?.feats?.filter((x) => x.sourceId === "dm-confirmed-feat") ?? [],

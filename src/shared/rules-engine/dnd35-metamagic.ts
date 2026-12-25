@@ -1,3 +1,4 @@
+import { automaticMetamagicRank } from "./dnd35-feat-next-ten";
 import type { CampaignSystem, CharacterSheet } from "@/shared/schemas/campaign-persistence";
 type Classic = Extract<CharacterSheet, { system: CampaignSystem.Dnd35 }>;
 const deltas: Readonly<Record<string, number>> = {
@@ -30,7 +31,8 @@ export function classicMetamagic(
     names.some((n) => !Object.prototype.hasOwnProperty.call(deltas, n) || !owned.has(n))
   )
     return null;
-  const total = names.reduce((n, id) => n + deltas[id], 0);
+  const automatic = names.filter((id) => automaticMetamagicRank(sheet, id) >= baseLevel);
+  const total = names.reduce((n, id) => n + (automatic.includes(id) ? 0 : deltas[id]), 0);
   const heightened = names.includes("heighten-spell") ? slotLevel - total : baseLevel;
   if (
     baseLevel + total > slotLevel ||
@@ -39,6 +41,7 @@ export function classicMetamagic(
     return null;
   return {
     slotLevel,
+    automatic,
     effectiveLevel: heightened,
     empower: names.includes("empower-spell"),
     maximize: names.includes("maximize-spell"),

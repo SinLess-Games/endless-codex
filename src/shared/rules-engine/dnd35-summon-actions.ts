@@ -103,18 +103,22 @@ export function resolveSummonAttack(
     return n;
   };
   const n = die(20),
-    hit = n === 20 || (n !== 1 && n + src.data.attack.bonus >= ac);
+    hit =
+      n === 20 || (n !== 1 && n + src.data.attack.bonus + (s.augmentation?.attackBonus ?? 0) >= ac);
   const critical =
     hit && n === 20
       ? (() => {
           const k = die(20);
-          return k === 20 || (k !== 1 && k + src.data.attack.bonus >= ac);
+          return (
+            k === 20 ||
+            (k !== 1 && k + src.data.attack.bonus + (s.augmentation?.attackBonus ?? 0) >= ac)
+          );
         })()
       : false;
   let amount = 0;
   if (hit)
     for (let i = 0; i < (critical ? 2 : 1); i++) {
-      let v = Number(m[3] ?? 0);
+      let v = Number(m[3] ?? 0) + (s.augmentation?.damageBonus ?? 0);
       for (let j = 0; j < Number(m[1]); j++) v += die(Number(m[2]));
       amount += Math.max(1, v);
     }

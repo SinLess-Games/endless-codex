@@ -9130,6 +9130,101 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ revision: 8 });
+    const epicFeatHero = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Epic feat fixture" },
+      now,
+    );
+    if (!epicFeatHero) throw Error("epic feat fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        epicFeatHero.id,
+        1,
+        {
+          ...base,
+          experience: 500000,
+          abilityScores: { ...base.abilityScores, int: 25 },
+          skillRankHalves: [
+            { skillId: "craft-alchemy", halves: 48 },
+            { skillId: "spellcraft", halves: 60 },
+          ],
+          details: {
+            featRulesMode: "derived",
+            advancement: { classLevels: [{ classId: "wizard", level: 30 }] },
+            combat: { armorClass: { natural: 2 }, hitPoints: { maximum: 80, current: 80 } },
+            feats: [
+              { featId: "quicken-spell" },
+              { featId: "silent-spell" },
+              { featId: "still-spell" },
+              { featId: "spell-focus", choice: "conjuration" },
+            ],
+            spellcasting: [
+              {
+                sourceId: "wizard",
+                tradition: "arcane",
+                casterLevel: 20,
+                ability: "int",
+                castingMode: "prepared",
+                slots: [{ level: 9, base: 4, used: 0 }],
+                spells: [],
+              },
+            ],
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const epicGrant = {
+      ...newFeat,
+      operationId: crypto.randomUUID(),
+      characterId: epicFeatHero.id,
+      expectedRevision: 2,
+      featId: "armor-skin",
+      choice: undefined,
+    };
+    const skins = await Promise.all([
+      casts.firstTenFeat(owner.token, campaign.id, epicGrant, now),
+      casts.firstTenFeat(owner.token, campaign.id, epicGrant, now),
+    ]);
+    expect(skins[0]).toMatchObject({ revision: 3, featId: "armor-skin" });
+    expect(skins[1]).toEqual(skins[0]);
+    expect(
+      await casts.firstTenFeat(
+        owner.token,
+        campaign.id,
+        { ...epicGrant, operationId: crypto.randomUUID(), expectedRevision: 3 },
+        now,
+      ),
+    ).toMatchObject({ revision: 4 });
+    expect(
+      await casts.firstTenFeat(
+        owner.token,
+        campaign.id,
+        {
+          ...epicGrant,
+          operationId: crypto.randomUUID(),
+          expectedRevision: 4,
+          featId: "automatic-quicken-spell",
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: 5 });
+    expect(
+      await casts.firstTenFeat(
+        owner.token,
+        campaign.id,
+        {
+          ...epicGrant,
+          operationId: crypto.randomUUID(),
+          expectedRevision: 5,
+          featId: "augmented-alchemy",
+        },
+        now,
+      ),
+    ).toMatchObject({ revision: 6 });
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");
@@ -9196,7 +9291,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         ids[0],
         key,
       ).run();
-  }, 45000);
+  }, 90000);
   it("commits one server-issued gameplay check and memory under concurrent retries, refuses stale and unauthorized actions", async () => {
     const now = new Date(),
       at = now.getTime();

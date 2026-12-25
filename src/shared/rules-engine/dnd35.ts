@@ -1,3 +1,4 @@
+import { armorSkinBonus } from "./dnd35-feat-next-ten";
 import { nonproficientArmorPenalty } from "./dnd35-feat-first-ten";
 import { verifiedWilder, wilderProfile } from "./dnd35-wilder";
 import { verifiedSoulknife, soulknifeProfile, soulknifeSpeedBonus } from "./dnd35-soulknife";
@@ -183,7 +184,11 @@ export const dnd35Rules: RulesetPlugin = {
         miscellaneous: ac.miscellaneous ?? 0,
         temporary: ac.temporary ?? 0,
       };
-      const armor = { armor: ac.armor ?? 0, shield: ac.shield ?? 0, natural: ac.natural ?? 0 };
+      const armor = {
+        armor: ac.armor ?? 0,
+        shield: ac.shield ?? 0,
+        natural: (ac.natural ?? 0) + armorSkinBonus(sheet),
+      };
       statistics.push(
         statistic("armorClass.normal", {
           ...shared,

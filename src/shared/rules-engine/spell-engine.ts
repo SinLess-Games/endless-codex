@@ -1,3 +1,4 @@
+import { augmentSummon, automaticMetamagicRank } from "./dnd35-feat-next-ten";
 import { antipsionicMagicBonus } from "./dnd35-feat-first-ten";
 import {
   familiarOwnerState,
@@ -65,7 +66,14 @@ type Input = {
   confirmedAreaRadiusFeet?: number;
   verifiedFocusIds?: readonly string[];
   verifiedMaterialIds?: readonly string[];
-  verifiedSummon?: { id: string; revision: number; hitPoints?: number };
+  verifiedSummon?: {
+    id: string;
+    revision: number;
+    hitPoints?: number;
+    hitDice?: number;
+    str?: number;
+    con?: number;
+  };
   summonId?: string;
   summonReadyVersion?: number;
   self: boolean;
@@ -396,13 +404,23 @@ export const classicSpells: SpellPlugin = {
       caster,
       input.level,
       slotLevel,
-      source.castingMode === "prepared" ? preparedMeta : requestedMeta,
+      source.castingMode === "prepared"
+        ? [
+            ...new Set([
+              ...preparedMeta,
+              ...requestedMeta.filter(
+                (id) =>
+                  automaticMetamagicRank(caster, id.replace(/^srd35-feat-/, "")) >= input.level,
+              ),
+            ]),
+          ]
+        : requestedMeta,
     );
     if (
       !meta ||
       meta.quicken !== (input.quickened === true) ||
       (meta.quicken &&
-        (source.castingMode !== "prepared" ||
+        ((source.castingMode !== "prepared" && !meta.automatic.includes("quicken-spell")) ||
           conversion ||
           (rules.casting?.action ?? "standard") !== "standard")) ||
       (source.castingMode === "spontaneous" &&
@@ -410,10 +428,19 @@ export const classicSpells: SpellPlugin = {
         !requestedMeta.length) ||
       (source.castingMode === "prepared" &&
         requestedMeta.length &&
-        JSON.stringify([...requestedMeta].sort()) !== JSON.stringify([...preparedMeta].sort())) ||
+        JSON.stringify(
+          [...requestedMeta]
+            .filter((id) => !meta.automatic.includes(id.replace(/^srd35-feat-/, "")))
+            .sort(),
+        ) !==
+          JSON.stringify(
+            [...preparedMeta]
+              .filter((id) => !meta.automatic.includes(id.replace(/^srd35-feat-/, "")))
+              .sort(),
+          )) ||
       (source.castingMode === "spontaneous" &&
         (input.encounterId || input.areaTargetCount) &&
-        requestedMeta.length) ||
+        requestedMeta.some((id) => !meta.automatic.includes(id.replace(/^srd35-feat-/, "")))) ||
       (source.sourceId === "bard" && meta.silent) ||
       (legacy && (preparedMeta.length || requestedMeta.length)) ||
       (meta.extend && rules.persistence?.mode !== "timed") ||
@@ -1184,6 +1211,8 @@ export const classicSpells: SpellPlugin = {
           : s,
       ),
     };
+    const augmentation =
+      summoned && input.verifiedSummon ? augmentSummon(caster, input.verifiedSummon) : undefined;
     const casterNext = {
       ...caster,
       details: {
@@ -1201,6 +1230,7 @@ export const classicSpells: SpellPlugin = {
                   spellId: input.spellId,
                   encounterId: input.encounterId,
                   spellLevel: input.level,
+                  ...(augmentation ? { augmentation } : {}),
                   concentrationModifier:
                     source.concentrationModifier ??
                     campaignRulesEngine
@@ -1209,8 +1239,12 @@ export const classicSpells: SpellPlugin = {
                     0,
                   ...(input.verifiedSummon?.hitPoints !== undefined
                     ? {
-                        hitPoints: input.verifiedSummon.hitPoints * summoned.quantity,
-                        maximumHitPoints: input.verifiedSummon.hitPoints * summoned.quantity,
+                        hitPoints:
+                          (input.verifiedSummon.hitPoints + (augmentation?.bonusHp ?? 0)) *
+                          summoned.quantity,
+                        maximumHitPoints:
+                          (input.verifiedSummon.hitPoints + (augmentation?.bonusHp ?? 0)) *
+                          summoned.quantity,
                       }
                     : {}),
                 },

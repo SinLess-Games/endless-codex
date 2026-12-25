@@ -1,3 +1,4 @@
+import { augmentedAlchemy, reviewedAlchemyProfile } from "./dnd35-feat-next-ten";
 import { spendCraftCopper, weights, type CraftingWallet } from "./dnd35-wallet";
 import { barbarianRage } from "./dnd35-barbarian";
 import { resolveClassicSkillAction } from "./dnd35-skill-actions";
@@ -603,6 +604,7 @@ export function advanceMundaneCraft(
       toolQuality: "ordinary" | "masterwork" | "improvised";
       take10: boolean;
       difficulty?: number;
+      augmentedAlchemy?: true;
     };
   },
   wallet: CraftingWallet,
@@ -628,10 +630,20 @@ export function advanceMundaneCraft(
     return null;
   if (item.kind !== "equipment" && item.kind !== "weapon" && item.kind !== "armor") return null;
   const price = item.data.price,
-    dc = mundaneCraftDifficulty(item, m.skillId, m.difficulty);
-  if (!price || !dc || !Object.prototype.hasOwnProperty.call(weights, price.denomination))
+    baseDc = mundaneCraftDifficulty(item, m.skillId, m.difficulty);
+  if (!price || !baseDc || !Object.prototype.hasOwnProperty.call(weights, price.denomination))
     return null;
-  const priceCopper = price.amount * weights[price.denomination as keyof typeof weights],
+  const originalPrice = price.amount * weights[price.denomination as keyof typeof weights];
+  const alchemyProfile =
+    m.augmentedAlchemy && m.skillId === "craft-alchemy"
+      ? reviewedAlchemyProfile(item.id)
+      : undefined;
+  const augmented = alchemyProfile
+    ? augmentedAlchemy(sheet, { priceCopper: originalPrice, difficulty: baseDc, ...alchemyProfile })
+    : null;
+  if (m.augmentedAlchemy && !augmented) return null;
+  const priceCopper = augmented?.priceCopper ?? originalPrice,
+    dc = augmented?.difficulty ?? baseDc,
     costs = mundaneCraftCosts(priceCopper);
   const quality = z
     .strictObject({ basePriceCopper: integer.min(1), componentPriceCopper: integer.min(1) })
@@ -654,7 +666,8 @@ export function advanceMundaneCraft(
       project.itemRevision !== item.revision ||
       project.skillId !== m.skillId ||
       project.difficulty !== dc ||
-      project.priceCopper !== priceCopper)
+      project.priceCopper !== priceCopper ||
+      !!project.augmentedAlchemy !== !!m.augmentedAlchemy)
   )
     return null;
   const makeResult = (
@@ -690,6 +703,7 @@ export function advanceMundaneCraft(
           materialsRuined,
           verifiedCraftExperience: undefined,
           maximumCharges: undefined,
+          ...(quantity && augmented ? { augmentedAlchemy: augmented } : {}),
         }
       : null;
   };
@@ -756,6 +770,7 @@ export function advanceMundaneCraft(
     difficulty: dc,
     progressCopper,
     ...(qualityPrice ? { qualityProgressCopper } : {}),
+    ...(m.augmentedAlchemy ? { augmentedAlchemy: true as const } : {}),
     materialsOwed: ruined ? Math.ceil((workingQuality ? qualityPrice : ordinaryPrice) / 6) : 0,
     lastDay: day,
   };

@@ -24,6 +24,7 @@ export const mundaneCraftProjectSchema = z.strictObject({
   difficulty: z.number().int().min(1).max(100),
   progressCopper: integer,
   qualityProgressCopper: integer.optional(),
+  augmentedAlchemy: z.literal(true).optional(),
   materialsOwed: integer,
   lastDay: integer,
 });

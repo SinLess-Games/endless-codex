@@ -1,3 +1,4 @@
+import { nextTenIds, nextTenEligibility } from "./dnd35-feat-next-ten";
 import { z } from "zod";
 import {
   characterSheetSchema,
@@ -49,7 +50,7 @@ export function firstTenEligibility(s: Classic, raw: string, choice?: string) {
   } else if (id === "armor-proficiency-heavy") {
     if (!armorProficient(s, "light")) missing.push("feat:armor-proficiency-light");
     if (!armorProficient(s, "medium")) missing.push("feat:armor-proficiency-medium");
-  } else return null;
+  } else return nextTenEligibility(s, raw, armorProficient(s, "light"));
   return { status: missing.length ? ("unmet" as const) : ("met" as const), missing };
 }
 export function abilityFocusBonus(s: Classic, attack: string) {
@@ -296,10 +297,11 @@ export function updateFirstTen(
     };
   }
   const feat = norm(c.featId ?? "");
-  if (!firstTenIds.some((x) => x === feat)) return null;
+  if (![...firstTenIds, ...nextTenIds].some((x) => x === feat)) return null;
   const repeat = feat === "ability-focus" || feat === "additional-magic-item-space";
+  const stack = feat === "armor-skin" || feat.startsWith("automatic-");
   if (
-    has(s, feat, repeat ? c.choice : undefined) ||
+    (!stack && has(s, feat, repeat ? c.choice : undefined)) ||
     (!repeat && feat !== "aligned-attack" && c.choice)
   )
     return null;

@@ -161,6 +161,7 @@ export const magicItemCraftSchema = magicItemActivationSchema
         period: z.enum(["day", "week"]),
         toolQuality: z.enum(["ordinary", "masterwork", "improvised"]),
         take10: z.boolean().default(false),
+        augmentedAlchemy: z.literal(true).optional(),
         difficulty: z.number().int().min(1).max(100).optional(),
       })
       .optional(),
