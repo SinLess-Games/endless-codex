@@ -244,6 +244,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
       inherent: z.partialRecord(ability, signed).optional(),
       temporary: z.partialRecord(ability, signed).optional(),
       damage: z.partialRecord(ability, whole).optional(),
+      burn: z.partialRecord(ability, whole).optional(),
       drain: z.partialRecord(ability, whole).optional(),
     })
     .optional(),
@@ -376,6 +377,25 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   featContext: z
     .strictObject({
       spelltouchedEnabled: z.boolean().optional(),
+      cloakDance: z
+        .strictObject({
+          encounterId: z.uuid(),
+          expiresVersion: whole,
+          percent: z.union([z.literal(20), z.literal(50)]),
+        })
+        .optional(),
+      defensiveStanceActive: z
+        .strictObject({ encounterId: z.uuid(), expiresVersion: whole })
+        .optional(),
+      defensiveStanceDay: whole.optional(),
+      defensiveStanceUsed: whole.optional(),
+      blindingSpeed: z
+        .strictObject({
+          day: whole,
+          used: whole,
+          active: z.strictObject({ encounterId: z.uuid(), expiresVersion: whole }).optional(),
+        })
+        .optional(),
       spellExposure: z.array(ref).max(64).optional(),
     })
     .optional(),

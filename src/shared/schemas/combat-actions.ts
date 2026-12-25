@@ -16,6 +16,7 @@ export const combatAttackSchema = z
     distanceFeet: z.number().int().min(1).max(10000).optional(),
     fullAttack: z.literal(true).optional(),
     cleaveFrom: z.uuid().optional(),
+    awesomeBlow: z.literal(true).optional(),
     alignedAttack: z.enum(["chaos", "law", "good", "evil", "chaotic", "lawful"]).optional(),
     sunderTargetAttackId: id.optional(),
     gameDay: z.number().int().min(1).max(999999).optional(),
@@ -38,6 +39,14 @@ export const combatAttackSchema = z
   })
   .refine((v) => v.attackerId !== v.targetId, "Self attack unsupported");
 const attackOutcome = z.strictObject({
+  awesomeBlow: z
+    .strictObject({
+      roll: z.number().int(),
+      dc: z.number().int(),
+      success: z.boolean(),
+      pushFeet: z.number().int(),
+    })
+    .optional(),
   alignedAttack: z
     .strictObject({ tag: z.string(), extraDamage: z.number().int().nonnegative() })
     .optional(),

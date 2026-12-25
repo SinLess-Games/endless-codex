@@ -1,3 +1,4 @@
+import { colossalWildShape } from "./dnd35-feat-fourth-ten";
 import { expireFamiliarEffects } from "./dnd35-sorcerer";
 import { expirePaladinSharedEffects } from "./dnd35-paladin";
 import { z } from "zod";
@@ -29,7 +30,15 @@ export const druidForms: Readonly<Record<string, Form>> = rawForms;
 const pin = { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 };
 const id = z.string().min(1).max(128);
 const neutral = (a: string | undefined) => !!a && ["ng", "ln", "n", "cn", "ne"].includes(a);
-const sizeValues: Record<string, number> = { tiny: 2, small: 1, medium: 0, large: -1, huge: -2 };
+const sizeValues: Record<string, number> = {
+  tiny: 2,
+  small: 1,
+  medium: 0,
+  large: -1,
+  huge: -2,
+  gargantuan: -4,
+  colossal: -8,
+};
 const milestones: Record<number, string[]> = {
   1: ["animal-companion", "nature-sense", "wild-empathy", "druidic"],
   2: ["woodland-stride"],
@@ -594,6 +603,7 @@ export function updateDruid(raw: unknown, command: unknown, clock?: Clock) {
             ...(b.level >= 8 ? ["large"] : []),
             ...(b.level >= 11 ? ["tiny"] : []),
             ...(b.level >= 15 ? ["huge"] : []),
+            ...(f.type === "animal" && colossalWildShape(s) ? ["colossal"] : []),
           ].includes(f.size);
     if (!allowed || (elemental ? b.elementalUsed >= p.elementalUses : b.shapeUsed >= p.shapeUses))
       return null;

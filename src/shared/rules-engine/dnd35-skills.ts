@@ -1,3 +1,4 @@
+import { breadthOfKnowledge, bladeproofSkin } from "./dnd35-feat-third-ten";
 import { nonproficientArmorPenalty } from "./dnd35-feat-first-ten";
 import { druidSense } from "./dnd35-druid";
 import catalog from "./dnd35-skill-catalog.json";
@@ -139,16 +140,25 @@ export function classicSkillStatistics(
     // Context-dependent untrained exceptions (e.g. common knowledge DC 10)
     // are handled through the separately adjudicated DM skill check helper.
     const limitedUntrained =
-      halves < 2 && (id.startsWith("knowledge-") || id === "sleight-of-hand");
-    if (sk.trained && halves < 2 && !limitedUntrained) continue;
+      halves < 2 &&
+      ((id.startsWith("knowledge-") && !breadthOfKnowledge(sheet)) || id === "sleight-of-hand");
+    if (
+      sk.trained &&
+      halves < 2 &&
+      !limitedUntrained &&
+      !(id.startsWith("knowledge-") && breadthOfKnowledge(sheet))
+    )
+      continue;
     const cap = classicSkillCap(sheet, id);
     if (cap !== null && halves > cap) continue;
     const recorded = extra.filter((x) => normalize(x.skillId) === id);
     if (recorded.length > 1) continue;
     const e = recorded[0];
     const armor = sheet.details?.skills?.armorCheckPenalty;
+    const skin = bladeproofSkin(sheet) ? -2 : 0;
     const penalty = sk.armor
-      ? Math.min(0, armor ?? e?.armorCheckPenalty ?? 0) * (armor === undefined ? 1 : sk.armor)
+      ? (Math.min(0, armor ?? e?.armorCheckPenalty ?? 0) + skin) *
+        (armor === undefined ? 1 : sk.armor)
       : ["ride", "swim"].includes(id)
         ? nonproficientArmorPenalty(sheet)
         : 0;

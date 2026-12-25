@@ -1,3 +1,11 @@
+import { fourthTenIds, fourthTenEligibility } from "./dnd35-feat-fourth-ten";
+import {
+  thirdTenIds,
+  thirdTenEligibility,
+  extraExposureSpells,
+  bodyFuel,
+  blindingSpeedBudget,
+} from "./dnd35-feat-third-ten";
 import { nextTenIds, nextTenEligibility } from "./dnd35-feat-next-ten";
 import { z } from "zod";
 import {
@@ -50,7 +58,12 @@ export function firstTenEligibility(s: Classic, raw: string, choice?: string) {
   } else if (id === "armor-proficiency-heavy") {
     if (!armorProficient(s, "light")) missing.push("feat:armor-proficiency-light");
     if (!armorProficient(s, "medium")) missing.push("feat:armor-proficiency-medium");
-  } else return nextTenEligibility(s, raw, armorProficient(s, "light"));
+  } else
+    return (
+      nextTenEligibility(s, raw, armorProficient(s, "light")) ??
+      thirdTenEligibility(s, raw, choice) ??
+      fourthTenEligibility(s, raw)
+    );
   return { status: missing.length ? ("unmet" as const) : ("met" as const), missing };
 }
 export function abilityFocusBonus(s: Classic, attack: string) {
@@ -202,9 +215,21 @@ export const firstTenCommandSchema = z.strictObject({
   expectedBranch: z.number().int().nonnegative(),
   characterId: z.string().min(1).max(128),
   expectedRevision: z.number().int().positive(),
-  action: z.enum(["enable-spelltouched", "record-exposure", "travel-roll", "grant-feat"]),
+  action: z.enum([
+    "enable-spelltouched",
+    "record-exposure",
+    "travel-roll",
+    "grant-feat",
+    "body-fuel",
+    "blinding-speed",
+    "cloak-dance",
+    "defensive-stance",
+  ]),
   confirmed: z.literal(true),
-  spell: z.enum(jauntSpells).optional(),
+  spell: z.enum([...jauntSpells, ...extraExposureSpells]).optional(),
+  fullConcealment: z.boolean().optional(),
+  units: z.number().int().min(1).max(20).optional(),
+  gameDay: z.number().int().positive().optional(),
   failedSave: z.boolean().optional(),
   saveRequired: z.boolean().optional(),
   featId: z.string().min(1).max(128).optional(),
@@ -228,7 +253,13 @@ export const firstTenIds = [
 export function updateFirstTen(
   raw: unknown,
   command: unknown,
-  clock?: { status: string },
+  clock?: {
+    status: string;
+    encounterId?: string;
+    version?: number;
+    order?: { characterId: string }[];
+    turn?: number;
+  },
   roll: (sides: number) => number = () => 1,
 ) {
   const a = characterSheetSchema.safeParse(raw),
@@ -237,9 +268,14 @@ export function updateFirstTen(
     !a.success ||
     a.data.system !== CampaignSystem.Dnd35 ||
     !q.success ||
-    clock?.status === "active" ||
-    q.data.encounterId ||
-    q.data.encounterVersion
+    (clock?.status === "active"
+      ? !["blinding-speed", "cloak-dance", "defensive-stance"].includes(q.data.action) ||
+        q.data.encounterId !== clock.encounterId ||
+        q.data.encounterVersion !== clock.version ||
+        clock.order?.[clock.turn ?? -1]?.characterId !== q.data.characterId
+      : !!q.data.encounterId ||
+        !!q.data.encounterVersion ||
+        ["blinding-speed", "cloak-dance", "defensive-stance"].includes(q.data.action))
   )
     return null;
   const s = a.data,
@@ -247,6 +283,108 @@ export function updateFirstTen(
     c = q.data,
     context = d?.featContext ?? {};
   if (!d) return null;
+  if (c.action === "cloak-dance") {
+    if (
+      !has(s, "cloak-dance") ||
+      fourthTenEligibility(s, "cloak-dance")?.status !== "met" ||
+      !clock?.encounterId ||
+      !clock.version ||
+      !clock.order?.length ||
+      context.cloakDance
+    )
+      return null;
+    const percent = c.fullConcealment ? 50 : 20;
+    return {
+      sheet: {
+        ...s,
+        details: {
+          ...d,
+          featContext: {
+            ...context,
+            cloakDance: {
+              encounterId: clock.encounterId,
+              expiresVersion: clock.version + clock.order.length,
+              percent,
+            },
+          },
+        },
+      },
+      result: { concealment: percent },
+    };
+  }
+  if (c.action === "defensive-stance") {
+    if (
+      !has(s, "bulwark-of-defense") ||
+      fourthTenEligibility(s, "bulwark-of-defense")?.status !== "met" ||
+      !clock?.encounterId ||
+      !clock.version ||
+      !clock.order?.length ||
+      !c.gameDay
+    )
+      return null;
+    const old = context.defensiveStanceActive,
+      used = context.defensiveStanceDay === c.gameDay ? (context.defensiveStanceUsed ?? 0) : 0,
+      limit = d.features?.find((x) => x.featureId === "defensive-stance")?.uses?.maximum ?? 0;
+    if (old || used >= limit || c.gameDay < (context.defensiveStanceDay ?? 0)) return null;
+    return {
+      sheet: {
+        ...s,
+        details: {
+          ...d,
+          featContext: {
+            ...context,
+            defensiveStanceDay: c.gameDay,
+            defensiveStanceUsed: used + 1,
+            defensiveStanceActive: {
+              encounterId: clock.encounterId,
+              expiresVersion: clock.version + clock.order.length,
+            },
+          },
+        },
+      },
+      result: { stanceUsed: used + 1 },
+    };
+  }
+  if (c.action === "body-fuel") {
+    const sheet = bodyFuel(s, c.units ?? 0);
+    return sheet ? { sheet, result: { powerPointsRecovered: 2 * (c.units ?? 0) } } : null;
+  }
+  if (c.action === "blinding-speed") {
+    const old = context.blindingSpeed,
+      day = c.gameDay ?? 0,
+      budget = blindingSpeedBudget(s);
+    const used = old?.day === day ? old.used : 0;
+    if (
+      !day ||
+      (old && day < old.day) ||
+      old?.active ||
+      used >= budget ||
+      !clock?.encounterId ||
+      !clock.version ||
+      !clock.order?.length
+    )
+      return null;
+    return {
+      sheet: {
+        ...s,
+        details: {
+          ...d,
+          featContext: {
+            ...context,
+            blindingSpeed: {
+              day,
+              used: used + 1,
+              active: {
+                encounterId: clock.encounterId,
+                expiresVersion: clock.version + clock.order.length,
+              },
+            },
+          },
+        },
+      },
+      result: { used: used + 1, remaining: budget - used - 1 },
+    };
+  }
   if (c.action === "enable-spelltouched") {
     if (context.spelltouchedEnabled) return null;
     return {
@@ -297,9 +435,11 @@ export function updateFirstTen(
     };
   }
   const feat = norm(c.featId ?? "");
-  if (![...firstTenIds, ...nextTenIds].some((x) => x === feat)) return null;
-  const repeat = feat === "ability-focus" || feat === "additional-magic-item-space";
-  const stack = feat === "armor-skin" || feat.startsWith("automatic-");
+  if (![...firstTenIds, ...nextTenIds, ...thirdTenIds, ...fourthTenIds].some((x) => x === feat))
+    return null;
+  const repeat =
+    feat === "ability-focus" || feat === "additional-magic-item-space" || feat === "bonus-domain";
+  const stack = feat === "armor-skin" || feat.startsWith("automatic-") || feat === "blinding-speed";
   if (
     (!stack && has(s, feat, repeat ? c.choice : undefined)) ||
     (!repeat && feat !== "aligned-attack" && c.choice)
@@ -310,12 +450,24 @@ export function updateFirstTen(
     (feat === "aligned-attack" || feat === "antipsionic-magic"
       ? psionicFeatEligibility(s, feat, c.choice)
       : { status: "met" });
-  if (eligibility.status !== "met") return null;
+  if (
+    eligibility.status !== "met" ||
+    (feat === "cleave" && (!has(s, "power-attack") || s.abilityScores.str < 13))
+  )
+    return null;
   return {
     sheet: {
       ...s,
       details: {
         ...d,
+        ...(feat === "bonus-domain" && d.cleric && c.choice
+          ? {
+              cleric: { ...d.cleric, domains: [...d.cleric.domains, c.choice] },
+              spellcasting: d.spellcasting?.map((x) =>
+                x.sourceId === "cleric" ? { ...x, domains: [...(x.domains ?? []), c.choice!] } : x,
+              ),
+            }
+          : {}),
         feats: [
           ...(d.feats ?? []),
           { featId: feat, choice: c.choice, sourceId: "dm-confirmed-feat" },

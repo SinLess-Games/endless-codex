@@ -26,7 +26,7 @@ export const clericDomains = [
 export const clericAlignment = z.enum(["lg", "ng", "cg", "ln", "n", "cn", "le", "ne", "ce"]);
 export const clericStateSchema = z.strictObject({
   level: z.number().int().min(1).max(20),
-  domains: z.tuple([z.enum(clericDomains), z.enum(clericDomains)]),
+  domains: z.array(z.enum(clericDomains)).min(2).max(22),
   patronAlignment: clericAlignment.optional(),
   patronDomains: z.array(z.enum(clericDomains)).max(22).optional(),
   conversion: z.enum(["cure", "inflict"]),

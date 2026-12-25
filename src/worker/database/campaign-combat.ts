@@ -57,6 +57,17 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         request = JSON.stringify(d);
       if (
         d.attackIndex !== 0 ||
+        (!!d.awesomeBlow &&
+          (!d.encounterId ||
+            !!d.fullAttack ||
+            !!d.sunderTargetAttackId ||
+            !!d.rangerStyle ||
+            !!d.cleaveFrom ||
+            !!d.alignedAttack ||
+            !!d.monkStrike ||
+            !!d.coupDeGrace ||
+            !!d.paladinSmite ||
+            !!d.deflect)) ||
         (!!d.alignedAttack &&
           (!!d.sunderTargetAttackId ||
             !!d.cleaveFrom ||
@@ -541,6 +552,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
                 : undefined,
             lucky: d.lucky,
             gameDay: d.gameDay,
+            awesomeBlow: d.awesomeBlow,
             alignedAttack: d.alignedAttack,
             defending: d.defending,
             target: JSON.parse(row.target),

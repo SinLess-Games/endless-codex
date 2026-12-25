@@ -9225,6 +9225,66 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ revision: 6 });
+    const thirdFeat = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Body Fuel fixture" },
+      now,
+    );
+    if (!thirdFeat) throw Error("third feat fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        thirdFeat.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, str: 16, dex: 16, con: 16 },
+          details: {
+            identity: { alignment: "cg", creatureTypeId: "humanoid" },
+            psionics: { maximumPowerPoints: 10, currentPowerPoints: 4, manifesterLevel: 3 },
+            combat: { armorClass: {}, hitPoints: { maximum: 30, current: 30 } },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const thirdGrant = {
+      ...newFeat,
+      operationId: crypto.randomUUID(),
+      characterId: thirdFeat.id,
+      expectedRevision: 2,
+      featId: "body-fuel",
+      choice: undefined,
+    };
+    expect(await casts.firstTenFeat(owner.token, campaign.id, thirdGrant, now)).toMatchObject({
+      revision: 3,
+      featId: "body-fuel",
+    });
+    const fuel = {
+      ...thirdGrant,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 3,
+      action: "body-fuel",
+      featId: undefined,
+      units: 2,
+    };
+    const fuelPair = await Promise.all([
+      casts.firstTenFeat(owner.token, campaign.id, fuel, now),
+      casts.firstTenFeat(owner.token, campaign.id, fuel, now),
+    ]);
+    expect(fuelPair[0]).toMatchObject({ revision: 4, powerPointsRecovered: 4 });
+    expect(fuelPair[1]).toEqual(fuelPair[0]);
+    const fuelSaved = await store.readSheet(player.token, campaign.id, thirdFeat.id, now);
+    expect(fuelSaved).toMatchObject({
+      sheet: {
+        details: {
+          abilities: { burn: { str: 2, dex: 2, con: 2 } },
+          psionics: { currentPowerPoints: 8 },
+        },
+      },
+    });
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

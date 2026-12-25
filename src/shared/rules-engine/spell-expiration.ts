@@ -40,6 +40,17 @@ export function expireEncounterSpellEffects(
     id !== undefined &&
     (encounterId === null || id === encounterId) &&
     (ended || (expires !== undefined && expires <= round));
+  const bs = details.featContext?.blindingSpeed;
+  const featTimed = (x: { encounterId: string; expiresVersion: number } | undefined) =>
+    !!x &&
+    (encounterId === null || x.encounterId === encounterId) &&
+    (ended || (version !== undefined && version >= x.expiresVersion));
+  const cloakExpired = featTimed(details.featContext?.cloakDance),
+    stanceExpired = featTimed(details.featContext?.defensiveStanceActive);
+  const bsExpired =
+    !!bs?.active &&
+    (encounterId === null || bs.active.encounterId === encounterId) &&
+    (ended || (version !== undefined && version >= bs.active.expiresVersion));
   const w = details.wilder;
   const wExpired = (x: { encounterId: string; expiresVersion: number } | undefined) =>
     !!x &&
@@ -72,6 +83,9 @@ export function expireEncounterSpellEffects(
     !!temp && (expired(temp.encounterId, temp.expiresRound) || concentrationExpired);
   if (
     JSON.stringify(summons) === JSON.stringify(nextSummons) &&
+    !bsExpired &&
+    !cloakExpired &&
+    !stanceExpired &&
     !euphoriaExpired &&
     !enervationExpired &&
     !volatileExpired &&
@@ -99,6 +113,16 @@ export function expireEncounterSpellEffects(
     ...sheet,
     details: {
       ...details,
+      ...(bsExpired || cloakExpired || stanceExpired
+        ? {
+            featContext: {
+              ...details.featContext,
+              ...(bsExpired ? { blindingSpeed: { ...bs, active: undefined } } : {}),
+              ...(cloakExpired ? { cloakDance: undefined } : {}),
+              ...(stanceExpired ? { defensiveStanceActive: undefined } : {}),
+            },
+          }
+        : {}),
       ...(w && (euphoriaExpired || enervationExpired || volatileExpired)
         ? {
             wilder: {

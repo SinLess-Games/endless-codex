@@ -1,3 +1,12 @@
+import { chaoticRage } from "./dnd35-feat-fourth-ten";
+import {
+  baneEnemy,
+  bladeproofSkin,
+  concealmentHit,
+  blindFight,
+  blindingSpeedActive,
+  awesomeBlowEligible,
+} from "./dnd35-feat-third-ten";
 import { alignedAttackTag, nonproficientArmorPenalty } from "./dnd35-feat-first-ten";
 import {
   applyWeaponAttacker,
@@ -52,6 +61,7 @@ type Input = {
   lucky?: { gameDay: number };
   gameDay?: number;
   alignedAttack?: string;
+  awesomeBlow?: true;
   defending?: number;
   target: unknown;
   attackId: string;
@@ -94,6 +104,7 @@ type Result = {
   weaponImpact?: WeaponImpact;
   luckyRerolled?: boolean;
   alignedAttack?: { tag: string; extraDamage: number };
+  awesomeBlow?: { roll: number; dc: number; success: boolean; pushFeet: number };
   psychicStrike?: {
     dice: number;
     damage: number;
@@ -188,6 +199,18 @@ export const classicCombat: CombatPlugin = {
         input.monkMixedIndex !== undefined)
     )
       return null;
+    const anarchic = chaoticRage(attacker, target);
+    const bane = baneEnemy(attacker, target) && ["melee", "ranged"].includes(attack.mode);
+    const awesome = !!input.awesomeBlow;
+    if (
+      awesome &&
+      (!awesomeBlowEligible(attacker, target) ||
+        attack.mode !== "melee" ||
+        input.fullAttack ||
+        input.rangerStyle ||
+        input.coupDeGrace)
+    )
+      return null;
     const has = (name: string) =>
       !!properties?.properties.includes(name as WeaponProperties["properties"][number]);
     const defending = input.defending ?? 0;
@@ -238,11 +261,27 @@ export const classicCombat: CombatPlugin = {
         )) ||
       td.combat.vulnerabilities?.length ||
       !actorState.canAttack ||
-      actorState.manualCombat ||
+      (actorState.manualCombat &&
+        !(
+          actorState.has("invisible") &&
+          actorState.active.every(
+            (x) =>
+              x === "invisible" ||
+              !["incorporeal", "grappling", "pinned", "petrified", "dead"].includes(x),
+          )
+        )) ||
       (actorState.prone && attack.mode === "ranged") ||
       ad.combat.concentration ||
       (bardMusicActive(attacker) && bardSongs[bardMusicActive(attacker)!.song].concentration) ||
-      targetState.manualCombat ||
+      (targetState.manualCombat &&
+        !(
+          targetState.has("invisible") &&
+          targetState.active.every(
+            (x) =>
+              x === "invisible" ||
+              !["incorporeal", "grappling", "pinned", "petrified", "dead"].includes(x),
+          )
+        )) ||
       targetState.unknown.length > 0
     )
       return null;
@@ -368,6 +407,12 @@ export const classicCombat: CombatPlugin = {
           ) -
           power +
           actorState.attackPenalty +
+          (bane ? 2 : 0) +
+          (awesome ? -4 : 0) +
+          Number(blindingSpeedActive(attacker)) +
+          (actorState.has("invisible") && !(attack.mode !== "ranged" && blindFight(target))
+            ? 2
+            : 0) +
           nonproficientArmorPenalty(attacker) +
           diff +
           Math.floor(barbarianAbilityBonus(attacker, ability) / 2) +
@@ -394,7 +439,15 @@ export const classicCombat: CombatPlugin = {
     )
       return null;
     const armorClass =
-      baseAc +
+      baseAc -
+      (actorState.has("invisible") && !(attack.mode !== "ranged" && blindFight(target))
+        ? Math.max(
+            0,
+            evalTarget?.statistics
+              .find((x) => x.key === "armorClass.normal")
+              ?.components.find((x) => x.key === "dexterity")?.value ?? 0,
+          )
+        : 0) +
       (precise ? 0 : (input.coverBonus ?? 0)) +
       (targetState.prone
         ? attack.mode === "ranged"
@@ -412,18 +465,20 @@ export const classicCombat: CombatPlugin = {
     let attackRoll = coup ? 20 : checked(20);
     const luckyRerolled = !!input.lucky && !hits(attackRoll);
     if (luckyRerolled) attackRoll = checked(20);
+    const concealment = Math.max(
+      actorState.concealment,
+      targetState.targetConcealment,
+      precise && input.concealmentPercent === 20 ? 0 : (input.concealmentPercent ?? 0),
+    );
     const hit =
       coup ||
       (hits(attackRoll) &&
-        (Math.max(
-          actorState.concealment,
-          precise && input.concealmentPercent === 20 ? 0 : (input.concealmentPercent ?? 0),
-        ) === 0 ||
-          checked(100) >
-            Math.max(
-              actorState.concealment,
-              precise && input.concealmentPercent === 20 ? 0 : (input.concealmentPercent ?? 0),
-            )));
+        concealmentHit(
+          attacker,
+          concealment,
+          attack.mode === "melee" || attack.mode === "natural",
+          checked,
+        ));
     const originalThreat = attack.criticalThreatMinimum ?? 20,
       baseThreat = attack.weaponDefinitionId
         ? fighterWeaponDefinition(attack.weaponDefinitionId)?.critical?.threatMinimum
@@ -450,6 +505,7 @@ export const classicCombat: CombatPlugin = {
           actorState.damagePenalty -
           mountPenalty +
           fighterBonus.damage +
+          (bane ? 2 : 0) +
           (attack.mode === "ranged" &&
           input.distanceFeet !== undefined &&
           input.distanceFeet <= 30 &&
@@ -486,10 +542,11 @@ export const classicCombat: CombatPlugin = {
     // Only typed, reviewed physical DR; legacy free text remains unsupported.
     const reductions = td.combat.physicalDamageReduction ?? [];
     const tags = new Set([
+      ...(anarchic.aligned ? ["chaotic"] : []),
       ...(aligned ? [aligned] : []),
       ...(attack.damageBypassTags ?? []),
       ...(attack.damageType ?? []),
-      ...((attack.enhancement ?? 0) >= 1 ? ["magic"] : []),
+      ...((attack.enhancement ?? 0) + (bane ? 2 : 0) >= 1 ? ["magic"] : []),
       ...((attack.enhancement ?? 0) >= 6 ? ["epic"] : []),
     ]);
     const physical = ["bludgeoning", "piercing", "slashing"].includes(attack.damageType?.[0] ?? "");
@@ -498,6 +555,7 @@ export const classicCombat: CombatPlugin = {
         ? Math.max(
             0,
             barbarianDamageReduction(target),
+            ...(tags.has("bludgeoning") ? [] : [bladeproofSkin(target)]),
             monkDamageReduction(target, tags),
             ...reductions.map((r) => {
               const bypass =
@@ -509,6 +567,9 @@ export const classicCombat: CombatPlugin = {
             }),
           )
         : 0;
+    if (hit && bane) damage += checked(6) + checked(6);
+    if (hit && anarchic.bonusDice)
+      for (let i = 0; i < anarchic.bonusDice; i++) damage += checked(6);
     const alignedDamage = hit && aligned ? checked(6) : 0;
     // Extra damage is not multiplied on a critical hit and shares the aligned
     // weapon hit's damage-reduction calculation.
@@ -558,10 +619,31 @@ export const classicCombat: CombatPlugin = {
     }
     const remainingNonlethal = (hp.nonlethal ?? 0) + nonlethal;
     if (remainingHp < -99999) return null;
+    let awesomeResult: Result["awesomeBlow"];
+    if (awesome && hit && damage > 0) {
+      const modifier = evalTarget?.statistics.find((x) => x.key === "save.reflex")?.value;
+      if (modifier === undefined) return null;
+      const n = checked(20),
+        success = n === 20 || (n !== 1 && n + modifier >= damage);
+      awesomeResult = { roll: n, dc: damage, success, pushFeet: success ? 0 : 10 };
+    }
     const next = characterSheetSchema.safeParse({
       ...target,
       details: {
         ...td,
+        ...(awesomeResult && !awesomeResult.success
+          ? {
+              conditions: [
+                ...(td.conditions ?? []),
+                {
+                  conditionId: "prone",
+                  sourceId: "awesome-blow",
+                  managedCondition: true,
+                  permanent: true,
+                },
+              ],
+            }
+          : {}),
         ...(strike?.ability && strike.abilityDamage
           ? {
               abilities: {
@@ -669,6 +751,7 @@ export const classicCombat: CombatPlugin = {
       ...(impact && properties?.properties.length ? { weaponImpact: impact } : {}),
       ...(luckyRerolled ? { luckyRerolled: true } : {}),
       ...(aligned ? { alignedAttack: { tag: aligned, extraDamage: alignedDamage } } : {}),
+      ...(awesomeResult ? { awesomeBlow: awesomeResult } : {}),
       ...(strike
         ? {
             psychicStrike: {
@@ -860,7 +943,7 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
           monkProfile ??
           actor.data.details?.combat?.attacks?.find((a) => a.id === input.attackId)
         )?.attackBonuses?.length;
-        if (!count || count < 2 || count > 5) return null;
+        if (!count || (count < 2 && !blindingSpeedActive(actor.data)) || count > 5) return null;
         const combat = actor.data.details?.combat;
         const profile =
           mindProfile ?? monkProfile ?? combat?.attacks?.find((a) => a.id === input.attackId);
@@ -892,7 +975,7 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
         let attacker: unknown = input.attacker;
         const results: Omit<Result, "targetSheet" | "fullAttack">[] = [];
         let final: Result | null = null;
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < count + Number(blindingSpeedActive(actor.data) && !mixed); i++) {
           const step = plugin.attack(
             {
               ...input,
@@ -902,7 +985,7 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
                   ? true
                   : undefined,
               ...(mixed ? { attackId: mixed[i], monkMixedIndex: i } : {}),
-              attackIndex: mixed ? 0 : i,
+              attackIndex: mixed || i === count ? 0 : i,
               attacker,
               target,
               ...(i > 0 ? { lucky: undefined } : {}),

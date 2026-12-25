@@ -1,3 +1,5 @@
+import { bulwarkDefense } from "./dnd35-feat-fourth-ten";
+import { blindingSpeedActive, blindsightRange } from "./dnd35-feat-third-ten";
 import { armorSkinBonus } from "./dnd35-feat-next-ten";
 import { nonproficientArmorPenalty } from "./dnd35-feat-first-ten";
 import { verifiedWilder, wilderProfile } from "./dnd35-wilder";
@@ -110,6 +112,7 @@ export const dnd35Rules: RulesetPlugin = {
     const state = classicConditionState(sheet);
     const statistics: RuleStatistic[] = [];
     const modifiers = {} as Record<Ability, number>;
+    const bulwark = bulwarkDefense(sheet);
     const limitations = [
       "Recorded modifiers are used as supplied. Derived feat bonuses require explicit opt-in; unreviewed prerequisites, class progressions, unreviewed conditional effects are not adjudicated; reviewed spell modifiers stack by type.",
     ];
@@ -120,10 +123,12 @@ export const dnd35Rules: RulesetPlugin = {
           0,
           sheet.abilityScores[a] +
             barbarianAbilityBonus(sheet, a) +
+            (a === "str" ? (bulwark?.str ?? 0) : a === "con" ? (bulwark?.con ?? 0) : 0) +
             (a === "str" ? clericStrengthBonus(sheet) : 0) +
             (d?.abilities?.inherent?.[a] ?? 0) +
             (d?.abilities?.temporary?.[a] ?? 0) -
             (d?.abilities?.damage?.[a] ?? 0) -
+            (d?.abilities?.burn?.[a] ?? 0) -
             (d?.abilities?.drain?.[a] ?? 0),
         ),
       );
@@ -156,6 +161,8 @@ export const dnd35Rules: RulesetPlugin = {
           }),
         );
     }
+    if (blindsightRange(sheet))
+      statistics.push(statistic("sense.blindsight", { feet: blindsightRange(sheet) }));
     const c = d?.combat;
     const ac = c?.armorClass;
     if (ac) {
@@ -195,7 +202,9 @@ export const dnd35Rules: RulesetPlugin = {
           defendingWeapon: d?.defendingWeapon?.amount ?? 0,
           ...armor,
           dexterity: dex,
-          dodge: state.loseDex ? 0 : (ac.dodge ?? 0),
+          dodge: state.loseDex
+            ? 0
+            : (ac.dodge ?? 0) + Number(blindingSpeedActive(sheet)) + (bulwark?.dodge ?? 0),
         }),
       );
       statistics.push(
@@ -206,7 +215,9 @@ export const dnd35Rules: RulesetPlugin = {
                 ...shared,
                 defendingWeapon: d?.defendingWeapon?.amount ?? 0,
                 dexterity: dex,
-                dodge: state.loseDex ? 0 : (ac.dodge ?? 0),
+                dodge: state.loseDex
+                  ? 0
+                  : (ac.dodge ?? 0) + Number(blindingSpeedActive(sheet)) + (bulwark?.dodge ?? 0),
               }
             : { recordedOverride: ac.touchOverride },
         ),
@@ -242,7 +253,7 @@ export const dnd35Rules: RulesetPlugin = {
                 : s.ability + Math.floor(barbarianAbilityBonus(sheet, a) / 2),
             racial: s.racial ?? 0,
             equipment: s.equipment ?? 0,
-            resistance: s.resistance ?? 0,
+            resistance: Math.max(s.resistance ?? 0, bulwark?.resistance ?? 0),
             miscellaneous: s.miscellaneous ?? 0,
             temporary: s.temporary ?? 0,
           }),
@@ -256,7 +267,7 @@ export const dnd35Rules: RulesetPlugin = {
           ability: s.ability ?? modifiers.dex,
           racial: s.racial ?? 0,
           equipment: s.equipment ?? 0,
-          resistance: s.resistance ?? 0,
+          resistance: Math.max(s.resistance ?? 0, bulwark?.resistance ?? 0),
           miscellaneous: s.miscellaneous ?? 0,
           temporary: s.temporary ?? 0,
           trapSense: barbarianTrapSense(sheet),
@@ -323,7 +334,8 @@ export const dnd35Rules: RulesetPlugin = {
             ((d.combat.speed.land +
               barbarianFastMovement(sheet) +
               monkSpeedBonus(sheet) +
-              soulknifeSpeedBonus(sheet)) *
+              soulknifeSpeedBonus(sheet) +
+              (blindingSpeedActive(sheet) ? Math.min(30, d.combat.speed.land) : 0)) *
               state.speedPercent) /
               100,
           ),
@@ -497,6 +509,9 @@ export const dnd35Rules: RulesetPlugin = {
       statistic(s.key, {
         ...Object.fromEntries(s.components.map((c) => [c.key, c.value])),
         ...classicFeatBonuses(sheet, s.key),
+        ...(blindingSpeedActive(sheet) && (s.key === "save.reflex" || s.key.startsWith("attack."))
+          ? { blindingSpeed: 1 }
+          : {}),
         ...psicrystalBonuses(sheet, s.key),
         ...(barbarianRage(sheet) && s.key.startsWith("armorClass.")
           ? { rageArmorPenalty: -2 }

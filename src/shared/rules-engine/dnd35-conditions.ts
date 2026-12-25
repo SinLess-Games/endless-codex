@@ -1,3 +1,5 @@
+import { cloakDanceConcealment } from "./dnd35-feat-fourth-ten";
+import { blindFight } from "./dnd35-feat-third-ten";
 import { wilderEnervated } from "./dnd35-wilder";
 import { paladinFearDiseaseImmune } from "./dnd35-paladin";
 import { clericTravelActive } from "./dnd35-cleric";
@@ -87,6 +89,7 @@ export function classicConditionState(sheet: Classic) {
     (d?.abilities?.inherent?.[a] ?? 0) +
     (d?.abilities?.temporary?.[a] ?? 0) -
     (d?.abilities?.damage?.[a] ?? 0) -
+    (d?.abilities?.burn?.[a] ?? 0) -
     (d?.abilities?.drain?.[a] ?? 0);
   if (Object.values(d?.abilities?.damage ?? {}).some((v) => v > 0)) active.add("ability-damaged");
   if (Object.values(d?.abilities?.drain ?? {}).some((v) => v > 0)) active.add("ability-drained");
@@ -165,7 +168,9 @@ export function classicConditionState(sheet: Classic) {
     noAction || has("pinned", "checked")
       ? 0
       : has("blinded", "entangled", "exhausted", "disabled")
-        ? 50
+        ? has("blinded") && !has("entangled", "exhausted", "disabled") && blindFight(sheet)
+          ? 75
+          : 50
         : 100;
   return {
     active: [...active],
@@ -205,7 +210,7 @@ export function classicConditionState(sheet: Classic) {
     initiativePenalty: -totalDrain - (has("deafened") ? 4 : 0),
     manualCombat: has("incorporeal", "invisible", "grappling", "pinned", "petrified", "dead"),
     concealment: has("blinded") ? 50 : 0,
-    targetConcealment: has("invisible") ? 50 : 0,
+    targetConcealment: Math.max(has("invisible") ? 50 : 0, cloakDanceConcealment(sheet)),
     prone: has("prone"),
     helpless: has("helpless"),
   };
