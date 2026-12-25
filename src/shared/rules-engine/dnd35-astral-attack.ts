@@ -108,7 +108,7 @@ export function resolveAstralAttack(
       tr = roll(20);
     if (!Number.isInteger(ar) || ar < 1 || ar > 20 || !Number.isInteger(tr) || tr < 1 || tr > 20)
       return null;
-    const am = p.hd + strMod + (ai - 4) * 4;
+    const am = p.grapple;
     const tm =
       victimSheet.details?.combat?.grappleModifier ??
       (victimSheet.details?.combat?.baseAttackBonus ?? 0) +

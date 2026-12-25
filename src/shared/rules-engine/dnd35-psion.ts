@@ -627,6 +627,26 @@ export function updatePsion(
     let next = record;
     if (c.action === "astral-injury") {
       if (c.damage === undefined || !c.damageType) return null;
+      let amount = c.damage;
+      if (
+        (c.effect && c.effect !== "ordinary") ||
+        (c.saveKind === "fortitude" && !c.affectsObjects && !c.harmless)
+      )
+        amount = 0;
+      else {
+        if (c.manifesterLevel && profile.powerResistance) {
+          const n = roll(20);
+          if (!Number.isInteger(n) || n < 1 || n > 20) return null;
+          if (n + c.manifesterLevel < profile.powerResistance) amount = 0;
+        }
+        if (amount && c.saveKind) {
+          if (c.dc === undefined) return null;
+          const n = roll(20);
+          if (!Number.isInteger(n) || n < 1 || n > 20) return null;
+          const success = n === 20 || (n !== 1 && n + profile.saves[c.saveKind] >= c.dc);
+          if (success) amount = c.saveForHalf ? Math.floor(amount / 2) : 0;
+        }
+      }
       if (c.astralOpportunityAttack) {
         if (
           record.astral.moveVersion !== clock.version ||
@@ -651,7 +671,7 @@ export function updatePsion(
           record.hitPoints -
             Math.max(
               0,
-              c.damage - Math.max(reduction, profile.resistances.includes(c.damageType) ? 5 : 0),
+              amount - Math.max(reduction, profile.resistances.includes(c.damageType) ? 5 : 0),
             ),
         ),
       };

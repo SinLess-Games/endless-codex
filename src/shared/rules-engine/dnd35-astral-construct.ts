@@ -13,7 +13,7 @@ const rows = [
   [16, 118, 40, 29, 25, 1, 8, 14, 39, 13, 10, 2, 15],
   [19, 144, 50, 33, 28, 2, 6, 16, 43, 11, 15, 2, 15],
 ] as const;
-// Reviewed passive menu choices. Other choices are refused until their action paths exist.
+// Reviewed menu choice identifiers for the pinned SRD profiles.
 export const astralMenus = {
   a: [
     "buff",
@@ -117,6 +117,12 @@ export function astralConstructProfile(
   return {
     level,
     hd,
+    grapple: [-1, 4, 7, 10, 18, 22, 25, 30, 38][level - 1] + muscle,
+    saves: {
+      fortitude: [0, 0, 1, 1, 2, 3, 4, 5, 6][level - 1],
+      reflex: [2, 2, 3, 3, 3, 4, 5, 6, 6][level - 1],
+      will: [0, 0, 1, 1, 2, 3, 4, 5, 6][level - 1],
+    },
     hitPoints:
       hp + (has("buff") ? 5 : 0) + (has("improved-buff") ? 15 : 0) + (has("extra-buff") ? 30 : 0),
     speed: speed + (has("celerity") ? 10 : 0),

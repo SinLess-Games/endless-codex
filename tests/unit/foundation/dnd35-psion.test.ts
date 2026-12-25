@@ -1712,3 +1712,83 @@ it("uses improved bull rush strength and Mobility against confirmed opportunity 
     ),
   ).toMatchObject({ details: { summonedCreatures: [{ hitPoints: 28 }] } });
 });
+
+it("enforces every astral menu profile, power resistance, immunity and actual saves", async () => {
+  const { astralConstructProfile, astralMenus } =
+    await import("@/shared/rules-engine/dnd35-astral-construct");
+  for (const [menu, abilities] of Object.entries(astralMenus)) {
+    const rank = menu === "a" ? 3 : menu === "b" ? 5 : 7;
+    for (const ability of abilities)
+      expect(
+        astralConstructProfile(rank, [{ menu: menu as "a" | "b" | "c", ability }], false),
+      ).not.toBeNull();
+  }
+  const encounterId = crypto.randomUUID(),
+    summonId = crypto.randomUUID(),
+    s = level(15);
+  const owner = {
+    ...s,
+    details: {
+      ...s.details,
+      summonedCreatures: [
+        {
+          summonId,
+          creatureId: "astral",
+          creatureRevision: 1,
+          spellId: "srd35-power-astral-construct",
+          encounterId,
+          expiresRound: 20,
+          hitPoints: 101,
+          maximumHitPoints: 101,
+          quantity: 1,
+          astral: {
+            level: 7,
+            choices: [{ menu: "c", ability: "power-resistance" }],
+            boosted: false,
+          },
+        },
+      ],
+    },
+  };
+  const clock = {
+    status: "active",
+    encounterId,
+    version: 3,
+    round: 2,
+    order: [{ characterId: "one" }],
+    turn: 0,
+  };
+  const injury = {
+    ...cmd,
+    action: "astral-injury",
+    confirmed: true,
+    astralId: summonId,
+    encounterId,
+    encounterVersion: 3,
+    damage: 20,
+    damageType: "fire",
+  };
+  const retained = (extra: Record<string, unknown>, n = 1) =>
+    updatePsion(owner, { ...injury, ...extra }, clock, () => n);
+  expect(retained({ manifesterLevel: 10 })).toMatchObject({
+    details: { summonedCreatures: [{ hitPoints: 101 }] },
+  });
+  expect(retained({ manifesterLevel: 10 }, 20)).toMatchObject({
+    details: { summonedCreatures: [{ hitPoints: 81 }] },
+  });
+  expect(retained({ effect: "poison" })).toMatchObject({
+    details: { summonedCreatures: [{ hitPoints: 101 }] },
+  });
+  expect(retained({ saveKind: "fortitude", dc: 20 })).toMatchObject({
+    details: { summonedCreatures: [{ hitPoints: 101 }] },
+  });
+  expect(retained({ saveKind: "reflex", saveForHalf: true, dc: 10 }, 10)).toMatchObject({
+    details: { summonedCreatures: [{ hitPoints: 91 }] },
+  });
+  expect(retained({ saveKind: "reflex", dc: 10 }, 1)).toMatchObject({
+    details: { summonedCreatures: [{ hitPoints: 81 }] },
+  });
+  expect(retained({ saveKind: "reflex" })).toBeNull();
+  expect(retained({ saveKind: "reflex", dc: 10 }, 0)).toBeNull();
+  expect(retained({ manifesterLevel: 10 }, 0)).toBeNull();
+});
