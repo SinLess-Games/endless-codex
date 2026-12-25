@@ -1,3 +1,4 @@
+import { verifiedCleric } from "@/shared/rules-engine/dnd35-cleric";
 import {
   applyMonkStrike,
   monkStrikeAdmission,
@@ -160,6 +161,18 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           ))
       )
         return null;
+      const cleric =
+        actor.success && actor.data.system === CampaignSystem.Dnd35
+          ? verifiedCleric(actor.data)
+          : null;
+      const smite =
+        !!cleric?.destructionReady &&
+        !cleric.exCleric &&
+        !d.fullAttack &&
+        !d.monkStrike &&
+        actor.success &&
+        actor.data.system === CampaignSystem.Dnd35 &&
+        actor.data.details?.combat?.attacks?.some((x) => x.id === d.attackId && x.mode === "melee");
       const computed = campaignCombatEngine.attack(
         { system: row.system, rulesetVersion: row.rulesetVersion, sheetVersion: row.sheetVersion },
         {
@@ -172,6 +185,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           monkFlurryWeapons: d.monkFlurryWeapons,
           powerAttack: d.powerAttack,
           coupDeGrace: d.coupDeGrace,
+          clericSmite: smite ? cleric?.level : undefined,
         },
         roll,
       );
@@ -180,6 +194,18 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
       let attackerSheet: unknown,
         strikeResult: unknown,
         deflected = false;
+      if (smite && cleric && actor.success && actor.data.system === CampaignSystem.Dnd35)
+        attackerSheet = characterSheetSchema.parse({
+          ...actor.data,
+          details: {
+            ...actor.data.details,
+            cleric: {
+              ...cleric,
+              destructionReady: false,
+              domainUses: { ...cleric.domainUses, destruction: 1 },
+            },
+          },
+        });
       if (
         d.monkStrike &&
         actor.success &&
@@ -253,7 +279,10 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         targetRevision: d.targetRevision + (computed.hit ? 1 : 0),
         ...out,
         ...(attackerSheet
-          ? { attackerRevision: d.attackerRevision + 1, monkStrike: strikeResult }
+          ? {
+              attackerRevision: d.attackerRevision + 1,
+              ...(strikeResult ? { monkStrike: strikeResult } : {}),
+            }
           : {}),
         ...(deflected ? { deflected: true } : {}),
       });

@@ -41,6 +41,8 @@ export const druidStateSchema = z.strictObject({
       adjustment: z.number().int().nonnegative(),
       currentHp: z.number().int().nonnegative(),
       maximumHp: z.number().int().positive(),
+      tricks: z.array(id).max(20).default([]),
+      lastCareDay: z.number().int().positive().optional(),
       lastEncounterId: z.uuid().optional(),
       lastActedVersion: z.number().int().positive().optional(),
     })

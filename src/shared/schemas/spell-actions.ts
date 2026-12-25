@@ -15,6 +15,7 @@ export const spellCastSchema = z.strictObject({
   metamagicFeatIds: z.array(id).max(6).optional(),
   conversionSpellId: id.optional(),
   quickened: z.boolean().optional(),
+  gameMinute: z.number().int().nonnegative().optional(),
   confirmedDistanceFeet: z.number().int().min(0).max(10000).optional(),
   confirmedAreaRadiusFeet: z.number().int().min(0).max(10000).optional(),
   summonChoice: z

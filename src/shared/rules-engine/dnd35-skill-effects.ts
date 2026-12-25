@@ -58,7 +58,12 @@ export function skillEffectDifficulty(
   task: string,
 ): number | undefined {
   if (target.kind !== "world" || !record) return undefined;
-  if (record.kind === "npc" && skillId === "diplomacy" && task === "influence-attitude") return 0;
+  if (
+    record.kind === "npc" &&
+    ["diplomacy", "wild-empathy"].includes(skillId) &&
+    task === "influence-attitude"
+  )
+    return 0;
   if (
     record.kind === "obstacle" &&
     ((skillId === "search" && ["find-trap", "secret-door", "hidden-door"].includes(task)) ||
@@ -160,7 +165,7 @@ export function applyClassicSkillEffect(input: {
   let next: World, effect: Record<string, unknown>;
   if (
     record.kind === "npc" &&
-    check.skillId === "diplomacy" &&
+    ["diplomacy", "wild-empathy"].includes(check.skillId) &&
     check.task === "influence-attitude"
   ) {
     const attitude = classicNpcAttitude(record.attitude, check.total);

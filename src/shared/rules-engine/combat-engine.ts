@@ -1,3 +1,4 @@
+import { clericStrengthBonus } from "./dnd35-cleric";
 import {
   monkAttackProfile,
   monkDamageReduction,
@@ -25,6 +26,7 @@ type Input = {
   powerAttack?: number;
   fullAttack?: true;
   coupDeGrace?: true;
+  clericSmite?: number;
   monkFlurryStep?: true;
   monkFlurryWeapons?: string[];
   monkMixedIndex?: number;
@@ -196,6 +198,8 @@ export const classicCombat: CombatPlugin = {
         ? undefined
         : storedBonus +
           rangePenalty +
+          (input.clericSmite ? 4 : 0) +
+          (ability === "str" ? Math.floor(clericStrengthBonus(attacker) / 2) : 0) +
           bardEffectModifiers(
             attacker,
             attack.mode === "ranged" ? "attack.ranged" : "attack.melee",
@@ -257,6 +261,10 @@ export const classicCombat: CombatPlugin = {
           formula.modifier +
           actorState.damagePenalty +
           powerDamage +
+          (input.clericSmite ?? 0) +
+          (attack.mode === "melee" || attack.mode === "natural"
+            ? Math.floor(clericStrengthBonus(attacker) / 2)
+            : 0) +
           bardCourageDamage(attacker) +
           (attack.mode === "melee" || attack.mode === "natural"
             ? Math.floor(

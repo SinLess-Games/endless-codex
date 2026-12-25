@@ -35,5 +35,24 @@ export const clericStateSchema = z.strictObject({
   exCleric: z.boolean().default(false),
   prayerHour: z.number().int().min(0).max(23),
   domainUses: z.partialRecord(z.enum(clericDomains), z.number().int().nonnegative()).default({}),
+  command: z
+    .array(
+      z.strictObject({
+        characterId: z.string().min(1).max(128),
+        channel: z.enum(["undead", "air", "earth", "fire", "water", "plant"]),
+        hitDice: z.number().int().positive(),
+      }),
+    )
+    .max(64)
+    .default([]),
+  strength: z
+    .strictObject({ encounterId: z.uuid(), expiresRound: z.number().int().positive() })
+    .optional(),
+  travel: z
+    .strictObject({ encounterId: z.uuid(), expiresRound: z.number().int().positive() })
+    .optional(),
+  animalSpeechThroughMinute: z.number().int().nonnegative().optional(),
+  destructionReady: z.boolean().default(false),
+  luckReady: z.boolean().default(false),
   favoredWeapon: z.string().min(1).max(128).optional(),
 });

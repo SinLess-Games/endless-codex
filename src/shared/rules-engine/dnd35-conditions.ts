@@ -1,3 +1,4 @@
+import { clericTravelActive } from "./dnd35-cleric";
 import { bardMusicActive } from "./dnd35-bard";
 import { barbarianAbilityBonus, barbarianRage, barbarianUncannyDodge } from "./dnd35-barbarian";
 import { classicSkill } from "./dnd35-skills";
@@ -56,7 +57,17 @@ export function classicConditionState(sheet: Classic) {
   const d = sheet.details,
     hp = d?.combat?.hitPoints;
   const active = new Set(
-    (d?.conditions ?? []).filter((c) => !c.spellModifier).map((c) => norm(c.conditionId)),
+    (d?.conditions ?? [])
+      .filter(
+        (c) =>
+          !c.spellModifier &&
+          !(
+            clericTravelActive(sheet) &&
+            c.spellCasterLevel !== undefined &&
+            ["entangled", "paralyzed", "grappling", "pinned"].includes(c.conditionId)
+          ),
+      )
+      .map((c) => norm(c.conditionId)),
   );
   const unknown = [...active].filter((x) => !ids.has(x));
   const rage = barbarianRage(sheet);

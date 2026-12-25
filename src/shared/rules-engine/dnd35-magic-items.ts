@@ -1,3 +1,4 @@
+import { clericMagicDeviceLevel } from "./dnd35-cleric";
 import { bardMusicActive } from "./dnd35-bard";
 import { barbarianRage } from "./dnd35-barbarian";
 import { craftingStages } from "./dnd35-crafting";
@@ -36,6 +37,8 @@ const cureClassRanks: Readonly<Record<string, readonly number[]>> = {
   paladin: [1, 3, 4],
   ranger: [2, 3, 4],
 };
+// Magic domain access is limited to wizard-compatible spell-trigger definitions.
+export { clericMagicDeviceLevel };
 // Only explicitly reviewed healing potions and spell-trigger wands. No UMD,
 // scroll completion, crafting, or arbitrary catalog text execution.
 export function activateClassicMagicItem(

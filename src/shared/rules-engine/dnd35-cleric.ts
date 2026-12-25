@@ -328,7 +328,14 @@ export function updateCleric(raw: unknown, command: unknown, activeEncounter = f
       ...s,
       details: {
         ...d,
-        cleric: { ...b, turningUsed: 0, domainUses: {}, lastRecoveryDay: cmd.gameDay },
+        cleric: {
+          ...b,
+          turningUsed: 0,
+          domainUses: {},
+          luckReady: false,
+          destructionReady: false,
+          lastRecoveryDay: cmd.gameDay,
+        },
       },
     };
   }
@@ -442,7 +449,7 @@ export const clericTurningSchema = z.strictObject({
   encounterVersion: z.number().int().positive(),
   round: z.number().int().positive(),
   channel: z.enum(["undead", "air", "earth", "fire", "water", "plant"]).default("undead"),
-  mode: z.enum(["turn", "rebuke"]),
+  mode: z.enum(["turn", "rebuke", "bolster", "dispel-turning"]),
   greater: z.boolean().default(false),
   targets: z
     .array(
@@ -509,8 +516,11 @@ export function resolveClericTurning(
   const pool = cmd.channel === "undead" ? "undead" : cmd.channel;
   if (
     pool === "undead"
-      ? cmd.mode !== (b.conversion === "cure" ? "turn" : "rebuke")
-      : !b.domains.includes(cmd.channel as Domain) || (pool === "plant" && cmd.mode !== "rebuke")
+      ? b.conversion === "cure"
+        ? !["turn", "dispel-turning"].includes(cmd.mode)
+        : !["rebuke", "bolster"].includes(cmd.mode)
+      : !b.domains.includes(cmd.channel as Domain) ||
+        (pool === "plant" && !["rebuke", "bolster"].includes(cmd.mode))
   )
     return null;
   if (
@@ -523,7 +533,8 @@ export function resolveClericTurning(
     return null;
   const used = pool === "undead" ? b.turningUsed : (b.domainUses[pool as Domain] ?? 0);
   if (used >= clericTurningLimit(s)) return null;
-  const targetKind = pool === "undead" ? "undead" : cmd.mode === "rebuke" ? pool : opposed[pool];
+  const targetKind =
+    pool === "undead" ? "undead" : ["rebuke", "bolster"].includes(cmd.mode) ? pool : opposed[pool];
   const list = cmd.targets.map((t) => {
     const entry = members.find((m) => m.characterId === t.characterId),
       a = characterSheetSchema.safeParse(entry?.sheet);
@@ -543,7 +554,20 @@ export function resolveClericTurning(
     const hd =
       (td?.advancement?.classLevels ?? []).reduce((n, c) => n + c.level, 0) +
       (td?.advancement?.racialHitDice ?? 0);
-    return hd > 0 ? { ...t, sheet: target, hd: hd + t.turnResistance } : null;
+    return hd > 0
+      ? {
+          ...t,
+          sheet: target,
+          hd:
+            Math.max(
+              hd,
+              td?.clericBolster?.encounterId === cmd.encounterId &&
+                td.clericBolster.expiresRound > cmd.round
+                ? td.clericBolster.effectiveHd
+                : 0,
+            ) + t.turnResistance,
+        }
+      : null;
   });
   if (list.some((x) => x === null)) return null;
   const targets = list
@@ -573,6 +597,8 @@ export function resolveClericTurning(
   const dice = [die(6), die(6)],
     total = Math.max(0, dice[0] + dice[1] + b.level + cha);
   let remaining = total;
+  const commanded = [...b.command];
+  let commandedHd = commanded.filter((x) => x.channel === pool).reduce((n, x) => n + x.hitDice, 0);
   const changes: { characterId: string; sheet: Classic }[] = [],
     results: Record<string, unknown>[] = [];
   for (const t of targets) {
@@ -583,6 +609,32 @@ export function resolveClericTurning(
     remaining -= t.hd;
     const td = t.sheet.details;
     if (!td) return null;
+    if (cmd.mode === "bolster" || cmd.mode === "dispel-turning") {
+      const outcome = cmd.mode === "bolster" ? "bolstered" : "dispelled";
+      const conditions = (td.conditions ?? []).filter(
+        (x) => cmd.mode !== "dispel-turning" || x.conditionId !== "turned",
+      );
+      const next = characterSheetSchema.safeParse({
+        ...t.sheet,
+        details: {
+          ...td,
+          conditions,
+          ...(cmd.mode === "bolster"
+            ? {
+                clericBolster: {
+                  effectiveHd: Math.max(t.hd, maxHd),
+                  encounterId: cmd.encounterId,
+                  expiresRound: cmd.round + 10,
+                },
+              }
+            : {}),
+        },
+      });
+      if (!next.success || next.data.system !== CampaignSystem.Dnd35) return null;
+      changes.push({ characterId: t.characterId, sheet: next.data });
+      results.push({ characterId: t.characterId, outcome, hitDice: t.hd });
+      continue;
+    }
     const double = b.level >= 2 * t.hd;
     const outcome =
       cmd.mode === "turn"
@@ -593,7 +645,15 @@ export function resolveClericTurning(
           ? "command-eligible"
           : "rebuked";
     if (outcome === "command-eligible") {
-      results.push({ characterId: t.characterId, outcome, hitDice: t.hd });
+      if (
+        !commanded.some((x) => x.characterId === t.characterId) &&
+        commandedHd + t.hd <= b.level
+      ) {
+        commanded.push({ characterId: t.characterId, channel: pool, hitDice: t.hd });
+        commandedHd += t.hd;
+        results.push({ characterId: t.characterId, outcome: "commanded", hitDice: t.hd });
+      } else
+        results.push({ characterId: t.characterId, outcome: "command-capacity", hitDice: t.hd });
       continue;
     }
     const cond = outcome === "destroyed" ? "dead" : outcome === "turned" ? "turned" : "cowering";
@@ -628,6 +688,7 @@ export function resolveClericTurning(
       ...d,
       cleric: {
         ...b,
+        command: commanded,
         turningUsed: b.turningUsed + (pool === "undead" ? 1 : 0),
         domainUses: {
           ...b.domainUses,
@@ -644,4 +705,272 @@ export function resolveClericTurning(
         results: [{ check, maxHd, dice, total, remaining }, ...results],
       }
     : null;
+}
+
+export const clericPowerSchema = z.strictObject({
+  operationId: z.uuid(),
+  expectedBranch: z.number().int().nonnegative(),
+  characterId: id,
+  expectedRevision: z.number().int().positive(),
+  power: z.enum([
+    "animal",
+    "death",
+    "destruction",
+    "luck",
+    "protection",
+    "strength",
+    "travel",
+    "dismiss-command",
+  ]),
+  targetId: id.optional(),
+  targetRevision: z.number().int().positive().optional(),
+  encounterId: z.uuid().optional(),
+  encounterVersion: z.number().int().positive().optional(),
+  round: z.number().int().positive().optional(),
+  gameMinute: z.number().int().nonnegative().optional(),
+  touchConfirmed: z.literal(true).optional(),
+  commandTargetId: id.optional(),
+  rounds: z.number().int().positive().optional(),
+});
+export function clericStrengthBonus(s: Classic) {
+  const b = verifiedCleric(s);
+  return b && !b.exCleric && b.strength ? b.level : 0;
+}
+export function clericTravelActive(s: Classic) {
+  const b = verifiedCleric(s);
+  return !!b && !b.exCleric && !!b.travel;
+}
+export function clericMagicDeviceLevel(s: Classic) {
+  const b = verifiedCleric(s);
+  return b && !b.exCleric && b.domains.includes("magic") ? Math.max(1, Math.floor(b.level / 2)) : 0;
+}
+export function resolveClericPower(
+  raw: unknown,
+  command: unknown,
+  targetRaw: unknown,
+  clock: Clock | undefined,
+  roll: (sides: number) => number,
+  statistic: (s: Classic, key: string) => number | undefined,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    q = clericPowerSchema.safeParse(command);
+  if (!a.success || a.data.system !== CampaignSystem.Dnd35 || !q.success) return null;
+  const s = a.data,
+    d = s.details,
+    b = verifiedCleric(s),
+    cmd = q.data;
+  if (!d || !b || b.exCleric || !classicConditionState(s).canAttack) return null;
+  const active = clock?.status === "active";
+  if (
+    active
+      ? clock.encounterId !== cmd.encounterId ||
+        clock.version !== cmd.encounterVersion ||
+        clock.round !== cmd.round ||
+        clock.order[clock.turn]?.characterId !== cmd.characterId
+      : !!cmd.encounterId || !!cmd.encounterVersion || !!cmd.round
+  )
+    return null;
+  if (cmd.power === "dismiss-command") {
+    if (
+      !cmd.commandTargetId ||
+      !b.command.some((x) => x.characterId === cmd.commandTargetId) ||
+      targetRaw !== undefined
+    )
+      return null;
+    return {
+      sheet: characterSheetSchema.parse({
+        ...s,
+        details: {
+          ...d,
+          cleric: { ...b, command: b.command.filter((x) => x.characterId !== cmd.commandTargetId) },
+        },
+      }),
+      targets: [],
+      results: [{ dismissed: cmd.commandTargetId }],
+    };
+  }
+  if (!b.domains.includes(cmd.power as Domain)) return null;
+  const used = b.domainUses[cmd.power as Domain] ?? 0;
+  if (cmd.power !== "travel" && used >= 1) return null;
+  let next = { ...b, domainUses: { ...b.domainUses, [cmd.power]: used + 1 } },
+    sheet = s;
+  const targets: { characterId: string; sheet: Classic }[] = [],
+    results: Record<string, unknown>[] = [];
+  if (cmd.power === "strength") {
+    if (!active || !cmd.encounterId || !cmd.round || b.strength || targetRaw !== undefined)
+      return null;
+    next = { ...next, strength: { encounterId: cmd.encounterId, expiresRound: cmd.round + 1 } };
+  } else if (cmd.power === "travel") {
+    if (
+      !active ||
+      !cmd.encounterId ||
+      !cmd.round ||
+      !cmd.rounds ||
+      b.travel ||
+      used + cmd.rounds > b.level ||
+      targetRaw !== undefined
+    )
+      return null;
+    next = {
+      ...next,
+      domainUses: { ...b.domainUses, travel: used + cmd.rounds },
+      travel: { encounterId: cmd.encounterId, expiresRound: cmd.round + cmd.rounds },
+    };
+  } else if (cmd.power === "luck") {
+    if (b.luckReady || targetRaw !== undefined) return null;
+    next = { ...next, luckReady: true };
+  } else if (cmd.power === "animal") {
+    if (cmd.gameMinute === undefined || targetRaw !== undefined) return null;
+    next = { ...next, animalSpeechThroughMinute: cmd.gameMinute + b.level };
+  } else if (cmd.power === "destruction") {
+    // Smite is armed for the next confirmed melee strike, consumed by the combat receipt.
+    if (targetRaw !== undefined || b.destructionReady) return null;
+    return {
+      sheet: characterSheetSchema.parse({
+        ...s,
+        details: { ...d, cleric: { ...b, destructionReady: true } },
+      }),
+      targets: [],
+      results: [{ armed: true }],
+    };
+  } else if (cmd.power === "protection" || cmd.power === "death") {
+    const t = characterSheetSchema.safeParse(targetRaw);
+    if (
+      !t.success ||
+      t.data.system !== CampaignSystem.Dnd35 ||
+      !cmd.targetId ||
+      !cmd.targetRevision ||
+      !cmd.touchConfirmed ||
+      !t.data.details
+    )
+      return null;
+    const target = t.data,
+      td = target.details;
+    if (!td) return null;
+    if (cmd.power === "protection") {
+      if (cmd.gameMinute === undefined) return null;
+      const updated = characterSheetSchema.parse({
+        ...target,
+        details: {
+          ...td,
+          divineWard: {
+            id: cmd.operationId,
+            sourceCharacterId: cmd.characterId,
+            amount: b.level,
+            expiresMinute: cmd.gameMinute + 60,
+          },
+        },
+      }) as Classic;
+      if (cmd.targetId === cmd.characterId) sheet = updated;
+      else targets.push({ characterId: cmd.targetId, sheet: updated });
+    } else {
+      if (
+        !active ||
+        cmd.targetId === cmd.characterId ||
+        !td.identity?.creatureTypeId ||
+        ["undead", "construct"].includes(td.identity.creatureTypeId) ||
+        classicConditionState(target).has("dead")
+      )
+        return null;
+      const bonus = statistic(s, "attack.melee"),
+        ac = statistic(target, "armorClass.touch"),
+        hp = td.combat?.hitPoints?.current;
+      if (bonus === undefined || ac === undefined || hp === undefined || hp <= 0) return null;
+      const n = roll(20);
+      if (!Number.isInteger(n) || n < 1 || n > 20) throw Error("Invalid game die");
+      const hit = n === 20 || (n !== 1 && n + bonus >= ac);
+      let total = 0;
+      if (hit)
+        for (let i = 0; i < b.level; i++) {
+          const x = roll(6);
+          if (!Number.isInteger(x) || x < 1 || x > 6) throw Error("Invalid game die");
+          total += x;
+        }
+      const death = hit && total >= hp;
+      if (death)
+        targets.push({
+          characterId: cmd.targetId,
+          sheet: characterSheetSchema.parse({
+            ...target,
+            details: {
+              ...td,
+              conditions: [
+                ...(td.conditions ?? []),
+                {
+                  conditionId: "dead",
+                  managedCondition: true,
+                  sourceId: cmd.operationId,
+                  permanent: true,
+                },
+              ],
+            },
+          }) as Classic,
+        });
+      results.push({ hit, roll: n, total, death });
+    }
+  } else return null;
+  const updated = characterSheetSchema.safeParse({
+    ...sheet,
+    details: { ...sheet.details, cleric: next },
+  });
+  return updated.success ? { sheet: updated.data, targets, results } : null;
+}
+export function expireClericPowers(
+  raw: unknown,
+  encounterId: string | null,
+  round: number,
+  ended: boolean,
+) {
+  const a = characterSheetSchema.safeParse(raw);
+  if (!a.success || a.data.system !== CampaignSystem.Dnd35) return null;
+  const s = a.data,
+    b = verifiedCleric(s),
+    d = s.details;
+  const expired = (x: { encounterId: string; expiresRound: number } | undefined) =>
+    !!x &&
+    (encounterId === null || x.encounterId === encounterId) &&
+    (ended || x.expiresRound <= round);
+  if (!expired(b?.strength) && !expired(b?.travel) && !expired(d?.clericBolster)) return null;
+  return characterSheetSchema.parse({
+    ...s,
+    details: {
+      ...d,
+      ...(b
+        ? {
+            cleric: {
+              ...b,
+              strength: expired(b.strength) ? undefined : b.strength,
+              travel: expired(b.travel) ? undefined : b.travel,
+            },
+          }
+        : {}),
+      clericBolster: expired(d?.clericBolster) ? undefined : d?.clericBolster,
+    },
+  });
+}
+
+export function consumeClericLuck(s: Classic) {
+  const b = verifiedCleric(s);
+  if (!b || b.exCleric || !b.luckReady) return null;
+  return characterSheetSchema.parse({
+    ...s,
+    details: { ...s.details, cleric: { ...b, luckReady: false } },
+  });
+}
+export function consumeDivineWard(
+  s: Classic,
+  gameMinute: number | undefined,
+  existingResistance: number,
+) {
+  const ward = s.details?.divineWard;
+  if (!ward || gameMinute === undefined || gameMinute < ward.expiresMinute - 60)
+    return { bonus: 0, sheet: s };
+  const bonus = gameMinute < ward.expiresMinute ? Math.max(0, ward.amount - existingResistance) : 0;
+  return {
+    bonus,
+    sheet: characterSheetSchema.parse({
+      ...s,
+      details: { ...s.details, divineWard: undefined },
+    }) as Classic,
+  };
 }

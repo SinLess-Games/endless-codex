@@ -399,6 +399,8 @@ export function createCampaignPersistenceStore(binding: D1Database) {
             return { state: "invalid" } as const;
           if (
             JSON.stringify(old?.cleric) !== JSON.stringify(next?.cleric) ||
+            JSON.stringify(old?.divineWard) !== JSON.stringify(next?.divineWard) ||
+            JSON.stringify(old?.clericBolster) !== JSON.stringify(next?.clericBolster) ||
             (old?.cleric &&
               JSON.stringify(old.advancement?.classLevels) !==
                 JSON.stringify(next?.advancement?.classLevels)) ||

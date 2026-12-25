@@ -123,6 +123,12 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   barbarian: barbarianStateSchema.optional(),
   bard: bardStateSchema.optional(),
   cleric: clericStateSchema.optional(),
+  clericBolster: z
+    .strictObject({ effectiveHd: whole, encounterId: z.uuid(), expiresRound: whole })
+    .optional(),
+  divineWard: z
+    .strictObject({ id: z.uuid(), sourceCharacterId: ref, amount: whole, expiresMinute: whole })
+    .optional(),
   druid: druidStateSchema.optional(),
   monk: monkStateSchema.optional(),
   bardEffects: z.array(bardEffectSchema).max(64).optional(),

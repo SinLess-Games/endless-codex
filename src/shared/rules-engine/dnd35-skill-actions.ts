@@ -1,3 +1,4 @@
+import { verifiedDruid } from "./dnd35-druid";
 import { skillEffectTargetSchema } from "./dnd35-skill-effects";
 import { z } from "zod";
 import { CampaignSystem, characterSheetSchema } from "@/shared/schemas/campaign-persistence";
@@ -19,6 +20,7 @@ export const classicSkillActionSchema = z.strictObject({
   task: taskId,
   mode: z.enum(["roll", "take-10", "take-20"]).default("roll"),
   safe: z.boolean().default(false),
+  luckReroll: z.literal(true).optional(),
   retrySafe: z.boolean().default(false),
   enoughTime: z.boolean().default(false),
   context: z
@@ -28,6 +30,8 @@ export const classicSkillActionSchema = z.strictObject({
       casterLevel: z.number().int().min(1).max(100).optional(),
       hitDice: z.number().int().min(1).max(100).optional(),
       distanceFeet: z.number().int().min(1).max(100).optional(),
+      animalKind: z.enum(["animal", "magical-beast"]).optional(),
+      animalIntelligence: z.number().int().min(1).max(2).optional(),
       standingJump: z.boolean().optional(),
       toolQuality: z.enum(["ordinary", "masterwork", "improvised"]).optional(),
       specialtyMatched: z.boolean().optional(),
@@ -259,8 +263,42 @@ export function resolveClassicSkillAction(
     a.data.details?.skillRulesMode !== "core-class"
   )
     return null;
-  const d = q.data,
-    s = classicSkill(d.skillId);
+  const d = q.data;
+  if (d.skillId === "wild-empathy") {
+    const druid = verifiedDruid(a.data);
+    if (
+      !druid ||
+      druid.exDruid ||
+      d.task !== "influence-attitude" ||
+      d.mode !== "roll" ||
+      d.opponent ||
+      !d.enoughTime ||
+      !d.context.animalKind ||
+      d.context.distanceFeet === undefined ||
+      d.context.distanceFeet > 30 ||
+      (d.context.animalKind === "magical-beast" && !d.context.animalIntelligence)
+    )
+      return null;
+    const stat = campaignRulesEngine
+      .evaluate(pin, a.data)
+      ?.statistics.find((x) => x.key === "skill.wild-empathy");
+    if (!stat || stat.components.some((x) => x.key === "conditionCheckBlocked")) return null;
+    const modifier = stat.value - (d.context.animalKind === "magical-beast" ? 4 : 0),
+      n = roll();
+    if (!Number.isInteger(n) || n < 1 || n > 20) return null;
+    return {
+      skillId: "wild-empathy",
+      task: d.task,
+      mode: d.mode,
+      modifier,
+      roll: n,
+      total: n + modifier,
+      difficulty: 0,
+      success: true,
+      timeMultiplier: 1,
+    };
+  }
+  const s = classicSkill(d.skillId);
   if (!s?.ability) return null;
   const tasks = Object.prototype.hasOwnProperty.call(table, family(s.key))
     ? table[family(s.key)]

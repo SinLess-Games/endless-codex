@@ -6,7 +6,12 @@ import {
   monkSpellResistance,
 } from "./dnd35-monk";
 import { verifiedDruid, druidProfile } from "./dnd35-druid";
-import { clericAura, clericTurningLimit, verifiedCleric } from "./dnd35-cleric";
+import {
+  clericAura,
+  clericTurningLimit,
+  verifiedCleric,
+  clericStrengthBonus,
+} from "./dnd35-cleric";
 import { bardEffectModifiers, bardKnowledgeBonus } from "./dnd35-bard";
 import {
   barbarianRage,
@@ -91,6 +96,7 @@ export const dnd35Rules: RulesetPlugin = {
           0,
           sheet.abilityScores[a] +
             barbarianAbilityBonus(sheet, a) +
+            (a === "str" ? clericStrengthBonus(sheet) : 0) +
             (d?.abilities?.inherent?.[a] ?? 0) +
             (d?.abilities?.temporary?.[a] ?? 0) -
             (d?.abilities?.damage?.[a] ?? 0) -

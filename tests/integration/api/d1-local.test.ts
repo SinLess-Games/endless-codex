@@ -5901,6 +5901,92 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       now,
     );
 
+    const domainCleric = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Domain cleric fixture" },
+      now,
+    );
+    if (!domainCleric) throw Error("domain cleric");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        domainCleric.id,
+        1,
+        {
+          ...base,
+          details: {
+            identity: { alignment: "ng" },
+            combat: { armorClass: { armor: 0 }, hitPoints: { current: 10, maximum: 10 } },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const domStart = {
+      operationId: crypto.randomUUID(),
+      characterId: domainCleric.id,
+      expectedBranch: 0,
+      expectedRevision: 2,
+      action: "advance",
+      domains: ["protection", "luck"],
+      conversion: "cure",
+      prayerHour: 6,
+    };
+    expect(await casts.clericAction(owner.token, campaign.id, domStart, now)).toMatchObject({
+      revision: 3,
+    });
+    const wardCmd = {
+      operationId: crypto.randomUUID(),
+      characterId: domainCleric.id,
+      expectedBranch: 0,
+      expectedRevision: 3,
+      power: "protection",
+      targetId: domainCleric.id,
+      targetRevision: 3,
+      touchConfirmed: true,
+      gameMinute: 1,
+    };
+    const wards = await Promise.all([
+      casts.clericPower(owner.token, campaign.id, wardCmd, now),
+      casts.clericPower(owner.token, campaign.id, wardCmd, now),
+    ]);
+    expect(wards[0]).toMatchObject({ revision: 4 });
+    expect(wards[1]).toEqual(wards[0]);
+    expect(await store.readSheet(player.token, campaign.id, domainCleric.id, now)).toMatchObject({
+      sheet: { details: { divineWard: { amount: 1, expiresMinute: 61 } } },
+    });
+    const luckCmd = {
+      operationId: crypto.randomUUID(),
+      characterId: domainCleric.id,
+      expectedBranch: 0,
+      expectedRevision: 4,
+      power: "luck",
+    };
+    expect(await casts.clericPower(owner.token, campaign.id, luckCmd, now)).toMatchObject({
+      revision: 5,
+    });
+    expect(await store.readSheet(player.token, campaign.id, domainCleric.id, now)).toMatchObject({
+      sheet: { details: { cleric: { luckReady: true } } },
+    });
+    const luckCheck = {
+      operationId: crypto.randomUUID(),
+      characterId: domainCleric.id,
+      expectedBranch: 0,
+      expectedRevision: 5,
+      skillId: "diplomacy",
+      task: "influence-attitude",
+      mode: "roll",
+      luckReroll: true,
+      context: { difficulty: 10 },
+    };
+    expect(await casts.skillAction(owner.token, campaign.id, luckCheck, now)).toMatchObject({
+      characterRevision: 6,
+    });
+    expect(await store.readSheet(player.token, campaign.id, domainCleric.id, now)).toMatchObject({
+      sheet: { details: { cleric: { luckReady: false } } },
+    });
     const druid = await store.createCharacter(
       player.token,
       campaign.id,
@@ -6019,6 +6105,45 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       },
     });
 
+    const trick = {
+      ...druidAdvance,
+      operationId: crypto.randomUUID(),
+      expectedRevision: druidRev,
+      action: "companion-trick",
+      trick: "attack",
+    };
+    expect(await casts.druidAction(owner.token, campaign.id, trick, now)).toMatchObject({
+      revision: ++druidRev,
+      druid: { companion: { tricks: ["attack"] } },
+    });
+    const injury = {
+      ...druidAdvance,
+      operationId: crypto.randomUUID(),
+      expectedRevision: druidRev,
+      action: "companion-damage",
+      amount: 4,
+    };
+    expect(await casts.druidAction(owner.token, campaign.id, injury, now)).toMatchObject({
+      revision: ++druidRev,
+    });
+    const companionCare = {
+      ...druidAdvance,
+      operationId: crypto.randomUUID(),
+      expectedRevision: druidRev,
+      action: "companion-care",
+      amount: 4,
+      gameDay: 1,
+      careConfirmed: true,
+    };
+    const cared = await Promise.all([
+      casts.druidAction(owner.token, campaign.id, companionCare, now),
+      casts.druidAction(owner.token, campaign.id, companionCare, now),
+    ]);
+    expect(cared[0]).toMatchObject({
+      revision: ++druidRev,
+      druid: { companion: { lastCareDay: 1 } },
+    });
+    expect(cared[1]).toEqual(cared[0]);
     const monk = await store.createCharacter(
       player.token,
       campaign.id,
@@ -6353,7 +6478,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         ids[0],
         key,
       ).run();
-  }, 25000);
+  }, 45000);
   it("commits one server-issued gameplay check and memory under concurrent retries, refuses stale and unauthorized actions", async () => {
     const now = new Date(),
       at = now.getTime();

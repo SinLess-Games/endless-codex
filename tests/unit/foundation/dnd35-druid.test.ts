@@ -1,3 +1,5 @@
+import { resolveClassicSkillAction } from "@/shared/rules-engine/dnd35-skill-actions";
+import { classicNpcAttitude } from "@/shared/rules-engine/dnd35-skill-effects";
 import { expect, it } from "vitest";
 import {
   druidProfile,
@@ -9,6 +11,10 @@ import {
   druidMagicAllowed,
   druidSense,
   verifiedDruid,
+  druidFeySave,
+  druidWoodlandStride,
+  druidTrackless,
+  druidCompanionSave,
 } from "@/shared/rules-engine/dnd35-druid";
 import { resolveDruidCompanionAttack } from "@/shared/rules-engine/dnd35-summon-actions";
 import {
@@ -289,4 +295,108 @@ it("companion eligibility, tier bonuses, durable attacks and dismissal", () => {
     updateDruid(comp, { ...cmd, action: "release" })?.details?.druid?.companion,
   ).toBeUndefined();
   expect(updateDruid(s, { ...cmd, action: "release" })).toBeNull();
+});
+
+it("companion training, injury and recovery are persisted with tier defenses", () => {
+  const c = updateDruid(hero(15), {
+    ...cmd,
+    action: "companion",
+    formId: "wolf",
+    ceremonyConfirmed: true,
+  });
+  const trained = updateDruid(c, { ...cmd, action: "companion-trick", trick: "attack" });
+  expect(trained?.details?.druid?.companion?.tricks).toEqual(["attack"]);
+  expect(updateDruid(trained, { ...cmd, action: "companion-trick", trick: "attack" })).toBeNull();
+  const hurt = updateDruid(trained, { ...cmd, action: "companion-damage", amount: 10 });
+  expect(hurt?.details?.druid?.companion?.currentHp).toBe(
+    (trained?.details?.druid?.companion?.currentHp ?? 0) - 10,
+  );
+  const care = { ...cmd, action: "companion-care", amount: 5, gameDay: 1, careConfirmed: true };
+  const healed = updateDruid(hurt, care);
+  expect(healed?.details?.druid?.companion?.currentHp).toBe(
+    (hurt?.details?.druid?.companion?.currentHp ?? 0) + 5,
+  );
+  expect(updateDruid(healed, care)).toBeNull();
+  expect(druidCompanionSave(15, "wolf", "reflex", true, true, false)?.factor).toBe(0);
+  expect(druidCompanionSave(15, "wolf", "reflex", false, true, false)?.factor).toBe(0.5);
+  expect(druidCompanionSave(15, "wolf", "will", true, false, true)?.bonus).toBe(4);
+  expect(druidFeySave(hero(4), true)).toBe(4);
+  expect(druidWoodlandStride(hero(2), false)).toBe(true);
+  expect(druidWoodlandStride(hero(2), true)).toBe(false);
+  expect(druidTrackless(hero(3), true, false)).toBe(true);
+  expect(druidTrackless(hero(3), true, true)).toBe(false);
+});
+
+it("wild empathy uses the server's druid level and Charisma, within reviewed range and time", () => {
+  const d = hero(5),
+    req = {
+      operationId: op,
+      expectedBranch: 0,
+      expectedRevision: 1,
+      characterId: "druid",
+      skillId: "wild-empathy",
+      task: "influence-attitude",
+      mode: "roll",
+      enoughTime: true,
+      context: { animalKind: "animal", distanceFeet: 30 },
+    };
+  const result = resolveClassicSkillAction(d, req, null, () => 15);
+  expect(result).toMatchObject({ modifier: 7, total: 22 });
+  expect(classicNpcAttitude("indifferent", result!.total)).toBe("friendly");
+  expect(
+    resolveClassicSkillAction(
+      d,
+      { ...req, context: { animalKind: "magical-beast", animalIntelligence: 2, distanceFeet: 20 } },
+      null,
+      () => 15,
+    )?.modifier,
+  ).toBe(3);
+  expect(
+    resolveClassicSkillAction(
+      d,
+      { ...req, context: { animalKind: "animal", distanceFeet: 31 } },
+      null,
+      () => 15,
+    ),
+  ).toBeNull();
+  expect(resolveClassicSkillAction(d, { ...req, enoughTime: false }, null, () => 15)).toBeNull();
+});
+it("companion controls fail closed after death, wrong trick, over-healing and missing ceremony", () => {
+  const h = hero(1),
+    c = updateDruid(h, { ...cmd, action: "companion", formId: "wolf", ceremonyConfirmed: true });
+  expect(updateDruid(c, { ...cmd, action: "companion-trick", trick: "invalid" })).toBeNull();
+  const trained = updateDruid(c, { ...cmd, action: "companion-trick", trick: "attack" });
+  expect(updateDruid(trained, { ...cmd, action: "companion-trick", trick: "guard" })).toBeNull();
+  expect(updateDruid(h, { ...cmd, action: "companion-trick", trick: "attack" })).toBeNull();
+  expect(updateDruid(h, { ...cmd, action: "companion-damage", amount: 1 })).toBeNull();
+  expect(
+    updateDruid(c, {
+      ...cmd,
+      action: "companion-care",
+      amount: 1,
+      gameDay: 1,
+      careConfirmed: true,
+    }),
+  ).toBeNull();
+  const dead = updateDruid(c, { ...cmd, action: "companion-damage", amount: 100 });
+  expect(dead?.details?.druid?.companion?.currentHp).toBe(0);
+  expect(
+    updateDruid(dead, {
+      ...cmd,
+      action: "companion-care",
+      amount: 1,
+      gameDay: 1,
+      careConfirmed: true,
+    }),
+  ).toBeNull();
+  expect(updateDruid(dead, { ...cmd, action: "companion-damage", amount: 1 })).toBeNull();
+  expect(druidCompanionSave(1, "invalid", "reflex", true, true, false)).toBeNull();
+  expect(druidCompanionSave(1, "wolf", "reflex", true, true, false)?.factor).toBe(0.5);
+  assertDefense();
+  function assertDefense() {
+    expect(druidFeySave(h, true)).toBe(0);
+    expect(druidFeySave(hero(4), false)).toBe(0);
+    expect(druidWoodlandStride(h, false)).toBe(false);
+    expect(druidTrackless(h, true, false)).toBe(false);
+  }
 });

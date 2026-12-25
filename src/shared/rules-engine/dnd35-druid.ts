@@ -235,6 +235,9 @@ export const druidCommandSchema = z.strictObject({
     "companion",
     "release",
     "appearance",
+    "companion-trick",
+    "companion-care",
+    "companion-damage",
   ]),
   gameHour: z.number().int().nonnegative().optional(),
   gameDay: z.number().int().positive().optional(),
@@ -246,6 +249,9 @@ export const druidCommandSchema = z.strictObject({
   aquaticConfirmed: z.boolean().default(false),
   ceremonyConfirmed: z.literal(true).optional(),
   appearance: z.string().trim().min(1).max(256).optional(),
+  trick: id.optional(),
+  amount: z.number().int().positive().optional(),
+  careConfirmed: z.literal(true).optional(),
   encounterId: z.uuid().optional(),
   encounterVersion: z.number().int().positive().optional(),
 });
@@ -482,8 +488,56 @@ export function updateDruid(raw: unknown, command: unknown, clock?: Clock) {
         adjustment: p.adjustment,
         currentHp: p.maximumHp,
         maximumHp: p.maximumHp,
+        tricks: [],
       },
     };
+  } else if (cmd.action === "companion-trick") {
+    const c = b.companion,
+      p = c ? druidCompanionProfile(b.level, c.creatureId, true) : null;
+    if (
+      !c ||
+      !p ||
+      !cmd.trick ||
+      ![
+        "attack",
+        "come",
+        "defend",
+        "down",
+        "fetch",
+        "guard",
+        "heel",
+        "perform",
+        "seek",
+        "stay",
+        "track",
+        "work",
+      ].includes(cmd.trick) ||
+      c.tricks.includes(cmd.trick) ||
+      c.tricks.length >= p.bonusTricks ||
+      b.exDruid
+    )
+      return null;
+    next = { ...next, companion: { ...c, tricks: [...c.tricks, cmd.trick] } };
+  } else if (cmd.action === "companion-care") {
+    const c = b.companion;
+    if (
+      !c ||
+      !c.currentHp ||
+      !cmd.careConfirmed ||
+      !cmd.gameDay ||
+      cmd.gameDay <= (c.lastCareDay ?? 0) ||
+      cmd.amount === undefined ||
+      cmd.amount > c.maximumHp - c.currentHp
+    )
+      return null;
+    next = {
+      ...next,
+      companion: { ...c, currentHp: c.currentHp + cmd.amount, lastCareDay: cmd.gameDay },
+    };
+  } else if (cmd.action === "companion-damage") {
+    const c = b.companion;
+    if (!c || !cmd.amount || !c.currentHp) return null;
+    next = { ...next, companion: { ...c, currentHp: Math.max(0, c.currentHp - cmd.amount) } };
   } else if (cmd.action === "appearance") {
     if (b.shape || b.level < 13 || !cmd.appearance || !druidMagicAllowed(s, [])) return null;
     next = { ...next, appearance: cmd.appearance };
@@ -715,3 +769,42 @@ export const druidCreatureCatalog = Object.entries(druidForms).map(([key, f]) =>
     },
   }),
 );
+
+export function druidFeySave(s: Classic, feySpellLike: boolean) {
+  const b = verifiedDruid(s);
+  return b && !b.exDruid && b.level >= 4 && feySpellLike ? 4 : 0;
+}
+export function druidWoodlandStride(s: Classic, magicalTerrain: boolean) {
+  const b = verifiedDruid(s);
+  return !!b && !b.exDruid && b.level >= 2 && !magicalTerrain;
+}
+export function druidTrackless(s: Classic, naturalTerrain: boolean, leaveTrail: boolean) {
+  const b = verifiedDruid(s);
+  return !!b && !b.exDruid && b.level >= 3 && naturalTerrain && !leaveTrail;
+}
+export function druidCompanionSave(
+  level: number,
+  formId: string,
+  kind: string,
+  passed: boolean,
+  half: boolean,
+  enchantment: boolean,
+) {
+  const p = druidCompanionProfile(level, formId, true);
+  if (!p) return null;
+  return {
+    factor:
+      kind === "reflex" && half && p.effective >= 3
+        ? passed
+          ? 0
+          : p.effective >= 15
+            ? 0.5
+            : 1
+        : passed
+          ? half
+            ? 0.5
+            : 0
+          : 1,
+    bonus: kind === "will" && enchantment && p.effective >= 6 ? 4 : 0,
+  };
+}

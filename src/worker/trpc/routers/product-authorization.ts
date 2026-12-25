@@ -1,6 +1,10 @@
 import { monkCommandSchema, monkPalmReleaseSchema } from "@/shared/rules-engine/dnd35-monk";
 import { druidCommandSchema } from "@/shared/rules-engine/dnd35-druid";
-import { clericCommandSchema, clericTurningSchema } from "@/shared/rules-engine/dnd35-cleric";
+import {
+  clericCommandSchema,
+  clericTurningSchema,
+  clericPowerSchema,
+} from "@/shared/rules-engine/dnd35-cleric";
 import { bardCommandSchema, bardPerformanceSchema } from "@/shared/rules-engine/dnd35-bard";
 import {
   barbarianCommandSchema,
@@ -247,6 +251,16 @@ export const campaignProductRouter = router({
       const { campaignId, ...draft } = input;
       return result(
         await createCampaignSpellStore(db).bardPerformance(token, campaignId, draft, new Date()),
+      );
+    }),
+  clericPower: publicProcedure
+    .input(scope.extend(clericPowerSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).clericPower(token, campaignId, draft, new Date()),
       );
     }),
   clericTurning: publicProcedure

@@ -1,6 +1,6 @@
 import { monkEnchantmentSave, monkEvasion, monkSpellResistance } from "./dnd35-monk";
 import { druidMagicAllowed } from "./dnd35-druid";
-import { clericSpellAllowed, clericCasterBonus } from "./dnd35-cleric";
+import { clericSpellAllowed, clericCasterBonus, consumeDivineWard } from "./dnd35-cleric";
 import { bardSituationalSave } from "./dnd35-bard";
 import { barbarianEnchantmentSave } from "./dnd35-barbarian";
 import {
@@ -35,6 +35,7 @@ type Input = {
   metamagicFeatIds?: string[];
   conversionSpellId?: string;
   quickened?: boolean;
+  gameMinute?: number;
   confirmedDistanceFeet?: number;
   confirmedAreaRadiusFeet?: number;
   verifiedFocusIds?: readonly string[];
@@ -525,6 +526,7 @@ export const classicSpells: SpellPlugin = {
     let dispelledConditions: string[] | undefined;
     let dispelChecks: Result["dispelChecks"];
     let nextConditions = target.details?.conditions;
+    let wardConsumed = false;
     const checked = (sides: number) => {
       const n = roll(sides);
       if (!Number.isInteger(n) || n < 1 || n > sides) throw Error("Invalid die");
@@ -759,13 +761,16 @@ export const classicSpells: SpellPlugin = {
           .evaluate(this.pin, target)
           ?.statistics.find((x) => x.key === spec.statistic)?.value;
         if (baseModifier === undefined) return null;
+        const ward = consumeDivineWard(target, input.gameMinute, 0);
         const modifier =
           baseModifier +
+          (factor > 0 ? ward.bonus : 0) +
           monkEnchantmentSave(target, rules.school) +
           (spec.statistic === "save.will" && rules.school === "enchantment"
             ? barbarianEnchantmentSave(target)
             : 0);
         if (factor > 0) {
+          wardConsumed = !!target.details?.divineWard && !ward.sheet.details?.divineWard;
           const n = checked(20),
             dc =
               10 +
@@ -1045,6 +1050,7 @@ export const classicSpells: SpellPlugin = {
       ...sheet,
       details: {
         ...sheet.details,
+        ...(wardConsumed ? { divineWard: undefined } : {}),
         ...(nextConditions ? { conditions: nextConditions } : {}),
         combat: {
           ...sheet.details?.combat,
