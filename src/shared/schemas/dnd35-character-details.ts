@@ -1,3 +1,4 @@
+import { barbarianStateSchema } from "./dnd35-barbarian";
 import {
   magicCraftProjectSchema,
   mundaneCraftProjectSchema,
@@ -115,6 +116,7 @@ const casting = z.strictObject({
 });
 export const dnd35CharacterDetailsSchema = z.strictObject({
   artificer: artificerStateSchema.optional(),
+  barbarian: barbarianStateSchema.optional(),
   magicCraftProjects: z.array(magicCraftProjectSchema).max(2).optional(),
   magicCraftLastDay: whole.optional(),
   mundaneCraftProjects: z.array(mundaneCraftProjectSchema).max(2).optional(),

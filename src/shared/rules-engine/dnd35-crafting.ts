@@ -1,3 +1,4 @@
+import { barbarianRage } from "./dnd35-barbarian";
 import { resolveClassicSkillAction } from "./dnd35-skill-actions";
 import { z } from "zod";
 import {
@@ -399,7 +400,7 @@ export function advanceMagicCraft(
         }
       : null;
   }
-  if (d.conditions?.length || d.combat?.concentration) return null;
+  if (barbarianRage(sheet) || d.conditions?.length || d.combat?.concentration) return null;
   const makers = d.spellcasting?.filter((s) => s.sourceId === command.sourceId) ?? [];
   if (makers.length !== 1) return null;
   const source = makers[0],

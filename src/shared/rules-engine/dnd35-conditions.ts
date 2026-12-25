@@ -1,3 +1,5 @@
+import { barbarianAbilityBonus, barbarianRage, barbarianUncannyDodge } from "./dnd35-barbarian";
+import { classicSkill } from "./dnd35-skills";
 import { z } from "zod";
 import {
   CampaignSystem,
@@ -56,8 +58,10 @@ export function classicConditionState(sheet: Classic) {
     (d?.conditions ?? []).filter((c) => !c.spellModifier).map((c) => norm(c.conditionId)),
   );
   const unknown = [...active].filter((x) => !ids.has(x));
+  const rage = barbarianRage(sheet);
   const rawAbility = (a: Ability) =>
     sheet.abilityScores[a] +
+    barbarianAbilityBonus(sheet, a) +
     (d?.abilities?.inherent?.[a] ?? 0) +
     (d?.abilities?.temporary?.[a] ?? 0) -
     (d?.abilities?.damage?.[a] ?? 0) -
@@ -120,7 +124,9 @@ export function classicConditionState(sheet: Classic) {
   );
   const blocked =
     noAction || forced || has("nauseated", "disabled", "energy-drained") || unknown.length > 0;
-  const loseDex = has("blinded", "cowering", "flat-footed", "helpless", "stunned");
+  const loseDex =
+    has("blinded", "cowering", "helpless", "stunned") ||
+    (has("flat-footed") && !barbarianUncannyDodge(sheet));
   const acPenalty = has("blinded") ? -2 : 0;
   const ac = acPenalty + (has("cowering") ? -2 : 0) + (has("stunned") ? -2 : 0);
   const attackPenalty = -(
@@ -154,9 +160,13 @@ export function classicConditionState(sheet: Classic) {
     forced,
     negativeLevels,
     canAttack: !blocked,
-    canCast: !blocked && !has("blinded", "invisible", "prone", "energy-drained"),
+    canCast: !rage && !blocked && !has("blinded", "invisible", "prone", "energy-drained"),
     canCheck: (skill: string) =>
       !blocked &&
+      (!rage ||
+        ["balance", "escape-artist", "intimidate", "ride"].includes(skill) ||
+        (skill !== "concentration" &&
+          !["cha", "dex", "int"].includes(classicSkill(skill)?.ability ?? ""))) &&
       !(has("blinded") && ["spot", "decipher-script", "appraise", "forgery"].includes(skill)) &&
       !(has("deafened") && skill === "listen"),
     skillPenalty: (skill: string, ability?: string) =>
@@ -212,6 +222,12 @@ export function updateClassicCondition(
       "dead",
       "energy-drained",
     ].includes(d.conditionId)
+  )
+    return null;
+  if (
+    d.conditionId === "fatigued" &&
+    rows.some((c) => c.sourceId === "barbarian-rage-fatigue") &&
+    clock?.status === "active"
   )
     return null;
   let next = rows.filter((c) => norm(c.conditionId) !== d.conditionId || c.spellModifier);

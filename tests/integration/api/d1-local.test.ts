@@ -5546,6 +5546,129 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(await store.readSheet(player.token, campaign.id, art.id, now)).toMatchObject({
       sheet: { details: { artificer: { construct: { active: true, currentHp: 25 } } } },
     });
+    // Barbarian's level and rage are authoritative, not client-editable.
+    const barb = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Barbarian fixture" },
+      now,
+    );
+    if (!barb) throw Error("missing barbarian fixture");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        barb.id,
+        1,
+        {
+          ...base,
+          abilityScores: { ...base.abilityScores, str: 16, con: 14 },
+          details: {
+            identity: { alignment: "cn" },
+            combat: { armorClass: { armor: 2 }, initiative: { base: 100 }, speed: { land: 30 } },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const barbAdvance = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: barb.id,
+      expectedRevision: 2,
+      action: "advance",
+    };
+    expect(await casts.barbarianAction(player.token, campaign.id, barbAdvance, now)).toBeNull();
+    const barbAdv = await Promise.all([
+      casts.barbarianAction(owner.token, campaign.id, barbAdvance, now),
+      casts.barbarianAction(owner.token, campaign.id, barbAdvance, now),
+    ]);
+    expect(barbAdv[0]).toMatchObject({ revision: 3, barbarian: { level: 1, usedRages: 0 } });
+    expect(barbAdv[1]).toEqual(barbAdv[0]);
+    const currentBarb = await store.readSheet(player.token, campaign.id, barb.id, now);
+    if (!currentBarb || currentBarb.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("missing barbarian sheet");
+    expect(
+      await store.saveSheet(
+        player.token,
+        campaign.id,
+        barb.id,
+        3,
+        {
+          ...currentBarb.sheet,
+          details: {
+            ...currentBarb.sheet.details,
+            barbarian: { ...currentBarb.sheet.details?.barbarian, usedRages: 6 },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "invalid" });
+    const barbClock = createCampaignEncounterStore(binding, () => 10);
+    const preBarb = await barbClock.current(owner.token, campaign.id, now);
+    if (!preBarb) throw Error("missing current encounter");
+    const rageEncounter = await barbClock.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: preBarb.version,
+        participants: [
+          { characterId: barb.id, sheetRevision: 3 },
+          { characterId: constructTarget.id, sheetRevision: 3 },
+        ],
+      },
+      now,
+    );
+    if (!rageEncounter || rageEncounter.order[rageEncounter.turn].characterId !== barb.id)
+      throw Error("barbarian turn missing");
+    const rageCmd = {
+      ...barbAdvance,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 3,
+      action: "rage-start",
+      encounterId: rageEncounter.encounterId,
+      encounterVersion: rageEncounter.version,
+    };
+    const rages = await Promise.all([
+      casts.barbarianAction(player.token, campaign.id, rageCmd, now),
+      casts.barbarianAction(player.token, campaign.id, rageCmd, now),
+    ]);
+    expect(rages[0]).toMatchObject({
+      revision: 4,
+      barbarian: { usedRages: 1, rage: { abilityBonus: 4, hpBonus: 2 } },
+    });
+    expect(rages[1]).toEqual(rages[0]);
+    expect(
+      await casts.barbarianAction(
+        player.token,
+        campaign.id,
+        { ...rageCmd, operationId: crypto.randomUUID(), expectedRevision: 4 },
+        now,
+      ),
+    ).toBeNull();
+    const stopped = await barbClock.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: rageEncounter.version,
+        action: "end",
+      },
+      now,
+    );
+    expect(stopped).toMatchObject({ status: "ended" });
+    expect(await store.readSheet(player.token, campaign.id, barb.id, now)).toMatchObject({
+      revision: 5,
+      sheet: {
+        details: {
+          barbarian: { usedRages: 1 },
+          combat: { hitPoints: { current: 14, maximum: 14 } },
+        },
+      },
+    });
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

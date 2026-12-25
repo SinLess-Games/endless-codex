@@ -1,4 +1,10 @@
 import {
+  barbarianCommandSchema,
+  barbarianFlankable,
+  barbarianTrapSense,
+  barbarianUncannyDodge,
+} from "@/shared/rules-engine/dnd35-barbarian";
+import {
   enchantmentQuoteSchema,
   quoteClassicEnchantment,
 } from "@/shared/rules-engine/dnd35-crafting";
@@ -206,6 +212,37 @@ export const campaignProductRouter = router({
       const { campaignId, ...draft } = input;
       return result(
         await createCampaignSpellStore(db).condition(token, campaignId, draft, new Date()),
+      );
+    }),
+  barbarianDefenses: publicProcedure
+    .input(scope.extend({ characterId: id, rogueLevels: z.number().int().nonnegative().max(200) }))
+    .query(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await productContext(ctx);
+      const stored = result(
+        await createCampaignPersistenceStore(db).readSheet(
+          token,
+          input.campaignId,
+          input.characterId,
+          new Date(),
+        ),
+      );
+      if (stored.sheet.system !== "dnd-3.5") return result(null);
+      return {
+        trapArmorBonus: barbarianTrapSense(stored.sheet),
+        trapReflexBonus: barbarianTrapSense(stored.sheet),
+        uncannyDodge: barbarianUncannyDodge(stored.sheet),
+        flankable: barbarianFlankable(stored.sheet, input.rogueLevels),
+      };
+    }),
+  barbarianAction: publicProcedure
+    .input(scope.extend(barbarianCommandSchema.shape))
+    .mutation(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await mutationContext(ctx);
+      const { campaignId, ...draft } = input;
+      return result(
+        await createCampaignSpellStore(db).barbarianAction(token, campaignId, draft, new Date()),
       );
     }),
   advanceArtificer: publicProcedure

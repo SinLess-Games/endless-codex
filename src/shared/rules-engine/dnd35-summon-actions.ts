@@ -1,3 +1,4 @@
+import { barbarianDamageReduction } from "./dnd35-barbarian";
 import { campaignCombatEngine } from "./combat-engine";
 import { verifiedArtificer } from "@/shared/rules-engine/original/artificer-runtime";
 import { z } from "zod";
@@ -99,6 +100,7 @@ export function resolveSummonAttack(
       for (let j = 0; j < Number(m[1]); j++) v += die(Number(m[2]));
       amount += Math.max(1, v);
     }
+  amount = Math.max(0, amount - barbarianDamageReduction(t.data));
   const temp = Math.min(hp.temporary ?? 0, amount),
     remainingHp = hp.current - (amount - temp);
   const casterSheet = characterSheetSchema.parse({

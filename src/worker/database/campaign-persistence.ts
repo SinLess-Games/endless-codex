@@ -342,6 +342,23 @@ export function createCampaignPersistenceStore(binding: D1Database) {
           const old = previous.sheet.details,
             next = sheet.details;
           if (
+            JSON.stringify(old?.barbarian) !== JSON.stringify(next?.barbarian) ||
+            JSON.stringify(
+              old?.advancement?.classLevels?.filter((c) => c.classId === "barbarian") ?? [],
+            ) !==
+              JSON.stringify(
+                next?.advancement?.classLevels?.filter((c) => c.classId === "barbarian") ?? [],
+              ) ||
+            (old?.barbarian &&
+              (previous.sheet.experience !== sheet.experience ||
+                old.identity?.alignment !== next?.identity?.alignment ||
+                old.combat?.baseAttackBonus !== next?.combat?.baseAttackBonus ||
+                old.combat?.hitPoints?.maximum !== next?.combat?.hitPoints?.maximum ||
+                JSON.stringify(old.combat?.savingThrows) !==
+                  JSON.stringify(next?.combat?.savingThrows)))
+          )
+            return { state: "invalid" } as const;
+          if (
             old?.artificer &&
             (previous.sheet.experience !== sheet.experience ||
               old.combat?.hitPoints?.maximum !== next?.combat?.hitPoints?.maximum ||

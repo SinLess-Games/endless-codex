@@ -1,3 +1,4 @@
+import { barbarianEnchantmentSave } from "./dnd35-barbarian";
 import {
   artificerReagentId,
   artificerSource,
@@ -740,10 +741,15 @@ export const classicSpells: SpellPlugin = {
           (success === "half" && mechanic.kind !== "damage")
         )
           return null;
-        const modifier = campaignRulesEngine
+        const baseModifier = campaignRulesEngine
           .evaluate(this.pin, target)
           ?.statistics.find((x) => x.key === spec.statistic)?.value;
-        if (modifier === undefined) return null;
+        if (baseModifier === undefined) return null;
+        const modifier =
+          baseModifier +
+          (spec.statistic === "save.will" && rules.school === "enchantment"
+            ? barbarianEnchantmentSave(target)
+            : 0);
         if (factor > 0) {
           const n = checked(20),
             dc =

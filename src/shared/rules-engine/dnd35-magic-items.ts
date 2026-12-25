@@ -1,3 +1,4 @@
+import { barbarianRage } from "./dnd35-barbarian";
 import { craftingStages } from "./dnd35-crafting";
 import {
   artificerSource,
@@ -97,6 +98,7 @@ export function activateClassicMagicItem(
         (old[0].maximumCharges !== 50 || old[0].charges === undefined || old[0].charges > 50)))
   )
     return null;
+  if (wand && barbarianRage(a.data)) return null;
   const charges = wand ? (old[0]?.charges ?? 50) : undefined;
   if (charges === 0) return null;
   let amount = spec.data.casterLevel;

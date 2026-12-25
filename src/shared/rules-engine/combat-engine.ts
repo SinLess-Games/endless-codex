@@ -1,3 +1,4 @@
+import { barbarianAbilityBonus, barbarianDamageReduction } from "./dnd35-barbarian";
 import { classicConditionState } from "./dnd35-conditions";
 import { concentrationAfterDamage } from "@/shared/rules-engine/concentration";
 import {
@@ -125,7 +126,10 @@ export const classicCombat: CombatPlugin = {
       const feat = ad.feats?.some((f) => f.featId.replace(/^srd35-feat-/, "") === "power-attack");
       if (
         !feat ||
-        actorState.effectiveAbility("str", attacker.abilityScores.str) < 13 ||
+        actorState.effectiveAbility(
+          "str",
+          attacker.abilityScores.str + barbarianAbilityBonus(attacker, "str"),
+        ) < 13 ||
         !Number.isInteger(power) ||
         power < 1 ||
         power > (ad.combat.baseAttackBonus ?? 0) ||
@@ -175,6 +179,7 @@ export const classicCombat: CombatPlugin = {
           power +
           actorState.attackPenalty +
           diff +
+          Math.floor(barbarianAbilityBonus(attacker, ability) / 2) +
           (actorState.prone ? -4 : 0);
     if (
       !formula ||
@@ -216,7 +221,16 @@ export const classicCombat: CombatPlugin = {
     let damage = 0;
     if (hit) {
       for (let i = 0; i < (critical ? mult : 1); i++) {
-        let sum = formula.modifier + actorState.damagePenalty + powerDamage;
+        let sum =
+          formula.modifier +
+          actorState.damagePenalty +
+          powerDamage +
+          (attack.mode === "melee" || attack.mode === "natural"
+            ? Math.floor(
+                (barbarianAbilityBonus(attacker, "str") / 2) *
+                  (attack.wielding === "two-handed" ? 1.5 : 1),
+              )
+            : 0);
         for (let j = 0; j < formula.count; j++) sum += checked(formula.sides);
         damage += Math.max(1, sum);
       }
@@ -234,6 +248,7 @@ export const classicCombat: CombatPlugin = {
       physical && attack.mode !== "touch"
         ? Math.max(
             0,
+            barbarianDamageReduction(target),
             ...reductions.map((r) => {
               const bypass =
                 r.bypass.length > 0 &&
@@ -292,7 +307,7 @@ export const classicCombat: CombatPlugin = {
       confirmation,
       critical,
       damage,
-      ...(reductions.length ? { damageReduced } : {}),
+      ...(reductions.length || barbarianDamageReduction(target) ? { damageReduced } : {}),
       ...(attack.nonlethal ? { nonlethalDamage: nonlethal, remainingNonlethal } : {}),
       temporaryAbsorbed,
       previousHp: hp.current,

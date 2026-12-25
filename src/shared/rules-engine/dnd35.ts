@@ -1,4 +1,13 @@
 import {
+  barbarianRage,
+  barbarianAbilityBonus,
+  barbarianFastMovement,
+  barbarianUncannyDodge,
+  barbarianTrapSense,
+  barbarianDamageReduction,
+  verifiedBarbarian,
+} from "./dnd35-barbarian";
+import {
   campaignProgressionEngine,
   classicProgressionPin,
   classicRecordedLevel,
@@ -71,6 +80,7 @@ export const dnd35Rules: RulesetPlugin = {
         Math.max(
           0,
           sheet.abilityScores[a] +
+            barbarianAbilityBonus(sheet, a) +
             (d?.abilities?.inherent?.[a] ?? 0) +
             (d?.abilities?.temporary?.[a] ?? 0) -
             (d?.abilities?.damage?.[a] ?? 0) -
@@ -155,7 +165,11 @@ export const dnd35Rules: RulesetPlugin = {
         statistic(
           "armorClass.flatFooted",
           ac.flatFootedOverride === undefined
-            ? { ...shared, ...armor, dexterity: Math.min(0, dex) }
+            ? {
+                ...shared,
+                ...armor,
+                dexterity: barbarianUncannyDodge(sheet) ? dex : Math.min(0, dex),
+              }
             : { recordedOverride: ac.flatFootedOverride },
         ),
       );
@@ -170,7 +184,10 @@ export const dnd35Rules: RulesetPlugin = {
         statistics.push(
           statistic("save." + save, {
             base: s.base,
-            ability: s.ability ?? modifiers[a],
+            ability:
+              s.ability === undefined
+                ? modifiers[a]
+                : s.ability + Math.floor(barbarianAbilityBonus(sheet, a) / 2),
             racial: s.racial ?? 0,
             equipment: s.equipment ?? 0,
             resistance: s.resistance ?? 0,
@@ -178,6 +195,21 @@ export const dnd35Rules: RulesetPlugin = {
             temporary: s.temporary ?? 0,
           }),
         );
+    }
+    if (verifiedBarbarian(sheet) && c?.savingThrows?.reflex?.base !== undefined) {
+      const s = c.savingThrows.reflex;
+      statistics.push(
+        statistic("save.reflex-trap", {
+          base: s.base ?? 0,
+          ability: s.ability ?? modifiers.dex,
+          racial: s.racial ?? 0,
+          equipment: s.equipment ?? 0,
+          resistance: s.resistance ?? 0,
+          miscellaneous: s.miscellaneous ?? 0,
+          temporary: s.temporary ?? 0,
+          trapSense: barbarianTrapSense(sheet),
+        }),
+      );
     }
     if (c?.initiative) {
       const i = c.initiative;
@@ -235,14 +267,25 @@ export const dnd35Rules: RulesetPlugin = {
     if (d?.combat?.speed?.land !== undefined)
       statistics.push(
         statistic("movement.land", {
-          feet: Math.floor((d.combat.speed.land * state.speedPercent) / 100),
+          feet: Math.floor(
+            ((d.combat.speed.land + barbarianFastMovement(sheet)) * state.speedPercent) / 100,
+          ),
         }),
+      );
+    const barbarian = verifiedBarbarian(sheet);
+    if (barbarian)
+      statistics.push(
+        statistic("barbarian.trapSense", { classBonus: barbarianTrapSense(sheet) }),
+        statistic("barbarian.damageReduction", { classBonus: barbarianDamageReduction(sheet) }),
       );
     return {
       statistics: statistics.map((s) =>
         statistic(s.key, {
           ...Object.fromEntries(s.components.map((c) => [c.key, c.value])),
           ...classicFeatBonuses(sheet, s.key),
+          ...(barbarianRage(sheet) && s.key.startsWith("armorClass.")
+            ? { rageArmorPenalty: -2 }
+            : {}),
           ...((d?.artificer?.sockets ?? []).some(
             (x) =>
               x.statistic === s.key &&
@@ -286,7 +329,8 @@ export const dnd35Rules: RulesetPlugin = {
           })(),
           ...((): Record<string, number> => {
             const spellActive = (d?.conditions ?? []).flatMap((c) =>
-              c.spellModifier?.statistic === s.key &&
+              (c.spellModifier?.statistic === s.key ||
+                (s.key === "save.reflex-trap" && c.spellModifier?.statistic === "save.reflex")) &&
               c.spellEncounterId &&
               c.spellExpiresRound !== undefined
                 ? [{ ...c.spellModifier, sourceId: c.sourceId }]
@@ -299,7 +343,14 @@ export const dnd35Rules: RulesetPlugin = {
                     .map((x) => ({ ...x, sourceId: e.id }))
                 : [],
             );
-            const active = [...spellActive, ...itemActive];
+            const rage = barbarianRage(sheet);
+            const active = [
+              ...spellActive,
+              ...itemActive,
+              ...(rage && s.key === "save.will"
+                ? [{ type: "morale", amount: rage.willBonus, sourceId: "barbarian-rage" }]
+                : []),
+            ];
             return active.length
               ? {
                   spellModifiers: classicSpellModifierTotal(

@@ -1,3 +1,4 @@
+import { expireBarbarianRage } from "@/shared/rules-engine/dnd35-barbarian";
 import {
   attachClassicPoison,
   carryClassicPoison,
@@ -138,7 +139,11 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
       snapshot = JSON.stringify(rows);
       expiryUpdates = rows.flatMap((r) => {
         const expired = expireEncounterSpellEffects(JSON.parse(r.sheet), null, 0, true);
-        const next = attachClassicPoison(expired ?? JSON.parse(r.sheet), d.operationId) ?? expired;
+        const rage = expireBarbarianRage(expired ?? JSON.parse(r.sheet), null, 0, true);
+        const next =
+          attachClassicPoison(rage ?? expired ?? JSON.parse(r.sheet), d.operationId) ??
+          rage ??
+          expired;
         return next ? [{ ...r, next: JSON.stringify(next) }] : [];
       });
       if (expiryUpdates.some((r) => r.sheetRevision >= 2147483647)) return null;
@@ -189,14 +194,22 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
             state.status === "ended",
             state.version,
           );
+          const rage = expireBarbarianRage(
+            next ?? JSON.parse(r.sheet),
+            previous.encounterId,
+            state.round,
+            state.status === "ended",
+            state.order[state.turn]?.characterId,
+            r.characterId,
+          );
           const tick =
             state.status === "active" && state.round > previous.round
-              ? classicDyingTick(next ?? JSON.parse(r.sheet), () => roll(100))
+              ? classicDyingTick(rage ?? next ?? JSON.parse(r.sheet), () => roll(100))
               : null;
           const poison =
             state.status === "active" && state.round > previous.round
               ? tickClassicPoison(
-                  tick ?? next ?? JSON.parse(r.sheet),
+                  tick ?? rage ?? next ?? JSON.parse(r.sheet),
                   previous.encounterId,
                   state.round,
                   roll,
@@ -204,9 +217,13 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
               : null;
           const carried =
             state.status === "ended"
-              ? carryClassicPoison(next ?? JSON.parse(r.sheet), previous.encounterId, state.round)
+              ? carryClassicPoison(
+                  rage ?? next ?? JSON.parse(r.sheet),
+                  previous.encounterId,
+                  state.round,
+                )
               : null;
-          const changed = carried ?? poison ?? tick ?? next;
+          const changed = carried ?? poison ?? tick ?? rage ?? next;
           return changed ? [{ ...r, next: JSON.stringify(changed) }] : [];
         });
         if (expiryUpdates.some((r) => r.sheetRevision >= 2147483647)) return null;

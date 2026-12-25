@@ -47,7 +47,8 @@
       "Read-only edition-pinned XP progression from level 1 through 200, original triangular formula extended beyond core levels, plus recorded effective-level spending safeguards",
       "Generic class and subclass definitions with exact references, category and class cap, prerequisites, skills, proficiency, typed level grants, choices, casting and resource progression",
       "Staged magic and mundane crafting with atomic mixed-denomination payments, daily spell slots, 977 reviewed catalog records, masterwork progression and incremental owned equipment enchantment upgrades",
-      "Original Artificer: ten bankable crafting-only feats at levels 2\u201320, 75% charge-adjusted salvage, and repeatable paid wondrous enchantments on owned non-artifact magic items with typed effect stacking"
+      "Original Artificer: ten bankable crafting-only feats at levels 2\u201320, 75% charge-adjusted salvage, and repeatable paid wondrous enchantments on owned non-artifact magic items with typed effect stacking",
+      "SRD Barbarian levels 1\u201320 with ledger advancement, player-controlled turn-bound rage, daily recovery, fatigue/tireless rage, class DR, conditional movement, literacy purchase, uncanny dodge and contextual trap/flanking defenses"
     ],
     "limitations": [
       "Preserves recorded components by default; derived feat mode excludes already-recorded feat bonuses. Reviewed timed modifiers stack by type; general class progression and unreviewed conditional effects remain open.",
@@ -58,7 +59,8 @@
       "Affliction-specific exceptions, magic cures and treatment bonuses remain manual; advanced movement/geometry, opportunity reactions, grapple, other maneuvers and trip counter-resolution are not fully automated.",
       "XP thresholds indicate eligibility, not automatic class advancement; epic class features and level-up allocation remain pending.",
       "Class definition schema is reference-ready; class catalogs, complete class rules and transactional level-up execution remain open.",
-      "Crafting is distinct from activation: only reviewed recipe definitions are executable; unreviewed named recipes, unreviewed additional magical abilities and additional item effects remain pending."
+      "Crafting is distinct from activation: only reviewed recipe definitions are executable; unreviewed named recipes, unreviewed additional magical abilities and additional item effects remain pending.",
+      "Barbarian core mechanics are implemented; full multiclass uncanny-dodge stacking, automatic map flanking and trap attack targeting remain DM-adjudicated."
     ],
     "source": "src/shared/rules-engine/dnd35.ts",
     "contentScope": "Original implementation metadata only; licensed rule text is not indexed."

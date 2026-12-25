@@ -4,7 +4,7 @@ export const checkStatisticSchema = z
   .string()
   .max(128)
   .regex(
-    /^(ability\.(str|dex|con|int|wis|cha)\.modifier|skill\.[a-z0-9][a-z0-9._-]*|save\.(fortitude|reflex|will))$/,
+    /^(ability\.(str|dex|con|int|wis|cha)\.modifier|skill\.[a-z0-9][a-z0-9._-]*|save\.(fortitude|reflex|will|reflex-trap))$/,
   );
 export const gameplayActionDraftSchema = z.strictObject({
   operationId: z.uuid(),
