@@ -1916,3 +1916,37 @@ export const authSecurityEvents = sqliteTable(
     check("auth_security_events_attempts", sql`${t.attempts} BETWEEN 0 AND 5`),
   ],
 );
+
+// Reviewed public reference definitions only. Private sheets and inventory
+// remain in their authoritative campaign tables; never mirror them here.
+export const d20CatalogEntities = sqliteTable(
+  "d20_catalog_entities",
+  {
+    system: text("system").notNull(),
+    rulesetVersion: integer("ruleset_version").notNull(),
+    sheetVersion: integer("sheet_version").notNull(),
+    kind: text("kind").notNull(),
+    entityId: text("entity_id").notNull(),
+    revision: integer("revision").notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    document: text("document").notNull(),
+  },
+  (t) => [
+    primaryKey({
+      columns: [t.system, t.rulesetVersion, t.sheetVersion, t.kind, t.entityId, t.revision],
+    }),
+    uniqueIndex("d20_catalog_fingerprint").on(t.fingerprint),
+    check(
+      "d20_catalog_version_positive",
+      sql`${t.rulesetVersion}>0 AND ${t.sheetVersion}>0 AND ${t.revision}>0`,
+    ),
+    check(
+      "d20_catalog_public_only",
+      sql`json_valid(${t.document}) AND json_extract(${t.document},'$.metadata.visibility') IS 'catalog' AND ${t.kind}<>'character-sheet'`,
+    ),
+    check(
+      "d20_catalog_document_bound",
+      sql`length(${t.document})<=48000 AND length(${t.fingerprint})=64 AND ${t.fingerprint} NOT GLOB '*[^0-9a-f]*'`,
+    ),
+  ],
+);

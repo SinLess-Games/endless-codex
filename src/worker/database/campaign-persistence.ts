@@ -28,18 +28,29 @@ const ownerScope =
   " JOIN characters ch ON ch.campaign_id=c.id AND ch.id=? AND ch.owner_id=s.user_id AND ch.deleted_at IS NULL";
 
 type Pin = { system: CampaignSystem; rulesetVersion: number; sheetVersion: number };
-type StoredSheet = Pin & { sheet: string; revision: number; savedAt: number };
+type StoredSheet = Pin & {
+  sheet: string;
+  revision: number;
+  savedAt: number;
+  characterName: string;
+};
 
 export function createCampaignPersistenceStore(binding: D1Database) {
   const primary = () => binding.withSession("first-primary");
 
-  async function readSheet(token: string, campaignId: string, characterId: string, now: Date) {
+  async function readSheet(
+    token: string,
+    campaignId: string,
+    characterId: string,
+    now: Date,
+    includeName = false,
+  ) {
     const args = await sessionArgs(token, now);
     if (!args) return null;
     const row = await primary()
       .prepare(
         `SELECT p.system,p.ruleset_version AS rulesetVersion,p.sheet_version AS sheetVersion,
-      sh.sheet,sh.revision,sh.saved_at AS savedAt` +
+      sh.sheet,sh.revision,sh.saved_at AS savedAt,ch.name AS characterName` +
           authenticated +
           ownerScope +
           " JOIN character_sheets sh ON sh.character_id=ch.id" +
@@ -49,8 +60,12 @@ export function createCampaignPersistenceStore(binding: D1Database) {
       .bind(campaignId, args[1], characterId, ...args, ...characterRelease)
       .first<StoredSheet>();
     if (!row) return null;
-    const { sheet, ...metadata } = row;
-    return { ...metadata, sheet: characterSheetSchema.parse(JSON.parse(sheet)) };
+    const { sheet, characterName, ...metadata } = row;
+    return {
+      ...metadata,
+      ...(includeName ? { characterName } : {}),
+      sheet: characterSheetSchema.parse(JSON.parse(sheet)),
+    };
   }
 
   async function readSyncMarkerByHash(tokenHash: string, requested: CampaignSyncScope, now: Date) {

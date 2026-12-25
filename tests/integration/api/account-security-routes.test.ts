@@ -920,6 +920,19 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
       ]),
     });
     await rpc("characters.evaluateSheet", h, "GET", visitor.token, 404);
+    expect(await rpc("characters.entity", h)).toMatchObject({
+      kind: "character-sheet",
+      id: hero.id,
+      revision: 1,
+      ruleset: { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
+      data: { experience: 0, abilities: { str: { score: 10 } }, recordedSheet: sheet },
+    });
+    await rpc("characters.entity", h, "GET", visitor.token, 404);
+    await rpc("characters.entity", h, "GET", owner.token, 404, {
+      ...env,
+      AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED: "false",
+    } as Env);
+
     await rpc("characters.evaluateSheet", h, "GET", owner.token, 404, {
       ...env,
       AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED: "false",

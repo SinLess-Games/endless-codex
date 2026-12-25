@@ -393,6 +393,13 @@
       "when": 1798147387187,
       "tag": "0056_authorization_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "6",
+      "when": 1798159457093,
+      "tag": "0057_d20_catalog_entities",
+      "breakpoints": true
     }
   ]
 }
