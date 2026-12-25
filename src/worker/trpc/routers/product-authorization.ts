@@ -1,3 +1,4 @@
+import { campaignProgressionEngine } from "@/shared/rules-engine/dnd35-progression";
 import { classicManeuverSchema } from "@/shared/rules-engine/dnd35-maneuvers";
 import { classicAfflictionCommandSchema } from "@/shared/schemas/dnd35-afflictions";
 import {
@@ -1031,6 +1032,33 @@ export const characterProductRouter = router({
       });
     return entity;
   }),
+  experienceTable: publicProcedure
+    .input(scope.extend({ characterId: id }))
+    .query(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await productContext(ctx);
+      const stored = result(
+        await createCampaignPersistenceStore(db).readSheet(
+          token,
+          input.campaignId,
+          input.characterId,
+          new Date(),
+        ),
+      );
+      const pin = {
+        system: stored.system,
+        rulesetVersion: stored.rulesetVersion,
+        sheetVersion: stored.sheetVersion,
+      };
+      const progression = campaignProgressionEngine.evaluate(pin, stored.sheet.experience);
+      const table = campaignProgressionEngine.table(pin);
+      if (!progression || !table)
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Progression table is unavailable.",
+        });
+      return { revision: stored.revision, pin, progression, table };
+    }),
   evaluateSheet: publicProcedure
     .input(scope.extend({ characterId: id }))
     .query(async ({ ctx, input }) => {

@@ -1,3 +1,4 @@
+import { classicCanSpendExperience } from "./dnd35-progression";
 import { z } from "zod";
 import { validateClassicCasting } from "./dnd35-casting";
 import { CampaignSystem, characterSheetSchema } from "@/shared/schemas/campaign-persistence";
@@ -205,14 +206,7 @@ export function craftClassicMagicItem(
   const days = potion ? 1 : Math.max(1, Math.ceil(price / 1000));
   const gp = price / 2,
     xp = price / 25;
-  const characterLevel =
-    (d.advancement?.classLevels ?? []).reduce((n, c) => n + c.level, 0) +
-    (d.advancement?.racialHitDice ?? 0);
-  if (
-    req.confirmedCraftingDays < days ||
-    gold < gp ||
-    sheet.experience - xp < Math.max(0, 500 * characterLevel * (characterLevel - 1))
-  )
+  if (req.confirmedCraftingDays < days || gold < gp || !classicCanSpendExperience(sheet, xp))
     return null;
   const slots = source.slots?.filter((s) => s.level === level) ?? [];
   const spells =

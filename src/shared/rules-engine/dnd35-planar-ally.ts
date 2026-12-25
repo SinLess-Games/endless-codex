@@ -1,3 +1,4 @@
+import { classicCanSpendExperience } from "./dnd35-progression";
 import { z } from "zod";
 import { CampaignSystem, characterSheetSchema } from "@/shared/schemas/campaign-persistence";
 import { d20EntitySchema } from "@/shared/d20/entities";
@@ -48,10 +49,7 @@ export function negotiatePlanarAlly(
     cap = rank === 4 ? 6 : rank === 6 ? 12 : 18,
     xp = rank === 4 ? 100 : rank === 6 ? 250 : 500;
   const hd = being.data.level;
-  const level =
-    (sheet.details?.advancement?.classLevels ?? []).reduce((n, c) => n + c.level, 0) +
-    (sheet.details?.advancement?.racialHitDice ?? 0);
-  if (level > 0 && sheet.experience - xp < 500 * level * (level - 1)) return null;
+  if (!classicCanSpendExperience(sheet, xp)) return null;
   if (
     [definition, being].some(
       (x) =>

@@ -1,3 +1,8 @@
+import {
+  campaignProgressionEngine,
+  classicProgressionPin,
+  classicRecordedLevel,
+} from "./dnd35-progression";
 import { classicConditionState } from "./dnd35-conditions";
 import { CampaignSystem, characterSheetSchema } from "@/shared/schemas/campaign-persistence";
 import { classicSkill, classicSkillStatistics } from "./dnd35-skills";
@@ -77,6 +82,29 @@ export const dnd35Rules: RulesetPlugin = {
         statistic("ability." + a + ".effective", { score }),
         statistic("ability." + a + ".modifier", { modifier: modifiers[a] }),
       );
+    }
+    const progress = campaignProgressionEngine.evaluate(classicProgressionPin, sheet.experience);
+    const recorded = classicRecordedLevel(sheet);
+    if (progress) {
+      statistics.push(
+        statistic("advancement.experience", { recorded: progress.experience }),
+        statistic("advancement.eligibleLevel", { threshold: progress.level }),
+        statistic("advancement.levelMinimumExperience", { threshold: progress.minimumExperience }),
+        statistic("advancement.maxLevel", { cap: progress.maxLevel }),
+      );
+      if (progress.nextExperience !== null && progress.experienceToNext !== null)
+        statistics.push(
+          statistic("advancement.nextLevelExperience", { threshold: progress.nextExperience }),
+          statistic("advancement.experienceToNext", { remaining: progress.experienceToNext }),
+        );
+      if (recorded)
+        statistics.push(
+          statistic("advancement.characterLevel", { recorded: recorded.characterLevel }),
+          statistic("advancement.effectiveLevel", { recorded: recorded.effectiveLevel }),
+          statistic("advancement.levelsAvailable", {
+            available: Math.max(0, progress.level - recorded.effectiveLevel),
+          }),
+        );
     }
     const c = d?.combat;
     const ac = c?.armorClass;

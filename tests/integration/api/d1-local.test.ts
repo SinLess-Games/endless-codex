@@ -5159,6 +5159,43 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         403,
       );
 
+      const readXP = (campaignId: string, characterId: string, token?: string) =>
+        app.request(
+          origin +
+            "/api/v1/trpc/characters.experienceTable?input=" +
+            encodeURIComponent(JSON.stringify({ campaignId, characterId })),
+          {
+            headers: {
+              "CF-Connecting-IP": "192.0.2.7",
+              ...(token ? { Cookie: "authjs.session-token=" + token } : {}),
+            },
+          },
+          env,
+        );
+      const xp = await readXP(c.id, hero.id, member.token);
+      expect(xp.status).toBe(200);
+      const xpJson = await xp.json<{
+        result: {
+          data: {
+            revision: number;
+            progression: unknown;
+            table: { level: number; minimumExperience: number; nextLevelCost: number | null }[];
+          };
+        };
+      }>();
+      expect(xpJson.result.data).toMatchObject({
+        revision: 3,
+        progression: { level: 1, experience: 55, experienceToNext: 945 },
+      });
+      expect(xpJson.result.data.table).toHaveLength(200);
+      expect(xpJson.result.data.table.at(-1)).toEqual({
+        level: 200,
+        minimumExperience: 19900000,
+        nextLevelCost: null,
+      });
+      expect((await readXP(c.id, hero.id, owner.token)).status).toBe(404);
+      expect((await readXP(other.id, hero.id, member.token)).status).toBe(404);
+      expect((await readXP(c.id, hero.id)).status).toBe(401);
       const campaignCursor = { kind: "campaign", campaignId: c.id } as const;
       const heroCursor = { kind: "character", campaignId: c.id, characterId: hero.id } as const;
       const readCursor = (input: unknown, token?: string, bindings = env) =>
