@@ -86,8 +86,14 @@ export const classicSpells: SpellPlugin = {
       d.data.data.castingTime !== "standard" ||
       d.data.data.range !== "touch" ||
       d.data.data.components?.length ||
+      d.data.data.componentRequirements?.length ||
       d.data.data.effects?.length ||
       d.data.data.prerequisites?.length ||
+      d.data.data.resolution ||
+      d.data.data.casting ||
+      d.data.data.targeting ||
+      d.data.data.persistence ||
+      d.data.data.spellLists?.length ||
       d.data.data.grants?.length
     )
       return null;

@@ -16,15 +16,15 @@ const id = "synthetic-" + randomUUID(),
   pin = { system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 };
 const entity = {
   schemaVersion: 1,
-  kind: "equipment",
+  kind: "spell",
   id,
   revision: 1,
   ruleset: pin,
-  name: "Synthetic silver orchard compass",
-  summary: "Original invented navigation fixture for D20 metadata matching.",
+  name: "Synthetic silver orchard illusion",
+  summary: "Original invented visual spell fixture for D20 metadata matching.",
   metadata: {
     visibility: "catalog",
-    tags: ["navigation", "synthetic"],
+    tags: ["synthetic"],
     source: {
       key: "fixture",
       locator: "Original temporary development verification",
@@ -32,7 +32,16 @@ const entity = {
       attributionKey: "fixture",
     },
   },
-  data: {},
+  data: {
+    level: 2,
+    school: "illusion",
+    subschool: "glamer",
+    descriptors: ["light"],
+    traditions: ["arcane"],
+    components: ["verbal", "somatic"],
+    componentRequirements: [{ kind: "verbal" }, { kind: "somatic" }],
+    resolution: { effects: [{ kind: "special", mechanic: "synthetic-image" }] },
+  },
 };
 try {
   const configPath = join(temp, "wrangler.json");
@@ -83,7 +92,7 @@ try {
   const search = entitySearchFromEnv(env);
   const mutation = await search.publishAndIndex(entity);
   const row = await env.DB.prepare(
-    "SELECT fingerprint FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind='equipment' AND entity_id=? AND revision=1",
+    "SELECT fingerprint FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind='spell' AND entity_id=? AND revision=1",
   )
     .bind(pin.system, id)
     .first();
@@ -91,11 +100,11 @@ try {
   fingerprint = row.fingerprint;
   console.log("Development D1 and Vectorize publication accepted", mutation.mutationId);
   for (let attempt = 0; attempt < 36; attempt++) {
-    const found = await search.search("silver orchard compass navigation", pin);
+    const found = await search.search("silver orchard illusion glamer", pin);
     if (found.some((x) => x.entity.id === id)) {
       assert.deepEqual(found.find((x) => x.entity.id === id).entity, entity);
       assert.deepEqual(
-        await search.search("silver orchard compass navigation", {
+        await search.search("silver orchard illusion glamer", {
           ...pin,
           system: "pathfinder-2e-remaster",
         }),
@@ -115,7 +124,7 @@ try {
       const db = proxy.env.DB;
       const row = await db
         .prepare(
-          "SELECT fingerprint FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind='equipment' AND entity_id=? AND revision=1",
+          "SELECT fingerprint FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind='spell' AND entity_id=? AND revision=1",
         )
         .bind(pin.system, id)
         .first();
@@ -123,7 +132,7 @@ try {
       if (fingerprint) {
         await db
           .prepare(
-            "DELETE FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind='equipment' AND entity_id=? AND revision=1 AND fingerprint=?",
+            "DELETE FROM d20_catalog_entities WHERE system=? AND ruleset_version=1 AND sheet_version=1 AND kind='spell' AND entity_id=? AND revision=1 AND fingerprint=?",
           )
           .bind(pin.system, id, fingerprint)
           .run();

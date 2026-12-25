@@ -189,3 +189,155 @@ describe("generic D20 entities", () => {
     }
   });
 });
+
+describe("generic spell definitions", () => {
+  const classRef = { ...reference, kind: "class", id: "fixture-class" };
+  const condition = { ...reference, kind: "condition", id: "fixture-condition" };
+  const data = {
+    level: 3,
+    school: "evocation",
+    subschool: "fixture-subschool",
+    descriptors: ["fire"],
+    traditions: ["arcane"],
+    traits: ["concentrate"],
+    components: ["verbal", "somatic", "material", "focus", "divine-focus"],
+    componentRequirements: [
+      { kind: "verbal" },
+      { kind: "somatic" },
+      {
+        kind: "material",
+        item: { ...reference, kind: "consumable" },
+        quantity: 1,
+        consumed: true,
+        cost: { amount: 10, denomination: "gp" },
+      },
+      { kind: "focus", description: "Original crystal fixture" },
+      { kind: "divine-focus", item: { ...reference, kind: "equipment" } },
+      { kind: "special", requirement: "plugin-component" },
+    ],
+    spellLists: [
+      { source: classRef, level: 3 },
+      { source: { ...classRef, id: "second-class" }, level: 4 },
+    ],
+    casting: {
+      time: { value: 1, unit: "action" },
+      action: "standard",
+      modes: ["prepared"],
+      costs: [{ resource: "spell-slot", amount: 1 }],
+      concentration: false,
+    },
+    targeting: {
+      mode: "area",
+      range: { value: 60, unit: "feet" },
+      area: { shape: "burst", size: { value: 20, unit: "feet" } },
+      minimumTargets: 1,
+      maximumTargets: 10,
+      lineOfEffect: true,
+    },
+    persistence: { mode: "timed", duration: { value: 3, unit: "rounds" }, dismissible: true },
+    resolution: {
+      save: {
+        statistic: "reflex",
+        outcomes: [
+          { degree: "success", result: "half" },
+          { degree: "failure", result: "full" },
+        ],
+      },
+      resistance: true,
+      effects: [
+        {
+          kind: "damage",
+          damageType: "fire",
+          amount: {
+            kind: "dice",
+            dice: { count: 2, sides: 6 },
+            scaling: { basis: "caster-level", step: 2, maximum: 10, dicePerStep: 1 },
+          },
+        },
+        { kind: "condition", condition, operation: "apply", duration: { value: 1, unit: "round" } },
+        { kind: "healing", amount: { kind: "fixed", value: 4 } },
+        { kind: "temporary-hit-points", amount: { kind: "fixed", value: 2 } },
+        { kind: "modifier", modifier: { statistic: "armor-class", amount: 2 } },
+        { kind: "summon", creature: { ...reference, kind: "creature" }, quantity: 1 },
+        { kind: "resource", resource: "mana", amount: -1 },
+        { kind: "special", mechanic: "plugin-owned" },
+      ],
+    },
+  };
+  it("round-trips typed spell schools, class lists, targeting, costs, duration and effects", () => {
+    const spell = entity("spell", data);
+    expect(d20EntitySchema.parse(spell)).toEqual(spell);
+    const other = entity(
+      "spell",
+      { ...data, school: "illusion", subschool: "phantasm" },
+      { ruleset: pin, revision: 2 },
+    );
+    expect(
+      createD20Catalog([spell, other]).resolve({ ...reference, kind: "spell", revision: 2 }),
+    ).toEqual(other);
+    expect(d20EntitySchema.parse(entity("power", data))).toEqual(entity("power", data));
+    expect(d20EntitySchema.parse(entity("spell", { level: 1, school: "abjuration" }))).toEqual(
+      entity("spell", { level: 1, school: "abjuration" }),
+    );
+  });
+  it("rejects malformed spell mechanics and cross-ruleset references", () => {
+    for (const patch of [
+      { school: "not a stable identifier" },
+      { componentRequirements: [{ kind: "material", quantity: 0, consumed: true }] },
+      { componentRequirements: [{ kind: "focus", consumed: true }] },
+      {
+        componentRequirements: [
+          {
+            kind: "material",
+            quantity: 1,
+            consumed: true,
+            item: { ...reference, kind: "consumable", ruleset: { ...pin, system: "other" } },
+          },
+        ],
+      },
+      { spellLists: [data.spellLists[0], data.spellLists[0]] },
+      {
+        spellLists: [{ source: { ...classRef, ruleset: { ...pin, rulesetVersion: 2 } }, level: 1 }],
+      },
+      { targeting: { mode: "multiple", minimumTargets: 4, maximumTargets: 2 } },
+      { casting: { costs: [{ resource: "slot", amount: -1 }] } },
+      { persistence: { mode: "unknown" } },
+      {
+        resolution: {
+          effects: [
+            {
+              kind: "damage",
+              damageType: "fire",
+              amount: { kind: "dice", dice: { count: 0, sides: 6 } },
+            },
+          ],
+        },
+      },
+      {
+        resolution: {
+          effects: [
+            {
+              kind: "condition",
+              condition: { ...condition, ruleset: { ...pin, system: "other" } },
+              operation: "apply",
+            },
+          ],
+        },
+      },
+      {
+        resolution: {
+          save: {
+            statistic: "reflex",
+            outcomes: [
+              { degree: "success", result: "half" },
+              { degree: "success", result: "none" },
+            ],
+          },
+          effects: [],
+        },
+      },
+      { resolution: { effects: [{ kind: "special", mechanic: "plugin", code: "execute" }] } },
+    ])
+      expect(d20EntitySchema.safeParse(entity("spell", { ...data, ...patch })).success).toBe(false);
+  });
+});

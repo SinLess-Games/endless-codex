@@ -182,4 +182,47 @@ describe("D20 authoritative metadata and semantic retrieval", () => {
       }),
     ).toBeDefined();
   });
+  it("indexes school and descriptors and resolves the complete typed spell by exact metadata", async () => {
+    const spell = {
+      ...fixture,
+      kind: "spell",
+      id: "spell-school-fixture",
+      name: "Original magical fixture",
+      data: {
+        level: 2,
+        school: "illusion",
+        subschool: "glamer",
+        descriptors: ["light"],
+        traditions: ["arcane"],
+        resolution: { effects: [{ kind: "special", mechanic: "fixture-effect" }] },
+      },
+    };
+    const store = createD20CatalogStore(db);
+    const embedded: string[] = [];
+    const index = { upsert: vi.fn(async () => ({})), query: vi.fn() };
+    const search = createD20EntitySearch(store, index, async (texts) => {
+      embedded.push(...texts);
+      return texts.map(() => Array(1024).fill(0.01));
+    });
+    await search.publishAndIndex(spell);
+    expect(embedded[0]).toContain("illusion");
+    expect(embedded[0]).toContain("glamer");
+    expect(embedded[0]).toContain("light");
+    const meta = await d20VectorMetadata(d20EntitySchema.parse(spell));
+    expect(meta).toMatchObject({ school: "illusion", subschool: "glamer" });
+    expect(
+      await store.resolveMatch({ ...meta, school: "evocation" }, meta.fingerprint, pin),
+    ).toBeNull();
+    expect(
+      await store.resolveMatch({ ...meta, subschool: "wrong" }, meta.fingerprint, pin),
+    ).toBeNull();
+    index.query.mockResolvedValue({
+      matches: [{ id: meta.fingerprint, score: 0.9, metadata: meta }],
+    });
+    expect(await search.search("illusion", pin)).toEqual([{ entity: spell, score: 0.9 }]);
+    expect(await search.search("illusion", { ...pin, rulesetVersion: 2 })).toEqual([]);
+    const next = { ...spell, revision: 2, data: { ...spell.data, school: "evocation" } };
+    await search.publishAndIndex(next);
+    expect(await search.search("illusion", pin)).toEqual([]);
+  });
 });

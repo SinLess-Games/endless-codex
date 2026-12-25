@@ -32,6 +32,8 @@ const vectorMetadataSchema = d20EntityReferenceSchema.omit({ ruleset: true }).ex
   sheetVersion: z.number().int().positive(),
   fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
   visibility: z.literal("catalog"),
+  school: z.string().min(1).max(128).optional(),
+  subschool: z.string().min(1).max(128).optional(),
 });
 export async function d20VectorMetadata(entity: D20Entity) {
   if (entity.metadata.visibility !== "catalog" || entity.kind === "character-sheet")
@@ -43,6 +45,12 @@ export async function d20VectorMetadata(entity: D20Entity) {
     ...entity.ruleset,
     fingerprint: await d20Fingerprint(entity),
     visibility: "catalog",
+    ...(entity.kind === "spell" || entity.kind === "power"
+      ? {
+          ...(entity.data.school ? { school: entity.data.school } : {}),
+          ...(entity.data.subschool ? { subschool: entity.data.subschool } : {}),
+        }
+      : {}),
   });
 }
 export function createD20CatalogStore(db: D1Database) {
@@ -126,6 +134,12 @@ export function createD20CatalogStore(db: D1Database) {
           ref.ruleset.system !== meta.system ||
           ref.ruleset.rulesetVersion !== meta.rulesetVersion ||
           ref.ruleset.sheetVersion !== meta.sheetVersion ||
+          (meta.school !== undefined &&
+            (!(entity.kind === "spell" || entity.kind === "power") ||
+              entity.data.school !== meta.school)) ||
+          (meta.subschool !== undefined &&
+            (!(entity.kind === "spell" || entity.kind === "power") ||
+              entity.data.subschool !== meta.subschool)) ||
           (await d20Fingerprint(entity)) !== meta.fingerprint
         )
           return null;

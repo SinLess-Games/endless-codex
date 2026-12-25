@@ -197,16 +197,185 @@ const abilityDefinition = z.strictObject({
   effects,
   grants: z.array(d20EntityReferenceSchema).max(64).optional(),
 });
-const spell = abilityDefinition.extend({
-  level: whole,
-  traditions: z.array(id).max(16).optional(),
-  school: id.optional(),
-  castingTime: z.string().max(120).optional(),
-  range: z.string().max(120).optional(),
-  duration: z.string().max(120).optional(),
-  components: z.array(id).max(16).optional(),
-  savingThrow: id.optional(),
-});
+// Semantic definitions are declarative records. Ruleset plugins decide which
+// subset they can adjudicate, and must refuse unsupported mechanics.
+const spellMeasure = z.strictObject({ value: whole, unit: id });
+const spellAmount = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("fixed"), value: whole }),
+  z.strictObject({
+    kind: z.literal("dice"),
+    dice,
+    scaling: z
+      .strictObject({
+        basis: id,
+        step: positive,
+        maximum: positive.optional(),
+        dicePerStep: positive.optional(),
+        modifierPerStep: signed.optional(),
+      })
+      .optional(),
+  }),
+]);
+const spellEffect = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("damage"), damageType: id, amount: spellAmount }),
+  z.strictObject({ kind: z.literal("healing"), amount: spellAmount }),
+  z.strictObject({
+    kind: z.literal("condition"),
+    condition: refOf(["condition"]),
+    operation: z.enum(["apply", "remove"]),
+    duration: spellMeasure.optional(),
+  }),
+  z.strictObject({ kind: z.literal("modifier"), modifier, duration: spellMeasure.optional() }),
+  z.strictObject({
+    kind: z.literal("temporary-hit-points"),
+    amount: spellAmount,
+    duration: spellMeasure.optional(),
+  }),
+  z.strictObject({
+    kind: z.literal("summon"),
+    creature: refOf(["creature"]),
+    quantity: positive,
+    duration: spellMeasure.optional(),
+  }),
+  z.strictObject({ kind: z.literal("resource"), resource: id, amount: signed }),
+  z.strictObject({ kind: z.literal("special"), mechanic: id }),
+]);
+export const d20SpellDefinitionSchema = abilityDefinition
+  .extend({
+    // Legacy human-readable fields remain intact and retain their fingerprints.
+    level: whole,
+    traditions: z.array(id).max(16).optional(),
+    school: id.optional(),
+    subschool: id.optional(),
+    descriptors: z.array(id).max(32).optional(),
+    castingTime: z.string().max(120).optional(),
+    range: z.string().max(120).optional(),
+    duration: z.string().max(120).optional(),
+    components: z.array(id).max(16).optional(),
+    componentRequirements: z
+      .array(
+        z.discriminatedUnion("kind", [
+          z.strictObject({ kind: z.literal("verbal") }),
+          z.strictObject({ kind: z.literal("somatic") }),
+          z.strictObject({
+            kind: z.literal("material"),
+            item: refOf(["equipment", "consumable", "magic-item"]).optional(),
+            description: z.string().min(1).max(500).optional(),
+            quantity: positive,
+            consumed: z.boolean(),
+            cost: z.strictObject({ amount: whole, denomination: id }).optional(),
+          }),
+          z.strictObject({
+            kind: z.enum(["focus", "divine-focus"]),
+            item: refOf(["equipment", "magic-item"]).optional(),
+            description: z.string().min(1).max(500).optional(),
+            cost: z.strictObject({ amount: whole, denomination: id }).optional(),
+          }),
+          z.strictObject({ kind: z.literal("special"), requirement: id }),
+        ]),
+      )
+      .max(32)
+      .optional(),
+
+    savingThrow: id.optional(),
+    // A spell may be on multiple class lists at different levels.
+    spellLists: z
+      .array(z.strictObject({ source: refOf(["class", "subclass", "domain"]), level: whole }))
+      .max(64)
+      .optional(),
+    traits: z.array(id).max(32).optional(),
+    casting: z
+      .strictObject({
+        time: spellMeasure.optional(),
+        action: id.optional(),
+        modes: z.array(id).max(16).optional(),
+        costs: z
+          .array(
+            z.strictObject({
+              resource: id,
+              amount: whole,
+              consumed: z.boolean().optional(),
+              item: refOf(["equipment", "consumable", "magic-item", "currency"]).optional(),
+            }),
+          )
+          .max(32)
+          .optional(),
+        concentration: z.boolean().optional(),
+        ritual: z.boolean().optional(),
+      })
+      .optional(),
+    targeting: z
+      .strictObject({
+        mode: z.enum([
+          "self",
+          "touch",
+          "creature",
+          "object",
+          "point",
+          "area",
+          "multiple",
+          "special",
+        ]),
+        range: spellMeasure.optional(),
+        minimumTargets: whole.optional(),
+        maximumTargets: positive.optional(),
+        area: z.strictObject({ shape: id, size: spellMeasure }).optional(),
+        eligibleCreatureTypes: z.array(id).max(32).optional(),
+        lineOfSight: z.boolean().optional(),
+        lineOfEffect: z.boolean().optional(),
+        willing: z.boolean().optional(),
+      })
+      .refine(
+        (v) => (v.minimumTargets ?? 0) <= (v.maximumTargets ?? Number.POSITIVE_INFINITY),
+        "Invalid target count",
+      )
+      .optional(),
+    persistence: z
+      .strictObject({
+        mode: z.enum([
+          "instantaneous",
+          "timed",
+          "concentration",
+          "permanent",
+          "until-discharged",
+          "special",
+        ]),
+        duration: spellMeasure.optional(),
+        dismissible: z.boolean().optional(),
+        repeat: id.optional(),
+      })
+      .optional(),
+    resolution: z
+      .strictObject({
+        attack: id.optional(),
+        save: z
+          .strictObject({
+            statistic: id,
+            outcomes: z
+              .array(z.strictObject({ degree: id, result: id }))
+              .min(1)
+              .max(8),
+          })
+          .optional(),
+        resistance: z.boolean().optional(),
+        effects: z.array(spellEffect).max(64),
+      })
+      .optional(),
+  })
+  .superRefine((spell, ctx) => {
+    if (spell.spellLists) {
+      const keys = spell.spellLists.map((v) => JSON.stringify(v.source));
+      if (new Set(keys).size !== keys.length)
+        ctx.addIssue({ code: "custom", message: "Duplicate spell-list source" });
+    }
+    if (spell.resolution?.save) {
+      const degrees = spell.resolution.save.outcomes.map((v) => v.degree);
+      if (new Set(degrees).size !== degrees.length)
+        ctx.addIssue({ code: "custom", message: "Duplicate save outcome" });
+    }
+  });
+export type D20SpellDefinition = z.infer<typeof d20SpellDefinitionSchema>;
+const spell = d20SpellDefinitionSchema;
 const creature = z.strictObject({
   level: signed.optional(),
   size: id.optional(),
