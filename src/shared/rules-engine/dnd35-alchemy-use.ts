@@ -345,17 +345,18 @@ export const alchemyResolveSchema = z.strictObject({
   expectedBranch: z.number().int().nonnegative(),
   characterId: ref,
   expectedRevision: z.number().int().positive(),
-  encounterId: z.uuid(),
-  encounterVersion: z.number().int().positive(),
+  encounterId: z.uuid().optional(),
+  encounterVersion: z.number().int().positive().optional(),
   confirmed: z.literal(true),
-  action: z.enum(["extinguish", "break-free", "clear-smoke"]),
+  elapsedRounds: z.number().int().positive().max(10000000).optional(),
+  action: z.enum(["extinguish", "break-free", "clear-smoke", "advance-time"]),
   rollingOnGround: z.boolean().optional(),
   magicalExtinguish: z.boolean().optional(),
 });
 export function resolveAlchemyCondition(
   raw: unknown,
   command: unknown,
-  clock: Clock,
+  clock: Clock | null | undefined,
   roll: (n: number) => number,
 ) {
   const a = characterSheetSchema.safeParse(raw),
@@ -363,7 +364,20 @@ export function resolveAlchemyCondition(
   if (!a.success || a.data.system !== CampaignSystem.Dnd35 || !q.success) return null;
   const s = a.data,
     c = q.data;
+  if (c.action === "advance-time") {
+    if (
+      clock?.status === "active" ||
+      c.encounterId ||
+      c.encounterVersion ||
+      c.elapsedRounds === undefined
+    )
+      return null;
+    const sheet = advanceElapsedAlchemy(s, c.elapsedRounds, roll);
+    return sheet ? { sheet, result: { elapsedRounds: c.elapsedRounds } } : null;
+  }
   if (
+    !clock ||
+    c.elapsedRounds !== undefined ||
     clock.status !== "active" ||
     clock.encounterId !== c.encounterId ||
     clock.version !== c.encounterVersion ||
@@ -402,4 +416,56 @@ export function resolveAlchemyCondition(
     sheet: characterSheetSchema.parse({ ...s, details: { ...s.details, alchemicalEffects: next } }),
     result: { success: !!success, roll: n, dc },
   };
+}
+
+export function attachAlchemy(raw: unknown, encounterId: string) {
+  const p = characterSheetSchema.safeParse(raw);
+  if (!p.success || p.data.system !== CampaignSystem.Dnd35) return null;
+  const rows = p.data.details?.alchemicalEffects;
+  if (!rows?.some((x) => !x.encounterId)) return null;
+  return characterSheetSchema.parse({
+    ...p.data,
+    details: {
+      ...p.data.details,
+      alchemicalEffects: rows.map((x) =>
+        x.encounterId ? x : { ...x, encounterId, expiresRound: x.expiresRound + 1 },
+      ),
+    },
+  });
+}
+export function advanceElapsedAlchemy(raw: unknown, rounds: number, roll: (n: number) => number) {
+  const p = characterSheetSchema.safeParse(raw);
+  if (
+    !p.success ||
+    p.data.system !== CampaignSystem.Dnd35 ||
+    !Number.isSafeInteger(rounds) ||
+    rounds < 1 ||
+    rounds > 10000000
+  )
+    return null;
+  let s = p.data;
+  const rows = s.details?.alchemicalEffects ?? [];
+  if (!rows.some((x) => !x.encounterId)) return null;
+  for (const e of rows.filter(
+    (x) => !x.encounterId && x.kind === "burning" && x.expiresRound <= rounds,
+  )) {
+    const n = roll(6);
+    if (!Number.isInteger(n) || n < 1 || n > 6) return null;
+    const next = alchemicalDamage(s, n * (e.amount ?? 1), "fire");
+    if (!next) return null;
+    s = next;
+  }
+  return characterSheetSchema.parse({
+    ...s,
+    details: {
+      ...s.details,
+      alchemicalEffects: rows.flatMap((x) =>
+        x.encounterId
+          ? [x]
+          : x.expiresRound > rounds
+            ? [{ ...x, expiresRound: x.expiresRound - rounds }]
+            : [],
+      ),
+    },
+  });
 }

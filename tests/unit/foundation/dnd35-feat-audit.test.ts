@@ -14,6 +14,8 @@ import {
   resolveAlchemyUse,
   resolveAlchemySplash,
   resolveAlchemyCondition,
+  attachAlchemy,
+  advanceElapsedAlchemy,
   tickAlchemy,
   alchemicalDamage,
 } from "@/shared/rules-engine/dnd35-alchemy-use";
@@ -569,4 +571,49 @@ it("reports lighting and smoke on the evaluated sheet, with valid fallback range
   ).toBeNull();
   expect(resolveAlchemyCondition({}, c, clock, () => 20)).toBeNull();
   expect(resolveAlchemyCondition(bare, {}, clock, () => 20)).toBeNull();
+});
+
+it("preserves elapsed durations across encounters and advances only confirmed time", () => {
+  const ant = use("antitoxin", true)!;
+  const ended = expireEncounterSpellEffects(ant.sheet, clock.encounterId, 11, true)!;
+  expect(ended.details?.alchemicalEffects).toMatchObject([{ expiresRound: 1190 }]);
+  expect(ended.details?.alchemicalEffects?.[0].encounterId).toBeUndefined();
+  const passed = advanceElapsedAlchemy(ended, 100, () => 1)!;
+  expect(passed.details?.alchemicalEffects?.[0].expiresRound).toBe(1090);
+  const nextId = crypto.randomUUID(),
+    attached = attachAlchemy(passed, nextId)!;
+  expect(attached.details?.alchemicalEffects?.[0]).toMatchObject({
+    encounterId: nextId,
+    expiresRound: 1091,
+  });
+  expect(attachAlchemy(attached, nextId)).toBeNull();
+  expect(advanceElapsedAlchemy(attached, 100, () => 1)).toBeNull();
+  expect(advanceElapsedAlchemy(passed, 1090, () => 1)?.details?.alchemicalEffects).toEqual([]);
+  for (const n of [0, -1, 1.5, 10000001])
+    expect(advanceElapsedAlchemy(ended, n, () => 1)).toBeNull();
+  expect(advanceElapsedAlchemy({}, 1, () => 1)).toBeNull();
+  expect(attachAlchemy({}, nextId)).toBeNull();
+  const fire = use("alchemist-s-fire")!;
+  const outside = expireEncounterSpellEffects(fire.targetSheet, clock.encounterId, 1, true)!;
+  expect(advanceElapsedAlchemy(outside, 1, () => 6)?.details?.combat?.hitPoints?.current).toBe(26);
+  expect(advanceElapsedAlchemy(outside, 1, () => 0)).toBeNull();
+  const c = {
+    operationId: cmd.operationId,
+    expectedBranch: 0,
+    expectedRevision: 1,
+    characterId: "hero",
+    confirmed: true,
+    action: "advance-time",
+    elapsedRounds: 100,
+  };
+  expect(resolveAlchemyCondition(ended, c, undefined, () => 1)?.result).toEqual({
+    elapsedRounds: 100,
+  });
+  expect(resolveAlchemyCondition(ended, c, clock, () => 1)).toBeNull();
+  expect(
+    resolveAlchemyCondition(ended, { ...c, elapsedRounds: undefined }, undefined, () => 1),
+  ).toBeNull();
+  expect(
+    resolveAlchemyCondition(ended, { ...c, encounterId: clock.encounterId }, undefined, () => 1),
+  ).toBeNull();
 });

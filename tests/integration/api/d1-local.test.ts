@@ -9519,6 +9519,27 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(await store.readSheet(player.token, campaign.id, thirdFeat.id, now)).toMatchObject({
       sheet: { details: { psionics: { currentPowerPoints: 5 } } },
     });
+    const timeSheet = await store.readSheet(player.token, campaign.id, featHero.id, now);
+    if (!timeSheet || timeSheet.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("time sheet missing");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...timeSheet.sheet,
+        details: {
+          ...timeSheet.sheet.details,
+          alchemicalEffects: [
+            {
+              kind: "antitoxin",
+              encounterId: dispelClock.encounterId,
+              expiresRound: dispelClock.round + 20,
+              amount: 5,
+            },
+          ],
+        },
+      }),
+      featHero.id,
+    ).run();
     auditClock = dispelClock;
     await auditEnc.transition(
       owner.token,
@@ -9531,6 +9552,29 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       },
       now,
     );
+    const afterEnd = await store.readSheet(player.token, campaign.id, featHero.id, now);
+    expect(afterEnd).toMatchObject({
+      sheet: { details: { alchemicalEffects: [{ kind: "antitoxin", expiresRound: 20 }] } },
+    });
+    if (!afterEnd) throw Error("after end missing");
+    const elapsed = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: featHero.id,
+      expectedRevision: afterEnd.revision,
+      confirmed: true,
+      action: "advance-time",
+      elapsedRounds: 10,
+    };
+    const elapsedPair = await Promise.all([
+      auditCast.alchemyResolve(owner.token, campaign.id, elapsed, now),
+      auditCast.alchemyResolve(owner.token, campaign.id, elapsed, now),
+    ]);
+    expect(elapsedPair[0]).toMatchObject({ revision: afterEnd.revision + 1, elapsedRounds: 10 });
+    expect(elapsedPair[1]).toEqual(elapsedPair[0]);
+    expect(await store.readSheet(player.token, campaign.id, featHero.id, now)).toMatchObject({
+      sheet: { details: { alchemicalEffects: [{ expiresRound: 10 }] } },
+    });
     const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
     if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
       throw Error("feat claim fixture");

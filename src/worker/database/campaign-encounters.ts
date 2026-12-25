@@ -1,4 +1,4 @@
-import { tickAlchemy } from "@/shared/rules-engine/dnd35-alchemy-use";
+import { tickAlchemy, attachAlchemy } from "@/shared/rules-engine/dnd35-alchemy-use";
 import { expireDruidSharedEffects } from "@/shared/rules-engine/dnd35-druid";
 import { expireClericPowers } from "@/shared/rules-engine/dnd35-cleric";
 import { expireMonk } from "@/shared/rules-engine/dnd35-monk";
@@ -159,11 +159,23 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
           0,
           true,
         );
+        const reattached = attachAlchemy(
+          druid ?? cleric ?? monk ?? music ?? rage ?? expired ?? JSON.parse(r.sheet),
+          d.operationId,
+        );
         const next =
           attachClassicPoison(
-            druid ?? cleric ?? monk ?? music ?? rage ?? expired ?? JSON.parse(r.sheet),
+            reattached ??
+              druid ??
+              cleric ??
+              monk ??
+              music ??
+              rage ??
+              expired ??
+              JSON.parse(r.sheet),
             d.operationId,
           ) ??
+          reattached ??
           druid ??
           cleric ??
           monk ??

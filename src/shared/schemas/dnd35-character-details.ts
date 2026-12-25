@@ -185,7 +185,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
     .array(
       z.strictObject({
         kind: z.enum(["antitoxin", "sunrod", "smoke", "burning", "entangle", "deafened"]),
-        encounterId: z.uuid(),
+        encounterId: z.uuid().optional(),
         expiresRound: whole,
         amount: whole.optional(),
         areaFeet: whole.optional(),

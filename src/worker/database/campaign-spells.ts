@@ -286,9 +286,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           !clock.order.some((x: { characterId: string }) => x.characterId === d.characterId))
       )
         return null;
-      const evaluated = clock
-        ? resolveAlchemyCondition(JSON.parse(row.sheet), d, clock, roll)
-        : null;
+      const evaluated = resolveAlchemyCondition(JSON.parse(row.sheet), d, clock, roll);
       if (!evaluated) return null;
       const updated = evaluated.sheet;
       const result = {
@@ -297,11 +295,13 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         ...evaluated.result,
       };
       const actionGate =
-        " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
-        branch +
-        " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
-        branch +
-        " AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)";
+        d.action === "advance-time"
+          ? ""
+          : " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+            branch +
+            " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+            branch +
+            " AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)";
       const commit = crypto.randomUUID(),
         p = primary();
       await p.batch([
@@ -327,10 +327,14 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             ...params,
             row.sheet,
             row.clock,
-            d.encounterId,
-            d.encounterVersion,
-            d.encounterId,
-            d.encounterVersion,
+            ...(actionGate
+              ? [
+                  d.encounterId ?? null,
+                  d.encounterVersion ?? null,
+                  d.encounterId ?? null,
+                  d.encounterVersion ?? null,
+                ]
+              : []),
           ),
         p
           .prepare(

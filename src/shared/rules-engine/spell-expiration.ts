@@ -68,7 +68,14 @@ export function expireEncounterSpellEffects(
   const crystalExpired =
     !!crystal?.vigor && expired(crystal.vigor.encounterId, crystal.vigor.expiresRound);
   const alchemy = details.alchemicalEffects;
-  const nextAlchemy = alchemy?.filter((e) => !expired(e.encounterId, e.expiresRound));
+  const nextAlchemy = alchemy?.flatMap((e) => {
+    if (!e.encounterId || (encounterId !== null && e.encounterId !== encounterId)) return [e];
+    if (ended) {
+      const remaining = e.expiresRound - round;
+      return remaining > 0 ? [{ ...e, encounterId: undefined, expiresRound: remaining }] : [];
+    }
+    return e.expiresRound > round ? [e] : [];
+  });
   const nextConditions = conditions
     ?.filter((c) => !expired(c.spellEncounterId, c.spellExpiresRound))
     .map((c) =>
