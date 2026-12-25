@@ -374,3 +374,26 @@ Vectorize is a derived lookup index, not a permission boundary or persistence
 store; no index provisioning, paid resources, source ingestion or embeddings
 until the reference workload and existing licensing/cost/architecture gates
 are reconciled (Phase 4.14 AI service infrastructure).
+
+### Versioned rules engine (backend)
+
+The generic engine dispatches an exact system/ruleset/sheet version to a
+registered deterministic plugin. The engine has no database dependency and
+does not depend on the supported campaign-system enum; adapters validate
+their input shape. Adding a plugin does not silently enable a new system for
+campaign creation: that requires explicit schema, licensing, catalog and
+release review. Unknown versions and mismatched sheets fail closed.
+
+The protected read-only `characters.evaluateSheet` API reads the current
+owner-scoped persisted revision, uses its campaign pin rather than a
+client-supplied system, and returns the derived statistics and component
+breakdowns with explicit limitations. No persisted data is changed.
+
+D&D 3.5 v1 initially evaluates effective ability scores and modifiers,
+recorded AC breakdown (normal/touch/flat-footed), saving throws, initiative,
+basic melee/ranged attack modifiers and ranked skills when the sheet supplies
+their key ability. Recorded conditional overrides remain visible. It is not
+yet a legality checker or comprehensive stacking, class progression,
+equipment, spell/condition, or special combat engine. Pathfinder Remaster
+has its own adapter for recorded ability modifiers only. Rules and catalog
+extension must preserve old campaign pins and checkpoint compatibility.

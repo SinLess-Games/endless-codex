@@ -912,6 +912,19 @@ describe("account and campaign security boundaries on isolated local D1/R2", () 
     await expect(tasks.at(-1)).resolves.toBeUndefined();
     const sheet = newBuiltInSheet(CampaignSystem.Dnd35);
     expect(await rpc("characters.sheet", h)).toMatchObject({ sheet, revision: 1 });
+    expect(await rpc("characters.evaluateSheet", h)).toMatchObject({
+      revision: 1,
+      ruleset: { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
+      statistics: expect.arrayContaining([
+        expect.objectContaining({ key: "ability.str.modifier", value: 0 }),
+      ]),
+    });
+    await rpc("characters.evaluateSheet", h, "GET", visitor.token, 404);
+    await rpc("characters.evaluateSheet", h, "GET", owner.token, 404, {
+      ...env,
+      AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED: "false",
+    } as Env);
+
     await rpc("characters.saveSheet", { ...h, revision: 1, sheet }, "POST");
     await rpc("characters.saveSheet", { ...h, revision: 1, sheet }, "POST", owner.token, 409);
     await rpc(

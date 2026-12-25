@@ -1,3 +1,4 @@
+import { campaignRulesEngine } from "@/shared/rules-engine";
 import { publishCampaignLive } from "@/worker/routes/campaign-live";
 import { campaignSyncScopeSchema, campaignSyncStateSchema } from "@/shared/schemas/campaign-sync";
 import { createCampaignEquipmentCatalog } from "@/worker/database/campaign-equipment-catalog";
@@ -704,6 +705,34 @@ export const characterProductRouter = router({
       ),
     );
   }),
+  evaluateSheet: publicProcedure
+    .input(scope.extend({ characterId: id }))
+    .query(async ({ ctx, input }) => {
+      requirePersistencePreview(ctx);
+      const { db, token } = await productContext(ctx);
+      const stored = result(
+        await createCampaignPersistenceStore(db).readSheet(
+          token,
+          input.campaignId,
+          input.characterId,
+          new Date(),
+        ),
+      );
+      const evaluation = campaignRulesEngine.evaluate(
+        {
+          system: stored.system,
+          rulesetVersion: stored.rulesetVersion,
+          sheetVersion: stored.sheetVersion,
+        },
+        stored.sheet,
+      );
+      if (!evaluation)
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Ruleset version is unavailable.",
+        });
+      return { revision: stored.revision, ...evaluation };
+    }),
   saveSheet: publicProcedure
     .input(
       scope.extend({
