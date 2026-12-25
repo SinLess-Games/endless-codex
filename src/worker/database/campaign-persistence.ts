@@ -347,6 +347,19 @@ export function createCampaignPersistenceStore(binding: D1Database) {
             const shape = (d: typeof next) =>
               (d?.spellcasting ?? []).map((s) => ({
                 sourceId: s.sourceId,
+                specialization: s.specialization,
+                conversion: s.conversion,
+                prohibitedSchools: s.prohibitedSchools ?? [],
+                wizardKnown:
+                  s.sourceId === "wizard"
+                    ? Array.from(
+                        new Set(
+                          (s.spells ?? [])
+                            .filter((x) => x.known)
+                            .map((x) => x.spellId + "@" + x.level),
+                        ),
+                      ).sort()
+                    : [],
                 lastPreparationDay: s.lastPreparationDay,
                 preparationAuthorizedDay: s.preparationAuthorizedDay,
                 slots: s.slots ?? [],
@@ -368,7 +381,8 @@ export function createCampaignPersistenceStore(binding: D1Database) {
                   : source.lastPreparationDay !== undefined ||
                     source.preparationAuthorizedDay !== undefined ||
                     source.slots.length ||
-                    source.spells.length
+                    source.spells.length ||
+                    source.wizardKnown.length
               )
                 return { state: "invalid" } as const;
             }

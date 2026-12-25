@@ -14,6 +14,8 @@ export const spellCastSchema = z.strictObject({
   slotLevel: z.number().int().min(0).max(9).optional(),
   metamagicFeatIds: z.array(id).max(6).optional(),
   conversionSpellId: id.optional(),
+  confirmedDistanceFeet: z.number().int().min(0).max(10000).optional(),
+  confirmedAreaRadiusFeet: z.number().int().min(0).max(10000).optional(),
   encounterId: z.uuid().optional(),
   encounterVersion: z.number().int().positive().optional(),
 });
@@ -39,6 +41,7 @@ export const spellCastResultSchema = z.strictObject({
   slotsUsed: z.number().int().positive(),
   slotLevel: z.number().int().min(0).max(9).optional(),
   domainSlotUsed: z.boolean().optional(),
+  specialistSlotUsed: z.boolean().optional(),
   healing: z.number().int().nonnegative(),
   nonlethalHealed: z.number().int().nonnegative().optional(),
   damage: z.number().int().nonnegative().optional(),
@@ -66,6 +69,18 @@ export const spellCastResultSchema = z.strictObject({
     })
     .optional(),
   appliedConditions: z.array(id).max(64).optional(),
+  dispelledConditions: z.array(id).max(64).optional(),
+  dispelChecks: z
+    .array(
+      z.strictObject({
+        conditionId: id,
+        roll: z.number().int().min(1).max(20),
+        dc: z.number().int(),
+        success: z.boolean(),
+      }),
+    )
+    .max(64)
+    .optional(),
   concentrationCheck: z
     .strictObject({
       roll: z.number().int().min(1).max(20),

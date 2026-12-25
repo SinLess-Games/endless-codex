@@ -2221,6 +2221,37 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       data: {
         level: 1,
         traditions: ["divine"],
+        components: ["divine-focus", "material"],
+        casting: {
+          action: "standard",
+          costs: [
+            {
+              resource: "material-synthetic",
+              amount: 1,
+              consumed: true,
+              item: {
+                kind: "equipment",
+                id: "synthetic-material",
+                revision: 1,
+                ruleset: { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
+              },
+            },
+          ],
+        },
+        componentRequirements: [
+          {
+            kind: "divine-focus",
+            item: {
+              kind: "equipment",
+              id: "synthetic-focus",
+              revision: 1,
+              ruleset: { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
+            },
+          },
+        ],
+        targeting: { mode: "creature" },
+        persistence: { mode: "instantaneous" },
+        resolution: { effects: [{ kind: "healing", amount: { kind: "fixed", value: 1 } }] },
         spellLists: [
           {
             source: {
@@ -2245,6 +2276,8 @@ describe("Phase 2.7 real local D1 repository integration", () => {
           ...base,
           abilityScores: { str: 10, dex: 10, con: 10, int: 10, wis: 14, cha: 10 },
           details: {
+            identity: { creatureTypeId: "humanoid" },
+            combat: { hitPoints: { maximum: 10, current: 5 } },
             spellRulesMode: "core-class",
             advancement: { classLevels: [{ classId: "cleric", level: 3 }] },
             spellcasting: [
@@ -2333,6 +2366,64 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(
       await store.saveSheet(player.token, campaign.id, prepChar.id, 4, forged, now),
     ).toMatchObject({ state: "invalid" });
+    const focusCast = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      casterId: prepChar.id,
+      targetId: prepChar.id,
+      casterRevision: 4,
+      targetRevision: 4,
+      sourceId: "cleric",
+      spellId: prepDef.id,
+      spellRevision: 1,
+      level: 1,
+    };
+    expect(await prepareStore.cast(owner.token, campaign.id, focusCast, now)).toBeNull();
+    await sql("INSERT INTO items(id,name) VALUES(?,?)", "synthetic-focus", "Synthetic focus").run();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES(?,?,?,1)",
+      "synthetic-focus-owned",
+      prepChar.id,
+      "synthetic-focus",
+    ).run();
+    // Focus alone is insufficient: consumable ingredient must also be owned.
+    expect(await prepareStore.cast(owner.token, campaign.id, focusCast, now)).toBeNull();
+    await sql(
+      "INSERT INTO items(id,name) VALUES(?,?)",
+      "synthetic-material",
+      "Synthetic component",
+    ).run();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES(?,?,?,1)",
+      "synthetic-material-owned",
+      prepChar.id,
+      "synthetic-material",
+    ).run();
+    expect(await prepareStore.cast(owner.token, campaign.id, focusCast, now)).toMatchObject({
+      healing: 1,
+      slotsUsed: 1,
+      casterRevision: 5,
+    });
+    expect(await prepareStore.cast(owner.token, campaign.id, focusCast, now)).toMatchObject({
+      healing: 1,
+      slotsUsed: 1,
+      casterRevision: 5,
+    });
+    expect(
+      await sql(
+        "SELECT quantity FROM character_inventory WHERE id=?",
+        "synthetic-focus-owned",
+      ).first("quantity"),
+    ).toBe(1);
+    await sql("DELETE FROM character_inventory WHERE id=?", "synthetic-focus-owned").run();
+    await sql("DELETE FROM items WHERE id=?", "synthetic-focus").run();
+    expect(
+      await sql(
+        "SELECT count(*) n FROM character_inventory WHERE id=?",
+        "synthetic-material-owned",
+      ).first("n"),
+    ).toBe(0);
+    await sql("DELETE FROM items WHERE id=?", "synthetic-material").run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", prepDef.id).run();
     const casterSheet = await store.readSheet(player.token, campaign.id, a.id, now);
     const targetSheet = await store.readSheet(owner.token, campaign.id, t.id, now);

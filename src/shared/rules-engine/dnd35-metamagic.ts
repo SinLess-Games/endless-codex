@@ -7,6 +7,8 @@ const deltas: Readonly<Record<string, number>> = {
   "still-spell": 1,
   "extend-spell": 1,
   "heighten-spell": 0,
+  "enlarge-spell": 1,
+  "widen-spell": 3,
 };
 const core = (id: string) => (id.startsWith("srd35-feat-") ? id.slice(11) : id);
 export function classicMetamagic(
@@ -42,5 +44,7 @@ export function classicMetamagic(
     silent: names.includes("silent-spell"),
     still: names.includes("still-spell"),
     extend: names.includes("extend-spell"),
+    enlarge: names.includes("enlarge-spell"),
+    widen: names.includes("widen-spell"),
   };
 }

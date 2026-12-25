@@ -9,7 +9,7 @@ import {
 import { d20EntitySchema } from "@/shared/d20/entities";
 import type { RulesetPin } from "./engine";
 import { classicMetamagic } from "./dnd35-metamagic";
-import { validateClassicCasting } from "./dnd35-casting";
+import { validateClassicCasting, validWizardSpecialization } from "./dnd35-casting";
 type Roller = (sides: number) => number;
 type Input = {
   caster: unknown;
@@ -22,6 +22,10 @@ type Input = {
   slotLevel?: number;
   metamagicFeatIds?: string[];
   conversionSpellId?: string;
+  confirmedDistanceFeet?: number;
+  confirmedAreaRadiusFeet?: number;
+  verifiedFocusIds?: readonly string[];
+  verifiedMaterialIds?: readonly string[];
   self: boolean;
   encounterId?: string;
   encounterRound?: number;
@@ -34,6 +38,7 @@ type Result = {
   slotsUsed: number;
   slotLevel?: number;
   domainSlotUsed?: boolean;
+  specialistSlotUsed?: boolean;
   healing: number;
   nonlethalHealed?: number;
   previousHp: number;
@@ -50,6 +55,8 @@ type Result = {
   arcaneFailure?: { roll: number; chance: number; failed: boolean };
   save?: { roll: number; modifier: number; dc: number; success: boolean };
   appliedConditions?: string[];
+  dispelledConditions?: string[];
+  dispelChecks?: { conditionId: string; roll: number; dc: number; success: boolean }[];
   rawMagnitude?: number;
   concentrationCheck?: { roll: number; dc: number; success: boolean };
 };
@@ -94,6 +101,42 @@ export const classicSpells: SpellPlugin = {
     const rules = d.data.data;
     const structured = rules.resolution;
     const componentCosts = rules.casting?.costs ?? [];
+    const focuses = (rules.componentRequirements ?? []).filter(
+      (c) => c.kind === "focus" || c.kind === "divine-focus",
+    );
+    if (
+      ["focus", "divine-focus"].some(
+        (k) => rules.components?.includes(k) && !focuses.some((c) => c.kind === k),
+      )
+    )
+      return null;
+    if (
+      focuses.some((c) => !("item" in c) || !c.item || !input.verifiedFocusIds?.includes(c.item.id))
+    )
+      return null;
+
+    if (
+      componentCosts.some(
+        (c) =>
+          c.item &&
+          (c.item.ruleset.system !== this.pin.system ||
+            c.item.ruleset.rulesetVersion !== this.pin.rulesetVersion ||
+            c.item.ruleset.sheetVersion !== this.pin.sheetVersion ||
+            focuses.some((f) => "item" in f && f.item?.id === c.item?.id)),
+      )
+    )
+      return null;
+    if (
+      focuses.some(
+        (c) =>
+          "item" in c &&
+          c.item &&
+          (c.item.ruleset.system !== this.pin.system ||
+            c.item.ruleset.rulesetVersion !== this.pin.rulesetVersion ||
+            c.item.ruleset.sheetVersion !== this.pin.sheetVersion),
+      )
+    )
+      return null;
     const legacy = !structured;
     if (input.areaTargetCount !== undefined && legacy) return null;
     // Reference-only imports never become executable merely by having stat-block data.
@@ -111,7 +154,10 @@ export const classicSpells: SpellPlugin = {
       (caster.details?.combat?.hitPoints?.current ?? 0) <= 0 ||
       caster.details?.conditions?.length ||
       caster.details?.combat?.concentration ||
-      target.details?.conditions?.some((c) => c.conditionId !== "dazed") ||
+      (target.details?.conditions?.some((c) => c.conditionId !== "dazed") &&
+        !structured?.effects.some(
+          (e) => e.kind === "special" && e.mechanic === "targeted-dispel",
+        )) ||
       target.details?.identity?.creatureTypeId !== "humanoid" ||
       (legacy && (target.details?.combat?.spellResistance || target.details?.conditions?.length)) ||
       target.details?.combat?.immunities?.length ||
@@ -124,9 +170,11 @@ export const classicSpells: SpellPlugin = {
           rules.components?.length ||
           rules.componentRequirements?.length)) ||
       (!legacy &&
-        (rules.components?.some((c) => !["verbal", "somatic", "material"].includes(c)) ||
+        (rules.components?.some(
+          (c) => !["verbal", "somatic", "material", "focus", "divine-focus"].includes(c),
+        ) ||
           rules.componentRequirements?.some(
-            (c) => !["verbal", "somatic", "material"].includes(c.kind),
+            (c) => !["verbal", "somatic", "material", "focus", "divine-focus"].includes(c.kind),
           ) ||
           (rules.components?.includes("material") && !componentCosts.length) ||
           (rules.componentRequirements?.some((c) => c.kind === "material") &&
@@ -140,8 +188,11 @@ export const classicSpells: SpellPlugin = {
       return null;
     const resources = caster.details?.resources ?? [];
     const costTotals = new Map<string, number>();
-    for (const cost of componentCosts)
-      costTotals.set(cost.resource, (costTotals.get(cost.resource) ?? 0) + cost.amount);
+    for (const cost of componentCosts) {
+      if (cost.item) {
+        if (!input.verifiedMaterialIds?.includes(cost.item.id)) return null;
+      } else costTotals.set(cost.resource, (costTotals.get(cost.resource) ?? 0) + cost.amount);
+    }
     for (const [id, amount] of costTotals) {
       const matches = resources.filter((r) => r.id === id);
       if (
@@ -192,6 +243,10 @@ export const classicSpells: SpellPlugin = {
           !structured.effects.some(
             (e) => "amount" in e && typeof e.amount === "object" && e.amount.kind === "dice",
           ))) ||
+      (meta.enlarge && !/^(close|medium|long)\b/i.test(rules.range ?? "")) ||
+      (meta.widen &&
+        (!rules.targeting?.area ||
+          !["burst", "emanation", "spread", "line"].includes(rules.targeting.area.shape))) ||
       (meta.empower && meta.maximize)
     )
       return null;
@@ -200,16 +255,55 @@ export const classicSpells: SpellPlugin = {
       (source.sourceId !== "cleric" ||
         source.tradition !== "divine" ||
         source.castingMode !== "prepared" ||
-        source.conversion !== "cure" ||
+        !["cure", "inflict"].includes(source.conversion ?? "") ||
         input.conversionSpellId === input.spellId ||
-        !/^cure-(light|moderate|serious|critical)-wounds$/.test(input.spellId) ||
+        !(
+          source.conversion === "cure"
+            ? /^cure-(light|moderate|serious|critical)-wounds$/
+            : /^inflict-(light|moderate|serious|critical)-wounds$/
+        ).test(input.spellId) ||
         chosenSpell[0].domainId ||
         preparedMeta.length ||
         requestedMeta.length ||
         !structured ||
-        !structured.effects.every((e) => e.kind === "healing"))
+        !structured.effects.every((e) =>
+          source.conversion === "cure"
+            ? e.kind === "healing"
+            : e.kind === "damage" && e.damageType === "negative-energy",
+        ))
     )
       return null;
+    if (meta.enlarge || input.confirmedDistanceFeet !== undefined) {
+      const range = rules.range ?? "";
+      const base = /^close\b/i.test(range)
+        ? 25 + 5 * Math.floor((source.casterLevel ?? 0) / 2)
+        : /^medium\b/i.test(range)
+          ? 100 + 10 * (source.casterLevel ?? 0)
+          : /^long\b/i.test(range)
+            ? 400 + 40 * (source.casterLevel ?? 0)
+            : null;
+      if (
+        base === null ||
+        input.confirmedDistanceFeet === undefined ||
+        !Number.isInteger(input.confirmedDistanceFeet) ||
+        input.confirmedDistanceFeet < 0 ||
+        input.confirmedDistanceFeet > base * (meta.enlarge ? 2 : 1)
+      )
+        return null;
+    }
+    if (meta.widen || input.confirmedAreaRadiusFeet !== undefined) {
+      const area = rules.targeting?.area;
+      if (
+        !input.areaTargetCount ||
+        !area ||
+        area.size.unit !== "feet" ||
+        input.confirmedAreaRadiusFeet === undefined ||
+        !Number.isInteger(input.confirmedAreaRadiusFeet) ||
+        input.confirmedAreaRadiusFeet < 0 ||
+        input.confirmedAreaRadiusFeet > area.size.value * (meta.widen ? 2 : 1)
+      )
+        return null;
+    }
     const domainId = chosenSpell?.length === 1 ? chosenSpell[0].domainId : undefined;
     const domainCast = !!domainId;
     if (
@@ -257,8 +351,7 @@ export const classicSpells: SpellPlugin = {
           !rules.targeting.eligibleCreatureTypes.includes("humanoid")) ||
         (rules.targeting.willing === false && input.self) ||
         componentCosts.some(
-          (c) =>
-            !c.resource.startsWith("material-") || c.amount < 1 || c.consumed !== true || !!c.item,
+          (c) => !c.resource.startsWith("material-") || c.amount < 1 || c.consumed !== true,
         ) ||
         (rules.casting?.concentration &&
           (!input.self ||
@@ -281,7 +374,7 @@ export const classicSpells: SpellPlugin = {
       !source.slots ||
       !source.spells ||
       (legacy && source.tradition === "arcane" && source.arcaneSpellFailurePercent) ||
-      source.specialization ||
+      !validWizardSpecialization(source) ||
       source.prohibitedSchools?.includes(d.data.data.school ?? "") ||
       !d.data.data.traditions?.includes(source.tradition)
     )
@@ -294,11 +387,27 @@ export const classicSpells: SpellPlugin = {
       spells = chosenSpell;
     if (slots.length !== 1 || spells.length !== 1) return null;
     const slot = slots[0],
-      spell = spells[0],
-      used = domainCast ? (slot.domainUsed ?? 0) : (slot.used ?? 0);
+      spell = spells[0];
+    const specialistCast = !!spell.specialistSlot;
+    if (
+      specialistCast &&
+      (domainCast ||
+        conversion ||
+        !source.specialization ||
+        rules.school !== source.specialization ||
+        source.castingMode !== "prepared" ||
+        (slot.specialist ?? 0) !== 1)
+    )
+      return null;
+    const used = domainCast
+      ? (slot.domainUsed ?? 0)
+      : specialistCast
+        ? (slot.specialistUsed ?? 0)
+        : (slot.used ?? 0);
     if (
       (domainCast && ((slot.domain ?? 0) !== 1 || used >= 1)) ||
-      (!domainCast && used >= (slot.base ?? 0) + (slot.bonus ?? 0)) ||
+      (specialistCast && used >= 1) ||
+      (!domainCast && !specialistCast && used >= (slot.base ?? 0) + (slot.bonus ?? 0)) ||
       (domainCast && (slotLevel !== input.level || preparedMeta.length || requestedMeta.length))
     )
       return null;
@@ -333,6 +442,8 @@ export const classicSpells: SpellPlugin = {
     let arcaneFailure: Result["arcaneFailure"];
     let save: Result["save"];
     let appliedConditions: string[] | undefined;
+    let dispelledConditions: string[] | undefined;
+    let dispelChecks: Result["dispelChecks"];
     let nextConditions = target.details?.conditions;
     const checked = (sides: number) => {
       const n = roll(sides);
@@ -359,7 +470,21 @@ export const classicSpells: SpellPlugin = {
         return null;
       // Only one typed effect and explicit supported saves. No ongoing damage,
       // summon, concentration, material costs or attack rolls in this slice.
-      if (!["damage", "healing", "temporary-hit-points", "condition"].includes(mechanic.kind))
+      if (
+        !["damage", "healing", "temporary-hit-points", "condition", "special"].includes(
+          mechanic.kind,
+        )
+      )
+        return null;
+      if (
+        mechanic.kind === "special" &&
+        (mechanic.mechanic !== "targeted-dispel" ||
+          structured.attack ||
+          structured.save ||
+          structured.resistance ||
+          timed ||
+          input.areaTargetCount)
+      )
         return null;
       if (timed !== (mechanic.kind === "condition" || mechanic.kind === "temporary-hit-points"))
         return null;
@@ -393,7 +518,9 @@ export const classicSpells: SpellPlugin = {
         return null;
       if (
         mechanic.kind === "damage" &&
-        (!["acid", "cold", "electricity", "fire", "sonic", "force"].includes(mechanic.damageType) ||
+        (!["acid", "cold", "electricity", "fire", "sonic", "force", "negative-energy"].includes(
+          mechanic.damageType,
+        ) ||
           (target.details?.combat?.energyResistance?.some(
             (r) => r.typeId === mechanic.damageType,
           ) &&
@@ -559,6 +686,24 @@ export const classicSpells: SpellPlugin = {
           }
         }
       }
+      if (mechanic.kind === "special" && mechanic.mechanic === "targeted-dispel" && factor > 0) {
+        dispelledConditions = [];
+        dispelChecks = [];
+        const removed = new Set<NonNullable<typeof nextConditions>[number]>();
+        for (const c of nextConditions ?? []) {
+          if (!c.spellEncounterId || c.spellCasterLevel === undefined || c.permanent || !c.sourceId)
+            continue;
+          const n = checked(20),
+            dc = 11 + c.spellCasterLevel,
+            success = n + Math.min(source.casterLevel, 10) >= dc;
+          dispelChecks.push({ conditionId: c.conditionId, roll: n, dc, success });
+          if (success) {
+            dispelledConditions.push(c.conditionId);
+            removed.add(c);
+          }
+        }
+        nextConditions = nextConditions?.filter((c) => !removed.has(c));
+      }
       if (
         mechanic.kind === "condition" &&
         factor > 0 &&
@@ -573,6 +718,7 @@ export const classicSpells: SpellPlugin = {
             roundsRemaining: duration!.value,
             spellEncounterId: input.encounterId,
             spellExpiresRound: input.encounterRound! + duration!.value,
+            spellCasterLevel: source.casterLevel,
           },
         ];
       }
@@ -580,7 +726,16 @@ export const classicSpells: SpellPlugin = {
     const sourceNext = {
       ...source,
       slots: source.slots.map((s) =>
-        s === slot ? { ...s, ...(domainCast ? { domainUsed: used + 1 } : { used: used + 1 }) } : s,
+        s === slot
+          ? {
+              ...s,
+              ...(domainCast
+                ? { domainUsed: used + 1 }
+                : specialistCast
+                  ? { specialistUsed: used + 1 }
+                  : { used: used + 1 }),
+            }
+          : s,
       ),
       spells: source.spells.map((s) =>
         s === spell && source.castingMode === "prepared"
@@ -648,6 +803,7 @@ export const classicSpells: SpellPlugin = {
       slotsUsed: used + 1,
       ...(slotLevel !== input.level ? { slotLevel } : {}),
       ...(domainCast ? { domainSlotUsed: true } : {}),
+      ...(specialistCast ? { specialistSlotUsed: true } : {}),
       healing: Math.max(0, remainingHp - hp.current),
       ...(nonlethalHealed ? { nonlethalHealed } : {}),
       ...(!legacy
@@ -668,6 +824,7 @@ export const classicSpells: SpellPlugin = {
             ...(arcaneFailure ? { arcaneFailure } : {}),
             ...(save ? { save } : {}),
             ...(appliedConditions ? { appliedConditions } : {}),
+            ...(dispelledConditions ? { dispelledConditions, dispelChecks } : {}),
           }
         : {}),
       previousHp: hp.current,

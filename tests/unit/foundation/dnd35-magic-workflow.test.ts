@@ -5,7 +5,7 @@ import {
   newBuiltInSheet,
 } from "@/shared/schemas/campaign-persistence";
 import { classicMetamagic } from "@/shared/rules-engine/dnd35-metamagic";
-import { prepareClassicSpells } from "@/shared/rules-engine/dnd35-preparation";
+import { prepareClassicSpells, learnWizardSpells } from "@/shared/rules-engine/dnd35-preparation";
 import { campaignSpellEngine, classicSpells } from "@/shared/rules-engine/spell-engine";
 const pin = classicSpells.pin;
 const definition = (id: string, cls = "wizard", level = 1, kind = "damage") => ({
@@ -285,4 +285,332 @@ it("still spell removes somatic failure and higher slots preserve ordinary save 
       () => 1,
     ),
   ).toMatchObject({ save: { dc: 17 } });
+});
+
+it("enforces wizard specialization and spends the extra school slot separately", () => {
+  const s = caster();
+  const src = s.details!.spellcasting![0];
+  src.specialization = "evocation";
+  src.prohibitedSchools = ["illusion", "necromancy"];
+  const def = definition("fixture");
+  const evocation = { ...def, data: { ...def.data, school: "evocation" } };
+  const draft = {
+    ...request,
+    preparations: [{ spellId: "fixture", level: 1, slotLevel: 1, count: 1, specialistSlot: true }],
+  };
+  const prepared = prepareClassicSpells(s, draft, [evocation]);
+  expect(prepared).toMatchObject({
+    details: { spellcasting: [{ spells: [{ specialistSlot: true }] }] },
+  });
+  const result = campaignSpellEngine.cast(
+    pin,
+    {
+      caster: prepared,
+      target: s,
+      definition: evocation,
+      sourceId: "wizard",
+      spellId: "fixture",
+      spellRevision: 1,
+      level: 1,
+      self: false,
+    },
+    () => 4,
+  );
+  expect(result).toMatchObject({
+    specialistSlotUsed: true,
+    damage: 4,
+    casterSheet: {
+      details: {
+        spellcasting: [
+          {
+            slots: expect.arrayContaining(
+              [{ level: 1, used: 0, specialistUsed: 1 }].map((x) => expect.objectContaining(x)),
+            ),
+          },
+        ],
+      },
+    },
+  });
+  expect(
+    prepareClassicSpells(s, draft, [
+      { ...evocation, data: { ...evocation.data, school: "illusion" } },
+    ]),
+  ).toBeNull();
+  src.prohibitedSchools = ["divination", "illusion"];
+  expect(prepareClassicSpells(s, draft, [evocation])).toBeNull();
+});
+
+it("adds only reviewed wizard spellbook entries without resetting daily slots", () => {
+  const s = caster(),
+    def = definition("new-spell");
+  const learned = learnWizardSpells(
+    s,
+    {
+      ...request,
+      learnOnly: true,
+      preparations: [{ spellId: "new-spell", level: 1, slotLevel: 1, count: 1 }],
+    },
+    [def],
+  );
+  expect(learned).toMatchObject({
+    details: {
+      spellcasting: [
+        {
+          slots: [],
+          spells: [
+            { spellId: "fixture", known: true },
+            { spellId: "new-spell", known: true },
+          ],
+        },
+      ],
+    },
+  });
+  const cmd = {
+    ...request,
+    learnOnly: true,
+    preparations: [{ spellId: "new-spell", level: 1, slotLevel: 1, count: 1 }],
+  };
+  expect(learnWizardSpells(learned, cmd, [def])).toBeNull();
+  expect(learnWizardSpells(s, cmd, [definition("new-spell", "cleric")])).toBeNull();
+  expect(learnWizardSpells(s, { ...cmd, learnOnly: false }, [def])).toBeNull();
+});
+it("converts an inflict preparation with touch attack and will save support", () => {
+  const s = caster("cleric");
+  s.details!.spellcasting![0].conversion = "inflict";
+  const def = definition("fixture", "cleric");
+  const inflict = definition("inflict-light-wounds", "cleric");
+  const spell = {
+    ...inflict,
+    data: {
+      ...inflict.data,
+      resolution: {
+        effects: [
+          {
+            kind: "damage",
+            damageType: "negative-energy",
+            amount: { kind: "dice", dice: { count: 1, sides: 8 } },
+          },
+        ],
+      },
+    },
+  };
+  const prepared = prepareClassicSpells(
+    s,
+    {
+      ...request,
+      sourceId: "cleric",
+      preparations: [{ spellId: "fixture", level: 1, slotLevel: 1, count: 1 }],
+    },
+    [def],
+  );
+  const result = campaignSpellEngine.cast(
+    pin,
+    {
+      caster: prepared,
+      target: s,
+      definition: spell,
+      sourceId: "cleric",
+      spellId: inflict.id,
+      spellRevision: 1,
+      level: 1,
+      conversionSpellId: "fixture",
+      self: false,
+    },
+    () => 4,
+  );
+  expect(result).toMatchObject({ damage: 4, slotsUsed: 1 });
+});
+
+it("enlarges reviewed range and refuses missing or too-distant targets", () => {
+  const s = caster();
+  s.details!.feats!.push({ featId: "enlarge-spell" });
+  const def = definition("fixture"),
+    ranged = { ...def, data: { ...def.data, range: "Close (25 ft. + 5 ft./2 levels)" } };
+  const prepared = prepareClassicSpells(
+    s,
+    {
+      ...request,
+      preparations: [
+        {
+          spellId: "fixture",
+          level: 1,
+          slotLevel: 2,
+          count: 1,
+          metamagicFeatIds: ["enlarge-spell"],
+        },
+      ],
+    },
+    [ranged],
+  );
+  const input = {
+    caster: prepared,
+    target: s,
+    definition: ranged,
+    sourceId: "wizard",
+    spellId: "fixture",
+    spellRevision: 1,
+    level: 1,
+    slotLevel: 2,
+    self: false,
+  };
+  expect(
+    campaignSpellEngine.cast(pin, { ...input, confirmedDistanceFeet: 90 }, () => 4),
+  ).toMatchObject({ damage: 4 });
+  expect(
+    campaignSpellEngine.cast(pin, { ...input, confirmedDistanceFeet: 91 }, () => 4),
+  ).toBeNull();
+  expect(campaignSpellEngine.cast(pin, input, () => 4)).toBeNull();
+});
+
+it("widens only supported areas and validates the DM-confirmed extent", () => {
+  const s = caster();
+  s.details!.feats!.push({ featId: "widen-spell" });
+  const def = definition("fixture"),
+    area = {
+      ...def,
+      data: {
+        ...def.data,
+        targeting: {
+          mode: "area",
+          maximumTargets: 20,
+          area: { shape: "spread", size: { value: 20, unit: "feet" } },
+        },
+      },
+    };
+  const prepared = prepareClassicSpells(
+    s,
+    {
+      ...request,
+      preparations: [
+        { spellId: "fixture", level: 1, slotLevel: 4, count: 1, metamagicFeatIds: ["widen-spell"] },
+      ],
+    },
+    [area],
+  );
+  const input = {
+    caster: prepared,
+    target: s,
+    definition: area,
+    sourceId: "wizard",
+    spellId: "fixture",
+    spellRevision: 1,
+    level: 1,
+    slotLevel: 4,
+    self: false,
+    areaTargetCount: 2,
+  };
+  expect(
+    campaignSpellEngine.cast(pin, { ...input, confirmedAreaRadiusFeet: 40 }, () => 4),
+  ).toMatchObject({ damage: 4 });
+  expect(
+    campaignSpellEngine.cast(pin, { ...input, confirmedAreaRadiusFeet: 41 }, () => 4),
+  ).toBeNull();
+  expect(campaignSpellEngine.cast(pin, input, () => 4)).toBeNull();
+});
+
+it("requires an exact approved focus reference, not a player-asserted generic component", () => {
+  const s = caster(),
+    def = definition("fixture");
+  const focus = {
+    ...def,
+    data: {
+      ...def.data,
+      components: ["focus"],
+      componentRequirements: [
+        {
+          kind: "focus",
+          item: { kind: "equipment", id: "fixture-focus", revision: 1, ruleset: pin },
+        },
+      ],
+    },
+  };
+  const prepared = prepareClassicSpells(
+    s,
+    { ...request, preparations: [{ spellId: "fixture", level: 1, slotLevel: 1, count: 1 }] },
+    [focus],
+  );
+  const input = {
+    caster: prepared,
+    target: s,
+    definition: focus,
+    sourceId: "wizard",
+    spellId: "fixture",
+    spellRevision: 1,
+    level: 1,
+    self: false,
+  };
+  expect(campaignSpellEngine.cast(pin, input, () => 4)).toBeNull();
+  expect(
+    campaignSpellEngine.cast(pin, { ...input, verifiedFocusIds: ["other"] }, () => 4),
+  ).toBeNull();
+  expect(
+    campaignSpellEngine.cast(pin, { ...input, verifiedFocusIds: ["fixture-focus"] }, () => 4),
+  ).toMatchObject({ damage: 4 });
+});
+
+it("targeted dispel checks each recorded magical condition independently, never mundane or unknown effects", () => {
+  const s = caster(),
+    src = s.details!.spellcasting![0];
+  src.spells!.push({ spellId: "fixture-dispel", level: 3, known: true });
+  const def = definition("fixture-dispel", "wizard", 3);
+  const dispel = {
+    ...def,
+    data: {
+      ...def.data,
+      resolution: { effects: [{ kind: "special", mechanic: "targeted-dispel" }] },
+    },
+  };
+  const prepared = prepareClassicSpells(
+    s,
+    { ...request, preparations: [{ spellId: "fixture-dispel", level: 3, slotLevel: 3, count: 1 }] },
+    [dispel],
+  );
+  const eid = "00000000-0000-4000-8000-000000000001";
+  const target = {
+    ...s,
+    details: {
+      ...s.details,
+      conditions: [
+        {
+          conditionId: "dazed",
+          sourceId: "old-spell",
+          spellEncounterId: eid,
+          spellExpiresRound: 3,
+          spellCasterLevel: 3,
+        },
+        {
+          conditionId: "stunned",
+          sourceId: "strong-spell",
+          spellEncounterId: eid,
+          spellExpiresRound: 3,
+          spellCasterLevel: 20,
+        },
+        { conditionId: "poisoned" },
+      ],
+    },
+  };
+  const result = campaignSpellEngine.cast(
+    pin,
+    {
+      caster: prepared,
+      target,
+      definition: dispel,
+      sourceId: "wizard",
+      spellId: "fixture-dispel",
+      spellRevision: 1,
+      level: 3,
+      self: false,
+    },
+    () => 10,
+  );
+  expect(result).toMatchObject({
+    dispelledConditions: ["dazed"],
+    dispelChecks: [
+      { conditionId: "dazed", success: true },
+      { conditionId: "stunned", success: false },
+    ],
+    targetSheet: {
+      details: { conditions: [{ conditionId: "stunned" }, { conditionId: "poisoned" }] },
+    },
+  });
 });

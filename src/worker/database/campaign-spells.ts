@@ -1,6 +1,7 @@
 import {
   preparationRequestSchema,
   prepareClassicSpells,
+  learnWizardSpells,
 } from "@/shared/rules-engine/dnd35-preparation";
 import { characterSheetSchema, CampaignSystem } from "@/shared/schemas/campaign-persistence";
 import {
@@ -56,6 +57,31 @@ const turnGuard =
   " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS (SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
   branch +
   " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)))";
+function requiredFocusIds(entity: unknown): string[] {
+  const parsed = d20EntitySchema.safeParse(entity);
+  if (!parsed.success || parsed.data.kind !== "spell") return [];
+  return [
+    ...new Set(
+      (parsed.data.data.componentRequirements ?? []).flatMap((c) =>
+        (c.kind === "focus" || c.kind === "divine-focus") && c.item ? [c.item.id] : [],
+      ),
+    ),
+  ];
+}
+function materialCosts(entity: unknown): { id: string; amount: number }[] {
+  const parsed = d20EntitySchema.safeParse(entity);
+  if (!parsed.success || parsed.data.kind !== "spell") return [];
+  const totals = new Map<string, number>();
+  for (const cost of parsed.data.data.casting?.costs ?? [])
+    if (cost.item && cost.consumed === true)
+      totals.set(cost.item.id, (totals.get(cost.item.id) ?? 0) + cost.amount);
+  return [...totals].map(([id, amount]) => ({ id, amount }));
+}
+// Single inventory stack per item keeps consumption bounded and atomic.
+const materialGuard =
+  " AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE (SELECT count(*) FROM character_inventory iv WHERE iv.character_id=caster.id AND iv.item_id=json_extract(j.value,'$.id'))<>1 OR NOT EXISTS(SELECT 1 FROM character_inventory iv WHERE iv.character_id=caster.id AND iv.item_id=json_extract(j.value,'$.id') AND iv.quantity>=json_extract(j.value,'$.amount')))";
+const focusGuard =
+  " AND NOT EXISTS(SELECT 1 FROM json_each(?) f WHERE NOT EXISTS(SELECT 1 FROM character_inventory iv WHERE iv.character_id=caster.id AND iv.item_id=f.value AND iv.quantity>0))";
 export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
   const primary = () => db.withSession("first-primary");
   return {
@@ -75,7 +101,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         " AND cm.joined_at<=? AND a.revision=? AND a.revision<2147483647 AND p.system='dnd-3.5' AND p.ruleset_version=1 AND p.sheet_version=1 AND coalesce(json_extract(" +
         encounter +
         ",'$.status'),'ended')<>'active'" +
-        (d.authorizeOnly
+        (d.authorizeOnly || d.learnOnly
           ? " AND c.owner_id=s.user_id"
           : " AND (c.owner_id=s.user_id OR ch.owner_id=s.user_id)");
       const params = [
@@ -111,6 +137,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const source = details?.spellcasting?.filter((s) => s.sourceId === d.sourceId);
       if (!source || source.length !== 1) return null;
       if (d.authorizeOnly) {
+        if (d.learnOnly) return null;
         if (
           !row.isDM ||
           d.preparations.length ||
@@ -152,6 +179,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           : null;
       }
       if (!row.isDM && source[0].preparationAuthorizedDay !== d.day) return null;
+      if (d.learnOnly && !row.isDM) return null;
       const wanted = [...new Set(d.preparations.map((x) => x.spellId))];
       const rows = (
         await primary()
@@ -177,7 +205,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         }),
       );
       if (definitions.some((x) => x === null)) return null;
-      const sheet = prepareClassicSpells(JSON.parse(row.sheet), d, definitions);
+      const sheet = d.learnOnly
+        ? learnWizardSpells(JSON.parse(row.sheet), d, definitions)
+        : prepareClassicSpells(JSON.parse(row.sheet), d, definitions);
       if (!sheet) return null;
       const updated = await primary()
         .prepare(
@@ -480,9 +510,19 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         pin,
       );
       if (!definition) return null;
+      const verifiedFocusIds = requiredFocusIds(definition);
+      const materials = materialCosts(definition),
+        verifiedMaterialIds = materials.map((m) => m.id);
       const computed = castSpellArea(
         pin,
-        { ...d, caster: JSON.parse(row.caster), definition, encounterRound: clock.round },
+        {
+          ...d,
+          caster: JSON.parse(row.caster),
+          definition,
+          encounterRound: clock.round,
+          verifiedFocusIds,
+          verifiedMaterialIds,
+        },
         d.targets.map((t) => ({
           id: t.targetId,
           sheet: JSON.parse(targetRows.find((r) => r.characterId === t.targetId)?.sheet ?? "null"),
@@ -508,7 +548,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           (out.nonlethalHealed ?? 0) > 0 ||
           (out.damage ?? 0) > 0 ||
           (out.temporaryGranted ?? 0) > 0 ||
-          !!out.appliedConditions?.length;
+          !!out.appliedConditions?.length ||
+          !!out.dispelledConditions?.length;
         return {
           id: t.id,
           revision,
@@ -561,6 +602,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               turnGuard +
               " AND a.sheet=? AND def.fingerprint=? AND def.document=? AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 AND NOT EXISTS(SELECT 1 FROM campaign_memories WHERE campaign_id=c.id AND operation_id=?)" +
               allGuard +
+              focusGuard +
+              materialGuard +
               " ON CONFLICT DO NOTHING",
           )
           .bind(
@@ -577,7 +620,21 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.operationId,
             JSON.stringify(targetRows),
             args[1],
+            JSON.stringify(verifiedFocusIds),
+            JSON.stringify(materials),
           ),
+        ...materials.flatMap((m) => [
+          p
+            .prepare(
+              "DELETE FROM character_inventory WHERE character_id=? AND item_id=? AND quantity=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+            )
+            .bind(d.casterId, m.id, m.amount, campaignId, d.operationId, commit),
+          p
+            .prepare(
+              "UPDATE character_inventory SET quantity=quantity-?,updated_at=? WHERE character_id=? AND item_id=? AND quantity>? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+            )
+            .bind(m.amount, args[1], d.casterId, m.id, m.amount, campaignId, d.operationId, commit),
+        ]),
         p
           .prepare(
             "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
@@ -705,6 +762,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         pin,
       );
       if (!definition) return null;
+      const verifiedFocusIds = requiredFocusIds(definition);
+      const materials = materialCosts(definition),
+        verifiedMaterialIds = materials.map((m) => m.id);
       const clock = row.encounterState ? JSON.parse(row.encounterState) : null;
       const computed = campaignSpellEngine.cast(
         pin,
@@ -713,6 +773,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           caster: JSON.parse(row.caster),
           target: JSON.parse(row.target),
           definition,
+          verifiedFocusIds,
+          verifiedMaterialIds,
           self,
           encounterRound: clock?.status === "active" ? clock.round : undefined,
         },
@@ -725,7 +787,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         (out.nonlethalHealed ?? 0) > 0 ||
         (out.damage ?? 0) > 0 ||
         (out.temporaryGranted ?? 0) > 0 ||
-        !!out.appliedConditions?.length;
+        !!out.appliedConditions?.length ||
+        !!out.dispelledConditions?.length;
       const result = spellCastResultSchema.parse({
         operationId: d.operationId,
         branch: d.expectedBranch,
@@ -761,7 +824,10 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               pair +
               guard +
               turnGuard +
-              " AND a.sheet=? AND t.sheet=? AND def.fingerprint=? AND def.document=? AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 AND NOT EXISTS(SELECT 1 FROM campaign_memories WHERE campaign_id=c.id AND operation_id=?) ON CONFLICT DO NOTHING",
+              " AND a.sheet=? AND t.sheet=? AND def.fingerprint=? AND def.document=? AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 AND NOT EXISTS(SELECT 1 FROM campaign_memories WHERE campaign_id=c.id AND operation_id=?)" +
+              focusGuard +
+              materialGuard +
+              " ON CONFLICT DO NOTHING",
           )
           .bind(
             d.operationId,
@@ -776,7 +842,21 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             row.fingerprint,
             row.document,
             d.operationId,
+            JSON.stringify(verifiedFocusIds),
+            JSON.stringify(materials),
           ),
+        ...materials.flatMap((m) => [
+          p
+            .prepare(
+              "DELETE FROM character_inventory WHERE character_id=? AND item_id=? AND quantity=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+            )
+            .bind(d.casterId, m.id, m.amount, campaignId, d.operationId, commit),
+          p
+            .prepare(
+              "UPDATE character_inventory SET quantity=quantity-?,updated_at=? WHERE character_id=? AND item_id=? AND quantity>? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+            )
+            .bind(m.amount, args[1], d.casterId, m.id, m.amount, campaignId, d.operationId, commit),
+        ]),
         p
           .prepare(
             "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",

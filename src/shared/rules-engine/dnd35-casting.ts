@@ -159,6 +159,28 @@ export function classicCastingProfile(classId: string, level: number, abilitySco
     slots,
   };
 }
+const schools = [
+  "abjuration",
+  "conjuration",
+  "divination",
+  "enchantment",
+  "evocation",
+  "illusion",
+  "necromancy",
+  "transmutation",
+];
+export function validWizardSpecialization(source: Source) {
+  const banned = source.prohibitedSchools ?? [];
+  if (!source.specialization) return banned.length === 0;
+  return (
+    source.sourceId === "wizard" &&
+    source.tradition === "arcane" &&
+    schools.includes(source.specialization) &&
+    banned.length === (source.specialization === "divination" ? 1 : 2) &&
+    new Set(banned).size === banned.length &&
+    banned.every((s) => schools.includes(s) && s !== "divination" && s !== source.specialization)
+  );
+}
 // Opt-in preserves imported or hand-adjudicated sheets. Strict core class
 // mode cannot claim a wrong ability/tradition, invented slots or caster level.
 export function validateClassicCasting(
@@ -179,6 +201,7 @@ export function validateClassicCasting(
   const p = classicCastingProfile(source.sourceId, cls[0].level, permanent);
   if (
     !p ||
+    !validWizardSpecialization(source) ||
     source.tradition !== p.tradition ||
     source.castingMode !== p.mode ||
     source.ability !== p.ability ||
@@ -193,6 +216,7 @@ export function validateClassicCasting(
     !!slot &&
     (slot.base ?? 0) <= allowed.base &&
     (slot.bonus ?? 0) <= allowed.bonus &&
-    (slot.domain ?? 0) <= allowed.domain
+    (slot.domain ?? 0) <= allowed.domain &&
+    (slot.specialist ?? 0) <= (source.specialization ? 1 : 0)
   );
 }

@@ -1,6 +1,6 @@
 import { CampaignSystem, characterSheetSchema } from "@/shared/schemas/campaign-persistence";
 import { d20EntitySchema } from "@/shared/d20/entities";
-import { classicCastingProfile } from "./dnd35-casting";
+import { classicCastingProfile, validWizardSpecialization } from "./dnd35-casting";
 import { classicMetamagic } from "./dnd35-metamagic";
 import { z } from "zod";
 
@@ -11,6 +11,7 @@ export const preparationRequestSchema = z.strictObject({
   day: z.number().int().min(1).max(99999999),
   restOrPrayerConfirmed: z.literal(true),
   authorizeOnly: z.literal(true).optional(),
+  learnOnly: z.literal(true).optional(),
   preparations: z
     .array(
       z.strictObject({
@@ -20,6 +21,7 @@ export const preparationRequestSchema = z.strictObject({
         count: z.number().int().min(1).max(100),
         metamagicFeatIds: z.array(z.string()).max(6).optional(),
         domainId: z.string().min(1).max(128).optional(),
+        specialistSlot: z.literal(true).optional(),
       }),
     )
     .max(128),
@@ -48,7 +50,11 @@ export function prepareClassicSpells(
   const classes = details.advancement?.classLevels?.filter((c) => c.classId === d.sourceId) ?? [];
   if (sources.length !== 1 || classes.length !== 1) return null;
   const source = sources[0];
-  if (!source.ability || (source.lastPreparationDay ?? 0) >= d.day || source.specialization)
+  if (
+    !source.ability ||
+    (source.lastPreparationDay ?? 0) >= d.day ||
+    !validWizardSpecialization(source)
+  )
     return null;
   const score = Math.max(
     0,
@@ -66,9 +72,15 @@ export function prepareClassicSpells(
   )
     return null;
   if (source.castingMode === "spontaneous" && d.preparations.length) return null;
-  const slots = profile.slots.map((s) => ({ ...s, used: 0, domainUsed: 0 }));
+  const slots = profile.slots.map((s) => ({
+    ...s,
+    used: 0,
+    domainUsed: 0,
+    ...(source.specialization ? { specialist: 1, specialistUsed: 0 } : {}),
+  }));
   const allocated = new Map<number, number>(),
     domainAllocated = new Set<number>(),
+    specialistAllocated = new Set<number>(),
     keys = new Set<string>();
   const prepared: NonNullable<typeof source.spells> = [];
   for (const entry of d.preparations) {
@@ -105,7 +117,17 @@ export function prepareClassicSpells(
       )
     )
       return null;
-    if (entry.domainId) {
+    if (entry.specialistSlot) {
+      if (
+        entry.domainId ||
+        !source.specialization ||
+        def.data.school !== source.specialization ||
+        entry.count !== 1 ||
+        specialistAllocated.has(entry.slotLevel)
+      )
+        return null;
+      specialistAllocated.add(entry.slotLevel);
+    } else if (entry.domainId) {
       if (
         d.sourceId !== "cleric" ||
         !source.domains?.includes(entry.domainId) ||
@@ -139,6 +161,7 @@ export function prepareClassicSpells(
       expended: 0,
       ...(entry.metamagicFeatIds?.length ? { metamagicFeatIds: entry.metamagicFeatIds } : {}),
       ...(entry.domainId ? { domainId: entry.domainId } : {}),
+      ...(entry.specialistSlot ? { specialistSlot: true } : {}),
       ...(d.sourceId === "wizard" ? { known: true } : {}),
     });
   }
@@ -158,4 +181,71 @@ export function prepareClassicSpells(
     },
   });
   return updated.success ? updated.data : null;
+}
+
+// DM-confirmed learning after acquiring/studying a source and accounting for
+// transcription time/cost. The engine verifies identity, school and usable rank.
+export function learnWizardSpells(raw: unknown, request: unknown, definitions: readonly unknown[]) {
+  const parsed = characterSheetSchema.safeParse(raw),
+    cmd = preparationRequestSchema.safeParse(request);
+  if (
+    !parsed.success ||
+    parsed.data.system !== CampaignSystem.Dnd35 ||
+    !cmd.success ||
+    !cmd.data.learnOnly ||
+    cmd.data.authorizeOnly ||
+    cmd.data.sourceId !== "wizard"
+  )
+    return null;
+  const sheet = parsed.data,
+    details = sheet.details;
+  if (details?.spellRulesMode !== "core-class") return null;
+  const sources = details.spellcasting?.filter((s) => s.sourceId === "wizard") ?? [];
+  if (sources.length !== 1 || !validWizardSpecialization(sources[0])) return null;
+  const source = sources[0],
+    level = details.advancement?.classLevels?.filter((c) => c.classId === "wizard") ?? [];
+  if (
+    level.length !== 1 ||
+    source.ability !== "int" ||
+    source.tradition !== "arcane" ||
+    source.castingMode !== "prepared"
+  )
+    return null;
+  const profile = classicCastingProfile("wizard", level[0].level, sheet.abilityScores.int);
+  if (!profile || !cmd.data.preparations.length) return null;
+  const spells = [...(source.spells ?? [])];
+  for (const entry of cmd.data.preparations) {
+    const found = definitions
+      .map((x) => d20EntitySchema.safeParse(x))
+      .filter((x) => x.success && x.data.kind === "spell" && x.data.id === entry.spellId);
+    if (found.length !== 1 || !found[0].success || found[0].data.kind !== "spell") return null;
+    const def = found[0].data;
+    if (
+      entry.count !== 1 ||
+      entry.slotLevel !== entry.level ||
+      entry.metamagicFeatIds?.length ||
+      entry.domainId ||
+      entry.specialistSlot ||
+      !profile.slots.some((s) => s.level === entry.level) ||
+      def.metadata.visibility !== "catalog" ||
+      def.ruleset.system !== sheet.system ||
+      def.ruleset.rulesetVersion !== 1 ||
+      def.ruleset.sheetVersion !== 1 ||
+      source.prohibitedSchools?.includes(def.data.school ?? "") ||
+      !def.data.spellLists?.some(
+        (x) => x.source.kind === "class" && x.source.id === "wizard" && x.level === entry.level,
+      ) ||
+      spells.some((s) => s.spellId === entry.spellId && s.level === entry.level)
+    )
+      return null;
+    spells.push({ spellId: entry.spellId, level: entry.level, known: true });
+  }
+  const next = characterSheetSchema.safeParse({
+    ...sheet,
+    details: {
+      ...details,
+      spellcasting: details.spellcasting?.map((s) => (s === source ? { ...s, spells } : s)),
+    },
+  });
+  return next.success ? next.data : null;
 }

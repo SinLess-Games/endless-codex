@@ -69,6 +69,7 @@ const spell = z.strictObject({
   expended: whole.optional(),
   metamagicFeatIds: z.array(ref).max(12).optional(),
   domainId: ref.optional(),
+  specialistSlot: z.boolean().optional(),
   notes: text.optional(),
 });
 const casting = z.strictObject({
@@ -95,6 +96,8 @@ const casting = z.strictObject({
         bonus: whole.optional(),
         domain: whole.optional(),
         domainUsed: whole.optional(),
+        specialist: whole.optional(),
+        specialistUsed: whole.optional(),
         used: whole.optional(),
       }),
     )
@@ -382,6 +385,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         roundsRemaining: whole.optional(),
         spellEncounterId: z.uuid().optional(),
         spellExpiresRound: whole.optional(),
+        spellCasterLevel: whole.optional(),
         permanent: z.boolean().optional(),
         notes: text.optional(),
       }),
