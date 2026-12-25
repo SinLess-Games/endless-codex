@@ -57,7 +57,7 @@ effective-level minimum. Crafting still requires feat, known spell, materials,
 gold, time, and a reviewed recipe. No discount is implied by having reserve.
 
 Essence Reclamation permanently dismantles eligible owned magical items at a
-workshop. Recover 40% of verified historical crafting XP, prorated by remaining
+workshop. Recover 75% of verified historical crafting XP, prorated by remaining
 charges when applicable and rounded down. Items without a verified crafting
 cost, artifacts, bound/quest items, cursed items, summoned items and temporary
 enhancements are ineligible. Permanent items use one verified use out of one.
@@ -68,21 +68,19 @@ with recovered XP cannot regenerate the original full cost.
 
 ## Shared feature milestones
 
+At levels 2, 4, 6, 8, 10, 12, 14, 16, 18 and 20 the Artificer gains one bonus item-creation feat slot, separate from ordinary character feats. Unspent slots can be claimed later; no non-crafting feat, duplicate feat, or unmet prerequisite is allowed. The eight core SRD item-creation feats, Craft Construct, and original Thrifty Enchantment (Artificer level 6 plus a crafting feat; 5% base magical supply savings without reducing XP or component costs) provide ten distinct choices. Unused slots remain banked. Existing characters retain their granted feats and receive the corrected slot entitlement.
+
 | Class level | Feature                                                                                                      |
 | ----------: | ------------------------------------------------------------------------------------------------------------ |
 |           1 | Workshop Studies, Resonance Ledger, Resonant Appraisal, Essence Reclamation; choose discipline and specialty |
 |           2 | Field Restoration                                                                                            |
-|           3 | Workshop feat choice                                                                                         |
 |           4 | Runic Sockets                                                                                                |
 |           6 | Precision Calibration                                                                                        |
-|           7 | Workshop feat choice                                                                                         |
 |           8 | Specialty advancement                                                                                        |
 |           9 | Modular Workshop                                                                                             |
-|          11 | Workshop feat choice                                                                                         |
 |          12 | Construct Link                                                                                               |
 |          14 | Specialty advancement                                                                                        |
 |          15 | Signature Masterwork                                                                                         |
-|          16 | Workshop feat choice                                                                                         |
 |          18 | Parallel Projects                                                                                            |
 |          20 | Relic Restoration and specialty advancement                                                                  |
 
@@ -147,7 +145,7 @@ The class and its feature records are published as original reference records
 in the development catalog. The protected DM advancement operation enrolls a
 fresh zero-XP character and purchases one level at a time from ledger XP. It
 records HP, base attack, saves, skill budgets, discipline, specialty, class
-features, optional eligible workshop feat choices and Craft XP reserve with
+features, a bankable crafting bonus feat every even level (2–20), with item-creation prerequisites enforced and Craft XP reserve with
 an exact-once receipt. The initial runtime uses 8 HP at level one and a fixed
 5 HP each subsequent level, plus Constitution modifier (minimum one).
 Imported and multiclass enrollment is deliberately not yet automated.

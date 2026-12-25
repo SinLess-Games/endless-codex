@@ -7,6 +7,7 @@ import {
   artificerAdvanceSchema,
   artificerSalvageSchema,
   advanceArtificer,
+  availableArtificerCraftFeats,
   salvageArtificer,
 } from "@/shared/rules-engine/original/artificer-runtime";
 import { classicManeuverSchema, resolveClassicTrip } from "@/shared/rules-engine/dnd35-maneuvers";
@@ -304,6 +305,10 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         operationId: d.operationId,
         revision: d.expectedRevision + 1,
         artificer: updated.details?.artificer,
+        pendingCraftingFeats: availableArtificerCraftFeats(
+          updated,
+          updated.details?.artificer?.level ?? 0,
+        ),
       };
       const commit = crypto.randomUUID(),
         p = primary();
@@ -1373,6 +1378,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         : null;
       if (d.upgradeEntryId && d.stage !== "cancel" && (!upgradeDefinition || d.mundane))
         return null;
+      if (d.addEnchantment && (!d.stage || !d.upgradeEntryId || d.mundane)) return null;
 
       const next =
         d.stage && d.workDay
@@ -1402,6 +1408,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const sheet =
         baseSheet.system === CampaignSystem.Dnd35 &&
         baseSheet.details?.artificer &&
+        !d.addEnchantment &&
         paid.verifiedCraftExperience !== undefined &&
         paid.maximumCharges !== undefined
           ? characterSheetSchema.parse({

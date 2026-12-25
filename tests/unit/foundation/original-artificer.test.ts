@@ -62,7 +62,9 @@ it("allows arcane and divine spell ranks with no lower-rank arbitrage", () => {
 it("uses a capped non-resetting reserve and proportional salvage without creating XP", () => {
   expect(artificerDraftReserve(4, 950, 200)).toBe(1000);
   expect(artificerDraftReserve(4, 50, -51)).toBeNull();
-  expect(artificerDraftSalvage(4, 100, 100, 5, 10)).toEqual({ recovered: 20, reserve: 120 });
+  expect(artificerDraftSalvage(4, 100, 100, 5, 10)).toEqual({ recovered: 37, reserve: 137 });
+  expect(artificerDraftSalvage(4, 100, 100, 1, 1)).toEqual({ recovered: 75, reserve: 175 });
+  expect(artificerDraftSalvage(4, 100, 2, 1, 1)).toEqual({ recovered: 1, reserve: 101 });
   expect(artificerDraftSalvage(4, 990, 100, 1, 1)).toEqual({ recovered: 10, reserve: 1000 });
   expect(artificerDraftSalvage(4, 1000, 100, 1, 1)).toBeNull();
   expect(artificerDraftSalvage(4, 0, 100, 0, 10)).toBeNull();
@@ -543,4 +545,70 @@ it("enforces repair materials, modular caps and field restoration slot spending"
   expect(
     run(ready, "construct-create", {}, [{ id: "r", itemId: "ec-artificer-reagent", quantity: 39 }]),
   ).toBeNull();
+});
+
+it("grants ten bankable crafting-only bonus feat slots at even levels, never duplicates or bypasses prerequisites", async () => {
+  const { availableArtificerCraftFeats } =
+    await import("@/shared/rules-engine/original/artificer-runtime");
+  const cmd = {
+    operationId: "00000000-0000-4000-8000-000000000001",
+    expectedBranch: 0,
+    expectedRevision: 1,
+    characterId: "hero",
+    discipline: "arcane",
+    specialty: "runesmith",
+  };
+  const initial = newBuiltInSheet(CampaignSystem.Dnd35);
+  let character = advanceArtificer(initial, cmd);
+  if (!character || character.system !== CampaignSystem.Dnd35) throw Error("fixture");
+  expect(availableArtificerCraftFeats(character, 1)).toBe(0);
+  expect(
+    advanceArtificer(character, { ...cmd, action: "claim-feat", workshopFeat: "scribe-scroll" }),
+  ).toBeNull();
+  for (let level = 2; level <= 20; level++) {
+    const current = { ...character, experience: 500 * level * (level - 1) };
+    const next = advanceArtificer(current, cmd);
+    if (!next || next.system !== CampaignSystem.Dnd35) throw Error("level " + level);
+    character = next;
+    expect(artificerDraftProfile(level)?.workshopFeatChoice).toBe(level % 2 === 0);
+    expect(availableArtificerCraftFeats(character, level)).toBe(Math.floor(level / 2));
+    if (level === 2) {
+      expect(
+        advanceArtificer(character, { ...cmd, action: "claim-feat", workshopFeat: "brew-potion" }),
+      ).toBeNull();
+      expect(
+        advanceArtificer(character, { ...cmd, action: "claim-feat", workshopFeat: "power-attack" }),
+      ).toBeNull();
+    }
+  }
+  const claim = (raw: unknown, workshopFeat: string) =>
+    advanceArtificer(raw, { ...cmd, action: "claim-feat", workshopFeat });
+  expect(claim(character, "craft-construct")).toBeNull();
+  for (const f of [
+    "scribe-scroll",
+    "brew-potion",
+    "craft-wondrous-item",
+    "craft-magic-arms-and-armor",
+    "craft-wand",
+    "craft-rod",
+    "craft-staff",
+    "forge-ring",
+    "craft-construct",
+    "ec-thrifty-enchantment",
+  ]) {
+    const prior = character;
+    const next = claim(character, f);
+    if (!next || next.system !== CampaignSystem.Dnd35) throw Error("feat " + f);
+    character = next;
+    expect(character.experience).toBe(prior.experience);
+    expect(character.details?.artificer).toEqual(prior.details?.artificer);
+    expect(claim(character, f)).toBeNull();
+  }
+  expect(availableArtificerCraftFeats(character, 20)).toBe(0);
+  expect(
+    artificerDraftEntity.kind === "class" &&
+      artificerDraftEntity.data.progression
+        ?.filter((r) => r.choices?.some((c) => c.category === "crafting-feat"))
+        .map((r) => r.level),
+  ).toEqual([2, 4, 6, 8, 10, 12, 14, 16, 18, 20]);
 });

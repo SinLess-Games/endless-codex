@@ -285,13 +285,21 @@ export const dnd35Rules: RulesetPlugin = {
             return {};
           })(),
           ...((): Record<string, number> => {
-            const active = (d?.conditions ?? []).flatMap((c) =>
+            const spellActive = (d?.conditions ?? []).flatMap((c) =>
               c.spellModifier?.statistic === s.key &&
               c.spellEncounterId &&
               c.spellExpiresRound !== undefined
                 ? [{ ...c.spellModifier, sourceId: c.sourceId }]
                 : [],
             );
+            const itemActive = (d?.wondrousEnchantments ?? []).flatMap((e) =>
+              d?.equipment?.equipped?.some((x) => x.inventoryEntryId === e.inventoryEntryId)
+                ? e.effects
+                    .filter((x) => x.statistic === s.key)
+                    .map((x) => ({ ...x, sourceId: e.id }))
+                : [],
+            );
+            const active = [...spellActive, ...itemActive];
             return active.length
               ? {
                   spellModifiers: classicSpellModifierTotal(

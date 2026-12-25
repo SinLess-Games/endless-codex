@@ -59,6 +59,28 @@ for (let n = 1; n <= 5; n++) {
     spells: ["resistance"],
   };
 }
+// Explicit reviewed component costs per use (copper and XP); the market
+// price includes extra XP at five gp per XP, but the creator pays actual XP.
+const costly = {
+  identify: [10000, 0],
+  "continual-flame": [5000, 0],
+  "raise-dead": [500000, 0],
+  restoration: [10000, 0],
+  stoneskin: [25000, 0],
+  "true-seeing": [25000, 0],
+  "restoration-greater": [0, 500],
+};
+for (let n = 1; n <= 8; n++) {
+  reviewed["srd35-wondrous-bracers-of-armor-plus-" + n] = {
+    minimumCasterLevel: Math.max(7, 2 * n),
+    spells: ["mage-armor"],
+  };
+  if (n <= 5)
+    reviewed["srd35-wondrous-amulet-of-natural-armor-plus-" + n] = {
+      minimumCasterLevel: Math.max(5, 3 * n),
+      spells: ["barkskin"],
+    };
+}
 const curing = ["light", "moderate", "serious", "critical"];
 export function craftingRecords(dir) {
   const spells = new Map(importCoreSpells(dir).map((s) => [s.id, s]));
@@ -120,7 +142,9 @@ export function craftingRecords(dir) {
         .replace(/\s*\((?:potion|oil)\)$/i, "")
         .replace(/\s*\(\d+(?:st|nd|rd|th)\)$/i, "")
         .trim();
-      const s = spells.get(slug(name));
+      const key = slug(name);
+      const reversed = key === "restoration-greater" ? "greater-restoration" : key;
+      const s = spells.get(reversed);
       if (!s) continue;
       const healRank = curing.findIndex((k) => s.id === "cure-" + k + "-wounds") + 1;
       const heal =
@@ -133,7 +157,13 @@ export function craftingRecords(dir) {
       const supported = (s.data.components ?? []).every((c) =>
         ["verbal", "somatic", "divine-focus"].includes(c),
       );
-      if (!supported && !heal) continue;
+      const component = costly[key];
+      if (!supported && !heal && !component) continue;
+      const multiplier = family === "wand" ? 50 : 1;
+      const extraMaterialCopper = (component?.[0] ?? 0) * multiplier,
+        extraExperience = (component?.[1] ?? 0) * multiplier;
+      const basePriceCopper = price - extraMaterialCopper - 500 * extraExperience;
+      if (basePriceCopper <= 0) continue;
       const tableRank = r.extension.srd35Source.level;
       const tradition =
         family === "scroll" ? (r.id.includes("arcane-scroll") ? "arcane" : "divine") : undefined;
@@ -143,7 +173,7 @@ export function craftingRecords(dir) {
       ].filter((l) => tableRank === undefined || l === tableRank);
       const candidates = possible.flatMap((l) => {
         if (l > (family === "wand" ? 4 : ["potion", "oil"].includes(family) ? 3 : 9)) return [];
-        const cl = price / (factor * (l || 0.5));
+        const cl = basePriceCopper / (factor * (l || 0.5));
         if (!Number.isInteger(cl) || cl < 1 || cl > 20) return [];
         const ranks = rank(s, tradition, l, cl);
         return ranks.length ? [{ l, cl, ranks }] : [];
@@ -152,7 +182,8 @@ export function craftingRecords(dir) {
       const { cl, ranks } = candidates[0];
       recipe = {
         family,
-        basePriceCopper: price,
+        basePriceCopper,
+        ...(component ? { extraMaterialCopper, extraExperience } : {}),
         minimumCasterLevel: cl,
         charges: family === "wand" ? 50 : 1,
         prerequisites: [{ spellId: s.id, ranks }],
@@ -265,6 +296,63 @@ export function craftingRecords(dir) {
         },
       });
     }
+    const propertySet =
+      family === "weapon"
+        ? [
+            { id: "flaming", spell: "fireball", cl: 10, bonus: 1 },
+            { id: "frost", spell: "chill-metal", cl: 8, bonus: 1 },
+            { id: "shock", spell: "lightning-bolt", cl: 8, bonus: 1 },
+            { id: "keen", spell: "keen-edge", cl: 10, bonus: 1 },
+          ]
+        : family === "armor"
+          ? [
+              { id: "glamered", spell: "disguise-self", cl: 10, flat: 270000 },
+              { id: "shadow", spell: "invisibility", cl: 5, flat: 375000 },
+              { id: "silent-moves", spell: "silence", cl: 5, flat: 375000 },
+            ]
+          : [];
+    // A small canonical catalog can be extended without changing server code.
+    const chosen =
+      family === "weapon"
+        ? ["longsword", "dagger", "longbow", "battleaxe", "rapier"]
+        : ["chain-shirt", "breastplate", "full-plate"];
+    if (chosen.some((x) => base.id === "srd35-" + base.kind + "-" + x))
+      for (const property of propertySet) {
+        if (
+          property.id === "keen" &&
+          !base.data.damage?.some((x) => ["slashing", "piercing"].includes(x.damageType))
+        )
+          continue;
+        const plain = output.find(
+          (x) => x.id === "srd35-enchanted-" + base.id.slice(6) + "-plus-1",
+        );
+        if (!plain) continue;
+        const basePriceCopper =
+          (family === "weapon" ? 200000 : 100000) * (1 + (property.bonus ?? 0)) ** 2 +
+          (property.flat ?? 0);
+        const recipe = {
+          ...plain.extension.dnd35CraftRecipe,
+          basePriceCopper,
+          minimumCasterLevel: property.cl,
+          prerequisites: [{ spellId: property.spell, ranks: rank(spells.get(property.spell)) }],
+        };
+        output.push({
+          ...plain,
+          id: plain.id + "-" + property.id,
+          name: plain.name + " " + property.id,
+          summary:
+            "Reviewed magical property recipe; combat or activation effects are a separate rules review.",
+          data: {
+            ...plain.data,
+            casterLevel: property.cl,
+            price: {
+              amount: (basePriceCopper + recipe.mundaneCostCopper) / 100,
+              denomination: "gp",
+            },
+          },
+          extension: { ...plain.extension, dnd35CraftRecipe: recipe, properties: [property.id] },
+        });
+      }
   }
   return output;
 }

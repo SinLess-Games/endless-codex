@@ -4960,6 +4960,111 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         plusDef.id,
       ).first("count(*)"),
     ).toBe(1);
+    const resistanceDef = {
+      ...plusDef,
+      id: "srd35-wondrous-cloak-of-resistance-plus-1",
+      data: { category: "wondrous", price: { amount: 1000, denomination: "gp" } },
+      extension: {
+        dnd35CraftRecipe: {
+          family: "wondrous",
+          basePriceCopper: 100000,
+          minimumCasterLevel: 5,
+          prerequisites: [],
+        },
+      },
+    };
+    await createD20CatalogStore(binding).publish(resistanceDef);
+    await sql("INSERT INTO items(id,name) VALUES(?,?)", resistanceDef.id, resistanceDef.id).run();
+    await sql(
+      "INSERT INTO ruleset_catalog_items(system,ruleset_version,item_id) VALUES('dnd-3.5',1,?)",
+      resistanceDef.id,
+    ).run();
+    const beforeEnchant = await store.readSheet(owner.token, campaign.id, craftActor.id, now);
+    if (!beforeEnchant || beforeEnchant.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("enchant fixture");
+    expect(
+      await store.saveSheet(
+        owner.token,
+        campaign.id,
+        craftActor.id,
+        8,
+        {
+          ...beforeEnchant.sheet,
+          experience: 1000,
+          details: { ...beforeEnchant.sheet.details, feats: [{ featId: "craft-wondrous-item" }] },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const addEnchant = {
+      ...craft,
+      operationId: crypto.randomUUID(),
+      itemId: resistanceDef.id,
+      expectedRevision: 9,
+      stage: "start",
+      workDay: 4,
+      upgradeEntryId: upgradeEntry,
+      addEnchantment: true,
+    };
+    // Top up game currency to pay the additional 750 gp.
+    await sql(
+      "UPDATE character_coin_balances SET balance=2000 WHERE character_id=? AND denomination='gp'",
+      craftActor.id,
+    ).run();
+    expect(await casts.craftItem(player.token, campaign.id, addEnchant, now)).toBeNull();
+    const enchantStart = await casts.craftItem(owner.token, campaign.id, addEnchant, now);
+    expect(enchantStart).toMatchObject({
+      quantity: 0,
+      enchantmentApplied: false,
+      copperSpent: 75000,
+      revision: 10,
+    });
+    const enchantWork = {
+      ...addEnchant,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 10,
+      stage: "work",
+      workDay: 5,
+      projectId: addEnchant.operationId,
+    };
+    const applied = await Promise.all([
+      casts.craftItem(owner.token, campaign.id, enchantWork, now),
+      casts.craftItem(owner.token, campaign.id, enchantWork, now),
+    ]);
+    expect(applied[0]).toMatchObject({
+      quantity: 0,
+      enchantmentApplied: true,
+      enchantedInventoryEntryId: upgradeEntry,
+      revision: 11,
+    });
+    expect(applied[1]).toEqual(applied[0]);
+    expect(
+      await sql("SELECT item_id FROM character_inventory WHERE id=?", upgradeEntry).first(
+        "item_id",
+      ),
+    ).toBe(plusDef.id);
+    const enchanted = await store.readSheet(owner.token, campaign.id, craftActor.id, now);
+    expect(enchanted).toMatchObject({
+      sheet: {
+        details: {
+          wondrousEnchantments: [
+            { inventoryEntryId: upgradeEntry, craftExperience: 60, recipeId: resistanceDef.id },
+          ],
+        },
+      },
+    });
+    if (!enchanted || enchanted.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("missing enchantment");
+    expect(
+      await store.saveSheet(
+        owner.token,
+        campaign.id,
+        craftActor.id,
+        11,
+        { ...enchanted.sheet, details: { ...enchanted.sheet.details, wondrousEnchantments: [] } },
+        now,
+      ),
+    ).toMatchObject({ state: "invalid" });
     const art = await store.createCharacter(
       player.token,
       campaign.id,
@@ -5110,10 +5215,10 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(artCost).toMatchObject({
       sheet: { experience: 3000, details: { artificer: { craftExperience: 298 } } },
     });
-    // A 2-XP potion rounds down below one recoverable XP and cannot be salvaged.
+    // A player cannot perform salvage without the DM-authorized transaction.
     expect(
       await casts.salvageArtificer(
-        owner.token,
+        player.token,
         campaign.id,
         {
           operationId: crypto.randomUUID(),
@@ -5222,7 +5327,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       casts.salvageArtificer(owner.token, campaign.id, salvage, now),
       casts.salvageArtificer(owner.token, campaign.id, salvage, now),
     ]);
-    expect(recovered[0]).toMatchObject({ revision: 18, recovered: 12, reserve: 730 });
+    expect(recovered[0]).toMatchObject({ revision: 18, recovered: 22, reserve: 740 });
     expect(recovered[1]).toEqual(recovered[0]);
     expect(
       await sql(
@@ -5441,6 +5546,39 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(await store.readSheet(player.token, campaign.id, art.id, now)).toMatchObject({
       sheet: { details: { artificer: { construct: { active: true, currentHp: 25 } } } },
     });
+    const artBeforeClaim = await store.readSheet(player.token, campaign.id, art.id, now);
+    if (!artBeforeClaim || artBeforeClaim.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("feat claim fixture");
+    const featClaim = {
+      ...startArt,
+      operationId: crypto.randomUUID(),
+      expectedRevision: artBeforeClaim.revision,
+      action: "claim-feat",
+      workshopFeat: "scribe-scroll",
+    };
+    expect(await casts.advanceArtificer(player.token, campaign.id, featClaim, now)).toBeNull();
+    const claims = await Promise.all([
+      casts.advanceArtificer(owner.token, campaign.id, featClaim, now),
+      casts.advanceArtificer(owner.token, campaign.id, featClaim, now),
+    ]);
+    expect(claims[0]).toMatchObject({
+      revision: artBeforeClaim.revision + 1,
+      pendingCraftingFeats: 5,
+      artificer: { level: 12 },
+    });
+    expect(claims[1]).toEqual(claims[0]);
+    expect(
+      await casts.advanceArtificer(
+        owner.token,
+        campaign.id,
+        {
+          ...featClaim,
+          operationId: crypto.randomUUID(),
+          expectedRevision: artBeforeClaim.revision + 1,
+        },
+        now,
+      ),
+    ).toBeNull();
     await sql("DELETE FROM character_inventory WHERE character_id=?", art.id).run();
     await sql("DELETE FROM d20_catalog_entities WHERE entity_id=?", artSpell.id).run();
     await sql("DELETE FROM character_inventory WHERE character_id=?", craftActor.id).run();

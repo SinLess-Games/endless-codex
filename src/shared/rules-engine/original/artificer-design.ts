@@ -8,7 +8,7 @@ const ref = (kind: "feature" | "subclass" | "class", id: string) => ({
   kind,
   id,
   ruleset: pin,
-  revision: 1,
+  revision: kind === "feature" && id === "ec-artificer-salvage" ? 2 : 1,
 });
 const source = {
   key: "endless-codex-original-artificer-v1",
@@ -76,7 +76,8 @@ export function artificerDraftProfile(level: number) {
     reserveMaximum: 250 * level,
     features: features[level] ?? [],
     specialtyChoice: level === 1 || level === 8 || level === 14 || level === 20,
-    workshopFeatChoice: level === 3 || level === 7 || level === 11 || level === 16,
+    workshopFeatChoice: level % 2 === 0,
+    workshopFeatSlots: Math.floor(level / 2),
   };
 }
 // Lowest published eligible rank is NOT automatically chosen: the GM verifies
@@ -129,8 +130,8 @@ export function artificerDraftSalvage(
     remainingCharges > maximumCharges
   )
     return null;
-  // Original 40% recovery policy, scaled by remaining uses, rounded down.
-  const recovered = Math.floor((verifiedCraftXp * 2 * remainingCharges) / (5 * maximumCharges));
+  // Original 75% recovery policy, scaled by remaining uses, rounded down.
+  const recovered = Math.floor((verifiedCraftXp * 3 * remainingCharges) / (4 * maximumCharges));
   if (!Number.isSafeInteger(recovered) || recovered <= 0) return null;
   const reserve = artificerDraftReserve(level, current, recovered);
   return reserve === null || reserve === current ? null : { recovered: reserve - current, reserve };
@@ -141,7 +142,8 @@ const summaries: Record<Feature, string> = {
   "resonance-ledger":
     "Separate crafting XP reserve with a capacity of 250 per class level and 50 per level gained.",
   "item-analysis": "A successful game Spellcraft check identifies eligible item properties.",
-  salvage: "Permanently reclaim part of verified crafting XP from an eligible owned magical item.",
+  salvage:
+    "Permanently reclaim 75% of verified crafting XP from an owned magical item, prorated by remaining charges and capped by the crafting reserve.",
   "field-repair": "Spend a prepared slot once per game day to restore an eligible magical object.",
   socketing: "Maintain reversible temporary rune enhancements on owned equipment.",
   attunement: "Once per project, spend a prepared slot for one crafting-check reroll.",
@@ -163,7 +165,7 @@ const featureEntities = Object.entries(featureNames).map(([key, name]) =>
   d20EntitySchema.parse({
     schemaVersion: 1,
     id: id + "-" + key,
-    revision: 1,
+    revision: key === "salvage" ? 2 : 1,
     ruleset: pin,
     kind: "feature",
     name,
@@ -226,12 +228,12 @@ const classMilestones = Array.from({ length: 20 }, (_, i) => i + 1).map((level) 
 export const artificerDraftEntity = d20EntitySchema.parse({
   schemaVersion: 1,
   id,
-  revision: 1,
+  revision: 3,
   ruleset: pin,
   kind: "class",
   name: "Artificer",
   summary:
-    "Intelligence-based magical engineer, with arcane spellbook or alchemical discipline, item reclamation and specialized crafting.",
+    "Intelligence-based magical engineer, with arcane spellbook or alchemical discipline, item reclamation, specialized crafting and a crafting bonus feat every even level.",
   metadata: metadata([
     "artificer",
     "original",
@@ -279,7 +281,23 @@ export const artificerDraftEntity = d20EntitySchema.parse({
     disciplines: [...artificerDisciplines],
   },
 });
+const thriftyFeat = d20EntitySchema.parse({
+  schemaVersion: 1,
+  kind: "feat",
+  id: "ec-thrifty-enchantment",
+  revision: 1,
+  ruleset: pin,
+  name: "Thrifty Enchantment",
+  summary:
+    "Original crafting feat. When using a reviewed magic item recipe, reduce the base magical supplies cost by five percent, rounded down to copper. Does not reduce XP, independent base items, or costly spell components.",
+  metadata: metadata(["artificer", "original", "draft", "crafting-feat"]),
+  data: {
+    categories: ["item-creation"],
+    requirements: [{ kind: "special", requirement: "ec-artificer-level-6-and-item-creation-feat" }],
+  },
+});
 export const artificerDraftCatalog: readonly D20Entity[] = [
   artificerDraftEntity,
   ...featureEntities,
+  thriftyFeat,
 ];

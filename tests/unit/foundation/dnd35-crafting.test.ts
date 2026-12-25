@@ -409,3 +409,122 @@ it("upgrades owned masterwork equipment by charging only the enchantment differe
   );
   expect(cancelled).toMatchObject({ quantity: 0, copperSpent: 0 });
 });
+
+it("charges fixed material and XP components separately from magical supplies", () => {
+  const e = fixture("scroll", 2500);
+  const s = {
+    ...e,
+    data: { ...e.data, price: { amount: 15000, denomination: "cp" } },
+    extension: {
+      dnd35CraftRecipe: {
+        ...e.extension.dnd35CraftRecipe,
+        extraMaterialCopper: 10000,
+        extraExperience: 5,
+      },
+    },
+  };
+  expect(standardMagicCraftCosts(s.extension.dnd35CraftRecipe)).toEqual({
+    copper: 11250,
+    experience: 6,
+    days: 1,
+  });
+  expect(advanceMagicCraft(sheet("scroll"), s, cmd, wallet)).toMatchObject({
+    copperSpent: 11250,
+    experienceSpent: 6,
+    quantity: 1,
+  });
+});
+
+it("adds repeated wondrous powers to the same owned item and charges each application", async () => {
+  const { dnd35Rules } = await import("@/shared/rules-engine/dnd35");
+  const base = fixture("wondrous", 100000);
+  const source = { ...base, id: "srd35-wondrous-cloak-of-resistance-plus-1" };
+  const owned = { id: "owned", definition: { ...base, id: "host" } };
+  const start = { ...cmd, itemId: source.id, upgradeEntryId: "owned", addEnchantment: true };
+  let character = {
+    ...sheet("wondrous"),
+    experience: 1000000,
+    details: {
+      ...sheet("wondrous").details,
+      combat: { savingThrows: { fortitude: { base: 2 }, reflex: { base: 2 }, will: { base: 2 } } },
+      spellcasting: [
+        {
+          ...sheet("wondrous").details.spellcasting[0],
+          slots: [{ level: 1, base: 100 }],
+          spells: [{ spellId: "fixture-spell", level: 1, known: true, prepared: 100 }],
+        },
+      ],
+    },
+  };
+  let purse = { ...wallet, gp: 100000 };
+  for (let repeat = 0; repeat < 21; repeat++) {
+    const operationId = "10000000-0000-4000-8000-" + String(repeat + 1).padStart(12, "0");
+    const begin = advanceMagicCraft(
+      character,
+      source,
+      { ...start, operationId, workDay: 2 * repeat + 1 },
+      purse,
+      owned,
+    );
+    expect(begin).toMatchObject({
+      copperSpent: 75000,
+      experienceSpent: 60,
+      days: 2,
+      quantity: 0,
+      enchantmentApplied: false,
+    });
+    const end = advanceMagicCraft(
+      begin?.sheet,
+      source,
+      { ...start, stage: "work", workDay: 2 * repeat + 2, projectId: operationId },
+      begin!.wallet,
+      owned,
+    );
+    expect(end).toMatchObject({ quantity: 0, enchantmentApplied: true, copperSpent: 0 });
+    character = end!.sheet as typeof character;
+    purse = end!.wallet;
+  }
+  expect(
+    (character.details as { wondrousEnchantments?: unknown[] }).wondrousEnchantments,
+  ).toHaveLength(21);
+  expect(purse.gp).toBe(84250);
+  const equipped = {
+    ...character,
+    details: {
+      ...character.details,
+      equipment: { equipped: [{ slot: "body", inventoryEntryId: "owned" }] },
+    },
+  };
+  const stats = dnd35Rules.evaluate(equipped)?.statistics;
+  expect(stats?.find((s) => s.key === "save.fortitude")?.value).toBe(3);
+  expect(
+    dnd35Rules.evaluate(character)?.statistics.find((s) => s.key === "save.fortitude")?.value,
+  ).toBe(2);
+  expect(advanceMagicCraft(equipped, source, { ...start, workDay: 43 }, purse, owned)).toBeNull();
+  expect(
+    advanceMagicCraft(character, source, { ...start, workDay: 43 }, purse, {
+      ...owned,
+      definition: {
+        ...owned.definition,
+        data: { ...owned.definition.data, artifactRank: "major" },
+      },
+    }),
+  ).toBeNull();
+  expect(
+    advanceMagicCraft(
+      character,
+      { ...source, id: "unreviewed" },
+      { ...start, itemId: "unreviewed", workDay: 43 },
+      purse,
+      owned,
+    ),
+  ).toBeNull();
+  expect(
+    advanceMagicCraft(
+      character,
+      source,
+      { ...start, upgradeEntryId: undefined, workDay: 43 },
+      purse,
+    ),
+  ).toBeNull();
+});

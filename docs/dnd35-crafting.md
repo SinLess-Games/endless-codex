@@ -24,10 +24,11 @@ Attribution remains in the repository's revised SRD OGL notice.
   An owned masterwork or plain enchanted item can be upgraded to the higher
   reviewed definition, charging only incremental enchantment cost. Completion
   atomically replaces its catalog ID without minting another inventory row.
+- Endless Codex extension: a non-artifact owned wondrous or other standard magical item may receive any number of additional reviewed wondrous powers. Each addition costs 150% of the added ability’s market-value basis; no base item is repurchased. The server keeps the same inventory identity, records each paid addition, and applies equipped bonuses under ordinary same-type stacking. Initially supported: resistance, armor, and natural-armor bonuses. Additional effect families require review.
 - Crafting and activation are separate. An item may have a reviewed recipe
   without automatic combat or activation effects. Artifacts cannot be crafted.
 - Spell-storage recipes omit spells whose costly/focus requirements cannot yet
-  be verified by this importer. Other pending work includes complete named
+  be verified by this importer. Reviewed costly examples include Identify, Continual Flame, Raise Dead, Restoration, Stoneskin, and True Seeing, plus the restoration and stoneskin wands. Reviewed weapon and armor properties include flaming, frost, shock, keen, glamered, shadow, and silent moves on selected equipment. Other pending work includes complete named
   recipes, cooperative crafting, intelligent-item generation, arbitrary custom
   property upgrades, ordinary equipment durability/repair state, and exceptional
   rules such as epic item creation. These are not silently approximated.

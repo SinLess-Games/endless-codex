@@ -7,7 +7,10 @@ import { getPlatformProxy } from "wrangler";
 import { pin } from "./srd35-spells.mjs";
 import { craftingRecords } from "./srd35-crafting.mjs";
 const [mode, source] = process.argv.slice(2);
-assert.ok(["--run-dev", "--validate", "--masterwork-dev"].includes(mode) && source);
+assert.ok(
+  ["--run-dev", "--validate", "--masterwork-dev", "--extra-dev", "--wondrous-dev"].includes(mode) &&
+    source,
+);
 const require = createRequire(import.meta.url),
   { build } = createRequire(require.resolve("wrangler/package.json"))("esbuild");
 const temp = await mkdtemp(join(tmpdir(), "ec-summon-"));
@@ -38,7 +41,19 @@ try {
     createPluginEmbedder,
   } = await import("file://" + file);
   const records = craftingRecords(source)
-    .filter((r) => mode !== "--masterwork-dev" || r.id.startsWith("srd35-masterwork-"))
+    .filter((r) =>
+      mode === "--masterwork-dev"
+        ? r.id.startsWith("srd35-masterwork-")
+        : mode === "--wondrous-dev"
+          ? /^srd35-wondrous-(bracers-of-armor|amulet-of-natural-armor)-plus-/.test(r.id)
+          : mode === "--extra-dev"
+            ? !!(
+                r.extension.dnd35CraftRecipe?.extraMaterialCopper ||
+                r.extension.dnd35CraftRecipe?.extraExperience ||
+                r.extension.properties
+              )
+            : true,
+    )
     .map((r) => d20EntitySchema.parse(r));
   const metas = await Promise.all(records.map(d20VectorMetadata));
   console.log("Validated", records.length, "crafting recipes");

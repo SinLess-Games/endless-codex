@@ -46,7 +46,8 @@
       "DM-confirmed fictional coup de grace against eligible helpless characters with automatic critical damage and Fortitude save",
       "Read-only edition-pinned XP progression from level 1 through 200, original triangular formula extended beyond core levels, plus recorded effective-level spending safeguards",
       "Generic class and subclass definitions with exact references, category and class cap, prerequisites, skills, proficiency, typed level grants, choices, casting and resource progression",
-      "Staged magic and mundane crafting with atomic mixed-denomination payments, daily spell slots, 925 reviewed catalog records, masterwork progression and incremental owned equipment enchantment upgrades"
+      "Staged magic and mundane crafting with atomic mixed-denomination payments, daily spell slots, 977 reviewed catalog records, masterwork progression and incremental owned equipment enchantment upgrades",
+      "Original Artificer: ten bankable crafting-only feats at levels 2\u201320, 75% charge-adjusted salvage, and repeatable paid wondrous enchantments on owned non-artifact magic items with typed effect stacking"
     ],
     "limitations": [
       "Preserves recorded components by default; derived feat mode excludes already-recorded feat bonuses. Reviewed timed modifiers stack by type; general class progression and unreviewed conditional effects remain open.",
@@ -57,7 +58,7 @@
       "Affliction-specific exceptions, magic cures and treatment bonuses remain manual; advanced movement/geometry, opportunity reactions, grapple, other maneuvers and trip counter-resolution are not fully automated.",
       "XP thresholds indicate eligibility, not automatic class advancement; epic class features and level-up allocation remain pending.",
       "Class definition schema is reference-ready; class catalogs, complete class rules and transactional level-up execution remain open.",
-      "Crafting is distinct from activation: only reviewed recipe definitions are executable; unreviewed named recipes, arbitrary special-property enchantment application and additional item effects remain pending."
+      "Crafting is distinct from activation: only reviewed recipe definitions are executable; unreviewed named recipes, unreviewed additional magical abilities and additional item effects remain pending."
     ],
     "source": "src/shared/rules-engine/dnd35.ts",
     "contentScope": "Original implementation metadata only; licensed rule text is not indexed."

@@ -1,4 +1,8 @@
-import { magicCraftProjectSchema, mundaneCraftProjectSchema } from "./dnd35-crafting";
+import {
+  magicCraftProjectSchema,
+  mundaneCraftProjectSchema,
+  wondrousEnchantmentSchema,
+} from "./dnd35-crafting";
 import { z } from "zod";
 import { artificerStateSchema } from "./artificer-state";
 import { afflictionStateSchema } from "./dnd35-afflictions";
@@ -114,6 +118,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   magicCraftProjects: z.array(magicCraftProjectSchema).max(2).optional(),
   magicCraftLastDay: whole.optional(),
   mundaneCraftProjects: z.array(mundaneCraftProjectSchema).max(2).optional(),
+  wondrousEnchantments: z.array(wondrousEnchantmentSchema).optional(),
   identity: z
     .strictObject({
       raceId: ref.optional(),

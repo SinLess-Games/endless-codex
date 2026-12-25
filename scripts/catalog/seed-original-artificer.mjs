@@ -150,7 +150,7 @@ try {
   }
   console.log("Exact Vectorize verified", records.length);
   const found = await entitySearchFromEnv(proxy.env).search(
-    "Artificer original intelligence arcane alchemy crafting reserve",
+    "Artificer base class Intelligence prepared casting bonus crafting feats level 20",
     pin,
     10,
   );

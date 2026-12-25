@@ -156,7 +156,7 @@ describe("D20 authoritative metadata and semantic retrieval", () => {
     expect(await service.search("tool", { ...pin, system: "other" })).toEqual([]);
     expect(query).toHaveBeenCalledWith(v, {
       namespace: entityNamespace,
-      topK: 20,
+      topK: 50,
       returnMetadata: "all",
       returnValues: false,
     });

@@ -148,6 +148,7 @@ export const magicItemCraftSchema = magicItemActivationSchema
     stage: craftingStages.optional(),
     workDay: z.number().int().positive().optional(),
     upgradeEntryId: z.string().min(1).max(128).optional(),
+    addEnchantment: z.boolean().optional(),
     mundane: z
       .strictObject({
         skillId: z.string().min(1).max(128),
@@ -187,6 +188,7 @@ export function craftClassicMagicItem(
     req.workDay ||
     req.mundane ||
     req.upgradeEntryId ||
+    req.addEnchantment ||
     item.extension?.dnd35CraftRecipe
   )
     return null;

@@ -363,6 +363,8 @@ export function createCampaignPersistenceStore(binding: D1Database) {
             return { state: "invalid" } as const;
           if (
             JSON.stringify(old?.artificer) !== JSON.stringify(next?.artificer) ||
+            JSON.stringify(old?.feats?.filter((f) => f.sourceId === "ec-artificer") ?? []) !==
+              JSON.stringify(next?.feats?.filter((f) => f.sourceId === "ec-artificer") ?? []) ||
             JSON.stringify(
               old?.advancement?.classLevels?.filter((c) => c.classId === "ec-artificer") ?? [],
             ) !==
@@ -378,6 +380,8 @@ export function createCampaignPersistenceStore(binding: D1Database) {
           if (
             JSON.stringify(old?.magicCraftProjects) !== JSON.stringify(next?.magicCraftProjects) ||
             old?.magicCraftLastDay !== next?.magicCraftLastDay ||
+            JSON.stringify(old?.wondrousEnchantments ?? []) !==
+              JSON.stringify(next?.wondrousEnchantments ?? []) ||
             JSON.stringify(old?.mundaneCraftProjects) !== JSON.stringify(next?.mundaneCraftProjects)
           )
             return { state: "invalid" } as const;

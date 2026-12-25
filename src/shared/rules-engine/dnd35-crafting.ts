@@ -178,6 +178,12 @@ function spendDaily(sheet: Classic, source: Source, recipe: Recipe): Source | nu
   }
   return { ...source, slots, spells };
 }
+function preservesMagicProperties(old: unknown, next: unknown) {
+  const propertyIds = z.array(identifier).max(8);
+  const a = propertyIds.safeParse(old ?? []),
+    b = propertyIds.safeParse(next ?? []);
+  return a.success && b.success && a.data.every((id) => b.data.includes(id));
+}
 export const craftingStages = z.enum(["start", "work", "cancel"]);
 export function advanceMagicCraft(
   raw: unknown,
@@ -191,6 +197,7 @@ export function advanceMagicCraft(
     workDay: number;
     projectId?: string;
     upgradeEntryId?: string;
+    addEnchantment?: boolean;
   },
   wallet: CraftingWallet,
   ownedUpgrade?: { id: string; definition: unknown },
@@ -240,14 +247,78 @@ export function advanceMagicCraft(
     return null;
   const projects = d.magicCraftProjects ?? [],
     project = projects.find((x) => x.id === command.projectId);
-  if (project && project.upgradeEntryId !== command.upgradeEntryId) return null;
+  if (
+    project &&
+    (project.upgradeEntryId !== command.upgradeEntryId ||
+      Boolean(project.addEnchantment) !== Boolean(command.addEnchantment))
+  )
+    return null;
+  if (command.addEnchantment && !command.upgradeEntryId) return null;
   if (
     stage === "start" &&
     command.upgradeEntryId &&
     projects.some((x) => x.upgradeEntryId === command.upgradeEntryId)
   )
     return null;
-  if (command.upgradeEntryId && stage !== "cancel") {
+  let enchantEffects: { statistic: string; type: string; amount: number }[] = [];
+  let enchantBasePrice = 0;
+  if (command.addEnchantment && stage !== "cancel") {
+    const old = d20EntitySchema.safeParse(ownedUpgrade?.definition);
+    if (
+      !old.success ||
+      old.data.kind !== "magic-item" ||
+      !["wondrous", "armor", "shield", "weapon", "ring", "rod", "staff", "wand"].includes(
+        old.data.data.category ?? "",
+      ) ||
+      old.data.data.artifactRank ||
+      old.data.data.unique ||
+      !ownedUpgrade ||
+      ownedUpgrade.id !== command.upgradeEntryId ||
+      r.family !== "wondrous" ||
+      old.data.ruleset.system !== sheet.system ||
+      old.data.ruleset.rulesetVersion !== 1 ||
+      old.data.ruleset.sheetVersion !== 1 ||
+      old.data.metadata.visibility !== "catalog" ||
+      d.equipment?.equipped?.some((x) => x.inventoryEntryId === ownedUpgrade.id) ||
+      (project && project.upgradeItemId !== old.data.id)
+    )
+      return null;
+    // Reviewed continuous abilities; all instances use exact catalog identity.
+    const match =
+      /^srd35-wondrous-(cloak-of-resistance|bracers-of-armor|amulet-of-natural-armor)-plus-([1-8])$/.exec(
+        item.id,
+      );
+    if (!match) return null;
+    const n = Number(match[2]);
+    if (match[1] === "cloak-of-resistance" && n <= 5)
+      enchantEffects = ["fortitude", "reflex", "will"].map((save) => ({
+        statistic: "save." + save,
+        type: "resistance",
+        amount: n,
+      }));
+    else if (match[1] === "bracers-of-armor")
+      enchantEffects = ["normal", "flatFooted"].map((ac) => ({
+        statistic: "armorClass." + ac,
+        type: "armor",
+        amount: n,
+      }));
+    else if (match[1] === "amulet-of-natural-armor" && n <= 5)
+      enchantEffects = ["normal", "flatFooted"].map((ac) => ({
+        statistic: "armorClass." + ac,
+        type: "enhancement-natural",
+        amount: n,
+      }));
+    else return null;
+    // Existing item is not repurchased. Additional slotted magical powers are priced at 150%.
+    // No cap on count; a receipt and the storage limit are operational, not a game rule.
+    enchantBasePrice = Math.ceil(r.basePriceCopper * 1.5);
+    cost = standardMagicCraftCosts({
+      ...r,
+      basePriceCopper: enchantBasePrice,
+      mundaneCostCopper: 0,
+    });
+    if (!cost) return null;
+  } else if (command.upgradeEntryId && stage !== "cancel") {
     const old = d20EntitySchema.safeParse(ownedUpgrade?.definition);
     if (
       !old.success ||
@@ -276,9 +347,8 @@ export function advanceMagicCraft(
         prior.data.basePriceCopper >= r.basePriceCopper ||
         typeof previous.extension?.enhancement !== "number" ||
         typeof item.extension?.enhancement !== "number" ||
-        previous.extension.enhancement >= item.extension.enhancement ||
-        previous.extension?.properties !== undefined ||
-        item.extension?.properties !== undefined ||
+        previous.extension.enhancement > item.extension.enhancement ||
+        !preservesMagicProperties(previous.extension?.properties, item.extension?.properties) ||
         prior.data.extraExperience ||
         prior.data.extraMaterialCopper ||
         r.extraExperience ||
@@ -385,10 +455,22 @@ export function advanceMagicCraft(
       (x) => x.sourceId === artificerSource && (x.level === 1 || (x.level <= 3 && art.level >= 8)),
     ),
   );
+  const thrift =
+    art && feats.has("ec-thrifty-enchantment")
+      ? Math.max(
+          0,
+          Math.floor(
+            (cost.copper -
+              (command.upgradeEntryId ? 0 : r.mundaneCostCopper) -
+              r.extraMaterialCopper) *
+              0.05,
+          ),
+        )
+      : 0;
   const discounted =
     art?.specialty === "alchemist" && art.level >= 14 && r.family === "potion"
-      ? Math.floor(cost.copper * 0.9)
-      : cost.copper;
+      ? Math.floor((cost.copper - thrift) * 0.9)
+      : cost.copper - thrift;
   const copper = stage === "start" ? Math.max(0, discounted - (eligibleVoucher ? 500 : 0)) : 0,
     nextWallet = spendCraftCopper(wallet, copper);
   if (!nextWallet || !classicCanSpendExperience(sheet, actual)) return null;
@@ -405,6 +487,7 @@ export function advanceMagicCraft(
     lastDay: workDay,
     craftExperience: project?.craftExperience ?? cost.experience,
     charges: r.charges,
+    ...(command.addEnchantment ? { addEnchantment: true } : {}),
     ...(command.upgradeEntryId
       ? {
           upgradeEntryId: command.upgradeEntryId,
@@ -427,6 +510,23 @@ export function advanceMagicCraft(
             },
           }
         : {}),
+      ...(finished && command.addEnchantment
+        ? {
+            wondrousEnchantments: [
+              ...(d.wondrousEnchantments ?? []),
+              {
+                id: current.id,
+                inventoryEntryId: command.upgradeEntryId,
+                baseItemId: current.upgradeItemId,
+                recipeId: item.id,
+                recipeRevision: item.revision,
+                priceCopper: enchantBasePrice,
+                craftExperience: current.craftExperience,
+                effects: enchantEffects,
+              },
+            ],
+          }
+        : {}),
       magicCraftLastDay: workDay,
       magicCraftProjects: [
         ...projects.filter((x) => x !== project),
@@ -445,7 +545,10 @@ export function advanceMagicCraft(
         experienceSpent: actual,
         craftReserveSpent: reserve,
         days: totalDays,
-        quantity: finished ? 1 : 0,
+        quantity: finished && !command.addEnchantment ? 1 : 0,
+        ...(command.addEnchantment
+          ? { enchantmentApplied: finished, enchantedInventoryEntryId: command.upgradeEntryId }
+          : {}),
         projectId: current.id,
         verifiedCraftExperience:
           finished && art

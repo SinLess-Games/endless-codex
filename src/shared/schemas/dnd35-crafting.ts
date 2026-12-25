@@ -13,6 +13,7 @@ export const magicCraftProjectSchema = z.strictObject({
   charges: z.number().int().min(1).max(50),
   upgradeEntryId: identifier.optional(),
   upgradeItemId: identifier.optional(),
+  addEnchantment: z.boolean().optional(),
 });
 export const mundaneCraftProjectSchema = z.strictObject({
   id: z.uuid(),
@@ -25,4 +26,20 @@ export const mundaneCraftProjectSchema = z.strictObject({
   qualityProgressCopper: integer.optional(),
   materialsOwed: integer,
   lastDay: integer,
+});
+export const wondrousEnchantmentSchema = z.strictObject({
+  id: z.uuid(),
+  inventoryEntryId: identifier,
+  baseItemId: identifier,
+  recipeId: identifier,
+  recipeRevision: z.number().int().positive(),
+  priceCopper: integer.min(1),
+  craftExperience: integer,
+  effects: z.array(
+    z.strictObject({
+      statistic: identifier,
+      type: identifier,
+      amount: z.number().int().min(1).max(100),
+    }),
+  ),
 });

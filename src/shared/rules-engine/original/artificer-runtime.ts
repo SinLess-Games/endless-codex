@@ -21,6 +21,7 @@ export const artificerAdvanceSchema = z.strictObject({
   expectedRevision: z.number().int().positive(),
   discipline: z.enum(["arcane", "alchemy"]),
   specialty: z.enum(["runesmith", "construct-engineer", "alchemist"]),
+  action: z.enum(["advance", "claim-feat"]).optional(),
   workshopFeat: z
     .enum([
       "brew-potion",
@@ -31,6 +32,8 @@ export const artificerAdvanceSchema = z.strictObject({
       "craft-rod",
       "craft-staff",
       "forge-ring",
+      "craft-construct",
+      "ec-thrifty-enchantment",
     ])
     .optional(),
 });
@@ -55,6 +58,49 @@ export function verifiedArtificer(sheet: Sheet) {
     ? a
     : null;
 }
+const featMinimum: Record<string, number> = {
+  "scribe-scroll": 1,
+  "brew-potion": 3,
+  "craft-wondrous-item": 3,
+  "craft-magic-arms-and-armor": 5,
+  "craft-wand": 5,
+  "craft-rod": 9,
+  "craft-staff": 12,
+  "forge-ring": 12,
+  "craft-construct": 5,
+  "ec-thrifty-enchantment": 6,
+};
+
+export function availableArtificerCraftFeats(sheet: Sheet, level: number) {
+  const used = (sheet.details?.feats ?? []).filter(
+    (f) =>
+      f.sourceId === artificerSource &&
+      Object.prototype.hasOwnProperty.call(featMinimum, f.featId.replace(/^srd35-feat-/, "")),
+  ).length;
+  return Math.max(0, Math.floor(level / 2) - used);
+}
+function canClaimWorkshopFeat(sheet: Sheet, level: number, feat: string) {
+  return (
+    availableArtificerCraftFeats(sheet, level) > 0 &&
+    Object.prototype.hasOwnProperty.call(featMinimum, feat) &&
+    level >= featMinimum[feat] &&
+    !sheet.details?.feats?.some((f) => f.featId.replace(/^srd35-feat-/, "") === feat) &&
+    (feat !== "ec-thrifty-enchantment" ||
+      [
+        "brew-potion",
+        "craft-wondrous-item",
+        "craft-magic-arms-and-armor",
+        "craft-wand",
+        "scribe-scroll",
+      ].some((required) =>
+        sheet.details?.feats?.some((f) => f.featId.replace(/^srd35-feat-/, "") === required),
+      )) &&
+    (feat !== "craft-construct" ||
+      ["craft-magic-arms-and-armor", "craft-wondrous-item"].every((required) =>
+        sheet.details?.feats?.some((f) => f.featId.replace(/^srd35-feat-/, "") === required),
+      ))
+  );
+}
 export function advanceArtificer(raw: unknown, request: unknown) {
   const s = characterSheetSchema.safeParse(raw),
     q = artificerAdvanceSchema.safeParse(request);
@@ -68,6 +114,24 @@ export function advanceArtificer(raw: unknown, request: unknown) {
     (old && (old.discipline !== cmd.discipline || old.specialty !== cmd.specialty))
   )
     return null;
+  if (cmd.action === "claim-feat") {
+    if (
+      !old ||
+      !cmd.workshopFeat ||
+      !canClaimWorkshopFeat(sheet, old.level, cmd.workshopFeat) ||
+      d?.conditions?.length ||
+      d?.combat?.concentration
+    )
+      return null;
+    const claimed = characterSheetSchema.safeParse({
+      ...sheet,
+      details: {
+        ...d,
+        feats: [...(d?.feats ?? []), { featId: cmd.workshopFeat, sourceId: artificerSource }],
+      },
+    });
+    return claimed.success ? claimed.data : null;
+  }
   const classes = d?.advancement?.classLevels ?? [];
   if (
     !old &&
@@ -95,23 +159,7 @@ export function advanceArtificer(raw: unknown, request: unknown) {
     return null;
   // Existing legacy spell pools cannot be silently switched to strict mode.
   if (!old && (d?.spellcasting?.length ?? 0) > 0) return null;
-  const featMinimum: Record<string, number> = {
-    "scribe-scroll": 1,
-    "brew-potion": 3,
-    "craft-wondrous-item": 3,
-    "craft-magic-arms-and-armor": 5,
-    "craft-wand": 5,
-    "craft-rod": 9,
-    "craft-staff": 12,
-    "forge-ring": 12,
-  };
-  if (
-    cmd.workshopFeat &&
-    (!p.workshopFeatChoice ||
-      level < featMinimum[cmd.workshopFeat] ||
-      d?.feats?.some((f) => f.featId.replace(/^srd35-feat-/, "") === cmd.workshopFeat))
-  )
-    return null;
+  if (cmd.workshopFeat && !canClaimWorkshopFeat(sheet, level, cmd.workshopFeat)) return null;
   const reserve = artificerDraftReserve(level, old?.craftExperience ?? 0, p.reserveAward);
   if (reserve === null) return null;
   const prior = d?.spellcasting?.find((s) => s.sourceId === artificerSource);
@@ -247,10 +295,16 @@ export function salvageArtificer(
   const uses = sheet.details?.equipment?.itemUses ?? [];
   const charge =
     uses.find((x) => x.inventoryEntryId === inventoryEntryId)?.charges ?? entry.maximumCharges;
+  if (sheet.details?.magicCraftProjects?.some((p) => p.upgradeEntryId === inventoryEntryId))
+    return null;
+  const enchantments = sheet.details?.wondrousEnchantments ?? [];
+  const enchantXp = enchantments
+    .filter((e) => e.inventoryEntryId === inventoryEntryId && e.baseItemId === itemId)
+    .reduce((sum, e) => sum + e.craftExperience, 0);
   const result = artificerDraftSalvage(
     a.level,
     a.craftExperience,
-    entry.craftExperience,
+    entry.craftExperience + enchantXp,
     charge,
     entry.maximumCharges,
   );
@@ -259,6 +313,13 @@ export function salvageArtificer(
     ...sheet,
     details: {
       ...sheet.details,
+      ...(enchantments.length
+        ? {
+            wondrousEnchantments: enchantments.filter(
+              (e) => e.inventoryEntryId !== inventoryEntryId,
+            ),
+          }
+        : {}),
       artificer: {
         ...a,
         craftExperience: result.reserve,

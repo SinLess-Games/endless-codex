@@ -79,7 +79,7 @@ export function createD20EntitySearch(store: Store, index: Index, embed: Embed) 
         throw new RangeError("Invalid entity search.");
       const matches = await index.query(await vector(embed, text), {
         namespace: entityNamespace,
-        topK: 20,
+        topK: 50,
         returnMetadata: "all",
         returnValues: false,
       });
