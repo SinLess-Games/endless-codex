@@ -93,6 +93,7 @@ import {
   advancePsionicCraft,
   activateCraftedPsionicItem,
   repairCraftedConstruct,
+  applyCraftedConstructInjury,
   reviewedWondrousEffects,
 } from "@/shared/rules-engine/dnd35-crafting";
 import {
@@ -5229,7 +5230,11 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         args = await sessionArgs(token, now);
       if (!parsed.success || !args) return null;
       const d = parsed.data,
-        request = JSON.stringify({ magicItem: true, ...d });
+        request = JSON.stringify({
+          magicItem: true,
+          ...(d.constructInjury ? { conditionAction: true } : {}),
+          ...d,
+        });
       const read = () =>
         primary()
           .prepare(
@@ -5329,8 +5334,16 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         ...Object.fromEntries((walletRows?.results ?? []).map((x) => [x.denomination, x.balance])),
       };
       if ((d.repairHp !== undefined) !== (d.repairDay !== undefined)) return null;
-      const next =
-        inCombat && row.clock
+      if (d.constructInjury && !inCombat) return null;
+      const next = d.constructInjury
+        ? applyCraftedConstructInjury(
+            JSON.parse(row.sheet),
+            def,
+            d.inventoryEntryId,
+            d.constructInjury,
+            roll,
+          )
+        : inCombat && row.clock
           ? activateEpicWardingItem(
               JSON.parse(row.sheet),
               def,
@@ -5366,13 +5379,14 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         p = primary();
       const proof =
         " AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)";
-      const actionGuard = inCombat
-        ? " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
-          branch +
-          " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
-          branch +
-          " AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)"
-        : "";
+      const actionGuard =
+        inCombat && !d.constructInjury
+          ? " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+            branch +
+            " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+            branch +
+            " AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)"
+          : "";
       await p.batch([
         p
           .prepare(
@@ -5397,7 +5411,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             row.fingerprint,
             row.document,
             JSON.stringify(repairWallet ? wallet : {}),
-            ...(inCombat
+            ...(actionGuard
               ? [d.encounterId, d.encounterVersion, d.encounterId, d.encounterVersion]
               : []),
           ),

@@ -428,7 +428,7 @@ export function resolveCraftedConstructAttack(
   let sheet: unknown = t.data;
   const attacks = [];
   if (!berserk)
-    for (let i = 0; i < (d.fullNaturalAttack ? (haste ? 3 : 2) : 1); i++) {
+    for (let i = 0; i < (d.fullNaturalAttack && !c.slowedRounds ? (haste ? 3 : 2) : 1); i++) {
       const hit = campaignCombatEngine.attack(
         { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
         { attacker: actor, target: sheet, attackId: "slam", attackIndex: 0 },
@@ -450,6 +450,8 @@ export function resolveCraftedConstructAttack(
               lastEncounterId: d.encounterId,
               lastActedVersion: d.encounterVersion,
               combatRounds: rounds,
+              ...(c.slowedRounds ? { slowedRounds: c.slowedRounds - 1 } : {}),
+              ...(c.immobilizedRounds ? { immobilizedRounds: c.immobilizedRounds - 1 } : {}),
               berserk,
               ...(hasteDay !== undefined ? { hasteDay, hasteUntilVersion } : {}),
               ...(d.craftedCommand?.dispel

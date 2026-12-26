@@ -5919,6 +5919,31 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toBeNull();
+    const injuryCommand = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: builder.id,
+      expectedRevision: beforeKiller.revision + 3,
+      inventoryEntryId: killerEntry,
+      itemId: killerDef.id,
+      itemRevision: 1,
+      encounterId: killerClock.encounterId,
+      encounterVersion: killerClock.version,
+      constructInjury: { amount: 25, type: "slashing", source: "ordinary", confirmed: true },
+    };
+    const injuryPair = await Promise.all([
+      casts.activateItem(owner.token, campaign.id, injuryCommand, now),
+      casts.activateItem(owner.token, campaign.id, injuryCommand, now),
+    ]);
+    expect(injuryPair[0]).toMatchObject({
+      damage: 15,
+      currentHp: 97,
+      revision: beforeKiller.revision + 4,
+    });
+    expect(injuryPair[1]).toEqual(injuryPair[0]);
+    expect(await store.readSheet(owner.token, campaign.id, builder.id, now)).toMatchObject({
+      sheet: { details: { craftedConstructs: [{ currentHp: 25 }, { currentHp: 97 }] } },
+    });
     expect(
       await killerClockStore.transition(
         owner.token,

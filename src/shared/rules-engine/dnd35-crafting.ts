@@ -1409,3 +1409,91 @@ export function repairCraftedConstruct(
     copperSpent: quote.copper,
   };
 }
+
+export function applyCraftedConstructInjury(
+  raw: unknown,
+  definition: unknown,
+  entryId: string,
+  injury: {
+    amount: number;
+    type: string;
+    adamantine?: true;
+    resistanceApplies?: true;
+    source: string;
+    confirmed: true;
+  },
+  roll: (n: number) => number,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    e = d20EntitySchema.safeParse(definition);
+  if (
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !e.success ||
+    e.data.kind !== "magic-item"
+  )
+    return null;
+  const s = a.data,
+    d = s.details,
+    c = d?.craftedConstructs?.find((x) => x.inventoryEntryId === entryId && x.itemId === e.data.id);
+  const clay = e.data.id === "srd35-crafted-clay-golem",
+    killer = e.data.id === "srd35-crafted-psion-killer";
+  if (
+    !d ||
+    !c ||
+    (!clay && !killer) ||
+    c.currentHp <= 0 ||
+    !injury.confirmed ||
+    !Number.isSafeInteger(injury.amount) ||
+    injury.amount < 1 ||
+    e.data.metadata.visibility !== "catalog"
+  )
+    return null;
+  let damage = injury.amount,
+    healed = 0,
+    temporaryHp = c.temporaryHp ?? 0,
+    slowedRounds = c.slowedRounds,
+    immobilizedRounds = c.immobilizedRounds;
+  if (clay && injury.source === "magic" && injury.type === "acid") {
+    healed = Math.floor(damage / 3);
+    damage = 0;
+    temporaryHp += Math.max(0, c.currentHp + healed - c.maximumHp);
+  } else if (clay && ["move-earth", "disintegrate", "earthquake"].includes(injury.source)) {
+    damage = 0;
+    const n = injury.source === "move-earth" ? 3 : injury.source === "disintegrate" ? 1 : 5,
+      sides = injury.source === "earthquake" ? 10 : 12;
+    for (let i = 0; i < n; i++) {
+      const die = roll(sides);
+      if (!Number.isInteger(die) || die < 1 || die > sides) return null;
+      damage += die;
+    }
+    if (injury.source === "disintegrate") slowedRounds = roll(6);
+    if (injury.source === "earthquake") immobilizedRounds = 1;
+  } else if ((clay || killer) && injury.resistanceApplies && injury.source !== "ordinary")
+    damage = 0;
+  else if (
+    ["bludgeoning", "slashing", "piercing"].includes(injury.type) &&
+    !(injury.adamantine && (!clay || injury.type === "bludgeoning"))
+  )
+    damage = Math.max(0, damage - 10);
+  const absorbed = Math.min(temporaryHp, damage),
+    currentHp = Math.max(0, Math.min(c.maximumHp, c.currentHp + healed) - (damage - absorbed));
+  temporaryHp -= absorbed;
+  return {
+    sheet: characterSheetSchema.parse({
+      ...s,
+      details: {
+        ...d,
+        craftedConstructs: d.craftedConstructs?.map((x) =>
+          x === c ? { ...x, currentHp, temporaryHp, slowedRounds, immobilizedRounds } : x,
+        ),
+      },
+    }),
+    consumed: false,
+    damage,
+    healed: Math.min(healed, c.maximumHp - c.currentHp),
+    currentHp,
+    temporaryHp,
+    destroyed: currentHp === 0,
+  };
+}

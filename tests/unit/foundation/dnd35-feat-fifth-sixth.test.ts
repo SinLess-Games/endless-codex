@@ -1327,3 +1327,82 @@ it("mends owned damaged magical and psionic equipment at half creation cost", as
     ),
   ).toBeNull();
 });
+
+it("applies permanent construct damage reduction, magic immunity, and clay acid healing", async () => {
+  const { applyCraftedConstructInjury } = await import("@/shared/rules-engine/dnd35-crafting");
+  const item = (id: string, category: string) => ({
+    schemaVersion: 1,
+    kind: "magic-item",
+    id,
+    name: id,
+    revision: 1,
+    ruleset: pin,
+    metadata: {
+      visibility: "catalog",
+      tags: [],
+      source: {
+        key: "fixture",
+        locator: "fixture",
+        license: "original",
+        attributionKey: "fixture",
+      },
+    },
+    data: { category, price: { amount: 1000, denomination: "gp" } },
+  });
+  const clay = item("srd35-crafted-clay-golem", "construct"),
+    killer = item("srd35-crafted-psion-killer", "psionic-construct");
+  const actor = (id: string, hp: number, max: number) => ({
+    ...base,
+    details: {
+      ...base.details,
+      craftedConstructs: [{ inventoryEntryId: "owned", itemId: id, currentHp: hp, maximumHp: max }],
+    },
+  });
+  const injury = { amount: 20, type: "slashing", source: "ordinary", confirmed: true as const };
+  expect(
+    applyCraftedConstructInjury(actor(clay.id, 80, 90), clay, "owned", injury, () => 1),
+  ).toMatchObject({ damage: 10, currentHp: 70 });
+  expect(
+    applyCraftedConstructInjury(
+      actor(clay.id, 80, 90),
+      clay,
+      "owned",
+      { ...injury, adamantine: true, type: "bludgeoning" },
+      () => 1,
+    ),
+  ).toMatchObject({ damage: 20, currentHp: 60 });
+  expect(
+    applyCraftedConstructInjury(
+      actor(clay.id, 80, 90),
+      clay,
+      "owned",
+      { ...injury, type: "acid", source: "magic", amount: 60 },
+      () => 1,
+    ),
+  ).toMatchObject({ damage: 0, healed: 10, temporaryHp: 10, currentHp: 90 });
+  expect(
+    applyCraftedConstructInjury(
+      actor(killer.id, 112, 112),
+      killer,
+      "owned",
+      { ...injury, type: "fire", source: "psionic", resistanceApplies: true },
+      () => 1,
+    ),
+  ).toMatchObject({ damage: 0, currentHp: 112 });
+  expect(
+    applyCraftedConstructInjury(
+      actor(clay.id, 80, 90),
+      clay,
+      "owned",
+      { ...injury, source: "disintegrate" },
+      (n) => n,
+    ),
+  ).toMatchObject({
+    damage: 12,
+    currentHp: 68,
+    sheet: { details: { craftedConstructs: [{ slowedRounds: 6 }] } },
+  });
+  expect(
+    applyCraftedConstructInjury(actor(clay.id, 5, 90), clay, "owned", injury, () => 1),
+  ).toMatchObject({ destroyed: true, currentHp: 0 });
+});

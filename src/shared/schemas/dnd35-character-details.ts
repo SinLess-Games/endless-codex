@@ -602,6 +602,9 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         hasteUntilVersion: whole.optional(),
         dispelEncounterId: z.uuid().optional(),
         dispelRound: whole.optional(),
+        slowedRounds: whole.optional(),
+        immobilizedRounds: whole.optional(),
+        temporaryHp: whole.optional(),
       }),
     )
     .max(128)
