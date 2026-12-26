@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { CampaignSystem, newBuiltInSheet } from "@/shared/schemas/campaign-persistence";
 import {
   resolveConstructMovementReactions,
+  resolveCharacterMovement,
   movementProvokes,
   tacticalGridFeet,
 } from "@/shared/rules-engine/dnd35-movement-reactions";
@@ -171,3 +172,144 @@ it("enforces mapped sides and avoids attacks by flat-footed or incapacitated foe
   );
   expect(run(owner(false), blocked, { springTarget: "target" })?.reactions).toEqual([]);
 });
+
+it("moves ordinary characters with a shared reaction budget and one move per turn", () => {
+  const mover = actor("party", 0, 0);
+  const raw = {
+    ...mover,
+    details: { ...mover.details, combat: { ...mover.details.combat, speed: { land: 30 } } },
+  };
+  const runMove = (s: unknown = raw, ps = participants, points = path, step = false) =>
+    resolveCharacterMovement(s, "owner", ps, points, { ...clock, version: 5 }, dice, step);
+  const result = runMove();
+  expect(result).toMatchObject({
+    reactions: [
+      { characterId: "target", hit: true, damage: 6 },
+      { characterId: "other", hit: true, damage: 6 },
+    ],
+    sheet: {
+      details: {
+        combat: { hitPoints: { current: 88 } },
+        featContext: {
+          tacticalPosition: { x: 3, y: 0 },
+          tacticalMove: { feet: 15, version: 5, fiveFootStep: false },
+        },
+      },
+    },
+  });
+  expect(runMove(result!.sheet)).toBeNull();
+  expect(runMove(raw, participants, [{ x: 1, y: 0 }], true)?.reactions).toEqual([]);
+  expect(runMove(raw, participants, path, true)).toBeNull();
+  expect(runMove(raw, participants, [{ x: 0, y: 1 }])).toBeNull();
+  expect(runMove(raw, participants, [{ x: 4, y: 0 }])).toBeNull();
+  expect(
+    runMove({
+      ...raw,
+      details: { ...raw.details, conditions: [{ conditionId: "prone", permanent: true }] },
+    }),
+  ).toBeNull();
+  const used = participants.map((x) => ({
+    characterId: x.characterId,
+    sheet: result!.updates.find((y) => y.characterId === x.characterId)?.sheet ?? x.sheet,
+  })) as typeof participants;
+  expect(runMove(raw, used)?.reactions).toEqual([]);
+  const dying = {
+    ...raw,
+    details: {
+      ...raw.details,
+      combat: { ...raw.details.combat, hitPoints: { current: 1, maximum: 100 } },
+    },
+  };
+  expect(runMove(dying)).toMatchObject({
+    stopped: true,
+    sheet: { details: { featContext: { tacticalPosition: { x: 0, y: 0 } } } },
+  });
+});
+it.each([2, 3, 4])("honors a x%i critical multiplier during a movement reaction", (multiplier) => {
+  const mover = actor("party", 0, 0);
+  const raw = {
+    ...mover,
+    details: { ...mover.details, combat: { ...mover.details.combat, speed: { land: 30 } } },
+  };
+  const enemy = actor("enemy", 0, 1);
+  const ps = [
+    {
+      characterId: "target",
+      sheet: {
+        ...enemy,
+        details: {
+          ...enemy.details,
+          combat: {
+            ...enemy.details.combat,
+            attacks: enemy.details.combat.attacks.map((a) => ({
+              ...a,
+              criticalMultiplier: multiplier,
+            })),
+          },
+        },
+      },
+    },
+  ];
+  expect(
+    resolveCharacterMovement(
+      raw,
+      "owner",
+      ps,
+      [{ x: 1, y: 0 }],
+      { ...clock, version: 5 },
+      (n) => n,
+    ),
+  ).toMatchObject({
+    reactions: [{ hit: true, damage: 6 * multiplier }],
+    sheet: { details: { combat: { hitPoints: { current: 100 - 6 * multiplier } } } },
+  });
+});
+
+it.each([
+  ["longsword", 2],
+  ["greataxe", 3],
+  ["scythe", 4],
+] as const)(
+  "uses the trusted %s critical multiplier x%i rather than a sheet override",
+  (weapon, multiplier) => {
+    const mover = actor("party", 0, 0);
+    const raw = {
+      ...mover,
+      details: { ...mover.details, combat: { ...mover.details.combat, speed: { land: 30 } } },
+    };
+    const enemy = actor("enemy", 0, 1);
+    const ps = [
+      {
+        characterId: "target",
+        sheet: {
+          ...enemy,
+          details: {
+            ...enemy.details,
+            combat: {
+              ...enemy.details.combat,
+              attacks: enemy.details.combat.attacks.map((a) => ({
+                ...a,
+                mode: "melee",
+                weaponDefinitionId: "srd35-weapon-" + weapon,
+                criticalMultiplier: 1,
+                criticalThreatMinimum: 20,
+              })),
+            },
+          },
+        },
+      },
+    ];
+    expect(
+      resolveCharacterMovement(
+        raw,
+        "owner",
+        ps,
+        [{ x: 1, y: 0 }],
+        { ...clock, version: 5 },
+        (n) => n,
+      ),
+    ).toMatchObject({
+      reactions: [{ hit: true, damage: 6 * multiplier }],
+    });
+  },
+);

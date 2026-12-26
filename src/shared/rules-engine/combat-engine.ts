@@ -82,6 +82,7 @@ type Input = {
   rangerArrowCount?: number;
   targetEngagedInMelee?: boolean;
   pointBlankDistanceFeet?: number;
+  movementReactionMobility?: true;
   coverBonus?: 0 | 4 | 8;
   concealmentPercent?: 0 | 20 | 50;
   rangerStep?: { attackBonus: number; attackId: string; damageScale?: number };
@@ -540,6 +541,7 @@ export const classicCombat: CombatPlugin = {
           )
         : 0) +
       (precise ? 0 : (input.coverBonus ?? 0)) +
+      (input.movementReactionMobility && !targetState.loseDex ? 4 : 0) +
       (targetState.prone
         ? attack.mode === "ranged"
           ? 4
@@ -572,16 +574,17 @@ export const classicCombat: CombatPlugin = {
           attack.mode === "melee" || attack.mode === "natural",
           checked,
         ));
-    const originalThreat = attack.criticalThreatMinimum ?? 20,
-      baseThreat = attack.weaponDefinitionId
-        ? fighterWeaponDefinition(attack.weaponDefinitionId)?.critical?.threatMinimum
+    const weaponCritical =
+      !blade && attack.weaponDefinitionId
+        ? fighterWeaponDefinition(attack.weaponDefinitionId)?.critical
         : undefined;
+    const originalThreat = weaponCritical?.threatMinimum ?? attack.criticalThreatMinimum ?? 20,
+      baseThreat = weaponCritical?.threatMinimum;
     const threat =
-        (fighterBonus.critical && baseThreat === originalThreat) ||
-        (has("keen") && originalThreat >= 19)
+        (fighterBonus.critical && baseThreat === originalThreat) || has("keen")
           ? 21 - 2 * (21 - originalThreat)
           : originalThreat,
-      mult = attack.criticalMultiplier ?? 2;
+      mult = weaponCritical?.multiplier ?? attack.criticalMultiplier ?? 2;
     if (mult > 4) return null;
     const confirmation = coup ? null : hit && attackRoll >= threat ? checked(20) : null;
     const critical =

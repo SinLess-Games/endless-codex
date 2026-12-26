@@ -5,6 +5,7 @@ import {
   thirdTenEligibility,
   extraExposureSpells,
   bodyFuel,
+  bodyFuelHitPoints,
   blindingSpeedBudget,
 } from "./dnd35-feat-third-ten";
 import { nextTenIds, nextTenEligibility } from "./dnd35-feat-next-ten";
@@ -249,6 +250,7 @@ export const firstTenCommandSchema = z.strictObject({
     "cloak-dance",
     "defensive-stance",
     "tactical-position",
+    "tactical-move",
   ]),
   confirmed: z.literal(true),
   spell: z.enum([...jauntSpells, ...extraExposureSpells]).optional(),
@@ -275,6 +277,17 @@ export const firstTenCommandSchema = z.strictObject({
       y: z.number().int().min(-10000).max(10000),
     })
     .optional(),
+  path: z
+    .array(
+      z.strictObject({
+        x: z.number().int().min(-10000).max(10000),
+        y: z.number().int().min(-10000).max(10000),
+      }),
+    )
+    .min(1)
+    .max(64)
+    .optional(),
+  fiveFootStep: z.boolean().optional(),
   failedSave: z.boolean().optional(),
   saveRequired: z.boolean().optional(),
   featId: z.string().min(1).max(128).optional(),
@@ -495,6 +508,9 @@ export function updateFirstTen(
         details: {
           ...d,
           abilities: { ...d.abilities, burn: remaining },
+          ...(d.combat?.hitPoints
+            ? { combat: { ...d.combat, hitPoints: bodyFuelHitPoints(s, remaining.con ?? 0) } }
+            : {}),
           featContext: { ...context, bodyFuelRecoveryDay: c.gameDay },
         },
       },

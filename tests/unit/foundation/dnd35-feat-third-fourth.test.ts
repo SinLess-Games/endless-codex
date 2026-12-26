@@ -188,6 +188,16 @@ it("recovers psionic reserve with persistent burn and validates extra astral con
     abilities: { burn: { str: 2, dex: 2, con: 2 } },
     psionics: { currentPowerPoints: 14 },
   });
+  const hpPs = {
+    ...ps,
+    abilityScores: { ...ps.abilityScores, con: 16 },
+    details: {
+      ...ps.details,
+      combat: { hitPoints: { maximum: 50, current: 45 } },
+      advancement: { classLevels: [{ classId: "psion", level: 5 }] },
+    },
+  } as Classic;
+  expect(bodyFuel(hpPs, 2)?.details?.combat?.hitPoints).toEqual({ maximum: 45, current: 40 });
   expect(bodyFuel(ps, 20)).toBeNull();
   expect(bodyFuel(base, 1)).toBeNull();
   expect(

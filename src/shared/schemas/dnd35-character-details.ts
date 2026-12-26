@@ -426,6 +426,14 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
           y: z.number().int().min(-10000).max(10000),
         })
         .optional(),
+      tacticalMove: z
+        .strictObject({
+          encounterId: z.uuid(),
+          version: whole,
+          feet: whole,
+          fiveFootStep: z.boolean(),
+        })
+        .optional(),
       movementReactions: z
         .strictObject({ encounterId: z.uuid(), round: whole, used: whole })
         .optional(),

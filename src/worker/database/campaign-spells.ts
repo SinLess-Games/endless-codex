@@ -1,4 +1,7 @@
-import { resolveConstructMovementReactions } from "@/shared/rules-engine/dnd35-movement-reactions";
+import {
+  resolveCharacterMovement,
+  resolveConstructMovementReactions,
+} from "@/shared/rules-engine/dnd35-movement-reactions";
 import {
   resolveAstralAttack,
   resolveAstralMultiAttack,
@@ -438,7 +441,36 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           !clock.order.some((x: { characterId: string }) => x.characterId === d.characterId))
       )
         return null;
-      const evaluated = updateFirstTen(JSON.parse(row.sheet), d, clock, roll);
+      const moving = d.action === "tactical-move";
+      if (
+        moving &&
+        (clock?.status !== "active" || !d.path || d.tacticalPosition || d.tacticalObstacles)
+      )
+        return null;
+      const rows = moving ? await reactionRows(campaignId, clock, args[1]) : [];
+      if (!rows) return null;
+      const move =
+        moving && d.path
+          ? resolveCharacterMovement(
+              JSON.parse(row.sheet),
+              d.characterId,
+              rows.map((x) => ({ characterId: x.characterId, sheet: JSON.parse(x.sheet) })),
+              d.path,
+              clock,
+              roll,
+              d.fiveFootStep,
+            )
+          : null;
+      const evaluated = moving
+        ? move && {
+            sheet: move.sheet,
+            result: {
+              tacticalPosition: move.sheet.details?.featContext?.tacticalPosition,
+              movementReactions: move.reactions,
+              movementStopped: move.stopped,
+            },
+          }
+        : updateFirstTen(JSON.parse(row.sheet), d, clock, roll);
       if (!evaluated) return null;
       const updated = evaluated.sheet;
       const result = {
@@ -453,7 +485,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
           branch +
           " AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)"
-        : d.action === "cloak-dance" || d.action === "tactical-position"
+        : d.action === "cloak-dance" ||
+            d.action === "tactical-position" ||
+            (moving && !d.fiveFootStep)
           ? " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
             branch +
             " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=? AND json_extract(r.request,'$.fullAttack')=1)"
@@ -476,6 +510,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               encounter +
               " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000" +
               actionGate +
+              reactionGuard +
               " ON CONFLICT DO NOTHING",
           )
           .bind(
@@ -489,6 +524,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             row.sheet,
             row.clock,
             ...actionArgs,
+            JSON.stringify(rows),
+            args[1],
           ),
         p
           .prepare(
@@ -503,6 +540,21 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.operationId,
             commit,
           ),
+        ...(move?.updates ?? []).map((x) =>
+          p
+            .prepare(
+              "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+            )
+            .bind(
+              JSON.stringify(x.sheet),
+              args[1],
+              x.characterId,
+              rows.find((y) => y.characterId === x.characterId)!.revision,
+              campaignId,
+              d.operationId,
+              commit,
+            ),
+        ),
       ]);
       const saved = await read();
       return saved?.request === request ? JSON.parse(saved.result) : null;

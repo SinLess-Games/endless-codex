@@ -144,6 +144,28 @@ export function concealmentHit(
   if (!Number.isInteger(retry) || retry < 1 || retry > 100) throw Error("Invalid concealment die");
   return retry > percent;
 }
+// Constitution burn changes hit points by one per actual Hit Die for
+// each modifier step; level adjustment is not a Hit Die.
+export function bodyFuelHitPoints(s: Classic, nextBurn: number) {
+  const d = s.details,
+    hp = d?.combat?.hitPoints;
+  if (hp?.maximum === undefined || hp.current === undefined) return hp;
+  const base =
+    s.abilityScores.con +
+    (d?.abilities?.inherent?.con ?? 0) +
+    (d?.abilities?.temporary?.con ?? 0) -
+    (d?.abilities?.damage?.con ?? 0) -
+    (d?.abilities?.drain?.con ?? 0);
+  const oldBurn = d?.abilities?.burn?.con ?? 0;
+  const hd =
+    (d?.advancement?.racialHitDice ?? 0) +
+    (d?.advancement?.classLevels ?? []).reduce((n, c) => n + c.level, 0);
+  const delta =
+    (Math.floor((base - nextBurn - 10) / 2) - Math.floor((base - oldBurn - 10) / 2)) *
+    Math.max(1, hd);
+  const maximum = Math.max(Math.max(1, hd), hp.maximum + delta);
+  return { ...hp, maximum, current: Math.min(maximum, hp.current + maximum - hp.maximum) };
+}
 export function bodyFuel(s: Classic, units: number) {
   const d = s.details,
     p = d?.psionics,
@@ -176,6 +198,9 @@ export function bodyFuel(s: Classic, units: number) {
           con: (burn.con ?? 0) + units,
         },
       },
+      ...(d?.combat?.hitPoints
+        ? { combat: { ...d.combat, hitPoints: bodyFuelHitPoints(s, (burn.con ?? 0) + units) } }
+        : {}),
       psionics: { ...p, currentPowerPoints: (p.currentPowerPoints ?? 0) + 2 * units },
     },
   } as Classic;

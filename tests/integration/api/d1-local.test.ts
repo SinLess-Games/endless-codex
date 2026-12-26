@@ -8806,6 +8806,73 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       ),
     ).toBeNull();
 
+    // Ordinary character movement shares the very same per-round reaction ledger.
+    const walkerSheet = await store.readSheet(player.token, campaign.id, shaper.id, now);
+    const threat = await store.readSheet(player.token, campaign.id, arcTarget.id, now);
+    if (
+      !walkerSheet ||
+      walkerSheet.sheet.system !== CampaignSystem.Dnd35 ||
+      !threat ||
+      threat.sheet.system !== CampaignSystem.Dnd35
+    )
+      throw Error("character move fixture");
+    await writeFixture(shaper.id, {
+      ...walkerSheet.sheet,
+      details: {
+        ...walkerSheet.sheet.details,
+        conditions: [],
+        featContext: { tacticalPosition: { encounterId, side: "party", x: 3, y: -1 } },
+        combat: { armorClass: {}, hitPoints: { current: 100, maximum: 100 }, speed: { land: 30 } },
+      },
+    });
+    await writeFixture(arcTarget.id, {
+      ...threat.sheet,
+      details: {
+        ...threat.sheet.details,
+        featContext: { tacticalPosition: { encounterId, side: "enemy", x: 3, y: 0 } },
+      },
+    });
+    const tacticalWalking = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: shaper.id,
+      expectedRevision: walkerSheet.revision,
+      action: "tactical-move",
+      confirmed: true,
+      encounterId,
+      encounterVersion: astralClock.version,
+      path: [
+        { x: 4, y: -1 },
+        { x: 5, y: -1 },
+      ],
+    };
+    const walkingPair = await Promise.all([
+      crystalDiceStore.firstTenFeat(owner.token, campaign.id, tacticalWalking, now),
+      crystalDiceStore.firstTenFeat(owner.token, campaign.id, tacticalWalking, now),
+    ]);
+    expect(walkingPair[0]).toMatchObject({
+      movementStopped: false,
+      tacticalPosition: { x: 5, y: -1 },
+      movementReactions: [{ characterId: arcTarget.id, hit: true, damage: 42 }],
+    });
+    expect(walkingPair[1]).toEqual(walkingPair[0]);
+    expect(await store.readSheet(player.token, campaign.id, shaper.id, now)).toMatchObject({
+      revision: walkerSheet.revision + 1,
+      sheet: { details: { combat: { hitPoints: { current: 58 } } } },
+    });
+    expect(
+      await crystalDiceStore.firstTenFeat(
+        owner.token,
+        campaign.id,
+        {
+          ...tacticalWalking,
+          operationId: crypto.randomUUID(),
+          expectedRevision: walkerSheet.revision + 1,
+          path: [{ x: 6, y: -1 }],
+        },
+        now,
+      ),
+    ).toBeNull();
     expect(
       await barbClock.transition(
         owner.token,

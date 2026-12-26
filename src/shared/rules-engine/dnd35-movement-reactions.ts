@@ -7,6 +7,10 @@ import { classicConditionState } from "./dnd35-conditions";
 import { fighterHasFeat } from "./dnd35-fighter";
 import { campaignCombatEngine } from "./combat-engine";
 import { paladinPathFeet } from "./dnd35-paladin";
+import { barbarianFastMovement } from "./dnd35-barbarian";
+import { monkSpeedBonus } from "./dnd35-monk";
+import { soulknifeSpeedBonus } from "./dnd35-soulknife";
+import { blindingSpeedActive } from "./dnd35-feat-third-ten";
 import { astralConstructProfile } from "./dnd35-astral-construct";
 
 type Classic = Extract<CharacterSheet, { system: CampaignSystem.Dnd35 }>;
@@ -251,5 +255,225 @@ export function resolveConstructMovementReactions(
     reactions,
     stopped: hp === 0,
     mapped: true,
+  };
+}
+
+// Server-authoritative single move action (or a five-foot step) for mapped
+// characters. One path per turn; movement and all reactions commit together.
+export function resolveCharacterMovement(
+  raw: unknown,
+  moverId: string,
+  participants: readonly Participant[],
+  path: readonly Point[],
+  clock: Clock & { version: number },
+  roll: (sides: number) => number,
+  fiveFootStep = false,
+) {
+  const parsed = characterSheetSchema.safeParse(raw);
+  if (!parsed.success || parsed.data.system !== CampaignSystem.Dnd35) return null;
+  let sheet = parsed.data;
+  const context = sheet.details?.featContext;
+  const position = context?.tacticalPosition;
+  const state = classicConditionState(sheet);
+  const combat = sheet.details?.combat;
+  const base = combat?.speed?.land;
+  const hp = combat?.hitPoints?.current;
+  if (
+    !position?.side ||
+    position.encounterId !== clock.encounterId ||
+    base === undefined ||
+    hp === undefined ||
+    hp <= 0 ||
+    state.noAction ||
+    state.forced ||
+    state.has("grappling", "pinned", "prone") ||
+    clock.order[clock.turn]?.characterId !== moverId ||
+    (context?.tacticalMove?.encounterId === clock.encounterId &&
+      context.tacticalMove.version === clock.version) ||
+    (context?.cloakDance?.encounterId === clock.encounterId && context.cloakDance.percent === 20)
+  )
+    return null;
+  const speed = Math.floor(
+    ((base +
+      barbarianFastMovement(sheet) +
+      monkSpeedBonus(sheet) +
+      soulknifeSpeedBonus(sheet) +
+      (blindingSpeedActive(sheet) ? Math.min(30, base) : 0)) *
+      state.speedPercent) /
+      100,
+  );
+  const feet = paladinPathFeet(position, path, false);
+  if (
+    !feet ||
+    feet > speed ||
+    (fiveFootStep && (feet !== 5 || path.length !== 1 || state.speedPercent < 100))
+  )
+    return null;
+  const actors: { characterId: string; sheet: Classic }[] = [];
+  for (const participant of participants) {
+    const entry = characterSheetSchema.safeParse(participant.sheet);
+    if (!entry.success || entry.data.system !== CampaignSystem.Dnd35) return null;
+    const pos = entry.data.details?.featContext?.tacticalPosition;
+    if (!pos?.side || pos.encounterId !== clock.encounterId) return null;
+    actors.push({ characterId: participant.characterId, sheet: entry.data });
+  }
+  for (const point of path) {
+    if (
+      actors.some((p) => {
+        const pos = p.sheet.details!.featContext!.tacticalPosition!;
+        return (
+          (p.characterId !== moverId &&
+            pos.x === point.x &&
+            pos.y === point.y &&
+            (p.sheet.details?.combat?.hitPoints?.current ?? 1) > 0) ||
+          p.sheet.details?.featContext?.tacticalObstacles?.some(
+            (o) => o.hitPoints > 0 && o.x === point.x && o.y === point.y,
+          ) ||
+          p.sheet.details?.summonedCreatures?.some(
+            (s) =>
+              s.encounterId === clock.encounterId &&
+              (s.hitPoints ?? 0) > 0 &&
+              s.astral?.position?.x === point.x &&
+              s.astral.position.y === point.y,
+          )
+        );
+      })
+    )
+      return null;
+  }
+  const updates: { characterId: string; sheet: Classic }[] = [];
+  const reactions: {
+    characterId: string;
+    attackId: string;
+    roll: number;
+    hit: boolean;
+    damage: number;
+  }[] = [];
+  let previous: Point = position;
+  const seen = new Set<string>();
+  for (const point of path) {
+    if (!fiveFootStep)
+      for (const enemy of actors) {
+        const actor = enemy.sheet,
+          pos = actor.details!.featContext!.tacticalPosition!;
+        if (
+          enemy.characterId === moverId ||
+          pos.side === position.side ||
+          seen.has(enemy.characterId)
+        )
+          continue;
+        const enemyState = classicConditionState(actor);
+        const reflexes = fighterHasFeat(actor, "combat-reflexes");
+        const index = clock.order.findIndex((p) => p.characterId === enemy.characterId);
+        if (
+          !enemyState.canAttack ||
+          (!reflexes &&
+            (enemyState.has("flat-footed") || (clock.round === 1 && index > clock.turn)))
+        )
+          continue;
+        const budget =
+          1 +
+          (reflexes
+            ? Math.max(
+                0,
+                Math.floor((enemyState.effectiveAbility("dex", actor.abilityScores.dex) - 10) / 2),
+              )
+            : 0);
+        const ledger = actor.details?.featContext?.movementReactions;
+        const used =
+          ledger?.encounterId === clock.encounterId && ledger.round === clock.round
+            ? ledger.used
+            : 0;
+        if (used >= budget) continue;
+        const attack = actor.details?.combat?.attacks?.find(
+          (a) =>
+            ["melee", "natural"].includes(a.mode) &&
+            !a.nonlethal &&
+            a.attackBonuses?.[0] !== undefined &&
+            a.damageType?.length === 1 &&
+            (!["unarmed-strike", "srd35-weapon-unarmed-strike"].includes(
+              a.weaponDefinitionId ?? "",
+            ) ||
+              fighterHasFeat(actor, "improved-unarmed-strike")) &&
+            movementProvokes(
+              previous,
+              point,
+              pos,
+              a.reachFeet ?? actor.details?.combat?.reachFeet ?? 5,
+            ),
+        );
+        if (!attack) continue;
+        seen.add(enemy.characterId);
+        const result = campaignCombatEngine.attack(
+          pin,
+          {
+            attacker: actor,
+            target: sheet,
+            attackId: attack.id,
+            attackIndex: 0,
+            distanceFeet: tacticalGridFeet(previous, pos),
+            encounter: { id: clock.encounterId, round: clock.round },
+            ...(fighterHasFeat(sheet, "mobility")
+              ? { movementReactionMobility: true as const }
+              : {}),
+          },
+          roll,
+        );
+        if (!result || result.targetSheet.system !== CampaignSystem.Dnd35) return null;
+        sheet = result.targetSheet;
+        const after = (result.attackerSheet ?? actor) as Classic;
+        updates.push({
+          characterId: enemy.characterId,
+          sheet: characterSheetSchema.parse({
+            ...after,
+            details: {
+              ...after.details,
+              featContext: {
+                ...after.details?.featContext,
+                movementReactions: {
+                  encounterId: clock.encounterId,
+                  round: clock.round,
+                  used: used + 1,
+                },
+              },
+            },
+          }) as Classic,
+        });
+        reactions.push({
+          characterId: enemy.characterId,
+          attackId: attack.id,
+          roll: result.attackRoll,
+          hit: result.hit,
+          damage: result.damage,
+        });
+        if (result.remainingHp <= 0 || classicConditionState(sheet).noAction) break;
+      }
+    if (
+      (sheet.details?.combat?.hitPoints?.current ?? 0) <= 0 ||
+      classicConditionState(sheet).noAction
+    )
+      break;
+    previous = point;
+  }
+  return {
+    sheet: characterSheetSchema.parse({
+      ...sheet,
+      details: {
+        ...sheet.details,
+        featContext: {
+          ...sheet.details?.featContext,
+          tacticalPosition: { ...position, ...previous },
+          tacticalMove: {
+            encounterId: clock.encounterId,
+            version: clock.version,
+            feet,
+            fiveFootStep,
+          },
+        },
+      },
+    }) as Classic,
+    updates,
+    reactions,
+    stopped: previous.x !== path[path.length - 1]?.x || previous.y !== path[path.length - 1]?.y,
   };
 }
