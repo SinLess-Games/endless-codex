@@ -9107,6 +9107,98 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       },
     });
 
+    const vigorDef = {
+      ...dorjeDef,
+      id: "fixture-crafted-vigor",
+      name: "Vigor Dorje",
+      extension: {
+        dnd35PsionicCraftRecipe: {
+          category: "dorje",
+          marketCopper: 225000,
+          minimumManifester: 3,
+          capacity: 50,
+          powers: [{ id: "srd35-power-vigor", level: 1, points: 3 }],
+        },
+      },
+    };
+    await createD20CatalogStore(binding).publish(vigorDef);
+    await sql("INSERT INTO items(id,name) VALUES(?,?)", vigorDef.id, vigorDef.name).run();
+    const vigorEntry = crypto.randomUUID();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES(?,?,?,1)",
+      vigorEntry,
+      psionHero.id,
+      vigorDef.id,
+    ).run();
+    const vigorBefore = await store.readSheet(player.token, campaign.id, psionHero.id, now);
+    if (!vigorBefore || vigorBefore.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("vigor sheet");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...vigorBefore.sheet,
+        details: {
+          ...vigorBefore.sheet.details,
+          psionicItems: [
+            ...(vigorBefore.sheet.details?.psionicItems ?? []),
+            {
+              inventoryEntryId: vigorEntry,
+              itemId: vigorDef.id,
+              category: "dorje",
+              capacity: 50,
+              remaining: 1,
+            },
+          ],
+        },
+      }),
+      psionHero.id,
+    ).run();
+    for (let n = 0; n < 2; n++) {
+      crystalClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: crystalClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!crystalClock) throw Error("vigor turn");
+    }
+    const vigorRequest = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: psionHero.id,
+      expectedRevision: psionRev,
+      action: "item-vigor",
+      storedInventoryEntryId: vigorEntry,
+      confirmed: true,
+      encounterId: crystalClock.encounterId,
+      encounterVersion: crystalClock.version,
+    };
+    const vigorPair = await Promise.all([
+      crystalDiceStore.psionAction(owner.token, campaign.id, vigorRequest, now),
+      crystalDiceStore.psionAction(owner.token, campaign.id, vigorRequest, now),
+    ]);
+    expect(vigorPair[0]).toMatchObject({ revision: ++psionRev });
+    expect(vigorPair[1]).toEqual(vigorPair[0]);
+    expect(await store.readSheet(player.token, campaign.id, psionHero.id, now)).toMatchObject({
+      sheet: {
+        details: {
+          psionics: { currentPowerPoints: 25 },
+          psionicItems: [{ remaining: 1 }, { remaining: 0 }],
+          combat: { hitPoints: { temporary: 15 } },
+        },
+      },
+    });
+    // Preserve original fixture revisions for subsequent scenarios.
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify(vigorBefore.sheet),
+      psionHero.id,
+    ).run();
     expect(
       await barbClock.transition(
         owner.token,

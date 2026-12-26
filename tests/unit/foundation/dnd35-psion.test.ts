@@ -1982,3 +1982,81 @@ it("enforces every astral menu profile, power resistance, immunity and actual sa
   expect(retained({ saveKind: "reflex", dc: 10 }, 0)).toBeNull();
   expect(retained({ manifesterLevel: 10 }, 0)).toBeNull();
 });
+
+it("uses an owned Vigor dorje for temporary HP with its own charge and duration", async () => {
+  const { expireEncounterSpellEffects } = await import("@/shared/rules-engine/spell-expiration");
+  const a = level(5);
+  const s = {
+    ...a,
+    details: {
+      ...a.details,
+      psionicItems: [
+        {
+          inventoryEntryId: "vigor",
+          itemId: "fixture-vigor",
+          category: "dorje",
+          capacity: 50,
+          remaining: 1,
+        },
+      ],
+    },
+  };
+  const def = {
+    schemaVersion: 1,
+    kind: "magic-item",
+    id: "fixture-vigor",
+    name: "Vigor Dorje",
+    revision: 1,
+    ruleset: pin,
+    metadata: {
+      visibility: "catalog",
+      tags: [],
+      source: {
+        key: "fixture",
+        locator: "fixture",
+        license: "original",
+        attributionKey: "fixture",
+      },
+    },
+    data: { category: "dorje", price: { amount: 2250, denomination: "gp" }, maximumCharges: 50 },
+    extension: {
+      dnd35PsionicCraftRecipe: {
+        category: "dorje",
+        marketCopper: 225000,
+        minimumManifester: 3,
+        capacity: 50,
+        powers: [{ id: "srd35-power-vigor", level: 1, points: 3 }],
+      },
+    },
+  };
+  const clock = {
+    status: "active",
+    encounterId: crypto.randomUUID(),
+    round: 1,
+    version: 1,
+    order: [{ characterId: "one" }, { characterId: "two" }],
+    turn: 0,
+  };
+  const action = {
+    ...cmd,
+    action: "item-vigor",
+    confirmed: true,
+    storedInventoryEntryId: "vigor",
+    encounterId: clock.encounterId,
+    encounterVersion: 1,
+  };
+  const got = updatePsion(s, action, clock, () => 1, def);
+  expect(got).toMatchObject({
+    details: {
+      psionicItems: [{ remaining: 0 }],
+      psionics: { currentPowerPoints: a.details!.psionics!.currentPowerPoints },
+      combat: { hitPoints: { temporary: 15 }, temporarySpellHp: { expiresRound: 31 } },
+    },
+  });
+  expect(updatePsion(got, action, clock, () => 1, def)).toBeNull();
+  expect(updatePsion(s, action, clock)).toBeNull();
+  expect(updatePsion(s, { ...action, points: 5 }, clock, () => 1, def)).toBeNull();
+  expect(expireEncounterSpellEffects(got, clock.encounterId, 31, false)).toMatchObject({
+    details: { combat: { hitPoints: { temporary: 0 } } },
+  });
+});
