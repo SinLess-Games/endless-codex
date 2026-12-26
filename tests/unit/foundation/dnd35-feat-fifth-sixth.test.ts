@@ -1144,3 +1144,99 @@ it("requires a server-rolled construct body craft check for reviewed golems", as
     ),
   ).toMatchObject({ success: true });
 });
+
+it("mends owned damaged magical and psionic equipment at half creation cost", async () => {
+  const { advanceMagicCraft, advancePsionicCraft } =
+    await import("@/shared/rules-engine/dnd35-crafting");
+  const s = { ...base, details: { ...base.details, weaponDamage: [{ key: "owned", damage: 3 }] } };
+  const def = {
+    schemaVersion: 1,
+    kind: "magic-item",
+    id: "fixture-mend",
+    name: "Weapon",
+    revision: 1,
+    ruleset: pin,
+    metadata: {
+      visibility: "catalog",
+      tags: [],
+      source: {
+        key: "fixture",
+        locator: "fixture",
+        license: "original",
+        attributionKey: "fixture",
+      },
+    },
+    data: { category: "weapon", price: { amount: 2000, denomination: "gp" } },
+    extension: {
+      dnd35CraftRecipe: {
+        family: "weapon",
+        basePriceCopper: 200000,
+        minimumCasterLevel: 5,
+        prerequisites: [],
+      },
+    },
+  };
+  const cmd = {
+    operationId: crypto.randomUUID(),
+    itemId: def.id,
+    itemRevision: 1,
+    sourceId: "wizard",
+    stage: "start" as const,
+    workDay: 1,
+    upgradeEntryId: "owned",
+    mend: true as const,
+  };
+  const wallet = { cp: 0, sp: 0, gp: 10000, pp: 0 };
+  const mended = advanceMagicCraft(s, def, cmd, wallet, { id: "owned", definition: def });
+  expect(mended).toMatchObject({
+    quantity: 0,
+    mended: true,
+    experienceSpent: 40,
+    copperSpent: 50000,
+    days: 1,
+    sheet: { details: { weaponDamage: [] } },
+  });
+  expect(
+    advanceMagicCraft(
+      mended?.sheet,
+      def,
+      { ...cmd, operationId: crypto.randomUUID(), workDay: 2 },
+      wallet,
+      { id: "owned", definition: def },
+    ),
+  ).toBeNull();
+  expect(advanceMagicCraft(s, def, cmd, wallet)).toBeNull();
+  const psiDef = {
+    ...def,
+    data: { ...def.data, category: "psionic-arms-and-armor" },
+    extension: {
+      dnd35PsionicCraftRecipe: {
+        category: "arms-and-armor",
+        marketCopper: 200000,
+        minimumManifester: 5,
+        powers: [],
+      },
+    },
+  };
+  expect(
+    advancePsionicCraft(s, psiDef, { ...cmd, sourceId: "psionic" }, wallet, {
+      id: "owned",
+      definition: psiDef,
+    }),
+  ).toMatchObject({
+    quantity: 0,
+    mended: true,
+    experienceSpent: 40,
+    copperSpent: 50000,
+    sheet: { details: { weaponDamage: [] } },
+  });
+  expect(
+    advancePsionicCraft(
+      { ...s, details: { ...s.details, weaponDamage: [{ key: "owned", damage: 1000000 }] } },
+      psiDef,
+      { ...cmd, sourceId: "psionic" },
+      wallet,
+      { id: "owned", definition: psiDef },
+    ),
+  ).toBeNull();
+});

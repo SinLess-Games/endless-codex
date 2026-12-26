@@ -215,6 +215,28 @@ export function constructBodyCheck(
   return check && check.success ? check : null;
 }
 
+function canMendEquipment(
+  sheet: Classic,
+  itemId: string,
+  command: { upgradeEntryId?: string; mend?: true; addEnchantment?: boolean; stage: string },
+  owned?: { id: string; definition: unknown },
+) {
+  const old = d20EntitySchema.safeParse(owned?.definition);
+  const damaged = sheet.details?.weaponDamage?.find((x) => x.key === command.upgradeEntryId);
+  return (
+    !!command.mend &&
+    !command.addEnchantment &&
+    !!command.upgradeEntryId &&
+    owned?.id === command.upgradeEntryId &&
+    old.success &&
+    old.data.id === itemId &&
+    old.data.kind === "magic-item" &&
+    !!damaged &&
+    damaged.damage > 0 &&
+    damaged.damage < 1000000 &&
+    !sheet.details?.equipment?.equipped?.some((x) => x.inventoryEntryId === owned.id)
+  );
+}
 export function advancePsionicCraft(
   raw: unknown,
   entity: unknown,
@@ -229,6 +251,7 @@ export function advancePsionicCraft(
     upgradeEntryId?: string;
     addEnchantment?: boolean;
     bodyCraft?: BodyCraft;
+    mend?: true;
   },
   wallet: CraftingWallet,
   ownedUpgrade?: { id: string; definition: unknown },
@@ -281,7 +304,10 @@ export function advancePsionicCraft(
     return null;
   const psionicEquipment = r.category === "arms-and-armor";
   if (psionicEquipment !== !!command.upgradeEntryId) return null;
-  if (psionicEquipment && command.stage !== "cancel") {
+  if (command.mend && !psionicEquipment) return null;
+  if (command.mend && command.stage !== "cancel") {
+    if (!canMendEquipment(s, item.id, command, ownedUpgrade)) return null;
+  } else if (psionicEquipment && command.stage !== "cancel") {
     const old = d20EntitySchema.safeParse(ownedUpgrade?.definition);
     if (
       !r.baseItemId ||
@@ -303,6 +329,7 @@ export function advancePsionicCraft(
   if (r.category === "construct" && !r.constructHp) return null;
   const projects = d.magicCraftProjects ?? [],
     project = projects.find((x) => x.id === command.projectId);
+  if (project && !!project.mend !== !!command.mend) return null;
   if (command.stage === "cancel") {
     if (
       !project ||
@@ -393,8 +420,14 @@ export function advancePsionicCraft(
         0,
       );
   if (daily > (p.currentPowerPoints ?? 0)) return null;
-  const xp = command.stage === "start" ? quote.experience + extraXp : 0,
-    copper = command.stage === "start" ? quote.materialCopper + r.extraMaterialCopper : 0;
+  const xp =
+      command.stage === "start"
+        ? Math.ceil((quote.experience + extraXp) / (command.mend ? 2 : 1))
+        : 0,
+    copper =
+      command.stage === "start"
+        ? Math.ceil((quote.materialCopper + r.extraMaterialCopper) / (command.mend ? 2 : 1))
+        : 0;
   const nextWallet = spendCraftCopper(wallet, copper);
   if (!nextWallet || !classicCanSpendExperience(s, xp)) return null;
   const bodyCheck = constructBodyCheck(s, item.id, command, bodyRoll);
@@ -404,7 +437,8 @@ export function advancePsionicCraft(
     itemId: item.id,
     itemRevision: item.revision,
     sourceId: "psionic",
-    totalDays: project?.totalDays ?? quote.days,
+    totalDays: project?.totalDays ?? Math.max(1, Math.ceil(quote.days / (command.mend ? 2 : 1))),
+    ...(command.mend ? { mend: true as const } : {}),
     workedDays: (project?.workedDays ?? 0) + 1,
     lastDay: command.workDay,
     craftExperience: project?.craftExperience ?? xp,
@@ -423,6 +457,9 @@ export function advancePsionicCraft(
         ...spendPowerPoints({ ...p, temporaryPowerPoints: 0 }, daily),
         temporaryPowerPoints: p.temporaryPowerPoints,
       },
+      ...(done && command.mend
+        ? { weaponDamage: d.weaponDamage?.filter((x) => x.key !== command.upgradeEntryId) }
+        : {}),
       magicCraftLastDay: command.workDay,
       magicCraftProjects: [...projects.filter((x) => x !== project), ...(done ? [] : [current])],
     },
@@ -437,11 +474,12 @@ export function advancePsionicCraft(
     experienceSpent: xp,
     craftReserveSpent: 0,
     days: current.totalDays,
-    quantity: done ? 1 : 0,
+    quantity: done && !command.mend ? 1 : 0,
+    ...(command.mend ? { mended: done } : {}),
     projectId: current.id,
     verifiedCraftExperience: undefined,
     maximumCharges: undefined,
-    ...(done
+    ...(done && !command.mend
       ? {
           psionicItem: {
             category: r.category,
@@ -502,6 +540,7 @@ export function advanceMagicCraft(
     upgradeEntryId?: string;
     addEnchantment?: boolean;
     bodyCraft?: BodyCraft;
+    mend?: true;
   },
   wallet: CraftingWallet,
   ownedUpgrade?: { id: string; definition: unknown },
@@ -559,8 +598,9 @@ export function advanceMagicCraft(
       days: Math.max(1, Math.ceil(r.basePriceCopper / 100000)),
     };
   }
+  if (command.mend && !["weapon", "armor", "shield"].includes(r.family)) return null;
   if (item.extension?.dnd35EpicRecipe === true) {
-    if (command.upgradeEntryId || command.addEnchantment) return null;
+    if ((command.upgradeEntryId && !command.mend) || command.addEnchantment) return null;
     const family = r.family === "shield" ? "armor" : r.family;
     if (!(
       family === "armor" ||
@@ -602,7 +642,15 @@ export function advanceMagicCraft(
     return null;
   let enchantEffects: { statistic: string; type: string; amount: number }[] = [];
   let enchantBasePrice = 0;
-  if (command.addEnchantment && stage !== "cancel") {
+  if (command.mend && stage !== "cancel") {
+    if (!canMendEquipment(sheet, item.id, command, ownedUpgrade) || (project && !project.mend))
+      return null;
+    cost = {
+      copper: Math.ceil((cost.copper - r.mundaneCostCopper) / 2),
+      experience: Math.ceil(cost.experience / 2),
+      days: Math.max(1, Math.ceil(cost.days / 2)),
+    };
+  } else if (command.addEnchantment && stage !== "cancel") {
     const old = d20EntitySchema.safeParse(ownedUpgrade?.definition);
     if (
       !old.success ||
@@ -688,6 +736,7 @@ export function advanceMagicCraft(
     });
     if (!cost) return null;
   } else if (ownedUpgrade && stage !== "cancel") return null;
+  if (project && !!project.mend !== !!command.mend) return null;
   if (stage === "cancel") {
     if (
       !project ||
@@ -807,6 +856,7 @@ export function advanceMagicCraft(
     craftExperience: project?.craftExperience ?? cost.experience,
     charges: r.charges,
     ...(command.addEnchantment ? { addEnchantment: true } : {}),
+    ...(command.mend ? { mend: true as const } : {}),
     ...(command.upgradeEntryId
       ? {
           upgradeEntryId: command.upgradeEntryId,
@@ -846,6 +896,9 @@ export function advanceMagicCraft(
             ],
           }
         : {}),
+      ...(finished && command.mend
+        ? { weaponDamage: d.weaponDamage?.filter((x) => x.key !== command.upgradeEntryId) }
+        : {}),
       magicCraftLastDay: workDay,
       magicCraftProjects: [
         ...projects.filter((x) => x !== project),
@@ -864,7 +917,8 @@ export function advanceMagicCraft(
         experienceSpent: actual,
         craftReserveSpent: reserve,
         days: totalDays,
-        quantity: finished && !command.addEnchantment ? 1 : 0,
+        quantity: finished && !command.addEnchantment && !command.mend ? 1 : 0,
+        ...(command.mend ? { mended: finished } : {}),
         ...(command.addEnchantment
           ? { enchantmentApplied: finished, enchantedInventoryEntryId: command.upgradeEntryId }
           : {}),
@@ -873,12 +927,12 @@ export function advanceMagicCraft(
           ? { craftedConstruct: { currentHp: r.constructHp!, maximumHp: r.constructHp! } }
           : {}),
         verifiedCraftExperience:
-          finished && art
+          finished && art && !command.mend
             ? current.craftExperience +
               (art.crafted.find((x) => x.inventoryEntryId === command.upgradeEntryId)
                 ?.craftExperience ?? 0)
             : undefined,
-        maximumCharges: finished && art ? r.charges : undefined,
+        maximumCharges: finished && art && !command.mend ? r.charges : undefined,
       }
     : null;
 }

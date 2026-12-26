@@ -6080,6 +6080,55 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         },
       },
     });
+    const damagedWeapon = await store.readSheet(owner.token, campaign.id, craftActor.id, now);
+    if (!damagedWeapon || damagedWeapon.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("mend sheet");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...damagedWeapon.sheet,
+        details: {
+          ...damagedWeapon.sheet.details,
+          feats: [{ featId: "craft-magic-arms-and-armor" }],
+          weaponDamage: [{ key: upgradeEntry, damage: 3 }],
+        },
+      }),
+      craftActor.id,
+    ).run();
+    await sql(
+      "UPDATE character_coin_balances SET balance=2000 WHERE character_id=? AND denomination='gp'",
+      craftActor.id,
+    ).run();
+    const mend = {
+      ...upgrade,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 12,
+      stage: "start",
+      workDay: 7,
+      itemId: plusDef.id,
+      upgradeEntryId: upgradeEntry,
+      mend: true,
+    };
+    const mendPair = await Promise.all([
+      casts.craftItem(owner.token, campaign.id, mend, now),
+      casts.craftItem(owner.token, campaign.id, mend, now),
+    ]);
+    expect(mendPair[0]).toMatchObject({
+      quantity: 0,
+      mended: true,
+      copperSpent: 50000,
+      experienceSpent: 40,
+      revision: 13,
+    });
+    expect(mendPair[1]).toEqual(mendPair[0]);
+    expect(await store.readSheet(owner.token, campaign.id, craftActor.id, now)).toMatchObject({
+      sheet: { details: { weaponDamage: [] } },
+    });
+    expect(
+      await sql("SELECT item_id FROM character_inventory WHERE id=?", upgradeEntry).first(
+        "item_id",
+      ),
+    ).toBe(plusDef.id);
     const art = await store.createCharacter(
       player.token,
       campaign.id,

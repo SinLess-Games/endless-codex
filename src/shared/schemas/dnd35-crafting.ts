@@ -14,6 +14,7 @@ export const magicCraftProjectSchema = z.strictObject({
   upgradeEntryId: identifier.optional(),
   upgradeItemId: identifier.optional(),
   addEnchantment: z.boolean().optional(),
+  mend: z.literal(true).optional(),
 });
 export const mundaneCraftProjectSchema = z.strictObject({
   id: z.uuid(),
