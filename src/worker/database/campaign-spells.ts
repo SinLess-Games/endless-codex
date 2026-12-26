@@ -4950,6 +4950,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
                   d.upgradeEntryId && upgradeDefinition
                     ? { id: d.upgradeEntryId, definition: upgradeDefinition }
                     : undefined,
+                  () => roll(20),
                 )
               : advanceMagicCraft(
                   JSON.parse(row.sheet),
@@ -4959,6 +4960,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
                   d.upgradeEntryId && upgradeDefinition
                     ? { id: d.upgradeEntryId, definition: upgradeDefinition }
                     : undefined,
+                  () => roll(20),
                 )
           : craftClassicMagicItem(JSON.parse(row.sheet), def, d, row.balance);
       const updatedWallet = next && "wallet" in next ? next.wallet : null;

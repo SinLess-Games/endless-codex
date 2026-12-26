@@ -1097,3 +1097,50 @@ it("activates original epic warding rods and charged staffs with nonstacking def
     if (family === "staff") expect(activateEpicWardingItem(base, item, request, 1, enc)).toBeNull();
   }
 });
+
+it("requires a server-rolled construct body craft check for reviewed golems", async () => {
+  const { constructBodyCheck } = await import("@/shared/rules-engine/dnd35-crafting");
+  const s = {
+    ...base,
+    skillRankHalves: [{ skillId: "craft-sculpting", halves: 10 }],
+    details: { ...base.details, skillRulesMode: "core-class" as const },
+  };
+  const command = {
+    operationId: crypto.randomUUID(),
+    stage: "start",
+    bodyCraft: { skillId: "craft-sculpting", toolQuality: "ordinary" as const, take10: false },
+  };
+  expect(constructBodyCheck(s, "srd35-crafted-clay-golem", command, () => 20)).toMatchObject({
+    success: true,
+    difficulty: 15,
+  });
+  expect(constructBodyCheck(s, "srd35-crafted-psion-killer", command, () => 20)).toMatchObject({
+    success: true,
+    difficulty: 20,
+  });
+  expect(constructBodyCheck(s, "srd35-crafted-psion-killer", command, () => 1)).toBeNull();
+  expect(
+    constructBodyCheck(
+      s,
+      "srd35-crafted-clay-golem",
+      { ...command, bodyCraft: undefined },
+      () => 20,
+    ),
+  ).toBeNull();
+  expect(
+    constructBodyCheck(
+      s,
+      "srd35-crafted-clay-golem",
+      { ...command, bodyCraft: { ...command.bodyCraft, skillId: "craft-alchemy" } },
+      () => 20,
+    ),
+  ).toBeNull();
+  expect(
+    constructBodyCheck(
+      s,
+      "srd35-crafted-clay-golem",
+      { ...command, stage: "work", bodyCraft: undefined },
+      () => 1,
+    ),
+  ).toMatchObject({ success: true });
+});

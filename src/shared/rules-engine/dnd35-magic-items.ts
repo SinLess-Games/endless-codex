@@ -280,6 +280,13 @@ export const magicItemCraftSchema = magicItemActivationSchema
     workDay: z.number().int().positive().optional(),
     upgradeEntryId: z.string().min(1).max(128).optional(),
     addEnchantment: z.boolean().optional(),
+    bodyCraft: z
+      .strictObject({
+        skillId: z.string().min(1).max(128),
+        toolQuality: z.enum(["ordinary", "masterwork", "improvised"]),
+        take10: z.boolean().default(false),
+      })
+      .optional(),
     mundane: z
       .strictObject({
         skillId: z.string().min(1).max(128),

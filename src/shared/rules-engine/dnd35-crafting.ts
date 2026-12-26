@@ -174,6 +174,47 @@ function preservesMagicProperties(old: unknown, next: unknown) {
   return a.success && b.success && a.data.every((id) => b.data.includes(id));
 }
 export { psionicCraftRecipeSchema } from "./dnd35-psionic-item-recipe";
+type BodyCraft = {
+  skillId: string;
+  toolQuality: "ordinary" | "masterwork" | "improvised";
+  take10: boolean;
+};
+export function constructBodyCheck(
+  sheet: Classic,
+  itemId: string,
+  command: { operationId: string; bodyCraft?: BodyCraft; stage: string },
+  roll?: () => number,
+) {
+  const requirement =
+    itemId === "srd35-crafted-clay-golem"
+      ? { dc: 15, skills: ["craft-sculpting", "craft-pottery"] }
+      : itemId === "srd35-crafted-psion-killer"
+        ? { dc: 20, skills: ["craft-sculpting", "craft-stonemasonry"] }
+        : undefined;
+  if (!requirement || command.stage !== "start")
+    return command.bodyCraft ? null : { success: true };
+  const m = command.bodyCraft;
+  if (!m || !roll || !requirement.skills.includes(m.skillId)) return null;
+  const check = resolveClassicSkillAction(
+    sheet,
+    {
+      operationId: command.operationId,
+      expectedBranch: 0,
+      characterId: "construct-builder",
+      expectedRevision: 1,
+      skillId: m.skillId,
+      task: "produce-item",
+      mode: m.take10 ? "take-10" : "roll",
+      safe: m.take10,
+      context: { toolQuality: m.toolQuality },
+    },
+    null,
+    roll,
+    requirement.dc,
+  );
+  return check && check.success ? check : null;
+}
+
 export function advancePsionicCraft(
   raw: unknown,
   entity: unknown,
@@ -187,9 +228,11 @@ export function advancePsionicCraft(
     projectId?: string;
     upgradeEntryId?: string;
     addEnchantment?: boolean;
+    bodyCraft?: BodyCraft;
   },
   wallet: CraftingWallet,
   ownedUpgrade?: { id: string; definition: unknown },
+  bodyRoll?: () => number,
 ) {
   const a = characterSheetSchema.safeParse(raw),
     e = d20EntitySchema.safeParse(entity);
@@ -354,6 +397,8 @@ export function advancePsionicCraft(
     copper = command.stage === "start" ? quote.materialCopper + r.extraMaterialCopper : 0;
   const nextWallet = spendCraftCopper(wallet, copper);
   if (!nextWallet || !classicCanSpendExperience(s, xp)) return null;
+  const bodyCheck = constructBodyCheck(s, item.id, command, bodyRoll);
+  if (!bodyCheck) return null;
   const current = {
     id: project?.id ?? command.operationId,
     itemId: item.id,
@@ -456,9 +501,11 @@ export function advanceMagicCraft(
     projectId?: string;
     upgradeEntryId?: string;
     addEnchantment?: boolean;
+    bodyCraft?: BodyCraft;
   },
   wallet: CraftingWallet,
   ownedUpgrade?: { id: string; definition: unknown },
+  bodyRoll?: () => number,
 ) {
   const a = characterSheetSchema.safeParse(raw),
     e = d20EntitySchema.safeParse(entity);
@@ -747,6 +794,8 @@ export function advanceMagicCraft(
   const totalDays =
     project?.totalDays ??
     (art?.masterworkFamily === r.family ? Math.max(1, Math.ceil(cost.days * 0.8)) : cost.days);
+  const bodyCheck = constructBodyCheck(sheet, item.id, command, bodyRoll);
+  if (!bodyCheck) return null;
   const current = {
     id: project?.id ?? command.operationId,
     itemId: item.id,

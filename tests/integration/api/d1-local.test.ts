@@ -5392,7 +5392,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     const constructDef = {
       ...craftDef,
       kind: "magic-item",
-      id: "fixture-permanent-construct",
+      id: "srd35-crafted-clay-golem",
       name: "Permanent construct fixture",
       data: { category: "construct", price: { amount: 1000, denomination: "gp" } },
       extension: {
@@ -5449,6 +5449,19 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ state: "saved" });
+    const bodyBuilder = await store.readSheet(owner.token, campaign.id, builder.id, now);
+    if (!bodyBuilder || bodyBuilder.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("construct body builder");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...bodyBuilder.sheet,
+        abilityScores: { ...bodyBuilder.sheet.abilityScores, int: 18 },
+        skillRankHalves: [{ skillId: "craft-sculpting", halves: 30 }],
+        details: { ...bodyBuilder.sheet.details, skillRulesMode: "core-class" },
+      }),
+      builder.id,
+    ).run();
     const constructBuild = {
       ...craft,
       operationId: crypto.randomUUID(),
@@ -5458,7 +5471,16 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       sourceId: "wizard",
       stage: "start",
       workDay: 1,
+      bodyCraft: { skillId: "craft-sculpting", toolQuality: "ordinary", take10: true },
     };
+    expect(
+      await casts.craftItem(
+        owner.token,
+        campaign.id,
+        { ...constructBuild, bodyCraft: undefined },
+        now,
+      ),
+    ).toBeNull();
     const constructPair = await Promise.all([
       casts.craftItem(owner.token, campaign.id, constructBuild, now),
       casts.craftItem(owner.token, campaign.id, constructBuild, now),
