@@ -665,7 +665,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
           z.strictObject({
             id: z.uuid(),
             powerId: ref,
-            encounterId: z.uuid(),
+            encounterId: z.uuid().optional(),
             releaseRound: whole,
             trigger: z.enum(["manual", "automatic"]),
             manifesterLevel: whole,

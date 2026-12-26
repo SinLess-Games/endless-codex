@@ -1,3 +1,4 @@
+import { releaseDelayedPersonal } from "./dnd35-feat-seventh-eighth";
 import { z } from "zod";
 import {
   CampaignSystem,
@@ -456,7 +457,8 @@ export function advanceElapsedAlchemy(raw: unknown, rounds: number, roll: (n: nu
   const rows = s.details?.alchemicalEffects ?? [];
   if (
     !rows.some((x) => !x.encounterId) &&
-    !s.details?.conditions?.some((c) => c.charmCasterId && !c.spellEncounterId)
+    !s.details?.conditions?.some((c) => c.charmCasterId && !c.spellEncounterId) &&
+    !s.details?.psionics?.delayedPowers?.some((x) => !x.encounterId)
   )
     return null;
   for (const e of rows.filter(
@@ -469,6 +471,8 @@ export function advanceElapsedAlchemy(raw: unknown, rounds: number, roll: (n: nu
     if (!next) return null;
     s = next;
   }
+  const delayed = releaseDelayedPersonal(s, undefined, rounds);
+  if (delayed?.system === CampaignSystem.Dnd35) s = delayed;
   return characterSheetSchema.parse({
     ...s,
     details: {

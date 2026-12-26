@@ -10873,6 +10873,31 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ status: "ended" });
+    const carriedDelay = await store.readSheet(player.token, campaign.id, psionHero.id, now);
+    if (!carriedDelay) throw Error("delayed carry");
+    expect(carriedDelay).toMatchObject({
+      sheet: {
+        details: {
+          combat: { hitPoints: { current: 10 } },
+          psionics: { delayedPowers: [{ releaseRound: 5 }] },
+        },
+      },
+    });
+    const delayedElapsed = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: psionHero.id,
+      expectedRevision: carriedDelay.revision,
+      action: "advance-time",
+      elapsedRounds: 5,
+      confirmed: true,
+    };
+    const delayElapsedPair = await Promise.all([
+      casts.alchemyResolve(owner.token, campaign.id, delayedElapsed, now),
+      casts.alchemyResolve(owner.token, campaign.id, delayedElapsed, now),
+    ]);
+    expect(delayElapsedPair[0]).toMatchObject({ elapsedRounds: 5 });
+    expect(delayElapsedPair[1]).toEqual(delayElapsedPair[0]);
     expect(await store.readSheet(player.token, campaign.id, psionHero.id, now)).toMatchObject({
       sheet: {
         details: { combat: { hitPoints: { current: 22 } }, psionics: { delayedPowers: [] } },

@@ -206,7 +206,7 @@ export function diehardConscious(s: Classic) {
 // Personal delayed powers have their manifestation choices fixed at payment; release never charges again.
 export function releaseDelayedPersonal(
   raw: unknown,
-  encounterId: string,
+  encounterId: string | undefined,
   round: number,
   operationId?: string,
   ended = false,
@@ -221,11 +221,11 @@ export function releaseDelayedPersonal(
   const due = records.filter(
     (x) =>
       x.encounterId === encounterId &&
-      (operationId
-        ? x.id === operationId && x.trigger === "manual"
-        : x.releaseRound <= round || ended),
+      (operationId ? x.id === operationId && x.trigger === "manual" : x.releaseRound <= round),
   );
-  if (!due.length) return null;
+  const carry = ended || encounterId === undefined;
+  if (!due.length && !carry) return null;
+  if (!records.some((x) => x.encounterId === encounterId)) return null;
   let hp = d.combat?.hitPoints;
   const damage = { ...d.abilities?.damage };
   for (const x of due) {
@@ -251,7 +251,16 @@ export function releaseDelayedPersonal(
       ...d,
       combat: { ...d.combat, hitPoints: hp },
       abilities: { ...d.abilities, damage },
-      psionics: { ...psi, delayedPowers: records.filter((x) => !due.includes(x)) },
+      psionics: {
+        ...psi,
+        delayedPowers: records
+          .filter((x) => !due.includes(x))
+          .map((x) =>
+            carry && x.encounterId === encounterId
+              ? { ...x, encounterId: undefined, releaseRound: Math.max(0, x.releaseRound - round) }
+              : x,
+          ),
+      },
     },
   });
 }
