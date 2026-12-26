@@ -565,6 +565,116 @@ it("manifests reviewed Mind Thrust through barriers, spends focus even on failur
       },
     },
   });
+  const lowAbilityWilder = {
+    ...dorje,
+    abilityScores: { ...dorje.abilityScores, cha: 10 },
+    details: {
+      ...dorje.details,
+      psion: undefined,
+      wilder: { level: 1 },
+      advancement: { classLevels: [{ classId: "wilder", level: 1 }] },
+      psionics: {
+        ability: "cha",
+        manifesterLevel: 1,
+        currentPowerPoints: 0,
+        maximumPowerPoints: 0,
+      },
+    },
+  };
+  expect(
+    resolveTargetedPower(
+      lowAbilityWilder,
+      target,
+      use,
+      clock,
+      (n) => (n === 20 ? 1 : n),
+      [],
+      false,
+      dorjeDefinition,
+    ),
+  ).toMatchObject({ damage: 30, pointsSpent: 0, itemChargesSpent: 1, save: { dc: 12 } });
+  expect(
+    resolveTargetedPower(
+      {
+        ...lowAbilityWilder,
+        details: {
+          ...lowAbilityWilder.details,
+          wilder: undefined,
+          psychicWarrior: { level: 1, bonusChoices: [] },
+          advancement: { classLevels: [{ classId: "psychic-warrior", level: 1 }] },
+          psionics: { ...lowAbilityWilder.details.psionics, ability: "wis" },
+        },
+      },
+      target,
+      use,
+      clock,
+      () => 1,
+      [],
+      false,
+      dorjeDefinition,
+    ),
+  ).toBeNull();
+  const deviceUser = {
+    ...dorje,
+    skillRankHalves: [{ skillId: "use-psionic-device", halves: 8 }],
+    abilityScores: { ...dorje.abilityScores, cha: 12 },
+    details: { ...dorje.details, psion: undefined, psionics: undefined, advancement: undefined },
+  };
+  const deviceUse = { ...use, usePsionicDevice: true, gameMinute: 30 };
+  const deviceSuccess = resolveTargetedPower(
+    deviceUser,
+    target,
+    deviceUse,
+    clock,
+    (n) => (n === 20 ? 20 : n),
+    [],
+    false,
+    dorjeDefinition,
+  );
+  expect(deviceSuccess).toMatchObject({
+    itemChargesSpent: 1,
+    deviceCheck: { success: true, dc: 20 },
+  });
+  const failDevice = resolveTargetedPower(
+    deviceUser,
+    target,
+    deviceUse,
+    clock,
+    () => 1,
+    [],
+    false,
+    dorjeDefinition,
+  );
+  expect(failDevice).toMatchObject({
+    itemChargesSpent: 0,
+    damage: 0,
+    deviceCheck: { success: false },
+    sheet: { details: { psionicItems: [{ remaining: 2, deviceLockedUntilMinute: 1470 }] } },
+  });
+  expect(
+    resolveTargetedPower(
+      failDevice?.sheet,
+      target,
+      { ...deviceUse, gameMinute: 1469 },
+      clock,
+      () => 20,
+      [],
+      false,
+      dorjeDefinition,
+    ),
+  ).toBeNull();
+  expect(
+    resolveTargetedPower(
+      { ...deviceUser, skillRankHalves: [] },
+      target,
+      deviceUse,
+      clock,
+      () => 20,
+      [],
+      false,
+      dorjeDefinition,
+    ),
+  ).toBeNull();
   expect(resolveTargetedPower(dorje, target, use, clock, () => 1)).toBeNull();
   for (const extra of [
     { points: 4 },

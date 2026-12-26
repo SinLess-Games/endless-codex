@@ -9547,6 +9547,64 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       },
     });
 
+    const trainedDorjeBefore = await store.readSheet(player.token, campaign.id, psionHero.id, now);
+    if (!trainedDorjeBefore || trainedDorjeBefore.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("trained dorje fixture");
+    for (let i = 0; i < 2; i++) {
+      crystalClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: crystalClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!crystalClock) throw Error("trained dorje turn");
+    }
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...trainedDorjeBefore.sheet,
+        skillRankHalves: [{ skillId: "use-psionic-device", halves: 8 }],
+        details: {
+          ...trainedDorjeBefore.sheet.details,
+          psion: undefined,
+          psionics: undefined,
+          advancement: undefined,
+        },
+      }),
+      psionHero.id,
+    ).run();
+    const deviceUse = {
+      ...useDorje,
+      operationId: crypto.randomUUID(),
+      expectedRevision: psionRev,
+      encounterVersion: crystalClock.version,
+      usePsionicDevice: true,
+      gameMinute: 30,
+    };
+    const deviceRollStore = createCampaignSpellStore(binding, (n) => (n === 20 ? 20 : n));
+    const devicePair = await Promise.all([
+      deviceRollStore.targetedPower(owner.token, campaign.id, deviceUse, now),
+      deviceRollStore.targetedPower(owner.token, campaign.id, deviceUse, now),
+    ]);
+    expect(devicePair[0]).toMatchObject({
+      revision: ++psionRev,
+      itemChargesSpent: 1,
+      deviceCheck: { success: true, dc: 20 },
+    });
+    expect(devicePair[1]).toEqual(devicePair[0]);
+    expect(await store.readSheet(player.token, campaign.id, psionHero.id, now)).toMatchObject({
+      sheet: { details: { psionicItems: [{ remaining: 0 }] } },
+    });
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify(trainedDorjeBefore.sheet),
+      psionHero.id,
+    ).run();
     const vigorDef = {
       ...dorjeDef,
       id: "fixture-crafted-vigor",

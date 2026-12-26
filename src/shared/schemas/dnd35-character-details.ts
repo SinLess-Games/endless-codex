@@ -624,6 +624,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         capacity: whole,
         remaining: whole,
         attunedMinute: whole.optional(),
+        deviceLockedUntilMinute: whole.optional(),
       }),
     )
     .max(500)
