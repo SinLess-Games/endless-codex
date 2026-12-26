@@ -5647,6 +5647,65 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toBeNull();
+    const wardDef = {
+      ...constructDef,
+      id: "ec-epic-warding-rod",
+      name: "Fixture Warding Rod",
+      data: { category: "rod", price: { amount: 300000, denomination: "gp" } },
+      extension: { dnd35EpicRecipe: true },
+    };
+    await createD20CatalogStore(binding).publish(wardDef);
+    await sql("INSERT INTO items(id,name) VALUES(?,?)", wardDef.id, wardDef.name).run();
+    const wardEntry = crypto.randomUUID();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES(?,?,?,1)",
+      wardEntry,
+      builder.id,
+      wardDef.id,
+    ).run();
+    for (let n = 0; n < 2; n++) {
+      killerClock = await killerClockStore.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: killerClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!killerClock) throw Error("ward turn");
+    }
+    const wardRequest = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: builder.id,
+      expectedRevision: beforeKiller.revision + 1,
+      inventoryEntryId: wardEntry,
+      itemId: wardDef.id,
+      itemRevision: 1,
+      encounterId: killerClock.encounterId,
+      encounterVersion: killerClock.version,
+    };
+    const wardPair = await Promise.all([
+      casts.activateItem(owner.token, campaign.id, wardRequest, now),
+      casts.activateItem(owner.token, campaign.id, wardRequest, now),
+    ]);
+    expect(wardPair[0]).toMatchObject({ deflectionBonus: 5, revision: beforeKiller.revision + 2 });
+    expect(wardPair[1]).toEqual(wardPair[0]);
+    expect(
+      await casts.activateItem(
+        owner.token,
+        campaign.id,
+        {
+          ...wardRequest,
+          operationId: crypto.randomUUID(),
+          expectedRevision: beforeKiller.revision + 2,
+        },
+        now,
+      ),
+    ).toBeNull();
     expect(
       await killerClockStore.transition(
         owner.token,

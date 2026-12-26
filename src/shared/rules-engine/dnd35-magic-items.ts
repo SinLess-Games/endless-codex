@@ -26,6 +26,8 @@ export const magicItemActivationSchema = z.strictObject({
   repairHp: z.number().int().min(1).max(20).optional(),
   repairDay: z.number().int().positive().optional(),
   powerId: z.string().min(1).max(128).optional(),
+  encounterId: z.uuid().optional(),
+  encounterVersion: z.number().int().positive().optional(),
 });
 
 const heal = z.strictObject({
@@ -149,6 +151,113 @@ export function activateClassicMagicItem(
   };
 }
 
+// Original reviewed epic warding items use the same typed, expiring deflection
+// modifiers as a cast spell. Staff use spends a charge, rod use is at will.
+export function activateEpicWardingItem(
+  raw: unknown,
+  entity: unknown,
+  command: unknown,
+  quantity: number,
+  clock: {
+    status: string;
+    encounterId: string;
+    version: number;
+    round: number;
+    order: { characterId: string }[];
+    turn: number;
+  },
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    e = d20EntitySchema.safeParse(entity),
+    q = magicItemActivationSchema.safeParse(command);
+  if (
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !e.success ||
+    e.data.kind !== "magic-item" ||
+    !q.success ||
+    quantity !== 1
+  )
+    return null;
+  const s = a.data,
+    d = s.details,
+    c = q.data,
+    item = e.data,
+    staff = item.id === "ec-epic-warding-staff";
+  if (
+    !d ||
+    (!staff && item.id !== "ec-epic-warding-rod") ||
+    item.data.category !== (staff ? "staff" : "rod") ||
+    !item.extension?.dnd35EpicRecipe ||
+    item.metadata.visibility !== "catalog" ||
+    item.id !== c.itemId ||
+    item.revision !== c.itemRevision ||
+    clock.status !== "active" ||
+    c.encounterId !== clock.encounterId ||
+    c.encounterVersion !== clock.version ||
+    clock.order[clock.turn]?.characterId !== c.characterId ||
+    c.repairHp !== undefined ||
+    c.rechargePoints !== undefined ||
+    c.attuneMinute !== undefined ||
+    c.powerId !== undefined ||
+    (d.combat?.hitPoints?.current ?? 0) <= 0 ||
+    barbarianRage(s) ||
+    bardMusicActive(s)
+  )
+    return null;
+  const uses = d.equipment?.itemUses ?? [],
+    old = uses.find((x) => x.inventoryEntryId === c.inventoryEntryId);
+  if (
+    staff &&
+    (item.data.maximumCharges !== 50 ||
+      !d.spellcasting?.some((x) => x.sourceId === "cleric" || x.sourceId === "artificer") ||
+      (old?.charges ?? 50) <= 0)
+  )
+    return null;
+  const remaining = staff ? (old?.charges ?? 50) - 1 : undefined;
+  const remainingConditions = (d.conditions ?? []).filter((x) => x.sourceId !== item.id);
+  const expiresRound = clock.round + 210;
+  const conditions = [
+    ...remainingConditions,
+    ...(["normal", "touch", "flatFooted"] as const).map((ac) => ({
+      conditionId: "magic-modifier",
+      sourceId: item.id,
+      roundsRemaining: 210,
+      spellEncounterId: clock.encounterId,
+      spellExpiresRound: expiresRound,
+      spellCasterLevel: 21,
+      spellModifier: { statistic: "armorClass." + ac, type: "deflection", amount: 5 },
+    })),
+  ];
+  const next = characterSheetSchema.safeParse({
+    ...s,
+    details: {
+      ...d,
+      conditions,
+      ...(staff
+        ? {
+            equipment: {
+              ...d.equipment,
+              itemUses: [
+                ...uses.filter((x) => x !== old),
+                { inventoryEntryId: c.inventoryEntryId, maximumCharges: 50, charges: remaining },
+              ],
+            },
+          }
+        : {}),
+    },
+  });
+  return next.success
+    ? {
+        sheet: next.data,
+        consumed: false,
+        chargesRemaining: remaining,
+        expiresRound,
+        deflectionBonus: 5,
+      }
+    : null;
+}
+
 export const magicItemCraftSchema = magicItemActivationSchema
   .omit({
     inventoryEntryId: true,
@@ -158,6 +267,8 @@ export const magicItemCraftSchema = magicItemActivationSchema
     repairHp: true,
     repairDay: true,
     powerId: true,
+    encounterId: true,
+    encounterVersion: true,
   })
   .extend({
     sourceId: z.string().min(1).max(128),

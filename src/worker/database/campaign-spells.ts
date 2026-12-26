@@ -154,6 +154,7 @@ import {
 } from "@/shared/rules-engine/dnd35-summon-actions";
 import {
   magicItemActivationSchema,
+  activateEpicWardingItem,
   magicItemCraftSchema,
   craftClassicMagicItem,
   activateClassicMagicItem,
@@ -5225,6 +5226,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           .first<{ request: string; result: string }>();
       const existing = await read();
       if (existing) return existing.request === request ? JSON.parse(existing.result) : null;
+      if ((d.encounterId !== undefined) !== (d.encounterVersion !== undefined)) return null;
+      const inCombat = !!d.encounterId;
       const joins =
         " JOIN campaign_rulesets p ON p.campaign_id=c.id JOIN characters caster ON caster.campaign_id=c.id AND caster.id=? AND caster.deleted_at IS NULL JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=caster.owner_id JOIN character_sheets a ON a.character_id=caster.id JOIN character_inventory iv ON iv.character_id=caster.id AND iv.id=? AND iv.item_id=? JOIN d20_catalog_entities def ON def.system=p.system AND def.ruleset_version=p.ruleset_version AND def.sheet_version=p.sheet_version AND def.kind IN ('magic-item','consumable') AND def.entity_id=iv.item_id AND def.revision=?";
       const gate =
@@ -5232,9 +5235,17 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         requireReleaseFlags(inventoryRelease) +
         " AND a.revision=? AND a.revision<2147483647 AND cm.joined_at<=? AND " +
         branch +
-        "=? AND p.system='dnd-3.5' AND p.ruleset_version=1 AND p.sheet_version=1 AND coalesce(json_extract(" +
-        encounter +
-        ",'$.status'),'ended')<>'active' AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision)";
+        "=? AND p.system='dnd-3.5' AND p.ruleset_version=1 AND p.sheet_version=1" +
+        (inCombat
+          ? " AND json_extract(" +
+            encounter +
+            ",'$.status')='active' AND json_extract(" +
+            encounter +
+            ",'$.encounterId')=? AND json_extract(" +
+            encounter +
+            ",'$.version')=?"
+          : " AND coalesce(json_extract(" + encounter + ",'$.status'),'ended')<>'active'") +
+        " AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision)";
       const params = [
         campaignId,
         args[1],
@@ -5247,14 +5258,21 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         d.expectedRevision,
         args[1],
         d.expectedBranch,
+        ...(inCombat ? [d.encounterId, d.encounterVersion] : []),
       ] as const;
       const row = await primary()
         .prepare(
-          "SELECT a.sheet,iv.quantity,def.kind,def.document,def.fingerprint" + scope + joins + gate,
+          "SELECT a.sheet,iv.quantity,def.kind,def.document,def.fingerprint," +
+            encounter +
+            " AS clock" +
+            scope +
+            joins +
+            gate,
         )
         .bind(...params)
         .first<{
           sheet: string;
+          clock: string | null;
           quantity: number;
           kind: "magic-item" | "consumable";
           document: string;
@@ -5293,22 +5311,34 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       };
       if ((d.repairHp !== undefined) !== (d.repairDay !== undefined)) return null;
       const next =
-        d.repairHp !== undefined && d.repairDay !== undefined
-          ? repairCraftedConstruct(
+        inCombat && row.clock
+          ? activateEpicWardingItem(
               JSON.parse(row.sheet),
               def,
-              { inventoryEntryId: d.inventoryEntryId, repairHp: d.repairHp, workDay: d.repairDay },
-              wallet,
+              d,
+              row.quantity,
+              JSON.parse(row.clock),
             )
-          : def.extension?.dnd35PsionicCraftRecipe
-            ? activateCraftedPsionicItem(JSON.parse(row.sheet), def, d, row.quantity, roll)
-            : activateClassicMagicItem(
+          : d.repairHp !== undefined && d.repairDay !== undefined
+            ? repairCraftedConstruct(
                 JSON.parse(row.sheet),
                 def,
-                d.inventoryEntryId,
-                row.quantity,
-                roll,
-              );
+                {
+                  inventoryEntryId: d.inventoryEntryId,
+                  repairHp: d.repairHp,
+                  workDay: d.repairDay,
+                },
+                wallet,
+              )
+            : def.extension?.dnd35PsionicCraftRecipe
+              ? activateCraftedPsionicItem(JSON.parse(row.sheet), def, d, row.quantity, roll)
+              : activateClassicMagicItem(
+                  JSON.parse(row.sheet),
+                  def,
+                  d.inventoryEntryId,
+                  row.quantity,
+                  roll,
+                );
       if (!next) return null;
       const { sheet, ...effect } = next;
       const repairWallet = "wallet" in next ? next.wallet : null;
@@ -5317,6 +5347,13 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         p = primary();
       const proof =
         " AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)";
+      const actionGuard = inCombat
+        ? " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+          branch +
+          " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+          branch +
+          " AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)"
+        : "";
       await p.batch([
         p
           .prepare(
@@ -5324,7 +5361,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               scope +
               joins +
               gate +
-              " AND a.sheet=? AND iv.quantity=? AND def.fingerprint=? AND def.document=? AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE coalesce((SELECT balance FROM character_coin_balances WHERE character_id=caster.id AND denomination=j.key),0)<>j.value) AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT DO NOTHING",
+              " AND a.sheet=? AND iv.quantity=? AND def.fingerprint=? AND def.document=? AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE coalesce((SELECT balance FROM character_coin_balances WHERE character_id=caster.id AND denomination=j.key),0)<>j.value) AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000" +
+              actionGuard +
+              " ON CONFLICT DO NOTHING",
           )
           .bind(
             d.operationId,
@@ -5339,6 +5378,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             row.fingerprint,
             row.document,
             JSON.stringify(repairWallet ? wallet : {}),
+            ...(inCombat
+              ? [d.encounterId, d.encounterVersion, d.encounterId, d.encounterVersion]
+              : []),
           ),
         p
           .prepare(

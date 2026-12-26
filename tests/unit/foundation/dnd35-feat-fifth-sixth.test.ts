@@ -1028,3 +1028,72 @@ it("reviews the epic resistance cloak as a continuous equipped resistance effect
   expect(reviewedWondrousEffects("srd35-wondrous-cloak-of-resistance-plus-8")).toEqual([]);
   expect(reviewedWondrousEffects("srd35-wondrous-amulet-of-natural-armor-plus-2")).toHaveLength(2);
 });
+
+it("activates original epic warding rods and charged staffs with nonstacking deflection", async () => {
+  const { activateEpicWardingItem } = await import("@/shared/rules-engine/dnd35-magic-items");
+  const s = {
+    ...base,
+    details: {
+      ...base.details,
+      spellcasting: base.details!.spellcasting!.map((x) => ({ ...x, sourceId: "cleric" })),
+    },
+  };
+  const enc = { ...clock, round: 1 };
+  const make = (family: string) => ({
+    schemaVersion: 1,
+    kind: "magic-item",
+    name: "Warding",
+    id: "ec-epic-warding-" + family,
+    revision: 1,
+    ruleset: pin,
+    metadata: {
+      visibility: "catalog",
+      tags: [],
+      source: {
+        key: "fixture",
+        locator: "fixture",
+        license: "original",
+        attributionKey: "fixture",
+      },
+    },
+    data: {
+      category: family,
+      price: { amount: 300000, denomination: "gp" },
+      ...(family === "staff" ? { maximumCharges: 50 } : {}),
+    },
+    extension: { dnd35EpicRecipe: true },
+  });
+  for (const family of ["rod", "staff"]) {
+    const item = make(family);
+    const request = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: "hero",
+      expectedRevision: 1,
+      inventoryEntryId: "owned",
+      itemId: item.id,
+      itemRevision: 1,
+      encounterId: enc.encounterId,
+      encounterVersion: enc.version,
+    };
+    const got = activateEpicWardingItem(s, item, request, 1, enc);
+    expect(got).toMatchObject({
+      deflectionBonus: 5,
+      expiresRound: 211,
+      ...(family === "staff" ? { chargesRemaining: 49 } : {}),
+    });
+    const statistics = campaignRulesEngine.evaluate(pin, got?.sheet)?.statistics;
+    expect(statistics?.find((x) => x.key === "armorClass.normal")?.value).toBe(
+      (campaignRulesEngine.evaluate(pin, s)?.statistics.find((x) => x.key === "armorClass.normal")
+        ?.value ?? 0) + 5,
+    );
+    expect(activateEpicWardingItem(s, item, request, 2, enc)).toBeNull();
+    expect(
+      activateEpicWardingItem(s, item, { ...request, encounterVersion: 5 }, 1, enc),
+    ).toBeNull();
+    expect(expireEncounterSpellEffects(got?.sheet, enc.encounterId, 211, false)).toMatchObject({
+      details: { conditions: [] },
+    });
+    if (family === "staff") expect(activateEpicWardingItem(base, item, request, 1, enc)).toBeNull();
+  }
+});
