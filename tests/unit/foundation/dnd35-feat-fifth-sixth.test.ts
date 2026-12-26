@@ -1500,3 +1500,77 @@ it("anchors an owned immovable rod and resolves release, load and DC 30 pushes",
     ),
   ).toMatchObject({ anchored: false });
 });
+
+it("uses a held Staff of Charming with real save, charges, immunity and long duration", async () => {
+  const { resolveCharmingStaff } = await import("@/shared/rules-engine/dnd35-magic-items");
+  const { advanceElapsedAlchemy } = await import("@/shared/rules-engine/dnd35-alchemy-use");
+  const item = {
+    schemaVersion: 1,
+    kind: "magic-item",
+    id: "srd35-staff-staff-of-charming",
+    name: "Staff of Charming",
+    revision: 1,
+    ruleset: pin,
+    metadata: {
+      visibility: "catalog",
+      tags: [],
+      source: {
+        key: "fixture",
+        locator: "fixture",
+        license: "original",
+        attributionKey: "fixture",
+      },
+    },
+    data: { category: "staff", maximumCharges: 50, price: { amount: 16500, denomination: "gp" } },
+  };
+  const s = {
+    ...base,
+    details: {
+      ...base.details,
+      equipment: { equipped: [{ slot: "hand", inventoryEntryId: "staff" }] },
+      featContext: { tacticalPosition: { encounterId: clock.encounterId, x: 0, y: 0 } },
+    },
+  };
+  const t = {
+    ...base,
+    details: {
+      ...base.details,
+      combat: { ...base.details?.combat, savingThrows: { will: { base: 0 } } },
+      featContext: { tacticalPosition: { encounterId: clock.encounterId, x: 1, y: 0 } },
+    },
+  };
+  const enc = { ...clock, round: 1 },
+    cmd = {
+      characterId: "hero",
+      targetId: "enemy",
+      encounterId: enc.encounterId,
+      encounterVersion: enc.version,
+      staffCharm: {
+        inventoryEntryId: "staff",
+        itemRevision: 1,
+        spellId: "charm-person" as const,
+        threatened: false,
+      },
+    };
+  const res = resolveCharmingStaff(s, t, item, cmd, enc, () => 1);
+  expect(res).toMatchObject({
+    result: { charmed: true, chargesRemaining: 49, save: { success: false } },
+    targetSheet: { details: { conditions: [{ charmCasterId: "hero" }] } },
+  });
+  const ended = expireEncounterSpellEffects(res?.targetSheet, enc.encounterId, 2, true);
+  expect(ended).toMatchObject({ details: { conditions: [{ charmCasterId: "hero" }] } });
+  const duration = res?.result.durationRounds ?? 0;
+  expect(advanceElapsedAlchemy(ended, duration, () => 1)).toMatchObject({
+    details: { conditions: [] },
+  });
+  expect(
+    resolveCharmingStaff(
+      s,
+      t,
+      item,
+      { ...cmd, staffCharm: { ...cmd.staffCharm, spellId: "charm-monster" } },
+      enc,
+      () => 20,
+    ),
+  ).toMatchObject({ result: { charmed: false, chargesRemaining: 48, save: { success: true } } });
+});

@@ -691,6 +691,8 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         spellExpiresRound: whole.optional(),
         spellCasterLevel: whole.optional(),
         antipsionicDispel: z.literal(true).optional(),
+        charmCasterId: ref.optional(),
+        charmRemainingRounds: whole.optional(),
         spellModifier: z
           .strictObject({
             statistic: z.union([

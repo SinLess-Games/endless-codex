@@ -1,3 +1,5 @@
+import { dnd35Rules } from "./dnd35";
+import { monkSpellResistance } from "./dnd35-monk";
 import { classicConditionState } from "./dnd35-conditions";
 import { clericMagicDeviceLevel } from "./dnd35-cleric";
 import { bardMusicActive } from "./dnd35-bard";
@@ -677,4 +679,188 @@ export function activateImmovableRod(
   return updated.success
     ? { sheet: updated.data, consumed: false, anchored: !!next, rod: next, check }
     : null;
+}
+
+// Reviewed Staff of Charming: the effect remains a friendly-attitude charm, not domination.
+export function resolveCharmingStaff(
+  raw: unknown,
+  targetRaw: unknown,
+  entity: unknown,
+  command: {
+    characterId: string;
+    targetId: string;
+    encounterId: string;
+    encounterVersion: number;
+    staffCharm?: {
+      inventoryEntryId: string;
+      itemRevision: number;
+      spellId: "charm-person" | "charm-monster";
+      threatened: boolean;
+    };
+  },
+  clock: {
+    status: string;
+    encounterId: string;
+    version: number;
+    round: number;
+    turn: number;
+    order: { characterId: string }[];
+  },
+  roll: (n: number) => number,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    t = characterSheetSchema.safeParse(targetRaw),
+    e = d20EntitySchema.safeParse(entity),
+    c = command.staffCharm;
+  if (
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !t.success ||
+    t.data.system !== CampaignSystem.Dnd35 ||
+    !e.success ||
+    e.data.kind !== "magic-item" ||
+    !c ||
+    e.data.id !== "srd35-staff-staff-of-charming" ||
+    e.data.data.category !== "staff" ||
+    e.data.metadata.visibility !== "catalog" ||
+    e.data.revision !== c.itemRevision ||
+    e.data.data.maximumCharges !== 50 ||
+    clock.status !== "active" ||
+    clock.encounterId !== command.encounterId ||
+    clock.version !== command.encounterVersion ||
+    clock.order[clock.turn]?.characterId !== command.characterId ||
+    !clock.order.some((x) => x.characterId === command.targetId) ||
+    command.characterId === command.targetId
+  )
+    return null;
+  const s = a.data,
+    target = t.data,
+    d = s.details,
+    td = target.details;
+  if (
+    !d ||
+    !td ||
+    !classicConditionState(s).canCast ||
+    !d.equipment?.equipped?.some(
+      (x) =>
+        x.inventoryEntryId === c.inventoryEntryId &&
+        ["hand", "main-hand", "off-hand"].includes(x.slot),
+    )
+  )
+    return null;
+  const monster = c.spellId === "charm-monster",
+    cost = monster ? 2 : 1;
+  const uses = d.equipment.itemUses ?? [],
+    old = uses.find((x) => x.inventoryEntryId === c.inventoryEntryId),
+    charges = old?.charges ?? 50;
+  const source = d.spellcasting?.find(
+    (x) =>
+      ["wizard", "sorcerer", "bard"].includes(x.sourceId) &&
+      !x.prohibitedSchools?.includes("enchantment"),
+  );
+  const type = td.identity?.creatureTypeId?.replace(/^srd35-creature-type-/, "");
+  const ap = d.featContext?.tacticalPosition,
+    tp = td.featContext?.tacticalPosition;
+  const ml = Math.max(8, source?.casterLevel ?? 0);
+  if (
+    !source ||
+    !source.ability ||
+    charges < cost ||
+    !type ||
+    (td.combat?.hitPoints?.current ?? -10) <= -10 ||
+    (!monster && type !== "humanoid") ||
+    ["undead", "construct"].includes(type) ||
+    ap?.encounterId !== clock.encounterId ||
+    tp?.encounterId !== clock.encounterId
+  )
+    return null;
+  const distance =
+    5 *
+    (Math.max(Math.abs(ap.x - tp.x), Math.abs(ap.y - tp.y)) +
+      Math.floor(Math.min(Math.abs(ap.x - tp.x), Math.abs(ap.y - tp.y)) / 2));
+  if (distance > 25 + 5 * Math.floor(ml / 2)) return null;
+  const attackerStats = dnd35Rules.evaluate(s)?.statistics,
+    targetStats = dnd35Rules.evaluate(target)?.statistics;
+  const ability = attackerStats?.find(
+      (x) => x.key === "ability." + source.ability + ".effective",
+    )?.value,
+    will = targetStats?.find((x) => x.key === "save.will")?.value;
+  if (ability === undefined || will === undefined) return null;
+  const feat = (id: string) =>
+    d.feats?.some((x) => x.featId.replace(/^srd35-feat-/, "") === id && x.choice === "enchantment");
+  const rank = monster ? (source.sourceId === "bard" ? 3 : 4) : 1;
+  const dc =
+    10 +
+    rank +
+    Math.floor((ability - 10) / 2) +
+    (source.spellSaveDcMisc ?? 0) +
+    Number(!!feat("spell-focus")) +
+    Number(!!feat("greater-spell-focus"));
+  const immune =
+    ["ooze", "plant", "vermin"].includes(type) ||
+    td.combat?.immunities?.some((x) => x.includes("mind-affecting") || x === "charm") === true;
+  const sr = Math.max(td.combat?.spellResistance ?? 0, monkSpellResistance(target));
+  const checked = () => {
+    const n = roll(20);
+    return Number.isInteger(n) && n >= 1 && n <= 20 ? n : null;
+  };
+  const srRoll = !immune && sr ? checked() : null;
+  if (!immune && sr && srRoll === null) return null;
+  const resisted = srRoll !== null && srRoll + ml < sr;
+  const die = !immune && !resisted ? checked() : null;
+  if (!immune && !resisted && die === null) return null;
+  const modifier = will + (c.threatened ? 5 : 0),
+    saved = die !== null && (die === 20 || (die !== 1 && die + modifier >= dc));
+  const changed = !immune && !resisted && !saved;
+  const duration = ml * (monster ? 14400 : 600);
+  const casterSheet = characterSheetSchema.parse({
+    ...s,
+    details: {
+      ...d,
+      equipment: {
+        ...d.equipment,
+        itemUses: [
+          ...uses.filter((x) => x !== old),
+          { inventoryEntryId: c.inventoryEntryId, maximumCharges: 50, charges: charges - cost },
+        ],
+      },
+    },
+  });
+  const targetSheet = changed
+    ? characterSheetSchema.parse({
+        ...target,
+        details: {
+          ...td,
+          conditions: [
+            ...(td.conditions ?? []).filter((x) => x.charmCasterId !== command.characterId),
+            {
+              conditionId: "charmed-friendly",
+              managedCondition: true,
+              sourceId: c.spellId,
+              spellCasterLevel: ml,
+              charmCasterId: command.characterId,
+              charmRemainingRounds: duration,
+              spellEncounterId: clock.encounterId,
+              spellExpiresRound: clock.round + duration,
+              roundsRemaining: duration,
+            },
+          ],
+        },
+      })
+    : target;
+  return {
+    sheet: casterSheet,
+    targetSheet,
+    result: {
+      targetChanged: changed,
+      damage: 0,
+      chargesRemaining: charges - cost,
+      charmed: changed,
+      immune,
+      resisted,
+      dc,
+      save: die === null ? null : { roll: die, modifier, success: saved },
+      durationRounds: changed ? duration : 0,
+    },
+  };
 }

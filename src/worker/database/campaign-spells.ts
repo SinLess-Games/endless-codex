@@ -159,6 +159,7 @@ import {
   magicItemActivationSchema,
   activateEpicWardingItem,
   activateImmovableRod,
+  resolveCharmingStaff,
   magicItemCraftSchema,
   craftClassicMagicItem,
   activateClassicMagicItem,
@@ -1672,7 +1673,13 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           document: string;
           fingerprint: string;
         }>();
-      if (!row) return null;
+      // A concurrent winner may have consumed the inventory between the first receipt
+      // lookup and admission. Re-read before treating that race as a denial.
+      const replay = async () => {
+        const saved = await read();
+        return saved?.request === request ? JSON.parse(saved.result) : null;
+      };
+      if (!row) return replay();
       const clock = row.clock ? JSON.parse(row.clock) : null;
       if (clock?.status === "active" && clock.order[clock.turn]?.characterId !== d.characterId)
         return null;
@@ -1692,7 +1699,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         row.fingerprint,
         { system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 },
       );
-      if (!definition) return null;
+      if (!definition) return replay();
       const updated = resolveAlchemyUse(
         JSON.parse(row.caster),
         target,
@@ -1702,7 +1709,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         row.quantity,
         roll,
       );
-      if (!updated) return null;
+      if (!updated) return replay();
       const splash = d.splashTargets ?? [];
       if (
         new Set(splash.map((x) => x.characterId)).size !== splash.length ||
@@ -1730,7 +1737,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           (x) => !splash.some((y) => y.characterId === x.characterId && y.revision === x.revision),
         )
       )
-        return null;
+        return replay();
       const extra = splashRows.map((x) => ({
         ...x,
         next: resolveAlchemySplash(
@@ -1743,7 +1750,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           roll,
         ),
       }));
-      if (extra.some((x) => !x.next)) return null;
+      if (extra.some((x) => !x.next)) return replay();
       const result = {
         operationId: d.operationId,
         revision: d.expectedRevision + 1,
@@ -1943,17 +1950,47 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         return null;
       if (!clock) return null;
       const target = JSON.parse(row.target);
-      const updated = resolveSpecialAttack(
-        JSON.parse(row.caster),
-        target,
-        d,
-        clock,
-        roll,
-        (sheet, kind) =>
-          campaignRulesEngine
-            .evaluate({ system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 }, sheet)
-            ?.statistics.find((x) => x.key === "save." + kind)?.value,
-      );
+      if ((d.featureId === "staff-of-charming") !== !!d.staffCharm) return null;
+      const staff = d.staffCharm
+        ? await primary()
+            .prepare(
+              "SELECT def.document,def.fingerprint FROM character_inventory i JOIN d20_catalog_entities def ON def.entity_id=i.item_id AND def.system='dnd-3.5' AND def.ruleset_version=1 AND def.sheet_version=1 AND def.kind='magic-item' WHERE i.character_id=? AND i.id=? AND i.quantity=1 AND i.item_id='srd35-staff-staff-of-charming' AND def.revision=? AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision)",
+            )
+            .bind(d.characterId, d.staffCharm.inventoryEntryId, d.staffCharm.itemRevision)
+            .first<{ document: string; fingerprint: string }>()
+        : undefined;
+      if (d.staffCharm && !staff) return null;
+      const staffDefinition =
+        staff && d.staffCharm
+          ? await createD20CatalogStore(db).resolveMatch(
+              {
+                kind: "magic-item",
+                id: "srd35-staff-staff-of-charming",
+                revision: d.staffCharm.itemRevision,
+                system: "dnd-3.5",
+                rulesetVersion: 1,
+                sheetVersion: 1,
+                fingerprint: staff.fingerprint,
+                visibility: "catalog",
+              },
+              staff.fingerprint,
+              { system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 },
+            )
+          : undefined;
+      if (d.staffCharm && !staffDefinition) return null;
+      const updated = d.staffCharm
+        ? resolveCharmingStaff(JSON.parse(row.caster), target, staffDefinition, d, clock, roll)
+        : resolveSpecialAttack(
+            JSON.parse(row.caster),
+            target,
+            d,
+            clock,
+            roll,
+            (sheet, kind) =>
+              campaignRulesEngine
+                .evaluate({ system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 }, sheet)
+                ?.statistics.find((x) => x.key === "save." + kind)?.value,
+          );
       if (!updated) return null;
       const source = characterSheetSchema.safeParse(JSON.parse(row.caster));
       const damageType =
@@ -2002,6 +2039,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               encounter +
               " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000" +
               channelGate +
+              (staff && d.staffCharm
+                ? " AND EXISTS(SELECT 1 FROM character_inventory i JOIN d20_catalog_entities def ON def.entity_id=i.item_id AND def.system=p.system AND def.ruleset_version=p.ruleset_version AND def.sheet_version=p.sheet_version AND def.kind='magic-item' WHERE i.id=? AND i.character_id=caster.id AND i.item_id='srd35-staff-staff-of-charming' AND i.quantity=1 AND def.revision=? AND def.fingerprint=? AND def.document=? AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision))"
+                : "") +
               " ON CONFLICT DO NOTHING",
           )
           .bind(
@@ -2017,6 +2057,14 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             row.clock,
             ...(channelGate
               ? [d.encounterId, d.encounterVersion, d.encounterId, d.encounterVersion]
+              : []),
+            ...(staff && d.staffCharm
+              ? [
+                  d.staffCharm.inventoryEntryId,
+                  d.staffCharm.itemRevision,
+                  staff.fingerprint,
+                  staff.document,
+                ]
               : []),
           ),
         p

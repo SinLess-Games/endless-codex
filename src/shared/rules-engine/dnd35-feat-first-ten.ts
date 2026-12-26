@@ -1027,7 +1027,17 @@ export function specialAttackSave(
 
 export const specialAttackCommandSchema = psionicDispelCommandSchema
   .omit({ points: true, distanceFeet: true })
-  .extend({ featureId: z.string().min(1).max(128) });
+  .extend({
+    featureId: z.string().min(1).max(128),
+    staffCharm: z
+      .strictObject({
+        inventoryEntryId: z.string().min(1).max(128),
+        itemRevision: z.number().int().positive(),
+        spellId: z.enum(["charm-person", "charm-monster"]),
+        threatened: z.boolean(),
+      })
+      .optional(),
+  });
 export function resolveSpecialAttack(
   raw: unknown,
   targetRaw: unknown,

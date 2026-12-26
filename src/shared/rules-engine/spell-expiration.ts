@@ -91,13 +91,31 @@ export function expireEncounterSpellEffects(
     }
     return e.expiresRound > round ? [e] : [];
   });
-  const nextConditions = conditions
-    ?.filter((c) => !expired(c.spellEncounterId, c.spellExpiresRound))
-    .map((c) =>
+  const nextConditions = conditions?.flatMap((c) => {
+    if (
+      c.charmCasterId &&
+      c.spellEncounterId === encounterId &&
+      c.spellExpiresRound !== undefined
+    ) {
+      const remaining = Math.max(0, c.spellExpiresRound - round);
+      return remaining
+        ? [
+            {
+              ...c,
+              charmRemainingRounds: remaining,
+              roundsRemaining: remaining,
+              ...(ended ? { spellEncounterId: undefined, spellExpiresRound: undefined } : {}),
+            },
+          ]
+        : [];
+    }
+    if (expired(c.spellEncounterId, c.spellExpiresRound)) return [];
+    return [
       c.spellEncounterId === encounterId && c.spellExpiresRound !== undefined
         ? { ...c, roundsRemaining: Math.max(0, c.spellExpiresRound - round) }
         : c,
-    );
+    ];
+  });
   const concentration = combat?.concentration;
   const concentrationExpired =
     !!concentration &&

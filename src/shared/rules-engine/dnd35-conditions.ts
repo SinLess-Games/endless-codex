@@ -65,6 +65,7 @@ export function classicConditionState(sheet: Classic) {
       .filter(
         (c) =>
           !c.spellModifier &&
+          !c.charmCasterId &&
           !(
             clericTravelActive(sheet) &&
             c.spellCasterLevel !== undefined &&

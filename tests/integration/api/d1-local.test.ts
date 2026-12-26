@@ -6141,6 +6141,235 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       },
       now,
     );
+    // Staff of Charming: a real held item and target revision are both protected.
+    const charmStaff = {
+      ...wardDef,
+      id: "srd35-staff-staff-of-charming",
+      name: "Staff of Charming",
+      data: { category: "staff", maximumCharges: 50, price: { amount: 16500, denomination: "gp" } },
+      extension: {},
+    };
+    await createD20CatalogStore(binding).publish(charmStaff);
+    await sql(
+      "INSERT INTO items(id,name) VALUES(?,?) ON CONFLICT DO NOTHING",
+      charmStaff.id,
+      charmStaff.name,
+    ).run();
+    const charmEntry = crypto.randomUUID();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES(?,?,?,1)",
+      charmEntry,
+      builder.id,
+      charmStaff.id,
+    ).run();
+    const charmActor = await store.readSheet(owner.token, campaign.id, builder.id, now),
+      charmEnemy = await store.readSheet(owner.token, campaign.id, killTarget.id, now);
+    if (
+      !charmActor ||
+      !charmEnemy ||
+      charmActor.sheet.system !== CampaignSystem.Dnd35 ||
+      charmEnemy.sheet.system !== CampaignSystem.Dnd35
+    )
+      throw Error("charm staff sheets");
+    const charmPrior = await killerClockStore.current(owner.token, campaign.id, now);
+    if (!charmPrior) throw Error("charm prior");
+    let charmClock = await createCampaignEncounterStore(
+      binding,
+      (() => {
+        let i = 0;
+        return () => [20, 1][i++ % 2];
+      })(),
+    ).start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: charmPrior.version,
+        participants: [
+          { characterId: builder.id, sheetRevision: charmActor.revision },
+          { characterId: killTarget.id, sheetRevision: charmEnemy.revision },
+        ],
+      },
+      now,
+    );
+    if (!charmClock) throw Error("charm encounter");
+    if (charmClock.order[charmClock.turn].characterId !== builder.id)
+      charmClock = await killerClockStore.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: charmClock.version,
+          action: "advance",
+        },
+        now,
+      );
+    if (!charmClock) throw Error("charm turn");
+    const charmFresh = await store.readSheet(owner.token, campaign.id, builder.id, now),
+      charmVictim = await store.readSheet(owner.token, campaign.id, killTarget.id, now);
+    if (
+      !charmFresh ||
+      !charmVictim ||
+      charmFresh.sheet.system !== CampaignSystem.Dnd35 ||
+      charmVictim.sheet.system !== CampaignSystem.Dnd35
+    )
+      throw Error("charm current");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...charmFresh.sheet,
+        details: {
+          ...charmFresh.sheet.details,
+          spellcasting: [
+            { sourceId: "wizard", tradition: "arcane", ability: "int", casterLevel: 8 },
+          ],
+          equipment: {
+            ...charmFresh.sheet.details?.equipment,
+            equipped: [{ slot: "hand", inventoryEntryId: charmEntry }],
+          },
+          featContext: {
+            ...charmFresh.sheet.details?.featContext,
+            tacticalPosition: { encounterId: charmClock.encounterId, x: 0, y: 0 },
+          },
+        },
+      }),
+      builder.id,
+    ).run();
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...charmVictim.sheet,
+        details: {
+          ...charmVictim.sheet.details,
+          identity: { creatureTypeId: "humanoid" },
+          combat: { ...charmVictim.sheet.details?.combat, savingThrows: { will: { base: 0 } } },
+          featContext: {
+            ...charmVictim.sheet.details?.featContext,
+            tacticalPosition: { encounterId: charmClock.encounterId, x: 1, y: 0 },
+          },
+        },
+      }),
+      killTarget.id,
+    ).run();
+    const charmCmd = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: builder.id,
+      targetId: killTarget.id,
+      expectedRevision: charmFresh.revision,
+      targetRevision: charmVictim.revision,
+      encounterId: charmClock.encounterId,
+      encounterVersion: charmClock.version,
+      confirmed: true,
+      featureId: "staff-of-charming",
+      staffCharm: {
+        inventoryEntryId: charmEntry,
+        itemRevision: 1,
+        spellId: "charm-person",
+        threatened: false,
+      },
+    };
+    const charmStore = createCampaignSpellStore(binding, () => 1);
+    const charmPair = await Promise.all([
+      charmStore.specialAttack(owner.token, campaign.id, charmCmd, now),
+      charmStore.specialAttack(owner.token, campaign.id, charmCmd, now),
+    ]);
+    expect(charmPair[0]).toMatchObject({
+      charmed: true,
+      chargesRemaining: 49,
+      targetRevision: charmVictim.revision + 1,
+    });
+    expect(charmPair[1]).toEqual(charmPair[0]);
+    expect(await store.readSheet(owner.token, campaign.id, killTarget.id, now)).toMatchObject({
+      sheet: {
+        details: {
+          conditions: expect.arrayContaining([
+            expect.objectContaining({ charmCasterId: builder.id }),
+          ]),
+        },
+      },
+    });
+    // The charm is not domination and ends if its caster attempts an attack.
+    for (let i = 0; i < 2; i++) {
+      charmClock = await killerClockStore.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: charmClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!charmClock) throw Error("charm break turn");
+    }
+    const breakCaster = await store.readSheet(owner.token, campaign.id, builder.id, now),
+      breakTarget = await store.readSheet(owner.token, campaign.id, killTarget.id, now);
+    if (
+      !breakCaster ||
+      breakCaster.sheet.system !== CampaignSystem.Dnd35 ||
+      !breakTarget ||
+      breakTarget.sheet.system !== CampaignSystem.Dnd35
+    )
+      throw Error("charm break sheets");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...breakCaster.sheet,
+        details: {
+          ...breakCaster.sheet.details,
+          combat: {
+            ...breakCaster.sheet.details?.combat,
+            attacks: [
+              {
+                id: "charm-break",
+                label: "Test unarmed strike",
+                mode: "melee",
+                attackBonuses: [0],
+                damage: "1d3",
+                damageType: ["bludgeoning"],
+              },
+            ],
+          },
+        },
+      }),
+      builder.id,
+    ).run();
+    const breakCharm = await createCampaignCombatStore(binding, () => 1).attack(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        attackerId: builder.id,
+        targetId: killTarget.id,
+        attackerRevision: breakCaster.revision,
+        targetRevision: breakTarget.revision,
+        attackId: "charm-break",
+        encounterId: charmClock.encounterId,
+        encounterVersion: charmClock.version,
+        distanceFeet: 5,
+      },
+      now,
+    );
+    expect(breakCharm).toMatchObject({ hit: false, targetRevision: breakTarget.revision + 1 });
+    expect(await store.readSheet(owner.token, campaign.id, killTarget.id, now)).toMatchObject({
+      sheet: { details: { conditions: [] } },
+    });
+    await killerClockStore.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: charmClock.version,
+        action: "end",
+      },
+      now,
+    );
     // A staged scroll pays exact mixed denominations up front; concurrent
     // replay cannot mint any additional items or debit materials.
     const scrollDef = {

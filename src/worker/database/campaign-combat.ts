@@ -796,7 +796,31 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             recordConductivity(targetSheet, electric, "electricity", clock, d.operationId),
           );
       }
-      const targetChanged = (!reaction?.stopped && computed.hit) || !!reactedTarget;
+      // An attack by the creature who applied the charm ends it even on a miss.
+      let charmBroken = false;
+      if (
+        !reaction?.stopped &&
+        targetSheet.system === CampaignSystem.Dnd35 &&
+        victim.success &&
+        victim.data.system === CampaignSystem.Dnd35
+      ) {
+        const charm =
+          targetSheet.details?.conditions?.filter(
+            (x) => x.charmCasterId && x.charmCasterId === d.attackerId,
+          ) ?? [];
+        if (charm.length) {
+          charmBroken = true;
+          targetSheet = characterSheetSchema.parse({
+            ...targetSheet,
+            details: {
+              ...targetSheet.details,
+              conditions: targetSheet.details?.conditions?.filter((x) => !charm.includes(x)),
+            },
+          });
+        }
+      }
+      const targetChanged =
+        (!reaction?.stopped && (computed.hit || charmBroken)) || !!reactedTarget;
       if (destroyedEntry && targetSheet.system === CampaignSystem.Dnd35)
         targetSheet = characterSheetSchema.parse({
           ...targetSheet,

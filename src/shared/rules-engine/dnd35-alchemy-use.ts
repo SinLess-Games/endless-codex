@@ -454,7 +454,11 @@ export function advanceElapsedAlchemy(raw: unknown, rounds: number, roll: (n: nu
     return null;
   let s = p.data;
   const rows = s.details?.alchemicalEffects ?? [];
-  if (!rows.some((x) => !x.encounterId)) return null;
+  if (
+    !rows.some((x) => !x.encounterId) &&
+    !s.details?.conditions?.some((c) => c.charmCasterId && !c.spellEncounterId)
+  )
+    return null;
   for (const e of rows.filter(
     (x) => !x.encounterId && x.kind === "burning" && x.expiresRound <= rounds,
   )) {
@@ -469,6 +473,19 @@ export function advanceElapsedAlchemy(raw: unknown, rounds: number, roll: (n: nu
     ...s,
     details: {
       ...s.details,
+      conditions: s.details?.conditions?.flatMap((c) =>
+        c.charmCasterId && !c.spellEncounterId && c.charmRemainingRounds !== undefined
+          ? c.charmRemainingRounds > rounds
+            ? [
+                {
+                  ...c,
+                  charmRemainingRounds: c.charmRemainingRounds - rounds,
+                  roundsRemaining: c.charmRemainingRounds - rounds,
+                },
+              ]
+            : []
+          : [c],
+      ),
       alchemicalEffects: rows.flatMap((x) =>
         x.encounterId
           ? [x]
