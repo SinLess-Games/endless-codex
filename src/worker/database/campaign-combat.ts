@@ -400,15 +400,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         return null;
       let cleaveGuard = "",
         cleaveParams: (string | number)[] = [];
-      if (
-        d.combatExpertise !== undefined &&
-        (d.cleaveFrom ||
-          d.sunderTargetAttackId ||
-          d.monkStrike ||
-          d.paladinSmite ||
-          d.deflect ||
-          smite)
-      )
+      if (d.combatExpertise !== undefined && (d.cleaveFrom || d.sunderTargetAttackId || d.deflect))
         return null;
       if (d.cleaveFrom) {
         if (!actor.success || actor.data.system !== CampaignSystem.Dnd35) return null;
@@ -673,11 +665,21 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
       let attackerSheet: unknown = computedActor ?? reaction?.sheet ?? ps?.sheet,
         strikeResult: unknown,
         deflected = false;
-      if (smite && cleric && actor.success && actor.data.system === CampaignSystem.Dnd35)
+      if (
+        ps &&
+        computedActor?.system === CampaignSystem.Dnd35 &&
+        ps.sheet.system === CampaignSystem.Dnd35
+      )
         attackerSheet = characterSheetSchema.parse({
-          ...actor.data,
+          ...computedActor,
+          details: { ...computedActor.details, paladin: ps.sheet.details?.paladin },
+        });
+      if (smite && cleric && actor.success && actor.data.system === CampaignSystem.Dnd35) {
+        const current = computedActor?.system === CampaignSystem.Dnd35 ? computedActor : actor.data;
+        attackerSheet = characterSheetSchema.parse({
+          ...current,
           details: {
-            ...actor.data.details,
+            ...current.details,
             cleric: {
               ...cleric,
               destructionReady: false,
@@ -685,6 +687,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             },
           },
         });
+      }
       if (
         d.monkStrike &&
         actor.success &&
@@ -703,7 +706,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           )
           ?.statistics.find((x) => x.key === "save.fortitude")?.value;
         const effect = applyMonkStrike(
-          actor.data,
+          computedActor?.system === CampaignSystem.Dnd35 ? computedActor : actor.data,
           targetSheet,
           d.targetId,
           d.attackId,

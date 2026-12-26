@@ -8055,6 +8055,25 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       now,
     );
     if (!stunClock) throw Error("stun start");
+    const expertiseMonk = await store.readSheet(player.token, campaign.id, monk.id, now);
+    if (!expertiseMonk || expertiseMonk.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("expertise monk sheet");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...expertiseMonk.sheet,
+        abilityScores: { ...expertiseMonk.sheet.abilityScores, int: 13 },
+        details: {
+          ...expertiseMonk.sheet.details,
+          feats: [...(expertiseMonk.sheet.details?.feats ?? []), { featId: "combat-expertise" }],
+          combat: {
+            ...expertiseMonk.sheet.details?.combat,
+            baseAttackBonus: Math.max(1, expertiseMonk.sheet.details?.combat?.baseAttackBonus ?? 0),
+          },
+        },
+      }),
+      monk.id,
+    ).run();
     const stunRolls = [20, 20, 6, 6, 1];
     const stunStore = createCampaignCombatStore(binding, () => stunRolls.shift() ?? 1);
     const stun = {
@@ -8064,6 +8083,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       attackId: "monk-unarmed",
       fullAttack: undefined,
       monkStrike: { kind: "stunning-fist", gameDay: 1 },
+      combatExpertise: 1,
       encounterId: stunClock.encounterId,
       encounterVersion: stunClock.version,
     };
@@ -8075,7 +8095,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     });
     expect(await stunStore.attack(owner.token, campaign.id, stun, now)).toEqual(stunned);
     expect(await store.readSheet(player.token, campaign.id, monk.id, now)).toMatchObject({
-      sheet: { details: { monk: { stunningUsed: 1 } } },
+      sheet: { details: { monk: { stunningUsed: 1 }, featContext: { expertise: { amount: 1 } } } },
     });
     await barbClock.transition(
       owner.token,
@@ -8095,7 +8115,8 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       now,
     );
     expect(palmXp).toMatchObject({ state: "granted" });
-    let monkRev = 6;
+    let monkRev = (await store.readSheet(player.token, campaign.id, monk.id, now))?.revision;
+    if (monkRev === undefined) throw Error("monk progression revision");
     for (let level = 2; level <= 15; level++) {
       expect(
         await casts.monkAction(

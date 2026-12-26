@@ -358,13 +358,22 @@ export const classicCombat: CombatPlugin = {
         td.combat.damageReduction?.length)
     )
       return null;
+    const previousExpertise = attacker.details?.featContext?.expertise;
+    const ongoingExpertise =
+      previousExpertise &&
+      previousExpertise.encounterId === input.encounter?.id &&
+      (input.encounter?.version === undefined ||
+        previousExpertise.expiresVersion > input.encounter.version)
+        ? previousExpertise.amount
+        : 0;
     const expertise =
       input.combatExpertise === undefined
-        ? 0
+        ? ongoingExpertise
         : combatExpertiseAmount(attacker, input.combatExpertise);
     if (
       expertise === null ||
-      (expertise &&
+      (input.combatExpertise !== undefined &&
+        expertise &&
         (!input.encounter?.version ||
           !input.encounter.turnCount ||
           coup ||
@@ -875,7 +884,12 @@ export const classicCombat: CombatPlugin = {
         },
       });
     }
-    if (expertise && input.encounter?.version && input.encounter.turnCount) {
+    if (
+      input.combatExpertise !== undefined &&
+      expertise &&
+      input.encounter?.version &&
+      input.encounter.turnCount
+    ) {
       const current = actorAfter?.system === CampaignSystem.Dnd35 ? actorAfter : attacker;
       actorAfter = characterSheetSchema.parse({
         ...current,

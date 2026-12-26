@@ -154,6 +154,17 @@ it("applies Expertise on a missed or successful melee attack and ends it on the 
   expect(a.attackBonus).toBe(6);
   const s = a.attackerSheet as Classic;
   expect(expertiseDodge(s)).toBe(4);
+  const reaction = campaignCombatEngine.attack(
+    pin,
+    {
+      ...input,
+      attacker: s,
+      combatExpertise: undefined,
+      encounter: { id: clock.encounterId, round: 1 },
+    },
+    () => 1,
+  );
+  expect(reaction).toMatchObject({ attackBonus: 6, hit: false });
   const ac = (v: Classic) =>
     campaignRulesEngine.evaluate(pin, v)?.statistics.find((x) => x.key === "armorClass.normal")
       ?.value;
