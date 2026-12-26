@@ -2829,7 +2829,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       revision: beforeTarget.revision + 2,
       sheet: { details: { combat: { hitPoints: { temporary: 0 } } } },
     });
-    const areaId = "synthetic-area-effect";
+    const areaId = "fireball";
     await createD20CatalogStore(binding).publish({
       ...definition,
       id: areaId,
@@ -2914,6 +2914,15 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ state: "saved" });
+    // Setting the campaign's opt-in variant is a DM-only action. Fixture the
+    // trusted state directly rather than letting ordinary sheet edits grant it.
+    for (const id of [a.id, t.id]) {
+      await sql(
+        "UPDATE character_sheets SET sheet=json_set(sheet,'$.details.featContext',json(?)) WHERE character_id=?",
+        JSON.stringify({ spelltouchedEnabled: true }),
+        id,
+      ).run();
+    }
     clock = await timedStore.current(owner.token, campaign.id, now);
     if (!clock?.encounter) throw Error("Missing area turn");
     if (clock.encounter.order[clock.encounter.turn].characterId !== a.id) {
@@ -2985,14 +2994,27 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       sheet: {
         details: {
           combat: { hitPoints: { current: 12 } },
+          featContext: { spellExposure: ["fireball"] },
           spellcasting: [{ slots: [{ used: 1 }] }],
         },
       },
     });
     expect(await store.readSheet(owner.token, campaign.id, t.id, now)).toMatchObject({
       revision: areaTarget.revision + 2,
-      sheet: { details: { combat: { hitPoints: { current: 12 } } } },
+      sheet: {
+        details: {
+          combat: { hitPoints: { current: 12 } },
+          featContext: { spellExposure: ["fireball"] },
+        },
+      },
     });
+    // Restore fixture-only variant state for the independent later scenarios.
+    for (const id of [a.id, t.id]) {
+      await sql(
+        "UPDATE character_sheets SET sheet=json_remove(sheet,'$.details.featContext') WHERE character_id=?",
+        id,
+      ).run();
+    }
     const concId = "synthetic-concentration";
     await createD20CatalogStore(binding).publish({
       ...definition,

@@ -15,6 +15,7 @@ import {
   combatArcherySafe,
   combatArcheryWeapon,
   conductivityReaction,
+  recordFifthSixthSpellExposure,
   immolationActive,
   immolationDamage,
   epicCraftQuote,
@@ -1649,4 +1650,52 @@ it("resolves weapon attacks against permanent constructs at their own AC and HP"
     });
     expect(craftedConstructCombatTarget(owner, item, "unknown")).toBeNull();
   }
+});
+
+it("records actual failed spell exposures and applies temporary ability changes to feat mechanics", () => {
+  const s = { ...base, details: { ...base.details, featContext: { spelltouchedEnabled: true } } };
+  for (const result of [
+    { save: { success: true } },
+    {},
+    { save: { success: false }, resisted: true },
+    { save: { success: false }, attackHit: false },
+    { save: { success: false }, arcaneFailure: { failed: true } },
+    { save: { success: false }, conditionFailure: { failed: true } },
+  ]) {
+    expect(recordFifthSixthSpellExposure(s, "fireball", result, true)).toEqual(s);
+  }
+  expect(recordFifthSixthSpellExposure(s, "unknown", { save: { success: false } }, true)).toEqual(
+    s,
+  );
+  expect(
+    recordFifthSixthSpellExposure(bare, "fireball", { save: { success: false } }, true),
+  ).toEqual(bare);
+  const exposed = recordFifthSixthSpellExposure(
+    s,
+    "fireball",
+    { save: { success: false } },
+    true,
+  ) as Classic;
+  expect(fifthSixthEligibility(exposed, "controlled-immolation")?.status).toBe("met");
+  expect(
+    recordFifthSixthSpellExposure(exposed, "fireball", { save: { success: false } }, true),
+  ).toEqual(exposed);
+  expect(recordFifthSixthSpellExposure(exposed, "lightning-bolt", {}, false)).toMatchObject({
+    details: { featContext: { spellExposure: ["fireball", "lightning-bolt"] } },
+  });
+  const weakened = {
+    ...base,
+    details: {
+      ...base.details,
+      conditions: [{ conditionId: "entangled" }],
+      abilities: { damage: { cha: 4 } },
+    },
+  } as Classic;
+  expect(opportunityAllowance(weakened, false, 4)).toBe(3);
+  expect(
+    campaignRulesEngine
+      .evaluate(pin, weakened)
+      ?.statistics.find((x) => x.key === "combat.opportunity-attacks")?.value,
+  ).toBe(3);
+  expect(conductivityReaction(weakened, 20, 5, 0, () => 1)?.dc).toBe(18);
 });

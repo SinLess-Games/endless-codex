@@ -1,5 +1,6 @@
 import {
   recordConductivity,
+  recordFifthSixthSpellExposure,
   combatCastingBonus,
 } from "@/shared/rules-engine/dnd35-feat-fifth-sixth";
 import { psionicContextBonus } from "@/shared/rules-engine/dnd35-psionic-feats";
@@ -6738,7 +6739,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       );
       if (!computed) return null;
       const spent = computed.casterSheet;
-      const casterSheet =
+      let casterSheet =
         interrupted && (reaction || original.success) && spent.system === CampaignSystem.Dnd35
           ? characterSheetSchema.parse({
               ...(reaction?.sheet ?? original.data),
@@ -6779,7 +6780,6 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           definition.kind === "spell" ? definition.data.resolution?.effects[0] : undefined;
         if (
           !interrupted &&
-          !t.self &&
           effect?.kind === "damage" &&
           effect.damageType === "electricity" &&
           out.damage
@@ -6787,9 +6787,21 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           targetSheet = characterSheetSchema.parse(
             recordConductivity(targetSheet, out.damage, "electricity", clock, d.operationId),
           );
+        if (!interrupted && definition.kind === "spell")
+          targetSheet = characterSheetSchema.parse(
+            recordFifthSixthSpellExposure(
+              targetSheet,
+              d.spellId,
+              computedOut,
+              !!definition.data.resolution?.save,
+            ),
+          );
         const revision = d.targets.find((x) => x.targetId === t.id)?.targetRevision ?? 0;
         const changed =
           !!reacted(t.id) ||
+          (targetSheet.system === CampaignSystem.Dnd35 &&
+            JSON.stringify(targetSheet.details?.featContext) !==
+              JSON.stringify(currentTarget(t.id)?.details?.featContext)) ||
           (targetSheet.system === CampaignSystem.Dnd35 &&
             JSON.parse(targetRows.find((r) => r.characterId === t.id)?.sheet ?? "{}").details
               ?.divineWard !== undefined &&
@@ -6813,6 +6825,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           },
         };
       });
+      const selfResult = updated.find((t) => t.self);
+      if (selfResult) casterSheet = characterSheetSchema.parse(JSON.parse(selfResult.sheet));
       const result = spellAreaCastResultSchema.parse({
         operationId: d.operationId,
         branch: d.expectedBranch,
@@ -7403,8 +7417,28 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         );
         if (self) casterSheet = targetSheet;
       }
+      if (
+        !interrupted &&
+        !counterUpdate?.result.success &&
+        !d.familiarTouch &&
+        !d.shareCompanion &&
+        definition.kind === "spell"
+      ) {
+        targetSheet = characterSheetSchema.parse(
+          recordFifthSixthSpellExposure(
+            targetSheet,
+            d.spellId,
+            out,
+            !!definition.data.resolution?.save,
+          ),
+        );
+        if (self) casterSheet = targetSheet;
+      }
       const targetChanged =
         !!reactedTarget ||
+        (targetSheet.system === CampaignSystem.Dnd35 &&
+          JSON.stringify(targetSheet.details?.featContext) !==
+            JSON.stringify(JSON.parse(row.target).details?.featContext)) ||
         (targetSheet.system === CampaignSystem.Dnd35 &&
           JSON.parse(row.target).details?.divineWard !== undefined &&
           targetSheet.details?.divineWard === undefined) ||

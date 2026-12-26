@@ -184,7 +184,7 @@ export const dnd35Rules: RulesetPlugin = {
     }
     statistics.push(
       statistic("combat.opportunity-attacks", {
-        maximum: opportunityAllowance(sheet, state.has("flat-footed")),
+        maximum: opportunityAllowance(sheet, state.has("flat-footed"), state.abilityPenalty("dex")),
       }),
     );
     const c = d?.combat;

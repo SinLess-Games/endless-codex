@@ -130,7 +130,7 @@ export function combatExpertiseAmount(s: Classic, requested: number) {
 export function expertiseDodge(s: Classic) {
   return s.details?.featContext?.expertise?.amount ?? 0;
 }
-export function opportunityAllowance(s: Classic, flatFooted: boolean) {
+export function opportunityAllowance(s: Classic, flatFooted: boolean, dexPenalty = 0) {
   if (!activeFifthSixth(s, "combat-reflexes")) return flatFooted ? 0 : 1;
   const dex =
     s.abilityScores.dex +
@@ -139,7 +139,7 @@ export function opportunityAllowance(s: Classic, flatFooted: boolean) {
     (s.details?.abilities?.drain?.dex ?? 0) -
     (s.details?.abilities?.damage?.dex ?? 0) -
     (s.details?.abilities?.burn?.dex ?? 0);
-  return 1 + Math.max(0, Math.floor((dex - 10) / 2));
+  return 1 + Math.max(0, Math.floor((Math.max(0, dex - dexPenalty) - 10) / 2));
 }
 export function combatArcheryWeapon(id: string | undefined) {
   return (
@@ -176,7 +176,14 @@ export function conductivityReaction(
     return null;
   const n = roll(20);
   if (!Number.isInteger(n) || n < 1 || n > 20) return null;
-  const dc = 16 + Math.floor((s.abilityScores.cha - 10) / 2),
+  const cha =
+    s.abilityScores.cha +
+    (s.details?.abilities?.inherent?.cha ?? 0) +
+    (s.details?.abilities?.temporary?.cha ?? 0) -
+    (s.details?.abilities?.drain?.cha ?? 0) -
+    (s.details?.abilities?.damage?.cha ?? 0) -
+    (s.details?.abilities?.burn?.cha ?? 0);
+  const dc = 16 + Math.floor((cha - 10) / 2),
     success = n === 20 || (n !== 1 && n + reflex >= dc);
   return { roll: n, dc, success, damage: Math.floor(damage / (success ? 4 : 2)) };
 }
@@ -300,6 +307,44 @@ export function recordConductivity(
           operationId,
         },
       },
+    },
+  });
+}
+
+// Only a resolved, qualifying exposure may unlock a spelltouched feat.
+export function recordFifthSixthSpellExposure(
+  raw: unknown,
+  spellId: string,
+  result: {
+    save?: { success: boolean };
+    attackHit?: boolean;
+    resisted?: boolean;
+    arcaneFailure?: { failed: boolean };
+    conditionFailure?: { failed: boolean };
+  },
+  saveRequired: boolean,
+) {
+  const parsed = characterSheetSchema.safeParse(raw);
+  if (!parsed.success || parsed.data.system !== System.Dnd35) return raw;
+  const s = parsed.data,
+    context = s.details?.featContext;
+  if (
+    !context?.spelltouchedEnabled ||
+    !furtherExposureSpells.some((id) => id === spellId) ||
+    context.spellExposure?.includes(spellId) ||
+    (context.spellExposure?.length ?? 0) >= 64 ||
+    result.attackHit === false ||
+    result.resisted ||
+    result.arcaneFailure?.failed ||
+    result.conditionFailure?.failed ||
+    (saveRequired && result.save?.success !== false)
+  )
+    return raw;
+  return characterSheetSchema.parse({
+    ...s,
+    details: {
+      ...s.details,
+      featContext: { ...context, spellExposure: [...(context.spellExposure ?? []), spellId] },
     },
   });
 }

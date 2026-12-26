@@ -139,7 +139,7 @@ export function resolveConstructMovementReactions(
           (!reflexes && (state.has("flat-footed") || (clock.round === 1 && index > clock.turn)))
         )
           continue;
-        const budget = opportunityAllowance(actor, false);
+        const budget = opportunityAllowance(actor, false, state.abilityPenalty("dex"));
         const ledger = actor.details?.featContext?.movementReactions;
         const used =
           ledger?.encounterId === clock.encounterId && ledger.round === clock.round
@@ -368,7 +368,7 @@ export function resolveCharacterMovement(
             (enemyState.has("flat-footed") || (clock.round === 1 && index > clock.turn)))
         )
           continue;
-        const budget = opportunityAllowance(actor, false);
+        const budget = opportunityAllowance(actor, false, enemyState.abilityPenalty("dex"));
         const ledger = actor.details?.featContext?.movementReactions;
         const used =
           ledger?.encounterId === clock.encounterId && ledger.round === clock.round
