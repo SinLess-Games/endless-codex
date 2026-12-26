@@ -3666,6 +3666,68 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       castingConcentration: [{ roll: 12, dc: 16, modifier: 4, success: true }],
     });
     expect(defensePair[1]).toEqual(defensePair[0]);
+    const grappleSpell = {
+      ...exactDef,
+      id: "fixture-grapple-spell",
+      data: { ...exactDef.data, components: ["verbal"] },
+    };
+    await createD20CatalogStore(binding).publish(grappleSpell);
+    for (let n = 0; n < 2; n++) {
+      defensiveClock = await currentOrder.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: defensiveClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!defensiveClock) throw Error("grapple casting turn");
+    }
+    const grappleSpellCaster = await store.readSheet(
+      player.token,
+      campaign.id,
+      threatenedCaster.id,
+      now,
+    );
+    if (!grappleSpellCaster || grappleSpellCaster.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("grapple caster");
+    await writeSpellFixture(threatenedCaster.id, {
+      ...casterTemplate,
+      details: {
+        ...casterTemplate.details,
+        conditions: [{ conditionId: "grappling" }],
+        feats: [{ featId: "combat-casting" }],
+        spellcasting: [
+          {
+            ...spellFixture.details.spellcasting[0],
+            spells: [{ spellId: grappleSpell.id, level: 1, prepared: 1 }],
+          },
+        ],
+      },
+    });
+    const grappleStore = createCampaignSpellStore(binding, () => 17);
+    const grappleCast = {
+      ...defended,
+      operationId: crypto.randomUUID(),
+      casterRevision: grappleSpellCaster.revision,
+      targetRevision: grappleSpellCaster.revision,
+      encounterVersion: defensiveClock.version,
+      defensively: undefined,
+      spellId: grappleSpell.id,
+    };
+    const grappleSpellPair = await Promise.all([
+      grappleStore.cast(owner.token, campaign.id, grappleCast, now),
+      grappleStore.cast(owner.token, campaign.id, grappleCast, now),
+    ]);
+    expect(grappleSpellPair[0]).toMatchObject({
+      interrupted: false,
+      slotsUsed: 1,
+      castingConcentration: [{ roll: 17, dc: 21, modifier: 4, success: true }],
+    });
+    expect(grappleSpellPair[1]).toEqual(grappleSpellPair[0]);
     const endedDefensive = await currentOrder.transition(
       owner.token,
       campaign.id,

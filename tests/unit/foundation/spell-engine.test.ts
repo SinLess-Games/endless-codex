@@ -599,3 +599,53 @@ it("requires a DC 26 caster level check to heal clay golem cursed wounds", () =>
     targetSheet: { details: { combat: { hitPoints: { current: 19, cursedWound: 1 } } } },
   });
 });
+
+it("allows reviewed grapple-compatible spells after a server concentration check", async () => {
+  const { grappleCasting } = await import("@/shared/rules-engine/spell-engine");
+  const grap = {
+    ...caster,
+    details: {
+      ...caster.details,
+      conditions: [{ conditionId: "grappling" }],
+      feats: [{ featId: "combat-casting" }],
+    },
+  };
+  const without = { ...grap, details: { ...grap.details, feats: [] } };
+  expect(grappleCasting(grap as never, 1)).toMatchObject({
+    dc: 21,
+    modifier: (grappleCasting(without as never, 1)?.modifier ?? 0) + 4,
+  });
+  const spell = {
+    ...def,
+    extension: undefined,
+    data: {
+      level: 1,
+      traditions: ["divine"],
+      targeting: { mode: "creature" },
+      persistence: { mode: "instantaneous" },
+      resolution: { effects: [{ kind: "healing", amount: { kind: "fixed", value: 5 } }] },
+    },
+  };
+  expect(
+    campaignSpellEngine.cast(pin, { ...input, caster: grap, definition: spell }, () => 4),
+  ).toBeNull();
+  expect(
+    campaignSpellEngine.cast(
+      pin,
+      { ...input, caster: grap, definition: spell, verifiedGrappleCheck: true },
+      () => 4,
+    ),
+  ).toMatchObject({ healing: 5, slotsUsed: 1 });
+  expect(
+    campaignSpellEngine.cast(
+      pin,
+      {
+        ...input,
+        caster: grap,
+        definition: { ...spell, data: { ...spell.data, components: ["somatic"] } },
+        verifiedGrappleCheck: true,
+      },
+      () => 4,
+    ),
+  ).toBeNull();
+});

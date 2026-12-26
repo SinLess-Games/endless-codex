@@ -26,6 +26,7 @@ import {
   verifiedArtificer,
 } from "@/shared/rules-engine/original/artificer-runtime";
 import { classicConditionState, reviewedClassicCondition } from "./dnd35-conditions";
+import { combatCastingBonus } from "./dnd35-feat-fifth-sixth";
 import { concentrationAfterDamage } from "@/shared/rules-engine/concentration";
 import { campaignRulesEngine } from "@/shared/rules-engine";
 import { z } from "zod";
@@ -38,6 +39,30 @@ import { d20EntitySchema } from "@/shared/d20/entities";
 import type { RulesetPin } from "./engine";
 import { classicMetamagic } from "./dnd35-metamagic";
 import { validateClassicCasting, validWizardSpecialization } from "./dnd35-casting";
+type Classic = Extract<CharacterSheet, { system: CampaignSystem.Dnd35 }>;
+export function grappleCasting(s: Classic, level: number) {
+  const pinned = s.details?.conditions?.some((c) => c.conditionId === "pinned");
+  if (!pinned && !s.details?.conditions?.some((c) => c.conditionId === "grappling")) return null;
+  const freed = {
+    ...s,
+    details: {
+      ...s.details,
+      conditions: s.details?.conditions?.filter(
+        (c) => !["grappling", "pinned"].includes(c.conditionId),
+      ),
+    },
+  };
+  if (!classicConditionState(freed).canCast) return null;
+  const concentration = campaignRulesEngine
+    .evaluate({ system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 }, freed)
+    ?.statistics.find((x) => x.key === "skill.concentration");
+  return {
+    modifier:
+      (concentration?.value ?? 0) + combatCastingBonus(s, pinned ? "cast-pinned" : "cast-grappled"),
+    dc: 20 + level,
+    pinned: !!pinned,
+  };
+}
 type Roller = (sides: number) => number;
 type Input = {
   caster: unknown;
@@ -52,6 +77,7 @@ type Input = {
   metamagicFeatIds?: string[];
   conversionSpellId?: string;
   quickened?: boolean;
+  verifiedGrappleCheck?: boolean;
   gameMinute?: number;
   companionTarget?: true;
   familiarTouch?: {
@@ -268,6 +294,7 @@ export const classicSpells: SpellPlugin = {
     if (input.areaTargetCount !== undefined && legacy) return null;
     // Reference-only imports never become executable merely by having stat-block data.
     if (d.data.extension?.["srd35Source"] && !structured) return null;
+    const grapple = input.verifiedGrappleCheck ? grappleCasting(caster, input.level) : null;
     const casterState = classicConditionState(caster),
       targetState = classicConditionState(target);
     // Reject mechanics not yet implemented. A DM confirms distance and willingness
@@ -281,9 +308,10 @@ export const classicSpells: SpellPlugin = {
       hp.current <= 0 ||
       hp.current > hp.maximum ||
       (caster.details?.combat?.hitPoints?.current ?? 0) <= 0 ||
-      (!deliver && !casterState.canCast) ||
+      (!deliver && !casterState.canCast && !grapple) ||
       (!deliver && caster.details?.combat?.concentration) ||
       ((targetState.manualCombat || targetState.unknown.length > 0) &&
+        !(input.self && grapple) &&
         !structured?.effects.some(
           (e) => e.kind === "special" && e.mechanic === "targeted-dispel",
         )) ||
@@ -456,6 +484,25 @@ export const classicSpells: SpellPlugin = {
       (meta.empower && meta.maximize)
     )
       return null;
+    if (grapple) {
+      if (
+        legacy ||
+        rules.casting?.action === "full-round" ||
+        input.quickened ||
+        (grapple.pinned &&
+          !meta.silent &&
+          (rules.components?.includes("verbal") ||
+            rules.componentRequirements?.some((c) => c.kind === "verbal"))) ||
+        (!meta.still &&
+          (rules.components?.includes("somatic") ||
+            rules.componentRequirements?.some((c) => c.kind === "somatic"))) ||
+        rules.components?.some((c) => ["material", "focus", "divine-focus"].includes(c)) ||
+        rules.componentRequirements?.some((c) =>
+          ["material", "focus", "divine-focus"].includes(c.kind),
+        )
+      )
+        return null;
+    }
     if (
       conversion &&
       ((source.conversion === "summon-nature-ally"

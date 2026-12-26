@@ -165,7 +165,11 @@ import {
 import { planarAllySchema, negotiatePlanarAlly } from "@/shared/rules-engine/dnd35-planar-ally";
 import { selectSummonOption } from "@/shared/rules-engine/dnd35-summon-options";
 import { resolveClassicCounterspell } from "@/shared/rules-engine/dnd35-counterspell";
-import { campaignSpellEngine, castSpellArea } from "@/shared/rules-engine/spell-engine";
+import {
+  campaignSpellEngine,
+  castSpellArea,
+  grappleCasting,
+} from "@/shared/rules-engine/spell-engine";
 import { createD20CatalogStore, d20Fingerprint } from "./d20-catalog";
 import { d20EntitySchema } from "@/shared/d20/entities";
 import { authenticated, eligible, sessionArgs } from "./authorization";
@@ -2448,7 +2452,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         operationId: d.operationId,
         revision: d.expectedRevision + 1,
         targetRevision: d.targetRevision + Number(targetChanged),
-        ...(reaction || d.defensively
+        ...(reaction || d.defensively || grappling
           ? {
               provoked: reaction?.reactions ?? [],
               interrupted,
@@ -6587,6 +6591,11 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       }
       const verifiedMaterialIds = materials.map((m) => m.id);
       const original = characterSheetSchema.safeParse(JSON.parse(row.caster));
+      const grapple =
+        original.success && original.data.system === CampaignSystem.Dnd35
+          ? grappleCasting(original.data, d.level)
+          : null;
+      if (grapple && (d.defensively || !d.encounterId)) return null;
       const mapped =
         !d.quickened &&
         original.success &&
@@ -6596,7 +6605,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const rows = mapped ? await reactionRows(campaignId, clock, args[1]) : [];
       if (!rows) return null;
       const reaction =
-        mapped && !d.defensively
+        mapped && !d.defensively && !grapple
           ? resolveActionReactions(
               JSON.parse(row.caster),
               d.casterId,
@@ -6605,7 +6614,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               roll,
             )
           : null;
-      if (mapped && !d.defensively && !reaction) return null;
+      if (mapped && !d.defensively && !grapple && !reaction) return null;
       if (d.defensively && !mapped) return null;
       const modifier = reaction
         ? (campaignRulesEngine
@@ -6629,6 +6638,15 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           dc = 15 + d.level;
         castingConcentration.push({ roll: die, dc, modifier, success: die + modifier >= dc });
       }
+      if (grapple) {
+        const die = roll(20);
+        castingConcentration.push({
+          roll: die,
+          dc: grapple.dc,
+          modifier: grapple.modifier,
+          success: die + grapple.modifier >= grapple.dc,
+        });
+      }
       const interrupted = !!reaction?.stopped || castingConcentration.some((x) => !x.success);
       const reacted = (id: string) => reaction?.updates.find((x) => x.characterId === id)?.sheet;
       const currentTarget = (id: string) =>
@@ -6640,6 +6658,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         pin,
         {
           ...d,
+          verifiedGrappleCheck: !!grapple,
           caster: interrupted
             ? JSON.parse(row.caster)
             : (reaction?.sheet ?? JSON.parse(row.caster)),
@@ -6742,7 +6761,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         spellRevision: d.spellRevision,
         level: d.level,
         slotsUsed: computed.slotsUsed,
-        ...(reaction || d.defensively
+        ...(reaction || d.defensively || grapple
           ? { provoked: reaction?.reactions ?? [], interrupted, castingConcentration }
           : {}),
         targets: updated.map((t) => t.result),
@@ -7037,6 +7056,11 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         }
       }
       const casterOriginal = characterSheetSchema.safeParse(JSON.parse(row.caster));
+      const grapple =
+        casterOriginal.success && casterOriginal.data.system === CampaignSystem.Dnd35
+          ? grappleCasting(casterOriginal.data, d.level)
+          : null;
+      if (grapple && (d.defensively || !d.encounterId)) return null;
       const provoking =
         clock?.status === "active" &&
         !d.quickened &&
@@ -7049,7 +7073,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const rows = provoking ? await reactionRows(campaignId, clock, args[1]) : [];
       if (!rows) return null;
       const reaction =
-        provoking && !d.defensively
+        provoking && !d.defensively && !grapple
           ? resolveActionReactions(
               JSON.parse(row.caster),
               d.casterId,
@@ -7058,7 +7082,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               roll,
             )
           : null;
-      if (provoking && !d.defensively && !reaction) return null;
+      if (provoking && !d.defensively && !grapple && !reaction) return null;
       if (d.defensively && !provoking) return null;
       const reactedTarget = reaction?.updates.find((x) => x.characterId === d.targetId)?.sheet;
       const modifier = reaction
@@ -7087,6 +7111,15 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           dc = 15 + d.level;
         castingConcentration.push({ roll: die, dc, modifier, success: die + modifier >= dc });
       }
+      if (grapple) {
+        const die = roll(20);
+        castingConcentration.push({
+          roll: die,
+          dc: grapple.dc,
+          modifier: grapple.modifier,
+          success: die + grapple.modifier >= grapple.dc,
+        });
+      }
       const interrupted = !!reaction?.stopped || castingConcentration.some((x) => !x.success);
       // For a lost spell, validate the declared spell and calculate its actual
       // expenditure using the pre-injury caster, but discard its effects.
@@ -7094,6 +7127,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         pin,
         {
           ...d,
+          verifiedGrappleCheck: !!grapple,
           caster: interrupted
             ? JSON.parse(row.caster)
             : (reaction?.sheet ?? JSON.parse(row.caster)),
@@ -7331,7 +7365,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         targetRevision:
           d.targetRevision + (self || targetChanged || counterUpdate?.id === d.targetId ? 1 : 0),
         ...out,
-        ...(reaction || d.defensively
+        ...(reaction || d.defensively || grapple
           ? { provoked: reaction?.reactions ?? [], interrupted, castingConcentration }
           : {}),
         ...(counterUpdate ? { counterspell: counterUpdate.result } : {}),
