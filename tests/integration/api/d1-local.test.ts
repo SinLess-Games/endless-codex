@@ -5664,9 +5664,32 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ state: "saved" });
+    const areaVictim = await store.createCharacter(
+      owner.token,
+      campaign.id,
+      { name: "Dispel area second target" },
+      now,
+    );
+    if (!areaVictim) throw Error("area victim");
+    expect(
+      await store.saveSheet(
+        owner.token,
+        campaign.id,
+        areaVictim.id,
+        1,
+        {
+          ...base,
+          details: {
+            combat: { hitPoints: { current: 100, maximum: 100 }, armorClass: {}, initiative: {} },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
     let killerDie = 0;
-    const killerClockStore = createCampaignEncounterStore(binding, () =>
-      ++killerDie === 1 ? 20 : 1,
+    const killerClockStore = createCampaignEncounterStore(
+      binding,
+      () => [20, 10, 1][killerDie++ % 3],
     );
     const oldKillerClock = await killerClockStore.current(owner.token, campaign.id, now);
     if (!oldKillerClock) throw Error("killer old clock");
@@ -5680,6 +5703,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         participants: [
           { characterId: builder.id, sheetRevision: beforeKiller.revision },
           { characterId: killTarget.id, sheetRevision: 2 },
+          { characterId: areaVictim.id, sheetRevision: 2 },
         ],
       },
       now,
@@ -5765,7 +5789,29 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       }),
       killTarget.id,
     ).run();
-    for (let n = 0; n < 2; n++) {
+    const areaBefore = await store.readSheet(owner.token, campaign.id, areaVictim.id, now);
+    if (!areaBefore || areaBefore.sheet.system !== CampaignSystem.Dnd35) throw Error("area before");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...areaBefore.sheet,
+        details: {
+          ...areaBefore.sheet.details,
+          conditions: [
+            {
+              conditionId: "magic-modifier",
+              sourceId: "fixture-area-ward",
+              spellCasterLevel: 3,
+              spellEncounterId: killerClock.encounterId,
+              spellExpiresRound: 9,
+              spellModifier: { statistic: "armorClass.normal", type: "deflection", amount: 1 },
+            },
+          ],
+        },
+      }),
+      areaVictim.id,
+    ).run();
+    for (let n = 0; n < 3; n++) {
       killerClock = await killerClockStore.transition(
         owner.token,
         campaign.id,
@@ -5781,6 +5827,8 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     }
     const currentDispelTarget = await store.readSheet(owner.token, campaign.id, killTarget.id, now);
     if (!currentDispelTarget) throw Error("dispel target revision");
+    const areaCurrent = await store.readSheet(owner.token, campaign.id, areaVictim.id, now);
+    if (!areaCurrent) throw Error("area current");
     const dispelCommand = {
       ...killerAction,
       operationId: crypto.randomUUID(),
@@ -5788,7 +5836,13 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       targetRevision: currentDispelTarget.revision,
       encounterVersion: killerClock.version,
       fullNaturalAttack: undefined,
-      craftedCommand: { ...killerAction.craftedCommand, dispel: true },
+      craftedCommand: {
+        ...killerAction.craftedCommand,
+        dispel: true,
+        dispelTargets: [
+          { characterId: areaVictim.id, revision: areaCurrent.revision, distanceFeet: 20 },
+        ],
+      },
     };
     const killerDispelPair = await Promise.all([
       killerStore.summonAttack(owner.token, campaign.id, dispelCommand, now),
@@ -5796,10 +5850,14 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     ]);
     expect(killerDispelPair[0]).toMatchObject({
       dispelChecks: [{ sourceId: "fixture-ward", success: true }],
+      secondary: [{ characterId: areaVictim.id, hit: true, damage: 0 }],
       casterRevision: beforeKiller.revision + 2,
     });
     expect(killerDispelPair[1]).toEqual(killerDispelPair[0]);
     expect(await store.readSheet(owner.token, campaign.id, killTarget.id, now)).toMatchObject({
+      sheet: { details: { conditions: [] } },
+    });
+    expect(await store.readSheet(owner.token, campaign.id, areaVictim.id, now)).toMatchObject({
       sheet: { details: { conditions: [] } },
     });
     const wardDef = {
@@ -5818,7 +5876,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       builder.id,
       wardDef.id,
     ).run();
-    for (let n = 0; n < 2; n++) {
+    for (let n = 0; n < 3; n++) {
       killerClock = await killerClockStore.transition(
         owner.token,
         campaign.id,

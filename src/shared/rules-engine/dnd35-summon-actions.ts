@@ -36,6 +36,16 @@ export const summonActionSchema = z.strictObject({
       canSeeAndHear: z.literal(true),
       hasteDay: z.number().int().positive().optional(),
       dispel: z.literal(true).optional(),
+      dispelTargets: z
+        .array(
+          z.strictObject({
+            characterId: z.string().min(1).max(128),
+            revision: z.number().int().positive(),
+            distanceFeet: z.number().int().min(0).max(30),
+          }),
+        )
+        .max(32)
+        .optional(),
     })
     .optional(),
   astralSmite: z.literal(true).optional(),
@@ -286,6 +296,46 @@ const permanentProfiles: Record<
   "srd35-crafted-clay-golem": { bonus: 14, damage: "2d10+7", str: 25, dex: 9, hp: 90 },
   "srd35-crafted-psion-killer": { bonus: 20, damage: "2d10+10", str: 31, dex: 10, hp: 112 },
 };
+export function resolveConstructDispelTarget(
+  raw: unknown,
+  encounterId: string,
+  roll: (n: number) => number,
+) {
+  const parsed = characterSheetSchema.safeParse(raw);
+  if (!parsed.success || parsed.data.system !== CampaignSystem.Dnd35) return null;
+  const target = parsed.data,
+    seen = new Map<string, boolean>(),
+    checks: { sourceId: string; roll: number; dc: number; success: boolean }[] = [];
+  const effects = target.details?.conditions ?? [],
+    kept = effects.filter((x) => {
+      if (
+        !x.sourceId ||
+        x.spellEncounterId !== encounterId ||
+        x.spellCasterLevel === undefined ||
+        x.permanent
+      )
+        return true;
+      if (!seen.has(x.sourceId)) {
+        const n = roll(20);
+        if (!Number.isInteger(n) || n < 1 || n > 20) throw Error("Invalid dispel die");
+        const dc = 11 + x.spellCasterLevel;
+        const success = n + 10 >= dc;
+        seen.set(x.sourceId, success);
+        checks.push({ sourceId: x.sourceId, roll: n, dc, success });
+      }
+      return !seen.get(x.sourceId);
+    });
+  const sheet = characterSheetSchema.parse({
+    ...target,
+    details: { ...target.details, conditions: kept },
+  });
+  return {
+    sheet,
+    checks,
+    hit: checks.some((x) => x.success),
+    remainingHp: target.details?.combat?.hitPoints?.current ?? 0,
+  };
+}
 export function resolveCraftedConstructAttack(
   raw: unknown,
   target: unknown,
@@ -411,27 +461,12 @@ export function resolveCraftedConstructAttack(
     },
   });
   let targetSheet = characterSheetSchema.parse(sheet);
-  const dispelChecks: { sourceId: string; roll: number; dc: number; success: boolean }[] = [];
-  if (d.craftedCommand?.dispel && targetSheet.system === CampaignSystem.Dnd35) {
-    const seen = new Map<string, boolean>();
-    const effects = targetSheet.details?.conditions ?? [];
-    const kept = effects.filter((x) => {
-      if (!x.sourceId || !x.spellEncounterId || x.spellCasterLevel === undefined || x.permanent)
-        return true;
-      if (!seen.has(x.sourceId)) {
-        const n = roll(20),
-          dc = 11 + x.spellCasterLevel;
-        const success = n + 10 >= dc;
-        seen.set(x.sourceId, success);
-        dispelChecks.push({ sourceId: x.sourceId, roll: n, dc, success });
-      }
-      return !seen.get(x.sourceId);
-    });
-    targetSheet = characterSheetSchema.parse({
-      ...targetSheet,
-      details: { ...targetSheet.details, conditions: kept },
-    });
-  }
+  const dispelled = d.craftedCommand?.dispel
+    ? resolveConstructDispelTarget(targetSheet, d.encounterId, roll)
+    : null;
+  if (d.craftedCommand?.dispel && !dispelled) return null;
+  if (dispelled) targetSheet = dispelled.sheet;
+  const dispelChecks = dispelled?.checks ?? [];
   if (e.data.id === "srd35-crafted-clay-golem" && targetSheet.system === CampaignSystem.Dnd35) {
     const hp = targetSheet.details?.combat?.hitPoints,
       old = t.data.details?.combat?.hitPoints;

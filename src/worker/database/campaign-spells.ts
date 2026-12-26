@@ -151,6 +151,7 @@ import {
   resolveSummonAttack,
   resolveArtificerConstructAttack,
   resolveCraftedConstructAttack,
+  resolveConstructDispelTarget,
   resolveDruidCompanionAttack,
 } from "@/shared/rules-engine/dnd35-summon-actions";
 import {
@@ -5717,9 +5718,17 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             !caster.data.details?.wizard?.familiar))
       )
         return null;
-      const additional = d.astralAdditionalTargets ?? [];
+      const areaDispel = !!(
+        permanent &&
+        d.craftedCommand?.dispel &&
+        d.craftedCommand.dispelTargets?.length
+      );
+      if (d.craftedCommand?.dispelTargets && (!d.craftedCommand.dispel || !permanent)) return null;
+      const additional = areaDispel
+        ? d.craftedCommand!.dispelTargets!
+        : (d.astralAdditionalTargets ?? []);
       if (
-        (!d.astralMultiMode && !!additional.length) ||
+        (!d.astralMultiMode && !areaDispel && !!additional.length) ||
         (!!d.astralMultiMode && d.astralMultiMode === "cleave" && additional.length !== 1) ||
         new Set(additional.map((x) => x.characterId)).size !== additional.length ||
         additional.some((x) => x.characterId === d.casterId || x.characterId === d.targetId)
@@ -5896,6 +5905,23 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           roll,
           clock,
         );
+        if (resolved && areaDispel) {
+          for (const row of secondaryRows) {
+            const outcome = resolveConstructDispelTarget(
+              JSON.parse(row.sheet),
+              d.encounterId,
+              roll,
+            );
+            if (!outcome) return null;
+            secondary.push({
+              characterId: row.characterId,
+              sheet: outcome.sheet,
+              hit: outcome.hit,
+              damage: 0,
+              remainingHp: outcome.remainingHp,
+            });
+          }
+        }
       } else if (!summon) {
         if (row.system !== "dnd-3.5" || row.rulesetVersion !== 1 || row.sheetVersion !== 1)
           return null;
@@ -5959,7 +5985,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         targetRevision: d.targetRevision + (out.hit ? 1 : 0),
         summonId: d.summonId,
         ...(d.astralSpring ? { movementReactions: movementResults } : {}),
-        ...(d.astralMultiMode
+        ...(d.astralMultiMode || areaDispel
           ? {
               secondary: secondary.map((x) => ({
                 characterId: x.characterId,
