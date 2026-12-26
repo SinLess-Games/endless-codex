@@ -1,3 +1,4 @@
+import { psionicCraftRecipeSchema } from "./dnd35-psionic-item-recipe";
 import { spendPowerPoints } from "./dnd35-weapon-properties";
 import {
   activeFifthSixth,
@@ -172,27 +173,7 @@ function preservesMagicProperties(old: unknown, next: unknown) {
     b = propertyIds.safeParse(next ?? []);
   return a.success && b.success && a.data.every((id) => b.data.includes(id));
 }
-export const psionicCraftRecipeSchema = z.strictObject({
-  category: z.enum(["cognizance-crystal", "dorje", "psicrown", "arms-and-armor", "construct"]),
-  marketCopper: integer.min(1),
-  basePriceCopper: integer.min(1).optional(),
-  constructHp: integer.min(1).optional(),
-  baseItemId: identifier.optional(),
-  minimumManifester: z.number().int().min(1).max(200),
-  capacity: z.number().int().min(1).max(2000).optional(),
-  powers: z
-    .array(
-      z.strictObject({
-        id: identifier,
-        level: z.number().int().min(1).max(9),
-        points: z.number().int().min(1).max(200),
-        xp: integer.default(0),
-      }),
-    )
-    .max(16),
-  extraMaterialCopper: integer.default(0),
-  extraExperience: integer.default(0),
-});
+export { psionicCraftRecipeSchema } from "./dnd35-psionic-item-recipe";
 export function advancePsionicCraft(
   raw: unknown,
   entity: unknown,

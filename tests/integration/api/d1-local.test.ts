@@ -9324,6 +9324,92 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       );
       if (!astralClock) throw Error("astral turn");
     }
+    const crownDef = {
+      ...crystalDef,
+      id: "fixture-crafted-crown",
+      name: "Fixture astral crown",
+      data: { category: "psicrown", price: { amount: 47250, denomination: "gp" } },
+      extension: {
+        dnd35PsionicCraftRecipe: {
+          category: "psicrown",
+          marketCopper: 4725000,
+          minimumManifester: 18,
+          capacity: 900,
+          powers: [{ id: "srd35-power-astral-construct", level: 1, points: 17 }],
+        },
+      },
+    };
+    await createD20CatalogStore(binding).publish(crownDef);
+    await sql("INSERT INTO items(id,name) VALUES(?,?)", crownDef.id, crownDef.name).run();
+    const crownEntry = crypto.randomUUID();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES(?,?,?,1)",
+      crownEntry,
+      shaper.id,
+      crownDef.id,
+    ).run();
+    const crownBefore = await store.readSheet(player.token, campaign.id, shaper.id, now);
+    if (!crownBefore || crownBefore.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("crown sheet");
+    await fixtureWrite(shaper.id, {
+      ...crownBefore.sheet,
+      details: {
+        ...crownBefore.sheet.details,
+        psionicItems: [
+          {
+            inventoryEntryId: crownEntry,
+            itemId: crownDef.id,
+            category: "psicrown",
+            capacity: 900,
+            remaining: 900,
+          },
+        ],
+      },
+    });
+    const crownUse = {
+      ...shaperCmd,
+      operationId: crypto.randomUUID(),
+      expectedRevision: shaperRevision,
+      action: "astral-construct",
+      confirmed: true,
+      points: 3,
+      distanceFeet: 10,
+      astralChoices: [{ menu: "a", ability: "buff" }],
+      encounterId: astralClock.encounterId,
+      encounterVersion: astralClock.version,
+      storedInventoryEntryId: crownEntry,
+    };
+    const crownPair = await Promise.all([
+      crystalDiceStore.psionAction(owner.token, campaign.id, crownUse, now),
+      crystalDiceStore.psionAction(owner.token, campaign.id, crownUse, now),
+    ]);
+    expect(crownPair[0]).toMatchObject({ revision: ++shaperRevision });
+    expect(crownPair[1]).toEqual(crownPair[0]);
+    expect(await store.readSheet(player.token, campaign.id, shaper.id, now)).toMatchObject({
+      sheet: {
+        details: {
+          psionics: { currentPowerPoints: 4 },
+          psionicItems: [{ remaining: 897 }],
+          summonedCreatures: [{ summonId: crownUse.operationId, astral: { level: 2 } }],
+        },
+      },
+    });
+    // Reset synthetic fixture for the original boosted construct scenario.
+    await fixtureWrite(shaper.id, crownBefore.sheet);
+    for (let i = 0; i < 3; i++) {
+      astralClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: astralClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!astralClock) throw Error("crown turn");
+    }
     const astralAction = {
       ...shaperCmd,
       operationId: crypto.randomUUID(),

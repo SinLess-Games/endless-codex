@@ -11,7 +11,7 @@ import {
   chainPowerTargets,
   withoutOpposedPsionicInsight,
 } from "./dnd35-feat-fourth-ten";
-import { psionicCraftRecipeSchema } from "./dnd35-crafting";
+import { psionicCraftRecipeSchema } from "./dnd35-psionic-item-recipe";
 import { d20EntitySchema } from "@/shared/d20/entities";
 import { monkSpellResistance } from "./dnd35-monk";
 const id = z.string().min(1).max(128);

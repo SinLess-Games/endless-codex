@@ -3,6 +3,7 @@ import {
   createAstralConstruct,
   astralConstructProfile,
 } from "./dnd35-astral-construct";
+import { psionicCraftRecipeSchema } from "./dnd35-psionic-item-recipe";
 import { psionicFeatEligibility, psionicFeatRule, psionicFeatIds } from "./dnd35-psionic-feats";
 import { availablePowerPoints, spendPowerPoints } from "./dnd35-weapon-properties";
 import { paladinPathFeet } from "./dnd35-paladin";
@@ -195,6 +196,7 @@ export const psionCommandSchema = z.strictObject({
   metapsionic: z.enum(["empower-power", "maximize-power"]).optional(),
   points: z.number().int().min(1).max(100).optional(),
   astralChoices: astralChoicesSchema.optional(),
+  storedInventoryEntryId: id.optional(),
   boostConstruct: z.literal(true).optional(),
   astralCharge: z.literal(true).optional(),
   astralFiveFootStep: z.literal(true).optional(),
@@ -286,6 +288,7 @@ export function updatePsion(
     turn?: number;
   },
   roll: (sides: number) => number = () => 1,
+  itemDefinition?: unknown,
 ) {
   const a = characterSheetSchema.safeParse(raw),
     q = psionCommandSchema.safeParse(command);
@@ -294,7 +297,8 @@ export function updatePsion(
     d = s.details,
     c = q.data,
     b = verifiedPsion(s);
-  if (!d || (d.psion && !b)) return null;
+  if (!d || (d.psion && !b) || (c.storedInventoryEntryId && c.action !== "astral-construct"))
+    return null;
   const active = clock?.status === "active";
   const crystalActions = [
     "astral-construct",
@@ -793,6 +797,30 @@ export function updatePsion(
     });
   }
   if (c.action === "astral-construct") {
+    const stored = c.storedInventoryEntryId
+      ? d.psionicItems?.find(
+          (x) => x.inventoryEntryId === c.storedInventoryEntryId && x.category === "psicrown",
+        )
+      : undefined;
+    const item = d20EntitySchema.safeParse(itemDefinition);
+    const recipe = psionicCraftRecipeSchema.safeParse(
+      item.success ? item.data.extension?.dnd35PsionicCraftRecipe : undefined,
+    );
+    const crown =
+      stored &&
+      item.success &&
+      item.data.kind === "magic-item" &&
+      item.data.id === stored.itemId &&
+      item.data.metadata.visibility === "catalog" &&
+      recipe.success &&
+      recipe.data.category === "psicrown" &&
+      recipe.data.powers.find((x) => x.id === "srd35-power-astral-construct" && x.level === 1);
+    const ml = crown && recipe.success ? recipe.data.minimumManifester : b.level;
+    if (
+      c.storedInventoryEntryId &&
+      (!crown || b.discipline !== "metacreativity" || c.boostConstruct)
+    )
+      return null;
     if (
       !active ||
       !clock?.encounterId ||
@@ -801,20 +829,23 @@ export function updatePsion(
       !clock.order ||
       !c.confirmed ||
       !c.points ||
-      c.points > b.level ||
-      c.points > availablePowerPoints(psi) ||
+      c.points > ml ||
+      (crown
+        ? c.points > crown.points || c.points > stored!.remaining
+        : c.points > availablePowerPoints(psi)) ||
       !c.astralChoices ||
       c.distanceFeet === undefined ||
-      c.distanceFeet > 25 + 5 * Math.floor(b.level / 2) ||
+      c.distanceFeet > 25 + 5 * Math.floor(ml / 2) ||
       effectiveInt < 11 ||
       incapacitated ||
       d.conditions?.length ||
-      !learned.some((x) => x.powerId === "srd35-power-astral-construct" && x.level === 1) ||
+      (!crown &&
+        !learned.some((x) => x.powerId === "srd35-power-astral-construct" && x.level === 1)) ||
       (d.summonedCreatures?.length ?? 0) >= 20
     )
       return null;
     const construct = createAstralConstruct(
-      s,
+      crown ? { ...s, details: { ...d, psionics: { ...psi, manifesterLevel: ml } } } : s,
       c.points,
       c.astralChoices,
       !!c.boostConstruct,
@@ -829,7 +860,14 @@ export function updatePsion(
     if (!construct) return null;
     return save({
       ...d,
-      psionics: spendPowerPoints(psi, c.points),
+      psionics: crown ? psi : spendPowerPoints(psi, c.points),
+      ...(crown
+        ? {
+            psionicItems: d.psionicItems?.map((x) =>
+              x === stored ? { ...x, remaining: x.remaining - c.points! } : x,
+            ),
+          }
+        : {}),
       summonedCreatures: [...(d.summonedCreatures ?? []), construct],
       psion: {
         ...b,

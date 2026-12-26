@@ -706,6 +706,76 @@ it("creates an actual boosted astral construct, waits a round, uses its slam and
     encounterId: enc,
     encounterVersion: 1,
   };
+  const crown = {
+    ...shaper,
+    details: {
+      ...shaper.details,
+      psionicItems: [
+        {
+          inventoryEntryId: "crown",
+          itemId: "fixture-crown",
+          category: "psicrown",
+          capacity: 900,
+          remaining: 18,
+        },
+      ],
+    },
+  };
+  const crownDef = {
+    schemaVersion: 1,
+    kind: "magic-item",
+    id: "fixture-crown",
+    name: "Crown",
+    revision: 1,
+    ruleset: pin,
+    metadata: {
+      visibility: "catalog",
+      tags: [],
+      source: {
+        key: "fixture",
+        locator: "fixture",
+        license: "original",
+        attributionKey: "fixture",
+      },
+    },
+    data: { category: "psicrown", price: { amount: 47250, denomination: "gp" } },
+    extension: {
+      dnd35PsionicCraftRecipe: {
+        category: "psicrown",
+        marketCopper: 4725000,
+        minimumManifester: 18,
+        capacity: 900,
+        powers: [{ id: "srd35-power-astral-construct", level: 1, points: 17 }],
+      },
+    },
+  };
+  const crownAction = {
+    ...action,
+    storedInventoryEntryId: "crown",
+    boostConstruct: undefined,
+    astralChoices: [choices[0]],
+  };
+  expect(updatePsion(crown, crownAction, clock, () => 1, crownDef)).toMatchObject({
+    details: {
+      psionics: { currentPowerPoints: shaper.details!.psionics!.currentPowerPoints },
+      psionicItems: [{ remaining: 15 }],
+      summonedCreatures: [{ expiresRound: 20, astral: { level: 2 } }],
+    },
+  });
+  expect(updatePsion(crown, crownAction, clock)).toBeNull();
+  expect(
+    updatePsion(crown, { ...crownAction, boostConstruct: true }, clock, () => 1, crownDef),
+  ).toBeNull();
+  expect(updatePsion(crown, { ...crownAction, points: 19 }, clock, () => 1, crownDef)).toBeNull();
+  expect(
+    updatePsion(
+      crown,
+      { ...crownAction, storedInventoryEntryId: "unowned" },
+      clock,
+      () => 1,
+      crownDef,
+    ),
+  ).toBeNull();
   const created = updatePsion(s, action, clock);
   expect(created).toMatchObject({
     details: {

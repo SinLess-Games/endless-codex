@@ -2889,6 +2889,35 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       if (!row) return null;
       const rawSheet = JSON.parse(row.sheet),
         clock = row.clock ? JSON.parse(row.clock) : undefined;
+      const psionItemCommand = kind === "psion" ? psionCommandSchema.safeParse(d) : undefined;
+      const crownId = psionItemCommand?.success
+        ? psionItemCommand.data.storedInventoryEntryId
+        : undefined;
+      let crownItem: { itemId: string; revision: number; fingerprint: string } | null = null;
+      let crownDefinition: unknown;
+      if (crownId) {
+        crownItem = await primary()
+          .prepare(
+            "SELECT iv.item_id AS itemId,def.revision,def.fingerprint FROM character_inventory iv JOIN d20_catalog_entities def ON def.entity_id=iv.item_id AND def.system='dnd-3.5' AND def.ruleset_version=1 AND def.sheet_version=1 AND def.kind='magic-item' WHERE iv.character_id=? AND iv.id=? AND iv.quantity=1 ORDER BY def.revision DESC LIMIT 1",
+          )
+          .bind(d.characterId, crownId)
+          .first<{ itemId: string; revision: number; fingerprint: string }>();
+        if (!crownItem) return null;
+        const pin = { system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 };
+        crownDefinition = await createD20CatalogStore(db).resolveMatch(
+          {
+            kind: "magic-item",
+            id: crownItem.itemId,
+            revision: crownItem.revision,
+            ...pin,
+            fingerprint: crownItem.fingerprint,
+            visibility: "catalog",
+          },
+          crownItem.fingerprint,
+          pin,
+        );
+        if (!crownDefinition) return null;
+      }
       const wizardCmd = sorcererCommandSchema.safeParse(d);
       const copy = kind === "wizard" && d.action === "copy-spell";
       const startingBook = kind === "wizard" && d.action === "advance" && !rawSheet.details?.wizard,
@@ -3018,14 +3047,14 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       let updated =
         kind === "sorcerer" || kind === "wizard"
           ? sorcerer?.sheet
-          : (kind === "wilder"
-              ? updateWilder
-              : kind === "soulknife"
-                ? updateSoulknife
-                : kind === "psychicWarrior"
-                  ? updatePsychicWarrior
-                  : kind === "psion"
-                    ? updatePsion
+          : kind === "psion"
+            ? updatePsion(rawSheet, d, clock, roll, crownDefinition)
+            : (kind === "wilder"
+                ? updateWilder
+                : kind === "soulknife"
+                  ? updateSoulknife
+                  : kind === "psychicWarrior"
+                    ? updatePsychicWarrior
                     : kind === "fighter"
                       ? updateFighter
                       : kind === "ranger"
@@ -3178,6 +3207,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               moveGate +
               walletGuard +
               catalogGuard +
+              (crownItem
+                ? " AND EXISTS(SELECT 1 FROM character_inventory vi JOIN d20_catalog_entities ve ON ve.entity_id=vi.item_id AND ve.system=p.system AND ve.ruleset_version=p.ruleset_version AND ve.sheet_version=p.sheet_version AND ve.kind='magic-item' WHERE vi.character_id=ch.id AND vi.id=? AND vi.item_id=? AND vi.quantity=1 AND ve.revision=? AND ve.fingerprint=? AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=ve.system AND n.ruleset_version=ve.ruleset_version AND n.sheet_version=ve.sheet_version AND n.kind=ve.kind AND n.entity_id=ve.entity_id AND n.revision>ve.revision))"
+                : "") +
               (copy
                 ? " AND EXISTS(SELECT 1 FROM d20_catalog_entities v WHERE v.system=p.system AND v.ruleset_version=p.ruleset_version AND v.sheet_version=p.sheet_version AND v.kind='spell' AND v.entity_id=? AND v.revision=? AND v.fingerprint=? AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=v.system AND n.ruleset_version=v.ruleset_version AND n.sheet_version=v.sheet_version AND n.kind=v.kind AND n.entity_id=v.entity_id AND n.revision>v.revision))"
                 : "") +
@@ -3199,6 +3231,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             ...(moveGuard ? [d.encounterId, d.encounterVersion] : []),
             ...(walletGuard && wallet ? coins.map((unit) => wallet[unit]) : []),
             ...(bookGate ? [wizardBookItemId, wizardBookItemId, JSON.stringify(bookRows)] : []),
+            ...(crownItem
+              ? [crownId!, crownItem.itemId, crownItem.revision, crownItem.fingerprint]
+              : []),
             ...(copy && wizardCmd.success
               ? [wizardCmd.data.copySpellId!, wizardCmd.data.copySpellRevision!, spellFingerprint!]
               : []),
