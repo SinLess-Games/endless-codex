@@ -10763,6 +10763,122 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       ),
     ).toMatchObject({ status: "ended" });
 
+    const delayedBefore = await store.readSheet(player.token, campaign.id, psionHero.id, now);
+    const delayedEnemy = await store.readSheet(player.token, campaign.id, figTarget.id, now);
+    const delayedPrior = await barbClock.current(owner.token, campaign.id, now);
+    if (
+      !delayedBefore ||
+      delayedBefore.sheet.system !== CampaignSystem.Dnd35 ||
+      !delayedEnemy ||
+      !delayedPrior
+    )
+      throw Error("delay fixture");
+    await fixtureWrite(psionHero.id, {
+      ...delayedBefore.sheet,
+      details: {
+        ...delayedBefore.sheet.details,
+        feats: [...(delayedBefore.sheet.details?.feats ?? []), { featId: "delay-power" }],
+        psionics: { ...delayedBefore.sheet.details?.psionics, psionicFocus: true },
+        combat: {
+          ...delayedBefore.sheet.details?.combat,
+          hitPoints: { current: 10, maximum: 100 },
+        },
+      },
+    });
+    await fixtureWrite(figTarget.id, {
+      ...delayedEnemy.sheet,
+      details: {
+        ...delayedEnemy.sheet.details,
+        combat: {
+          ...delayedEnemy.sheet.details?.combat,
+          hitPoints: { current: 100, maximum: 100 },
+        },
+        conditions: [],
+      },
+    });
+    let delayClock = await createCampaignEncounterStore(
+      binding,
+      (() => {
+        let n = 0;
+        return () => [20, 1][n++ % 2];
+      })(),
+    ).start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: delayedPrior.version,
+        participants: [
+          { characterId: psionHero.id, sheetRevision: delayedBefore.revision },
+          { characterId: figTarget.id, sheetRevision: delayedEnemy.revision },
+        ],
+      },
+      now,
+    );
+    if (!delayClock) throw Error("delay clock");
+    if (delayClock.order[delayClock.turn].characterId !== psionHero.id) {
+      delayClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: delayClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!delayClock) throw Error("delay turn");
+    }
+    const delayRequest = {
+      ...psionAdvance,
+      operationId: crypto.randomUUID(),
+      expectedRevision: delayedBefore.revision,
+      action: "delay-personal-power",
+      powerId: "srd35-power-body-adjustment",
+      points: 7,
+      confirmed: true,
+      delayTrigger: "automatic",
+      encounterId: delayClock.encounterId,
+      encounterVersion: delayClock.version,
+    };
+    const delayedPair = await Promise.all([
+      crystalDiceStore.psionAction(owner.token, campaign.id, delayRequest, now),
+      crystalDiceStore.psionAction(owner.token, campaign.id, delayRequest, now),
+    ]);
+    expect(delayedPair[0]).toMatchObject({ revision: delayedBefore.revision + 1 });
+    expect(delayedPair[1]).toEqual(delayedPair[0]);
+    expect(await store.readSheet(player.token, campaign.id, psionHero.id, now)).toMatchObject({
+      sheet: {
+        details: {
+          combat: { hitPoints: { current: 10 } },
+          psionics: {
+            psionicFocus: false,
+            delayedPowers: [{ id: delayRequest.operationId, releaseRound: 6 }],
+          },
+        },
+      },
+    });
+    expect(
+      await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: delayClock.version,
+          action: "end",
+        },
+        now,
+      ),
+    ).toMatchObject({ status: "ended" });
+    expect(await store.readSheet(player.token, campaign.id, psionHero.id, now)).toMatchObject({
+      sheet: {
+        details: { combat: { hitPoints: { current: 22 } }, psionics: { delayedPowers: [] } },
+      },
+    });
+
     // The shaper is a separately advanced actual class, not a forged sheet.
     const shaper = await store.createCharacter(
       player.token,

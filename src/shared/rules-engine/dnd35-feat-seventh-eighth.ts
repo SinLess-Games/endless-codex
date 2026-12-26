@@ -1,7 +1,12 @@
-import type { CampaignSystem, CharacterSheet } from "@/shared/schemas/campaign-persistence";
+import {
+  characterSheetSchema,
+  CampaignSystem as System,
+  type CharacterSheet,
+} from "@/shared/schemas/campaign-persistence";
+
 import { classicRecordedLevel } from "./dnd35-progression";
 import { psionicFeatEligibility } from "./dnd35-psionic-feats";
-type Classic = Extract<CharacterSheet, { system: CampaignSystem.Dnd35 }>;
+type Classic = Extract<CharacterSheet, { system: System.Dnd35 }>;
 const norm = (id: string) => id.replace(/^srd35-feat-/, "");
 const weapon = (id: string) => id.replace(/^srd35-weapon-/, "");
 const has = (s: Classic, id: string, choice?: string) =>
@@ -196,4 +201,57 @@ export function diehardConscious(s: Classic) {
     hp.current < 0 &&
     hp.current > -10
   );
+}
+
+// Personal delayed powers have their manifestation choices fixed at payment; release never charges again.
+export function releaseDelayedPersonal(
+  raw: unknown,
+  encounterId: string,
+  round: number,
+  operationId?: string,
+  ended = false,
+) {
+  const a = characterSheetSchema.safeParse(raw);
+  if (!a.success || a.data.system !== System.Dnd35) return null;
+  const s = a.data,
+    d = s.details,
+    psi = d?.psionics,
+    records = psi?.delayedPowers ?? [];
+  if (!d || !psi) return null;
+  const due = records.filter(
+    (x) =>
+      x.encounterId === encounterId &&
+      (operationId
+        ? x.id === operationId && x.trigger === "manual"
+        : x.releaseRound <= round || ended),
+  );
+  if (!due.length) return null;
+  let hp = d.combat?.hitPoints;
+  const damage = { ...d.abilities?.damage };
+  for (const x of due) {
+    if ((hp?.current ?? 0) <= -10) continue;
+    if (
+      x.powerId === "srd35-power-body-adjustment" &&
+      hp?.current !== undefined &&
+      hp.maximum !== undefined
+    ) {
+      hp = {
+        ...hp,
+        current: Math.min(hp.maximum, hp.current + x.amount),
+        nonlethal: Math.max(0, (hp.nonlethal ?? 0) - x.amount),
+        stable: hp.current + x.amount >= 0 ? undefined : hp.stable,
+      };
+    } else if (x.powerId === "srd35-power-body-purification" && x.ability) {
+      damage[x.ability] = Math.max(0, (damage[x.ability] ?? 0) - x.amount);
+    }
+  }
+  return characterSheetSchema.parse({
+    ...s,
+    details: {
+      ...d,
+      combat: { ...d.combat, hitPoints: hp },
+      abilities: { ...d.abilities, damage },
+      psionics: { ...psi, delayedPowers: records.filter((x) => !due.includes(x)) },
+    },
+  });
 }

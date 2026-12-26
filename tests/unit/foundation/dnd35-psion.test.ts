@@ -2292,3 +2292,77 @@ it("uses an owned Vigor dorje for temporary HP with its own charge and duration"
     details: { combat: { hitPoints: { temporary: 0 } } },
   });
 });
+
+it("Delay Power pays focus and points at manifestation, releases a personal power once on command or fifth round", async () => {
+  const { releaseDelayedPersonal } =
+    await import("@/shared/rules-engine/dnd35-feat-seventh-eighth");
+  const s = run(level(10), "learn", {
+    powerIds: ["srd35-power-body-adjustment", "srd35-power-body-purification"],
+  }) as ReturnType<typeof level>;
+  const enc = crypto.randomUUID(),
+    op = crypto.randomUUID();
+  const sheet = {
+    ...s,
+    details: {
+      ...s.details,
+      feats: [...(s.details?.feats ?? []), { featId: "delay-power" }],
+      psionics: { ...s.details?.psionics, psionicFocus: true },
+      combat: { ...s.details?.combat, hitPoints: { current: 10, maximum: 60 } },
+    },
+  };
+  const clock = {
+    status: "active",
+    encounterId: enc,
+    version: 1,
+    round: 1,
+    order: [{ characterId: "one" }],
+    turn: 0,
+  };
+  const d = {
+    ...cmd,
+    operationId: op,
+    action: "delay-personal-power",
+    encounterId: enc,
+    encounterVersion: 1,
+    confirmed: true,
+    powerId: "srd35-power-body-adjustment",
+    points: 7,
+    delayTrigger: "manual",
+  };
+  const staged = updatePsion(sheet, d, clock, () => 12);
+  expect(staged).toMatchObject({
+    details: {
+      combat: { hitPoints: { current: 10 } },
+      psionics: {
+        currentPowerPoints: (s.details?.psionics?.currentPowerPoints ?? 0) - 7,
+        psionicFocus: false,
+        delayedPowers: [{ id: op, amount: 12, releaseRound: 6 }],
+      },
+    },
+  });
+  expect(releaseDelayedPersonal(staged, enc, 5)).toBeNull();
+  const automatic = releaseDelayedPersonal(staged, enc, 6);
+  expect(automatic).toMatchObject({
+    details: { combat: { hitPoints: { current: 22 } }, psionics: { delayedPowers: [] } },
+  });
+  expect(releaseDelayedPersonal(automatic, enc, 6)).toBeNull();
+  const manual = updatePsion(
+    staged,
+    {
+      ...cmd,
+      action: "release-delayed-power",
+      confirmed: true,
+      delayedPowerId: op,
+      encounterId: enc,
+      encounterVersion: 2,
+    },
+    { ...clock, version: 2, round: 2 },
+    () => {
+      throw Error("already rolled");
+    },
+  );
+  expect(manual).toMatchObject({
+    details: { combat: { hitPoints: { current: 22 } }, psionics: { delayedPowers: [] } },
+  });
+  expect(updatePsion(sheet, { ...d, points: 6 }, clock, () => 12)).toBeNull();
+});

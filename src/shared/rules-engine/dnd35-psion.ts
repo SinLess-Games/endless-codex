@@ -1,3 +1,4 @@
+import { activeSeventhEighth, releaseDelayedPersonal } from "./dnd35-feat-seventh-eighth";
 import {
   astralChoicesSchema,
   createAstralConstruct,
@@ -170,6 +171,8 @@ export const psionCommandSchema = z.strictObject({
     "choose-feat",
     "recover",
     "manifest",
+    "delay-personal-power",
+    "release-delayed-power",
     "astral-construct",
     "item-vigor",
     "astral-injury",
@@ -198,6 +201,8 @@ export const psionCommandSchema = z.strictObject({
   discipline: z.enum(psionDisciplines).optional(),
   powerIds: z.array(id).min(1).max(36).optional(),
   powerId: id.optional(),
+  delayedPowerId: z.uuid().optional(),
+  delayTrigger: z.enum(["manual", "automatic"]).optional(),
   metapsionic: z.enum(["empower-power", "maximize-power"]).optional(),
   points: z.number().int().min(1).max(100).optional(),
   astralChoices: astralChoicesSchema.optional(),
@@ -319,6 +324,8 @@ export function updatePsion(
     return null;
   const active = clock?.status === "active";
   const crystalActions = [
+    "delay-personal-power",
+    "release-delayed-power",
     "astral-construct",
     "item-vigor",
     "astral-injury",
@@ -808,6 +815,65 @@ export function updatePsion(
   if (!b || !psi) return null;
   const p = psionProfile(b.level, int)!;
   const learned = psi.powers ?? [];
+  if (c.action === "release-delayed-power")
+    return c.confirmed && c.delayedPowerId && clock?.encounterId && clock.round && !incapacitated
+      ? releaseDelayedPersonal(s, clock.encounterId, clock.round, c.delayedPowerId)
+      : null;
+  if (c.action === "delay-personal-power") {
+    if (
+      !active ||
+      !clock?.encounterId ||
+      !clock.round ||
+      !c.confirmed ||
+      !c.delayTrigger ||
+      !c.points ||
+      c.points < 7 ||
+      c.points > b.level ||
+      c.points > availablePowerPoints(psi) ||
+      !psi.psionicFocus ||
+      !activeSeventhEighth(s, "delay-power") ||
+      incapacitated ||
+      d.conditions?.length ||
+      effectiveInt < 13 ||
+      !c.powerId ||
+      !learned.some((x) => x.powerId === c.powerId && x.level === 3) ||
+      (psi.delayedPowers?.length ?? 0) >= 16
+    )
+      return null;
+    const baseCost = c.points - 2;
+    let amount = 0;
+    if (c.powerId === "srd35-power-body-adjustment") {
+      if (c.ability || (baseCost - 5) % 2 !== 0) return null;
+      for (let i = 0; i < 1 + (baseCost - 5) / 2; i++) {
+        const n = roll(12);
+        if (!Number.isInteger(n) || n < 1 || n > 12) return null;
+        amount += n;
+      }
+    } else if (c.powerId === "srd35-power-body-purification" && c.ability) amount = baseCost - 3;
+    else return null;
+    return save({
+      ...d,
+      psionics: {
+        ...spendPowerPoints(psi, c.points),
+        psionicFocus: false,
+        delayedPowers: [
+          ...(psi.delayedPowers ?? []),
+          {
+            id: c.operationId,
+            powerId: c.powerId,
+            encounterId: clock.encounterId,
+            releaseRound: clock.round + 5,
+            trigger: c.delayTrigger,
+            manifesterLevel: b.level,
+            points: baseCost,
+            amount,
+            ...(c.ability ? { ability: c.ability } : {}),
+          },
+        ],
+      },
+    });
+  }
+
   const has = (f: string) => d.feats?.some((x) => normal(x.featId) === f);
   const update = (psion: typeof b = b, psionics = psi) => save({ ...d, psion, psionics });
   if (c.action === "learn") {

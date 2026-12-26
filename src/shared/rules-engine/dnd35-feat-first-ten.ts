@@ -1018,6 +1018,20 @@ export function resolvePsionicDispel(
     checks.push({ conditionId: effect.conditionId, roll: n, dc, success });
     if (!success) keep.push(effect);
   }
+  const delayed = target.details?.psionics?.delayedPowers ?? [],
+    keptDelayed = [];
+  for (const effect of delayed) {
+    if (effect.encounterId !== clock.encounterId) {
+      keptDelayed.push(effect);
+      continue;
+    }
+    const n = roll(20);
+    if (!Number.isInteger(n) || n < 1 || n > 20) return null;
+    const dc = 11 + effect.manifesterLevel,
+      success = n + Math.min(ml, 10) + 2 * (c.points - 5) >= dc;
+    checks.push({ conditionId: "delayed-power", roll: n, dc, success });
+    if (!success) keptDelayed.push(effect);
+  }
   const spent = spendPowerPoints(psi, c.points);
   const sheet = characterSheetSchema.parse({
     ...s,
@@ -1031,7 +1045,13 @@ export function resolvePsionicDispel(
   });
   const targetSheet = characterSheetSchema.parse({
     ...target,
-    details: { ...target.details, conditions: keep },
+    details: {
+      ...target.details,
+      conditions: keep,
+      ...(delayed.length
+        ? { psionics: { ...target.details?.psionics, delayedPowers: keptDelayed } }
+        : {}),
+    },
   });
   return {
     sheet,

@@ -660,6 +660,22 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
       currentPowerPoints: whole.optional(),
       bonusPowerPoints: whole.optional(),
       psionicFocus: z.boolean().optional(),
+      delayedPowers: z
+        .array(
+          z.strictObject({
+            id: z.uuid(),
+            powerId: ref,
+            encounterId: z.uuid(),
+            releaseRound: whole,
+            trigger: z.enum(["manual", "automatic"]),
+            manifesterLevel: whole,
+            points: whole,
+            amount: whole,
+            ability: ability.optional(),
+          }),
+        )
+        .max(16)
+        .optional(),
       temporaryPowerPoints: whole.optional(),
       temporaryPowerExpiry: z
         .strictObject({ encounterId: z.uuid(), expiresRound: whole })

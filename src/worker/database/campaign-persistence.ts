@@ -718,6 +718,8 @@ export function createCampaignPersistenceStore(binding: D1Database) {
             old?.combat?.hitPoints?.cursedWound !== next?.combat?.hitPoints?.cursedWound ||
             JSON.stringify(old?.weaponPropertyUses) !== JSON.stringify(next?.weaponPropertyUses) ||
             JSON.stringify(old?.defendingWeapon) !== JSON.stringify(next?.defendingWeapon) ||
+            JSON.stringify(old?.psionics?.delayedPowers) !==
+              JSON.stringify(next?.psionics?.delayedPowers) ||
             old?.psionics?.temporaryPowerPoints !== next?.psionics?.temporaryPowerPoints ||
             JSON.stringify(old?.psionics?.temporaryPowerExpiry) !==
               JSON.stringify(next?.psionics?.temporaryPowerExpiry)

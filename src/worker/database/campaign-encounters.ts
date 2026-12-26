@@ -1,3 +1,4 @@
+import { releaseDelayedPersonal } from "@/shared/rules-engine/dnd35-feat-seventh-eighth";
 import { CampaignSystem, characterSheetSchema } from "@/shared/schemas/campaign-persistence";
 import { tickAlchemy, attachAlchemy } from "@/shared/rules-engine/dnd35-alchemy-use";
 import { expireDruidSharedEffects } from "@/shared/rules-engine/dnd35-druid";
@@ -322,6 +323,17 @@ export function createCampaignEncounterStore(db: D1Database, roll = secureDie) {
               : null;
           let changed =
             carried ?? poison ?? tick ?? druid ?? cleric ?? monk ?? bard ?? rage ?? next ?? alchemy;
+          const delayed =
+            state.status === "ended" || state.round > previous.round
+              ? releaseDelayedPersonal(
+                  changed ?? JSON.parse(r.sheet),
+                  previous.encounterId,
+                  state.round,
+                  undefined,
+                  state.status === "ended",
+                )
+              : null;
+          if (delayed) changed = delayed;
           const parsed = characterSheetSchema.safeParse(changed ?? JSON.parse(r.sheet));
           if (parsed.success && parsed.data.system === CampaignSystem.Dnd35) {
             const sheet = parsed.data,
