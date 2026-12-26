@@ -5967,6 +5967,38 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ state: "invalid" });
+    const nativeCloak = {
+      ...addEnchant,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 11,
+      workDay: 6,
+      upgradeEntryId: undefined,
+      addEnchantment: undefined,
+    };
+    const nativePair = await Promise.all([
+      casts.craftItem(owner.token, campaign.id, nativeCloak, now),
+      casts.craftItem(owner.token, campaign.id, nativeCloak, now),
+    ]);
+    expect(nativePair[0]).toMatchObject({ quantity: 1, revision: 12 });
+    expect(nativePair[1]).toEqual(nativePair[0]);
+    expect(await store.readSheet(owner.token, campaign.id, craftActor.id, now)).toMatchObject({
+      sheet: {
+        details: {
+          wondrousEnchantments: [
+            { inventoryEntryId: upgradeEntry },
+            {
+              recipeId: resistanceDef.id,
+              craftExperience: 0,
+              effects: [
+                { statistic: "save.fortitude", amount: 1 },
+                { statistic: "save.reflex", amount: 1 },
+                { statistic: "save.will", amount: 1 },
+              ],
+            },
+          ],
+        },
+      },
+    });
     const art = await store.createCharacter(
       player.token,
       campaign.id,

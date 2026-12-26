@@ -92,6 +92,7 @@ import {
   advancePsionicCraft,
   activateCraftedPsionicItem,
   repairCraftedConstruct,
+  reviewedWondrousEffects,
 } from "@/shared/rules-engine/dnd35-crafting";
 import {
   artificerWorkshopSchema,
@@ -5048,6 +5049,34 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             ],
           },
         });
+      }
+      if (
+        paid.quantity === 1 &&
+        sheet.system === CampaignSystem.Dnd35 &&
+        def.kind === "magic-item" &&
+        def.data.category === "wondrous"
+      ) {
+        const effects = reviewedWondrousEffects(def.id);
+        if (effects.length)
+          sheet = characterSheetSchema.parse({
+            ...sheet,
+            details: {
+              ...sheet.details,
+              wondrousEnchantments: [
+                ...(sheet.details?.wondrousEnchantments ?? []),
+                {
+                  id: d.operationId,
+                  inventoryEntryId,
+                  baseItemId: def.id,
+                  recipeId: def.id,
+                  recipeRevision: def.revision,
+                  priceCopper: def.data.price!.amount * 100,
+                  craftExperience: 0,
+                  effects,
+                },
+              ],
+            },
+          });
       }
       if (paid.quantity === 1 && sheet.system === CampaignSystem.Dnd35) {
         const magic = z

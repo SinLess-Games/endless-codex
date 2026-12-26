@@ -1015,3 +1015,16 @@ it("commands an owned permanent construct with its reviewed natural attack profi
     resolveCraftedConstructAttack(clay.actor, base, clay.item, command, (n) => (n === 20 ? 10 : n)),
   ).toMatchObject({ hit: true, damage: 27, berserk: false });
 });
+
+it("reviews the epic resistance cloak as a continuous equipped resistance effect", async () => {
+  const { reviewedWondrousEffects } = await import("@/shared/rules-engine/dnd35-crafting");
+  expect(reviewedWondrousEffects("ec-epic-resistance-cloak-plus-six")).toEqual(
+    ["fortitude", "reflex", "will"].map((save) => ({
+      statistic: "save." + save,
+      type: "resistance",
+      amount: 6,
+    })),
+  );
+  expect(reviewedWondrousEffects("srd35-wondrous-cloak-of-resistance-plus-8")).toEqual([]);
+  expect(reviewedWondrousEffects("srd35-wondrous-amulet-of-natural-armor-plus-2")).toHaveLength(2);
+});

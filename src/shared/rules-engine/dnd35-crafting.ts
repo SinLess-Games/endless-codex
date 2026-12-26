@@ -410,6 +410,39 @@ export function advancePsionicCraft(
 }
 
 export const craftingStages = z.enum(["start", "work", "cancel"]);
+export function reviewedWondrousEffects(id: string) {
+  const match =
+    /^srd35-wondrous-(cloak-of-resistance|bracers-of-armor|amulet-of-natural-armor)-plus-([1-8])$/.exec(
+      id,
+    );
+  if (id === "ec-epic-resistance-cloak-plus-six")
+    return ["fortitude", "reflex", "will"].map((save) => ({
+      statistic: "save." + save,
+      type: "resistance",
+      amount: 6,
+    }));
+  if (!match) return [];
+  const n = Number(match[2]);
+  if (match[1] === "cloak-of-resistance" && n <= 5)
+    return ["fortitude", "reflex", "will"].map((save) => ({
+      statistic: "save." + save,
+      type: "resistance",
+      amount: n,
+    }));
+  if (match[1] === "bracers-of-armor")
+    return ["normal", "flatFooted"].map((ac) => ({
+      statistic: "armorClass." + ac,
+      type: "armor",
+      amount: n,
+    }));
+  if (match[1] === "amulet-of-natural-armor" && n <= 5)
+    return ["normal", "flatFooted"].map((ac) => ({
+      statistic: "armorClass." + ac,
+      type: "enhancement-natural",
+      amount: n,
+    }));
+  return [];
+}
 export function advanceMagicCraft(
   raw: unknown,
   entity: unknown,
@@ -544,31 +577,8 @@ export function advanceMagicCraft(
     )
       return null;
     // Reviewed continuous abilities; all instances use exact catalog identity.
-    const match =
-      /^srd35-wondrous-(cloak-of-resistance|bracers-of-armor|amulet-of-natural-armor)-plus-([1-8])$/.exec(
-        item.id,
-      );
-    if (!match) return null;
-    const n = Number(match[2]);
-    if (match[1] === "cloak-of-resistance" && n <= 5)
-      enchantEffects = ["fortitude", "reflex", "will"].map((save) => ({
-        statistic: "save." + save,
-        type: "resistance",
-        amount: n,
-      }));
-    else if (match[1] === "bracers-of-armor")
-      enchantEffects = ["normal", "flatFooted"].map((ac) => ({
-        statistic: "armorClass." + ac,
-        type: "armor",
-        amount: n,
-      }));
-    else if (match[1] === "amulet-of-natural-armor" && n <= 5)
-      enchantEffects = ["normal", "flatFooted"].map((ac) => ({
-        statistic: "armorClass." + ac,
-        type: "enhancement-natural",
-        amount: n,
-      }));
-    else return null;
+    enchantEffects = reviewedWondrousEffects(item.id);
+    if (!enchantEffects.length) return null;
     // Existing item is not repurchased. Additional slotted magical powers are priced at 150%.
     // No cap on count; a receipt and the storage limit are operational, not a game rule.
     enchantBasePrice = Math.ceil(r.basePriceCopper * 1.5);
