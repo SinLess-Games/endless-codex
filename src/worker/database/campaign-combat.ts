@@ -67,6 +67,18 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         request = JSON.stringify(d);
       if (
         d.attackIndex !== 0 ||
+        (!!d.deepImpact &&
+          (!d.encounterId ||
+            !d.encounterVersion ||
+            d.alignedAttack ||
+            d.fullAttack ||
+            d.rangerStyle ||
+            d.monkStrike ||
+            d.deflect ||
+            d.cleaveFrom ||
+            d.sunderTargetAttackId ||
+            d.awesomeBlow ||
+            d.coupDeGrace)) ||
         (!!d.targetConstructEntryId &&
           (!d.encounterId ||
             d.distanceFeet === undefined ||
@@ -677,6 +689,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             awesomeBlow: d.awesomeBlow,
             awesomeDirection: d.awesomeDirection,
             alignedAttack: d.alignedAttack,
+            deepImpact: d.deepImpact,
             defending: d.defending,
             target: constructTarget ?? reactedTarget ?? JSON.parse(row.target),
             attackId: d.attackId,
@@ -785,6 +798,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             ...out,
             damage: 0,
             critical: false,
+            deathCriticalSaves: undefined,
             damageReduced: undefined,
             concentrationCheck: undefined,
             nonlethalDamage: undefined,
@@ -807,6 +821,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           psychicStrike: _psychic,
           concentrationCheck: _concentration,
           alignedAttack: _aligned,
+          deathCriticalSaves: _deathCritical,
           luckyRerolled: _lucky,
           ...unchanged
         } = out;

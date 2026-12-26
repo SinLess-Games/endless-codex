@@ -1,3 +1,4 @@
+import { activeSeventhEighth } from "./dnd35-feat-seventh-eighth";
 import { abilityFocusBonus } from "./dnd35-feat-first-ten";
 import { z } from "zod";
 import {
@@ -663,19 +664,25 @@ export function monkDeflect(
   const b = verifiedMonk(s),
     state = classicConditionState(s);
   if (
-    !b ||
-    !monkHasFeat(s, "deflect-arrows") ||
+    !activeSeventhEighth(s, "deflect-arrows") ||
     !request.aware ||
     !request.freeHand ||
     !request.ordinaryProjectile ||
     state.has("flat-footed") ||
     !state.canAttack ||
-    (b.lastDeflection?.encounterId === encounterId && b.lastDeflection.round === round)
+    (b?.lastDeflection?.encounterId === encounterId && b.lastDeflection.round === round) ||
+    (s.details?.featContext?.arrowDeflection?.encounterId === encounterId &&
+      s.details.featContext.arrowDeflection.round === round)
   )
     return null;
   return characterSheetSchema.parse({
     ...s,
-    details: { ...s.details, monk: { ...b, lastDeflection: { encounterId, round } } },
+    details: {
+      ...s.details,
+      ...(b
+        ? { monk: { ...b, lastDeflection: { encounterId, round } } }
+        : { featContext: { ...s.details?.featContext, arrowDeflection: { encounterId, round } } }),
+    },
   });
 }
 export const monkPalmReleaseSchema = z.strictObject({

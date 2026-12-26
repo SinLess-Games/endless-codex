@@ -1,3 +1,4 @@
+import { seventhEighthIds, seventhEighthEligibility } from "./dnd35-feat-seventh-eighth";
 import { availablePowerPoints, spendPowerPoints } from "./dnd35-weapon-properties";
 import {
   fifthSixthIds,
@@ -75,7 +76,8 @@ export function firstTenEligibility(s: Classic, raw: string, choice?: string) {
       nextTenEligibility(s, raw, armorProficient(s, "light")) ??
       thirdTenEligibility(s, raw, choice) ??
       fourthTenEligibility(s, raw) ??
-      fifthSixthEligibility(s, raw)
+      fifthSixthEligibility(s, raw) ??
+      seventhEighthEligibility(s, raw, choice)
     );
   return { status: missing.length ? ("unmet" as const) : ("met" as const), missing };
 }
@@ -827,13 +829,21 @@ export function updateFirstTen(
       ...thirdTenIds,
       ...fourthTenIds,
       ...fifthSixthIds,
+      ...seventhEighthIds,
       "gargantuan-wild-shape",
     ].some((x) => x === feat)
   )
     return null;
   const repeat =
-    feat === "ability-focus" || feat === "additional-magic-item-space" || feat === "bonus-domain";
-  const stack = feat === "armor-skin" || feat.startsWith("automatic-") || feat === "blinding-speed";
+    feat === "ability-focus" ||
+    feat === "additional-magic-item-space" ||
+    feat === "bonus-domain" ||
+    feat === "devastating-critical";
+  const stack =
+    feat === "damage-reduction" ||
+    feat === "armor-skin" ||
+    feat.startsWith("automatic-") ||
+    feat === "blinding-speed";
   if (
     (!stack && has(s, feat, repeat ? c.choice : undefined)) ||
     (!repeat && feat !== "aligned-attack" && c.choice)

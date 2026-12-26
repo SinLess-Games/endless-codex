@@ -1,3 +1,4 @@
+import { activeSeventhEighth } from "./dnd35-feat-seventh-eighth";
 import { colossalWildShape, gargantuanWildShape } from "./dnd35-feat-fourth-ten";
 import { expireFamiliarEffects } from "./dnd35-sorcerer";
 import { expirePaladinSharedEffects } from "./dnd35-paladin";
@@ -602,6 +603,9 @@ export function updateDruid(raw: unknown, command: unknown, clock?: Clock) {
             "medium",
             ...(b.level >= 8 ? ["large"] : []),
             ...(b.level >= 11 ? ["tiny"] : []),
+            ...(f.type === "animal" && activeSeventhEighth(s, "diminutive-wild-shape")
+              ? ["diminutive"]
+              : []),
             ...(b.level >= 15 ? ["huge"] : []),
             ...(f.type === "animal" && gargantuanWildShape(s) ? ["gargantuan"] : []),
             ...(f.type === "animal" && colossalWildShape(s) && gargantuanWildShape(s)

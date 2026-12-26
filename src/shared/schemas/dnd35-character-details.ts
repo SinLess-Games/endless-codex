@@ -435,6 +435,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
           fiveFootStep: z.boolean(),
         })
         .optional(),
+      arrowDeflection: z.strictObject({ encounterId: z.uuid(), round: whole }).optional(),
       movementReactions: z
         .strictObject({ encounterId: z.uuid(), round: whole, used: whole })
         .optional(),

@@ -1,3 +1,8 @@
+import {
+  deepImpactEligible,
+  epicDamageReduction,
+  deathCriticalDc,
+} from "./dnd35-feat-seventh-eighth";
 import { combatExpertiseAmount, immolationDamage } from "./dnd35-feat-fifth-sixth";
 import { chaoticRage, withoutOpposedPsionicInsight, bulwarkDefense } from "./dnd35-feat-fourth-ten";
 import {
@@ -64,6 +69,7 @@ type Input = {
   lucky?: { gameDay: number };
   gameDay?: number;
   alignedAttack?: string;
+  deepImpact?: true;
   awesomeBlow?: true;
   awesomeDirection?: { x: number; y: number };
   defending?: number;
@@ -124,6 +130,13 @@ type Result = {
     abilityDamage: number;
   };
   fullAttack?: Omit<Result, "targetSheet" | "fullAttack">[];
+  deathCriticalSaves?: {
+    feat: string;
+    roll: number;
+    dc: number;
+    modifier: number;
+    success: boolean;
+  }[];
   coupDeGraceSave?: { roll: number; dc: number; modifier: number; success: boolean };
   concentrationCheck?: { roll: number; dc: number; success: boolean };
 };
@@ -227,6 +240,18 @@ export const classicCombat: CombatPlugin = {
         input.rangerStyle ||
         input.coupDeGrace ||
         input.monkMixedIndex !== undefined)
+    )
+      return null;
+    if (
+      input.deepImpact &&
+      (!deepImpactEligible(attacker) ||
+        attack.mode !== "melee" ||
+        input.fullAttack ||
+        input.rangerStyle ||
+        input.rangerStep ||
+        input.monkMixedIndex !== undefined ||
+        input.coupDeGrace ||
+        input.alignedAttack)
     )
       return null;
     const anarchic = chaoticRage(attacker, target);
@@ -531,7 +556,9 @@ export const classicCombat: CombatPlugin = {
         : withoutOpposedPsionicInsight(target, attacker),
     );
     const baseAc = evalTarget?.statistics.find(
-      (x) => x.key === (attack.mode === "touch" ? "armorClass.touch" : "armorClass.normal"),
+      (x) =>
+        x.key ===
+        (attack.mode === "touch" || input.deepImpact ? "armorClass.touch" : "armorClass.normal"),
     )?.value;
     if (baseAc === undefined || !Number.isSafeInteger(baseAc)) return null;
     const precise =
@@ -666,9 +693,9 @@ export const classicCombat: CombatPlugin = {
       physical && attack.mode !== "touch"
         ? Math.max(
             0,
-            barbarianDamageReduction(target),
+            barbarianDamageReduction(target) + epicDamageReduction(target),
             ...(tags.has("bludgeoning") ? [] : [bladeproofSkin(target)]),
-            monkDamageReduction(target, tags),
+            monkDamageReduction(target, tags) + epicDamageReduction(target),
             ...reductions.map((r) => {
               const bypass =
                 r.bypass.length > 0 &&
@@ -735,6 +762,23 @@ export const classicCombat: CombatPlugin = {
         success = die === 20 || (die !== 1 && die + modifier >= dc);
       coupDeGraceSave = { roll: die, dc, modifier, success };
       if (!success) remainingHp = -10;
+    }
+    const deathCriticalSaves: NonNullable<Result["deathCriticalSaves"]> = [];
+    if (critical && remainingHp > -10) {
+      const checks = deathCriticalDc(
+        attacker,
+        target,
+        attack.weaponDefinitionId,
+        rangerFavoredEnemy(attacker, td.identity?.creatureTypeId, td.identity?.subtypeIds) > 0,
+      );
+      for (const spec of checks) {
+        const modifier = evalTarget?.statistics.find((x) => x.key === "save.fortitude")?.value;
+        if (modifier === undefined) return null;
+        const die = checked(20),
+          success = die === 20 || (die !== 1 && die + modifier >= spec.dc);
+        deathCriticalSaves.push({ ...spec, roll: die, modifier, success });
+        if (!success) remainingHp = -10;
+      }
     }
     const remainingNonlethal = (hp.nonlethal ?? 0) + nonlethal;
     if (remainingHp < -99999) return null;
@@ -852,7 +896,7 @@ export const classicCombat: CombatPlugin = {
       if (!updated) return null;
       actorAfter = updated;
     }
-    if (aligned) {
+    if (aligned || input.deepImpact) {
       const current = actorAfter?.system === CampaignSystem.Dnd35 ? actorAfter : attacker;
       actorAfter = characterSheetSchema.parse({
         ...current,
@@ -961,7 +1005,10 @@ export const classicCombat: CombatPlugin = {
       confirmation,
       critical,
       damage,
-      ...(reductions.length || barbarianDamageReduction(target) || monkDamageReduction(target, tags)
+      ...(reductions.length ||
+      epicDamageReduction(target) ||
+      barbarianDamageReduction(target) ||
+      monkDamageReduction(target, tags)
         ? { damageReduced }
         : {}),
       ...(attack.nonlethal ? { nonlethalDamage: nonlethal, remainingNonlethal } : {}),
@@ -988,6 +1035,7 @@ export const classicCombat: CombatPlugin = {
             },
           }
         : {}),
+      ...(deathCriticalSaves.length ? { deathCriticalSaves } : {}),
       ...(coupDeGraceSave ? { coupDeGraceSave } : {}),
       ...(concentration.check ? { concentrationCheck: concentration.check } : {}),
     };
@@ -1004,7 +1052,12 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
       );
       if (!plugin) return null;
       try {
-        if (input.rangerStep || (input.rangerStyle && (input.lucky || input.defending)))
+        if (
+          input.rangerStep ||
+          (input.deepImpact &&
+            (input.fullAttack || input.rangerStyle || input.monkFlurryWeapons)) ||
+          (input.rangerStyle && (input.lucky || input.defending))
+        )
           return null;
         if (input.rangerStyle) {
           const a = characterSheetSchema.safeParse(input.attacker);

@@ -21,6 +21,7 @@ export const combatAttackSchema = z
     awesomeDirection: z
       .strictObject({ x: z.number().int().min(-1).max(1), y: z.number().int().min(-1).max(1) })
       .optional(),
+    deepImpact: z.literal(true).optional(),
     alignedAttack: z.enum(["chaos", "law", "good", "evil", "chaotic", "lawful"]).optional(),
     sunderTargetAttackId: id.optional(),
     gameDay: z.number().int().min(1).max(999999).optional(),
@@ -114,6 +115,18 @@ const attackOutcome = z.strictObject({
   previousHp: z.number().int(),
   remainingHp: z.number().int(),
   remainingTemporary: z.number().int().nonnegative(),
+  deathCriticalSaves: z
+    .array(
+      z.strictObject({
+        feat: id,
+        roll: z.number().int().min(1).max(20),
+        dc: z.number().int(),
+        modifier: z.number().int(),
+        success: z.boolean(),
+      }),
+    )
+    .max(2)
+    .optional(),
   coupDeGraceSave: z
     .strictObject({
       roll: z.number().int().min(1).max(20),
