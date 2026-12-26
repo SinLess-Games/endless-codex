@@ -155,6 +155,7 @@ export const spellCastResultSchema = z.strictObject({
   confirmationRoll: z.number().int().min(1).max(20).optional(),
   resistanceRoll: z.number().int().min(1).max(20).optional(),
   resisted: z.boolean().optional(),
+  disguised: z.literal(true).optional(),
   conditionFailure: z
     .strictObject({
       condition: z.enum(["deafened", "entangled"]),

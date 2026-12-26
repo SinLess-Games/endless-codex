@@ -1,3 +1,4 @@
+import { activeSeventhEighth } from "./dnd35-feat-seventh-eighth";
 import { abilityFocusBonus } from "./dnd35-feat-first-ten";
 import { wilderEuphoria } from "./dnd35-wilder";
 import { paladinCourageBonus } from "./dnd35-paladin";
@@ -41,6 +42,7 @@ export const bardSongs: Record<
   { level: number; ranks: number; rounds: number; concentration: boolean }
 > = {
   countersong: { level: 1, ranks: 3, rounds: 10, concentration: true },
+  "deafening-song": { level: 1, ranks: 24, rounds: 10, concentration: false },
   fascinate: { level: 1, ranks: 3, rounds: 20, concentration: true },
   "inspire-courage": { level: 1, ranks: 3, rounds: 1000, concentration: false },
   "inspire-competence": { level: 3, ranks: 6, rounds: 20, concentration: true },
@@ -577,6 +579,8 @@ export function performBard(
   const old = b.active,
     song = cmd.song ?? old?.song;
   if (!song) return null;
+  if (song === "deafening-song" && (!activeSeventhEighth(sheet, "deafening-song") || !inCombat))
+    return null;
   const spec = bardSongs[song];
   const ranks = sheet.skillRankHalves.find((s) => s.skillId === cmd.performSkill)?.halves ?? 0;
   if (!cmd.performSkill.startsWith("perform-") && cmd.performSkill !== "perform") return null;
@@ -750,7 +754,8 @@ export function performBard(
         hp = td?.combat?.hitPoints;
       if (
         !td ||
-        (song !== "countersong" &&
+        (song !== "deafening-song" &&
+          song !== "countersong" &&
           song !== "song-of-freedom" &&
           td.combat?.immunities?.some((x) => ["mind-affecting", "enchantment"].includes(x)))
       )
@@ -759,7 +764,39 @@ export function performBard(
         conditions = [...(td.conditions ?? [])],
         immunities = [...(td.bardFascinationImmunity ?? [])],
         hpNext = hp;
-      if (song === "fascinate") {
+      if (song === "deafening-song") {
+        if (cmd.action === "maintain") continue;
+        if (
+          uid === cmd.characterId ||
+          td.combat?.immunities?.some((x) => x === "deafened" || x === "deafness")
+        )
+          continue;
+        const mod = statistic(t, "save.fortitude");
+        if (mod === undefined) return null;
+        const die = checkDie(roll, 20),
+          dc = 10 + Math.floor(b.level / 2) + Math.floor((sheet.abilityScores.cha - 10) / 2),
+          success = die === 20 || (die !== 1 && die + mod >= dc);
+        results.push({ characterId: uid, save: { die, modifier: mod, dc, success } });
+        if (!success) {
+          effects = [
+            ...prior,
+            {
+              id: active.id,
+              sourceCharacterId: cmd.characterId,
+              song,
+              encounterId: cmd.encounterId,
+              expiresRound: active.expiresRound,
+              amount: 0,
+            },
+          ];
+          conditions.push({
+            conditionId: "deafened",
+            sourceId: active.id,
+            managedCondition: true,
+            permanent: false,
+          });
+        }
+      } else if (song === "fascinate") {
         if (cmd.action === "maintain") continue;
         if (
           immunities.some(

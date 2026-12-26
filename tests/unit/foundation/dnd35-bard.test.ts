@@ -211,7 +211,7 @@ it("inspire courage has daily use, attack and damage bonuses, typed saves and li
   ).toBeNull();
 });
 it("qualifies every performance by level and skill and enforces concentration and target restrictions", () => {
-  expect(Object.keys(bardSongs)).toHaveLength(9);
+  expect(Object.keys(bardSongs).filter((x) => x !== "deafening-song")).toHaveLength(9);
   const b = hero(20),
     ally = hero(1);
   for (const song of [
@@ -549,4 +549,38 @@ it("keeps overlapping heroics from adding duplicate dodge and does not improve n
     details: { ...ally.details, bardEffects: [{ ...e, song: "countersong" as const, check: 22 }] },
   };
   expect(bardSituationalSave(singing, ["sonic"], -20, 2)).toBe(20);
+});
+
+it("Deafening Song uses a music attempt, Fortitude save and ten-round expiry", () => {
+  const hero20 = hero(20);
+  const b = {
+    ...hero20,
+    experience: 225000,
+    skillRankHalves: [{ skillId: "perform-sing", halves: 48 }],
+    details: {
+      ...hero20.details,
+      advancement: {
+        classLevels: [
+          { classId: "bard", level: 20 },
+          { classId: "fighter", level: 1 },
+        ],
+      },
+      feats: [...(hero20.details?.feats ?? []), { featId: "deafening-song" }],
+    },
+  } as Classic;
+  const targetSheet = hero(1),
+    members = [{ characterId: "ally", sheet: targetSheet }],
+    command = { ...music, song: "deafening-song" };
+  const hit = performBard(b, command, members, clock, () => 1, stats);
+  expect(hit).toMatchObject({
+    sheet: { details: { bard: { musicUsed: 1, active: { expiresRound: 11 } } } },
+    targets: [{ sheet: { details: { conditions: [{ conditionId: "deafened" }] } } }],
+  });
+  expect(expireBardMusic(hit?.targets[0].sheet, enc, 11, false)).toMatchObject({
+    details: { conditions: [] },
+  });
+  expect(performBard(b, command, members, clock, () => 20, stats)?.results).toMatchObject([
+    { save: { success: true } },
+  ]);
+  expect(performBard(hero20, command, members, clock, () => 1, stats)).toBeNull();
 });

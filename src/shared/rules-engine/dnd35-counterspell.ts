@@ -10,6 +10,7 @@ type Input = {
   level: number;
   incomingLevel: number;
   incomingCasterLevel: number;
+  incomingDisguised?: boolean;
   encounterId: string;
   encounterVersion: number;
   round: number;
@@ -54,6 +55,15 @@ export function resolveClassicCounterspell(input: Input, roll: (sides: number) =
     return null;
   const dispel = b.data.id === "dispel-magic";
   if (!dispel && a.data.id !== b.data.id) return null;
+  if (!dispel && input.incomingDisguised)
+    return {
+      sheet: characterSheetSchema.parse({
+        ...sheet,
+        details: { ...details, combat: { ...details.combat, readiedCounterspell: undefined } },
+      }),
+      spent: false,
+      success: false,
+    };
   const sources = details.spellcasting?.filter((s) => s.sourceId === input.sourceId) ?? [];
   if (sources.length !== 1) return null;
   const s = sources[0];

@@ -2,6 +2,7 @@ import {
   deepImpactEligible,
   epicDamageReduction,
   deathCriticalDc,
+  activeSeventhEighth,
 } from "./dnd35-feat-seventh-eighth";
 import { combatExpertiseAmount, immolationDamage } from "./dnd35-feat-fifth-sixth";
 import { chaoticRage, withoutOpposedPsionicInsight, bulwarkDefense } from "./dnd35-feat-fourth-ten";
@@ -870,9 +871,11 @@ export const classicCombat: CombatPlugin = {
           hitPoints: {
             ...hp,
             current: remainingHp,
-            ...(hp.stable !== undefined && (remainingHp < hp.current || remainingHp >= 0)
-              ? { stable: undefined }
-              : {}),
+            ...(remainingHp < 0 && remainingHp > -10 && activeSeventhEighth(target, "diehard")
+              ? { stable: true }
+              : hp.stable !== undefined && (remainingHp < hp.current || remainingHp >= 0)
+                ? { stable: undefined }
+                : {}),
             temporary: remainingTemporary,
             ...(attack.nonlethal ? { nonlethal: remainingNonlethal } : {}),
           },

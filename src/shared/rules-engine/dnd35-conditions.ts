@@ -1,3 +1,4 @@
+import { activeSeventhEighth } from "./dnd35-feat-seventh-eighth";
 import { cloakDanceConcealment } from "./dnd35-feat-fourth-ten";
 import { blindFight } from "./dnd35-feat-third-ten";
 import { wilderEnervated } from "./dnd35-wilder";
@@ -356,6 +357,11 @@ export function classicDyingTick(raw: unknown, roll: () => number) {
     classicConditionState(a.data).has("dead")
   )
     return null;
+  if (activeSeventhEighth(a.data, "diehard"))
+    return characterSheetSchema.parse({
+      ...a.data,
+      details: { ...d, combat: { ...d?.combat, hitPoints: { ...hp, stable: true } } },
+    });
   const die = roll();
   if (!Number.isInteger(die) || die < 1 || die > 100) return null;
   const stable = die <= 10,

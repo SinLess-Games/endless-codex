@@ -9,6 +9,7 @@ export const bardSongIds = [
   "song-of-freedom",
   "inspire-heroics",
   "mass-suggestion",
+  "deafening-song",
 ] as const;
 const id = z.string().min(1).max(128);
 export const bardStateSchema = z.strictObject({

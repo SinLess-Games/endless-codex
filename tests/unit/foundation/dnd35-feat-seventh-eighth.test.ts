@@ -72,6 +72,7 @@ const base = {
       "great-cleave",
       "improved-initiative",
       "endurance",
+      "diehard",
     ].map((featId) => ({ featId })),
     features: [
       { featureId: "bardic-music", category: "class" },
@@ -283,4 +284,30 @@ it("creates and mends reviewed universal items and mends wondrous items for half
       { id: "owned", definition: wondrous },
     ),
   ).toMatchObject({ quantity: 0, mended: true, copperSpent: 25000, experienceSpent: 20 });
+});
+
+it("stabilizes Diehard automatically and prices Disguise Spell at one extra slot", async () => {
+  const { classicDyingTick } = await import("@/shared/rules-engine/dnd35-conditions");
+  const { classicMetamagic } = await import("@/shared/rules-engine/dnd35-metamagic");
+  const s = {
+    ...base,
+    details: {
+      ...base.details,
+      combat: { ...base.details?.combat, hitPoints: { current: -3, maximum: 80 } },
+    },
+  } as Classic;
+  expect(
+    classicDyingTick(s, () => {
+      throw Error("must not roll");
+    }),
+  ).toMatchObject({ details: { combat: { hitPoints: { current: -3, stable: true } } } });
+  const caster = {
+    ...base,
+    details: {
+      ...base.details,
+      feats: [...(base.details?.feats ?? []), { featId: "disguise-spell" }],
+    },
+  } as Classic;
+  expect(classicMetamagic(caster, 1, 2, ["disguise-spell"])).toMatchObject({ disguise: true });
+  expect(classicMetamagic(caster, 1, 1, ["disguise-spell"])).toBeNull();
 });

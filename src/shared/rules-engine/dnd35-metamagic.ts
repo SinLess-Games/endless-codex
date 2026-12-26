@@ -1,3 +1,4 @@
+import { activeSeventhEighth } from "./dnd35-feat-seventh-eighth";
 import { automaticMetamagicRank } from "./dnd35-feat-next-ten";
 import type { CampaignSystem, CharacterSheet } from "@/shared/schemas/campaign-persistence";
 type Classic = Extract<CharacterSheet, { system: CampaignSystem.Dnd35 }>;
@@ -11,6 +12,7 @@ const deltas: Readonly<Record<string, number>> = {
   "enlarge-spell": 1,
   "widen-spell": 3,
   "quicken-spell": 4,
+  "disguise-spell": 1,
 };
 const core = (id: string) => (id.startsWith("srd35-feat-") ? id.slice(11) : id);
 export function classicMetamagic(
@@ -28,7 +30,8 @@ export function classicMetamagic(
     slotLevel > 9 ||
     slotLevel < baseLevel ||
     new Set(names).size !== names.length ||
-    names.some((n) => !Object.prototype.hasOwnProperty.call(deltas, n) || !owned.has(n))
+    names.some((n) => !Object.prototype.hasOwnProperty.call(deltas, n) || !owned.has(n)) ||
+    (names.includes("disguise-spell") && !activeSeventhEighth(sheet, "disguise-spell"))
   )
     return null;
   const automatic = names.filter((id) => automaticMetamagicRank(sheet, id) >= baseLevel);
@@ -51,5 +54,6 @@ export function classicMetamagic(
     enlarge: names.includes("enlarge-spell"),
     widen: names.includes("widen-spell"),
     quicken: names.includes("quicken-spell"),
+    disguise: names.includes("disguise-spell"),
   };
 }

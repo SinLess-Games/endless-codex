@@ -134,6 +134,7 @@ type Result = {
   confirmationRoll?: number;
   resistanceRoll?: number;
   resisted?: boolean;
+  disguised?: true;
   arcaneFailure?: { roll: number; chance: number; failed: boolean };
   conditionFailure?: {
     condition: "deafened" | "entangled";
@@ -1389,6 +1390,7 @@ export const classicSpells: SpellPlugin = {
           }
         : {}),
       ...(slotLevel !== input.level ? { slotLevel } : {}),
+      ...(meta.disguise ? { disguised: true as const } : {}),
       ...(domainCast ? { domainSlotUsed: true } : {}),
       ...(specialistCast ? { specialistSlotUsed: true } : {}),
       healing: Math.max(0, remainingHp - hp.current),

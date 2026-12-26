@@ -7312,6 +7312,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             level: v.level,
             incomingLevel: d.level,
             incomingCasterLevel: incomingLevel,
+            incomingDisguised: out.disguised,
             encounterId: d.encounterId,
             encounterVersion: d.encounterVersion,
             round: clock.round,
