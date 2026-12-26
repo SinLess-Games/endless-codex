@@ -690,6 +690,7 @@ export function createCampaignPersistenceStore(binding: D1Database) {
           if (
             JSON.stringify(old?.magicCraftProjects) !== JSON.stringify(next?.magicCraftProjects) ||
             JSON.stringify(old?.psionicItems) !== JSON.stringify(next?.psionicItems) ||
+            JSON.stringify(old?.craftedConstructs) !== JSON.stringify(next?.craftedConstructs) ||
             old?.magicCraftLastDay !== next?.magicCraftLastDay ||
             JSON.stringify(old?.wondrousEnchantments ?? []) !==
               JSON.stringify(next?.wondrousEnchantments ?? []) ||

@@ -20,6 +20,12 @@ export const magicItemActivationSchema = z.strictObject({
   inventoryEntryId: z.string().min(1).max(128),
   itemId: z.string().min(1).max(128),
   itemRevision: z.number().int().positive(),
+  rechargePoints: z.number().int().min(1).max(17).optional(),
+  attuneMinute: z.number().int().nonnegative().optional(),
+  gameMinute: z.number().int().nonnegative().optional(),
+  repairHp: z.number().int().min(1).max(20).optional(),
+  repairDay: z.number().int().positive().optional(),
+  powerId: z.string().min(1).max(128).optional(),
 });
 
 const heal = z.strictObject({
@@ -144,7 +150,15 @@ export function activateClassicMagicItem(
 }
 
 export const magicItemCraftSchema = magicItemActivationSchema
-  .omit({ inventoryEntryId: true })
+  .omit({
+    inventoryEntryId: true,
+    rechargePoints: true,
+    attuneMinute: true,
+    gameMinute: true,
+    repairHp: true,
+    repairDay: true,
+    powerId: true,
+  })
   .extend({
     sourceId: z.string().min(1).max(128),
     confirmedCraftingDays: z.number().int().min(1).max(365),

@@ -464,6 +464,40 @@ it("manifests reviewed Mind Thrust through barriers, spends focus even on failur
     bypass: { success: false },
     sheet: { details: { psionics: { psionicFocus: false } } },
   });
+  const crystal = {
+    ...s,
+    details: {
+      ...s.details,
+      psionicItems: [
+        {
+          inventoryEntryId: "crystal",
+          itemId: "fixture-crystal",
+          category: "cognizance-crystal",
+          capacity: 3,
+          remaining: 3,
+          attunedMinute: 20,
+        },
+      ],
+    },
+  };
+  const withCrystal = { ...action, storedInventoryEntryId: "crystal", gameMinute: 20 };
+  expect(
+    resolveTargetedPower(crystal, target, withCrystal, clock, (n) => (n === 20 ? 1 : n)),
+  ).toMatchObject({
+    pointsSpent: 3,
+    sheet: {
+      details: {
+        psionics: { currentPowerPoints: s.details!.psionics!.currentPowerPoints },
+        psionicItems: [{ remaining: 0 }],
+      },
+    },
+  });
+  expect(
+    resolveTargetedPower(crystal, target, { ...withCrystal, gameMinute: 19 }, clock, (n) => n),
+  ).toBeNull();
+  expect(
+    resolveTargetedPower(crystal, target, { ...withCrystal, points: 4 }, clock, (n) => n),
+  ).toBeNull();
   expect(cast({ points: 20 }, () => 1)).toBeNull();
   expect(cast({ lineOfSight: false }, () => 1)).toBeNull();
   expect(cast({ distanceFeet: 1000 }, () => 1)).toBeNull();

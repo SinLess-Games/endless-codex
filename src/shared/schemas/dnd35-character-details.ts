@@ -586,6 +586,12 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
     .optional(),
   spellRulesMode: z.enum(["recorded", "core-class"]).optional(),
   spellcasting: z.array(casting).max(32).optional(),
+  craftedConstructs: z
+    .array(
+      z.strictObject({ inventoryEntryId: ref, itemId: ref, currentHp: whole, maximumHp: whole }),
+    )
+    .max(128)
+    .optional(),
   psionicItems: z
     .array(
       z.strictObject({
@@ -600,6 +606,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         ]),
         capacity: whole,
         remaining: whole,
+        attunedMinute: whole.optional(),
       }),
     )
     .max(500)

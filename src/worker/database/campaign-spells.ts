@@ -90,6 +90,8 @@ import {
   advanceMagicCraft,
   advanceMundaneCraft,
   advancePsionicCraft,
+  activateCraftedPsionicItem,
+  repairCraftedConstruct,
 } from "@/shared/rules-engine/dnd35-crafting";
 import {
   artificerWorkshopSchema,
@@ -2250,6 +2252,26 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       if (clock?.status === "active" && clock.order[clock.turn]?.characterId !== d.characterId)
         return null;
       if (!clock) return null;
+      const stored = d.storedInventoryEntryId
+        ? await primary()
+            .prepare(
+              "SELECT item_id AS itemId FROM character_inventory WHERE character_id=? AND id=? AND quantity=1",
+            )
+            .bind(d.characterId, d.storedInventoryEntryId)
+            .first<{ itemId: string }>()
+        : null;
+      if (d.storedInventoryEntryId && !stored) return null;
+      if (stored) {
+        const parsed = characterSheetSchema.safeParse(JSON.parse(row.caster));
+        if (
+          !parsed.success ||
+          parsed.data.system !== CampaignSystem.Dnd35 ||
+          !parsed.data.details?.psionicItems?.some(
+            (x) => x.inventoryEntryId === d.storedInventoryEntryId && x.itemId === stored.itemId,
+          )
+        )
+          return null;
+      }
       const target = JSON.parse(row.target);
       const chain = d.chain ?? [];
       if (
@@ -2356,7 +2378,11 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         reaction?.stopped && spentSheet.system === CampaignSystem.Dnd35
           ? characterSheetSchema.parse({
               ...reaction.sheet,
-              details: { ...reaction.sheet.details, psionics: spentSheet.details?.psionics },
+              details: {
+                ...reaction.sheet.details,
+                psionics: spentSheet.details?.psionics,
+                psionicItems: spentSheet.details?.psionicItems,
+              },
             })
           : spentSheet;
       const targetChanged = updated.damage > 0 || !!changedTarget;
@@ -2411,6 +2437,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000" +
               channelGate +
               reactionGuard +
+              " AND (? IS NULL OR EXISTS(SELECT 1 FROM character_inventory vi WHERE vi.character_id=caster.id AND vi.id=? AND vi.item_id=? AND vi.quantity=1))" +
               " ON CONFLICT DO NOTHING",
           )
           .bind(
@@ -2431,6 +2458,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               : []),
             JSON.stringify(reactionsRows),
             args[1],
+            d.storedInventoryEntryId ?? null,
+            d.storedInventoryEntryId ?? null,
+            stored?.itemId ?? null,
           ),
         p
           .prepare(
@@ -4851,6 +4881,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
                   def,
                   { ...d, stage: d.stage, workDay: d.workDay },
                   wallet,
+                  d.upgradeEntryId && upgradeDefinition
+                    ? { id: d.upgradeEntryId, definition: upgradeDefinition }
+                    : undefined,
                 )
               : advanceMagicCraft(
                   JSON.parse(row.sheet),
@@ -4923,22 +4956,56 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               },
             })
           : craftedSheet;
-      if (
-        "psionicItem" in paid &&
-        paid.psionicItem &&
-        paid.quantity === 1 &&
-        sheet.system === CampaignSystem.Dnd35
-      )
+      const psiItem = z
+        .object({
+          category: z.enum([
+            "cognizance-crystal",
+            "dorje",
+            "psicrown",
+            "arms-and-armor",
+            "construct",
+          ]),
+          capacity: z.number().int().positive(),
+          remaining: z.number().int().nonnegative(),
+          constructHp: z.number().int().positive().optional(),
+        })
+        .safeParse("psionicItem" in paid ? paid.psionicItem : undefined);
+      if (psiItem.success && paid.quantity === 1 && sheet.system === CampaignSystem.Dnd35) {
+        const { category, capacity, remaining } = psiItem.data;
         sheet = characterSheetSchema.parse({
           ...sheet,
           details: {
             ...sheet.details,
             psionicItems: [
-              ...(sheet.details?.psionicItems ?? []),
-              { inventoryEntryId, itemId: d.itemId, ...paid.psionicItem },
+              ...(sheet.details?.psionicItems ?? []).filter(
+                (x) => x.inventoryEntryId !== inventoryEntryId,
+              ),
+              { inventoryEntryId, itemId: d.itemId, category, capacity, remaining },
             ],
           },
         });
+      }
+      if (paid.quantity === 1 && sheet.system === CampaignSystem.Dnd35) {
+        const magic = z
+          .object({ maximumHp: z.number().int().positive() })
+          .safeParse("craftedConstruct" in paid ? paid.craftedConstruct : undefined);
+        const hp = magic.success
+          ? magic.data.maximumHp
+          : psiItem.success
+            ? psiItem.data.constructHp
+            : undefined;
+        if (hp)
+          sheet = characterSheetSchema.parse({
+            ...sheet,
+            details: {
+              ...sheet.details,
+              craftedConstructs: [
+                ...(sheet.details?.craftedConstructs ?? []),
+                { inventoryEntryId, itemId: d.itemId, currentHp: hp, maximumHp: hp },
+              ],
+            },
+          });
+      }
       const result = {
           ...paid,
           ...(paid.quantity === 1 ? { inventoryEntryId } : {}),
@@ -5115,15 +5182,43 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         pin,
       );
       if (!def) return null;
-      const next = activateClassicMagicItem(
-        JSON.parse(row.sheet),
-        def,
-        d.inventoryEntryId,
-        row.quantity,
-        roll,
-      );
+      const walletRows =
+        d.repairHp !== undefined
+          ? await primary()
+              .prepare(
+                "SELECT denomination,balance FROM character_coin_balances WHERE character_id=?",
+              )
+              .bind(d.characterId)
+              .all<{ denomination: string; balance: number }>()
+          : null;
+      const wallet = {
+        cp: 0,
+        sp: 0,
+        gp: 0,
+        pp: 0,
+        ...Object.fromEntries((walletRows?.results ?? []).map((x) => [x.denomination, x.balance])),
+      };
+      if ((d.repairHp !== undefined) !== (d.repairDay !== undefined)) return null;
+      const next =
+        d.repairHp !== undefined && d.repairDay !== undefined
+          ? repairCraftedConstruct(
+              JSON.parse(row.sheet),
+              def,
+              { inventoryEntryId: d.inventoryEntryId, repairHp: d.repairHp, workDay: d.repairDay },
+              wallet,
+            )
+          : def.extension?.dnd35PsionicCraftRecipe
+            ? activateCraftedPsionicItem(JSON.parse(row.sheet), def, d, row.quantity, roll)
+            : activateClassicMagicItem(
+                JSON.parse(row.sheet),
+                def,
+                d.inventoryEntryId,
+                row.quantity,
+                roll,
+              );
       if (!next) return null;
       const { sheet, ...effect } = next;
+      const repairWallet = "wallet" in next ? next.wallet : null;
       const result = { ...effect, revision: d.expectedRevision + 1, operationId: d.operationId };
       const commit = crypto.randomUUID(),
         p = primary();
@@ -5136,7 +5231,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               scope +
               joins +
               gate +
-              " AND a.sheet=? AND iv.quantity=? AND def.fingerprint=? AND def.document=? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT DO NOTHING",
+              " AND a.sheet=? AND iv.quantity=? AND def.fingerprint=? AND def.document=? AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE coalesce((SELECT balance FROM character_coin_balances WHERE character_id=caster.id AND denomination=j.key),0)<>j.value) AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT DO NOTHING",
           )
           .bind(
             d.operationId,
@@ -5150,6 +5245,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             row.quantity,
             row.fingerprint,
             row.document,
+            JSON.stringify(repairWallet ? wallet : {}),
           ),
         p
           .prepare(
@@ -5165,6 +5261,15 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.operationId,
             commit,
           ),
+        ...Object.entries(repairWallet ?? {}).map(([unit, balance]) =>
+          p
+            .prepare(
+              "INSERT INTO character_coin_balances(character_id,denomination,balance,updated_at) SELECT ?,?,?,? WHERE 1=1" +
+                proof +
+                " ON CONFLICT(character_id,denomination) DO UPDATE SET balance=excluded.balance,updated_at=excluded.updated_at",
+            )
+            .bind(d.characterId, unit, balance, args[1], campaignId, d.operationId, commit),
+        ),
         ...(effect.consumed
           ? [
               row.quantity === 1

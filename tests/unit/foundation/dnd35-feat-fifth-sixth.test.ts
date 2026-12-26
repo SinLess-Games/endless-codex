@@ -291,7 +291,7 @@ it("builds a cognizance crystal and multi-day dorje project using real gold, XP 
       dnd35PsionicCraftRecipe: {
         category,
         marketCopper,
-        minimumManifester: category === "dorje" ? 1 : capacity,
+        minimumManifester: category === "dorje" ? marketCopper / 75000 : capacity,
         capacity,
         powers,
       },
@@ -438,4 +438,476 @@ it("uses a verified electrical injury receipt once for Conductivity", async () =
     ),
   ).toBeNull();
   expect(recordConductivity(a, 20, "fire", clock, cmd.operationId)).toEqual(a);
+});
+it("completes psionic crown, equipment upgrade, and distinct permanent construct recipes", async () => {
+  const { advancePsionicCraft, advanceMagicCraft } =
+    await import("@/shared/rules-engine/dnd35-crafting");
+  const s = {
+    ...base,
+    experience: 900000,
+    details: {
+      ...base.details,
+      psionics: {
+        ...base.details!.psionics,
+        manifesterLevel: 18,
+        maximumPowerPoints: 100,
+        currentPowerPoints: 100,
+        powers: [{ powerId: "srd35-power-astral-construct", level: 1 }],
+      },
+    },
+  };
+  const meta = {
+    visibility: "catalog",
+    tags: [],
+    source: { key: "fixture", locator: "fixture", license: "original", attributionKey: "fixture" },
+  };
+  const wallet = { cp: 0, sp: 0, gp: 100000, pp: 0 };
+  const command = {
+    operationId: crypto.randomUUID(),
+    itemId: "crown",
+    itemRevision: 1,
+    sourceId: "psionic",
+    stage: "start" as const,
+    workDay: 1,
+  };
+  const item = (id: string, category: string, price: number, recipe: object) => ({
+    schemaVersion: 1,
+    kind: "magic-item",
+    id,
+    name: id,
+    revision: 1,
+    ruleset: pin,
+    metadata: meta,
+    data: { category, price: { amount: price, denomination: "gp" } },
+    extension: { dnd35PsionicCraftRecipe: recipe },
+  });
+  const crown = item("crown", "psicrown", 47250, {
+    category: "psicrown",
+    marketCopper: 4725000,
+    minimumManifester: 18,
+    capacity: 900,
+    powers: [{ id: "srd35-power-astral-construct", level: 1, points: 17 }],
+  });
+  const crownStart = advancePsionicCraft(s, crown, command, wallet);
+  expect(crownStart).toMatchObject({
+    days: 48,
+    quantity: 0,
+    experienceSpent: 1890,
+    sheet: { details: { psionics: { currentPowerPoints: 83 } } },
+  });
+  const crownBeforeFinish = {
+    ...crownStart!.sheet,
+    details: {
+      ...(crownStart!.sheet as Classic).details,
+      magicCraftProjects: [
+        { ...(crownStart!.sheet as Classic).details!.magicCraftProjects![0], workedDays: 47 },
+      ],
+    },
+  };
+  expect(
+    advancePsionicCraft(
+      crownBeforeFinish,
+      crown,
+      { ...command, stage: "work", projectId: command.operationId, workDay: 48 },
+      crownStart!.wallet,
+    ),
+  ).toMatchObject({ quantity: 1, psionicItem: { capacity: 900, remaining: 900 } });
+  const master = {
+    schemaVersion: 1,
+    kind: "weapon",
+    id: "srd35-masterwork-weapon-longsword",
+    name: "Masterwork sword",
+    revision: 1,
+    ruleset: pin,
+    metadata: meta,
+    data: {
+      price: { amount: 315, denomination: "gp" },
+      damage: [{ dice: { count: 1, sides: 8 }, damageType: "slashing" }],
+    },
+  };
+  const enhance = item("enhance", "psionic-arms-and-armor", 2315, {
+    category: "arms-and-armor",
+    marketCopper: 231500,
+    basePriceCopper: 200000,
+    baseItemId: master.id,
+    minimumManifester: 5,
+    powers: [],
+  });
+  const upgrading = { ...command, itemId: "enhance", upgradeEntryId: "owned-sword" };
+  expect(advancePsionicCraft(s, enhance, upgrading, wallet)).toBeNull();
+  const upgraded = advancePsionicCraft(s, enhance, upgrading, wallet, {
+    id: "owned-sword",
+    definition: master,
+  });
+  expect(upgraded).toMatchObject({
+    quantity: 0,
+    copperSpent: 100000,
+    experienceSpent: 80,
+    days: 2,
+  });
+  expect(
+    advancePsionicCraft(
+      upgraded?.sheet,
+      enhance,
+      { ...upgrading, stage: "work", projectId: command.operationId, workDay: 2 },
+      upgraded!.wallet,
+      { id: "owned-sword", definition: master },
+    ),
+  ).toMatchObject({ quantity: 1 });
+  const construct = item("construct", "psionic-construct", 150000, {
+    category: "construct",
+    marketCopper: 15000000,
+    basePriceCopper: 14200000,
+    extraMaterialCopper: 800000,
+    constructHp: 112,
+    minimumManifester: 16,
+    powers: [],
+  });
+  const built = advancePsionicCraft(s, construct, { ...command, itemId: "construct" }, wallet);
+  expect(built).toMatchObject({
+    quantity: 0,
+    copperSpent: 7900000,
+    experienceSpent: 5680,
+    days: 142,
+  });
+  const ready = {
+    ...built!.sheet,
+    details: {
+      ...(built!.sheet as Classic).details,
+      magicCraftProjects: [
+        { ...(built!.sheet as Classic).details!.magicCraftProjects![0], workedDays: 141 },
+      ],
+    },
+  };
+  expect(
+    advancePsionicCraft(
+      ready,
+      construct,
+      {
+        ...command,
+        itemId: "construct",
+        stage: "work",
+        projectId: command.operationId,
+        workDay: 142,
+      },
+      built!.wallet,
+    ),
+  ).toMatchObject({ quantity: 1, psionicItem: { constructHp: 112 } });
+  const golem = {
+    ...item("golem", "construct", 40000, {}),
+    extension: {
+      dnd35CraftRecipe: {
+        family: "construct",
+        basePriceCopper: 4000000,
+        minimumCasterLevel: 11,
+        constructHp: 90,
+        constructMaterialCopper: 2150000,
+        constructExperience: 1540,
+        prerequisites: [],
+      },
+    },
+  };
+  const arc = advanceMagicCraft(
+    s,
+    golem,
+    { ...command, itemId: "golem", sourceId: "wizard" },
+    wallet,
+  );
+  expect(arc).toMatchObject({ quantity: 0, copperSpent: 2150000, experienceSpent: 1540, days: 40 });
+  const arcReady = {
+    ...arc!.sheet,
+    details: {
+      ...(arc!.sheet as Classic).details,
+      magicCraftProjects: [
+        { ...(arc!.sheet as Classic).details!.magicCraftProjects![0], workedDays: 39 },
+      ],
+    },
+  };
+  expect(
+    advanceMagicCraft(
+      arcReady,
+      golem,
+      {
+        ...command,
+        itemId: "golem",
+        sourceId: "wizard",
+        stage: "work",
+        projectId: command.operationId,
+        workDay: 40,
+      },
+      arc!.wallet,
+    ),
+  ).toMatchObject({ quantity: 1, craftedConstruct: { currentHp: 90, maximumHp: 90 } });
+});
+
+it("creates epic arms, armor, rods, staffs and wondrous items via the project engine", async () => {
+  const { advanceMagicCraft } = await import("@/shared/rules-engine/dnd35-crafting");
+  const s = {
+    ...base,
+    experience: 900000,
+    details: {
+      ...base.details,
+      spellcasting: base.details!.spellcasting!.map((x) => ({ ...x, casterLevel: 35 })),
+    },
+  };
+  const wallet = { cp: 0, sp: 0, gp: 100000, pp: 0 };
+  const command = {
+    operationId: crypto.randomUUID(),
+    itemId: "epic",
+    itemRevision: 1,
+    sourceId: "wizard",
+    stage: "start" as const,
+    workDay: 1,
+  };
+  for (const family of ["weapon", "armor", "rod", "staff", "wondrous"]) {
+    const e = {
+      schemaVersion: 1,
+      kind: "magic-item",
+      id: "epic",
+      name: "Epic fixture",
+      revision: 1,
+      ruleset: pin,
+      metadata: {
+        visibility: "catalog",
+        tags: [],
+        source: {
+          key: "fixture",
+          locator: "fixture",
+          license: "original",
+          attributionKey: "fixture",
+        },
+      },
+      data: {
+        category: family,
+        price: { amount: 10000, denomination: "gp" },
+        ...(family === "staff" ? { maximumCharges: 50 } : {}),
+      },
+      extension: {
+        dnd35EpicRecipe: true,
+        dnd35CraftRecipe: {
+          family,
+          basePriceCopper: 1000000,
+          minimumCasterLevel: 21,
+          charges: family === "staff" ? 50 : 1,
+          prerequisites: [],
+        },
+      },
+    };
+    const started = advanceMagicCraft(s, e, command, wallet);
+    expect(started).toMatchObject({
+      quantity: 0,
+      copperSpent: 500000,
+      experienceSpent: 10100,
+      days: 10,
+    });
+    const ready = {
+      ...started!.sheet,
+      details: {
+        ...(started!.sheet as Classic).details,
+        magicCraftProjects: [
+          { ...(started!.sheet as Classic).details!.magicCraftProjects![0], workedDays: 9 },
+        ],
+      },
+    };
+    expect(
+      advanceMagicCraft(
+        ready,
+        e,
+        { ...command, stage: "work", workDay: 10, projectId: command.operationId },
+        started!.wallet,
+      ),
+    ).toMatchObject({ quantity: 1, copperSpent: 0, experienceSpent: 0 });
+    const noFeat = {
+      ...s,
+      details: {
+        ...s.details,
+        feats: s.details!.feats!.filter((x) => !x.featId.startsWith("craft-epic-")),
+      },
+    };
+    expect(advanceMagicCraft(noFeat, e, command, wallet)).toBeNull();
+  }
+});
+it("repairs an owned crafted construct using the matching feat and wallet", async () => {
+  const { repairCraftedConstruct } = await import("@/shared/rules-engine/dnd35-crafting");
+  const meta = {
+    visibility: "catalog",
+    tags: [],
+    source: { key: "fixture", locator: "fixture", license: "original", attributionKey: "fixture" },
+  };
+  for (const category of ["construct", "psionic-construct"]) {
+    const e = {
+      schemaVersion: 1,
+      kind: "magic-item",
+      id: "construct",
+      name: "Construct fixture",
+      revision: 1,
+      ruleset: pin,
+      metadata: meta,
+      data: { category, price: { amount: 1000, denomination: "gp" } },
+    };
+    const s = {
+      ...base,
+      details: {
+        ...base.details,
+        craftedConstructs: [
+          { inventoryEntryId: "owned", itemId: "construct", currentHp: 20, maximumHp: 30 },
+        ],
+      },
+    };
+    const command = { inventoryEntryId: "owned", repairHp: 5, workDay: 1 },
+      wallet = { cp: 0, sp: 0, gp: 500, pp: 0 };
+    const repaired = repairCraftedConstruct(s, e, command, wallet);
+    expect(repaired).toMatchObject({
+      repaired: 5,
+      copperSpent: 25000,
+      wallet: { gp: 250 },
+      sheet: { details: { craftedConstructs: [{ currentHp: 25 }], magicCraftLastDay: 1 } },
+    });
+    expect(repairCraftedConstruct(repaired?.sheet, e, command, wallet)).toBeNull();
+    expect(repairCraftedConstruct(s, e, { ...command, repairHp: 11 }, wallet)).toBeNull();
+    expect(
+      repairCraftedConstruct(s, e, { ...command, inventoryEntryId: "not-owned" }, wallet),
+    ).toBeNull();
+  }
+});
+
+it("refuses invalid crystal recharging and unauthorized construct repairs without payment", async () => {
+  const { activateCraftedPsionicItem, repairCraftedConstruct, advancePsionicCraft } =
+    await import("@/shared/rules-engine/dnd35-crafting");
+  const crystal = {
+    schemaVersion: 1,
+    kind: "magic-item",
+    id: "crystal",
+    name: "Crystal",
+    revision: 1,
+    ruleset: pin,
+    metadata: {
+      visibility: "catalog",
+      tags: [],
+      source: {
+        key: "fixture",
+        locator: "fixture",
+        license: "original",
+        attributionKey: "fixture",
+      },
+    },
+    data: { category: "cognizance-crystal", price: { amount: 4000, denomination: "gp" } },
+    extension: {
+      dnd35PsionicCraftRecipe: {
+        category: "cognizance-crystal",
+        marketCopper: 400000,
+        minimumManifester: 3,
+        capacity: 3,
+        powers: [],
+      },
+    },
+  };
+  const s = {
+    ...base,
+    details: {
+      ...base.details,
+      psionicItems: [
+        {
+          inventoryEntryId: "owned",
+          itemId: "crystal",
+          category: "cognizance-crystal",
+          capacity: 3,
+          remaining: 1,
+          attunedMinute: 10,
+        },
+      ],
+    },
+  };
+  const cmd = { inventoryEntryId: "owned", gameMinute: 10, rechargePoints: 1 };
+  expect(activateCraftedPsionicItem(s, crystal, cmd, 1, () => 1)).toMatchObject({ remaining: 2 });
+  for (const change of [
+    { rechargePoints: -1 },
+    { rechargePoints: 0 },
+    { rechargePoints: 1.5 },
+    { rechargePoints: 3 },
+    { gameMinute: 9 },
+    { gameMinute: undefined },
+    { attuneMinute: 0 },
+    { inventoryEntryId: "other" },
+    { powerId: "power" },
+    { rechargePoints: undefined },
+  ]) {
+    expect(activateCraftedPsionicItem(s, crystal, { ...cmd, ...change }, 1, () => 1)).toBeNull();
+  }
+  expect(
+    activateCraftedPsionicItem(
+      s,
+      crystal,
+      { inventoryEntryId: "owned", attuneMinute: 1 },
+      1,
+      () => 1,
+    ),
+  ).toBeNull();
+  expect(activateCraftedPsionicItem(s, crystal, cmd, 2, () => 1)).toBeNull();
+  const empty = {
+    ...s,
+    details: { ...s.details, psionics: { ...s.details.psionics, currentPowerPoints: 0 } },
+  };
+  expect(activateCraftedPsionicItem(empty, crystal, cmd, 1, () => 1)).toBeNull();
+  const craft = {
+    operationId: crypto.randomUUID(),
+    itemId: "crystal",
+    itemRevision: 1,
+    sourceId: "psionic",
+    stage: "start" as const,
+    workDay: 1,
+  };
+  const wallet = { cp: 0, sp: 0, gp: 10000, pp: 0 };
+  for (const change of [
+    { itemRevision: 2 },
+    { sourceId: "wizard" },
+    { addEnchantment: true },
+    { upgradeEntryId: "owned" },
+    { workDay: 0 },
+    { projectId: "fake" },
+  ]) {
+    expect(advancePsionicCraft(s, crystal, { ...craft, ...change }, wallet)).toBeNull();
+  }
+  expect(advancePsionicCraft(s, crystal, { ...craft, stage: "cancel" }, wallet)).toBeNull();
+  const started = advancePsionicCraft(s, crystal, craft, wallet);
+  expect(started).toMatchObject({ quantity: 0, days: 4 });
+  expect(
+    advancePsionicCraft(
+      started?.sheet,
+      crystal,
+      { ...craft, stage: "cancel", projectId: craft.operationId },
+      started!.wallet,
+    ),
+  ).toMatchObject({ quantity: 0, copperSpent: 0, sheet: { details: { magicCraftProjects: [] } } });
+  const construct = {
+    ...crystal,
+    id: "construct",
+    data: { ...crystal.data, category: "psionic-construct" },
+  };
+  const injured = {
+    ...s,
+    details: {
+      ...s.details,
+      craftedConstructs: [
+        { inventoryEntryId: "owned", itemId: "construct", currentHp: 1, maximumHp: 30 },
+      ],
+    },
+  };
+  const repair = { inventoryEntryId: "owned", repairHp: 1, workDay: 1 };
+  expect(
+    repairCraftedConstruct(injured, construct, repair, { cp: 0, sp: 0, gp: 0, pp: 0 }),
+  ).toBeNull();
+  expect(
+    repairCraftedConstruct(injured, construct, { ...repair, repairHp: 21 }, wallet),
+  ).toBeNull();
+  expect(repairCraftedConstruct(injured, construct, { ...repair, repairHp: 0 }, wallet)).toBeNull();
+  expect(repairCraftedConstruct(injured, construct, { ...repair, workDay: 0 }, wallet)).toBeNull();
+  expect(
+    repairCraftedConstruct(
+      { ...injured, details: { ...injured.details, feats: [] } },
+      construct,
+      repair,
+      wallet,
+    ),
+  ).toBeNull();
 });

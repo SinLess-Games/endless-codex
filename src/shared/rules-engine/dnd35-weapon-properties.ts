@@ -44,7 +44,7 @@ export function reviewedWeaponProperties(raw: unknown, baseId: string): WeaponPr
   if (
     !a.success ||
     a.data.kind !== "magic-item" ||
-    a.data.data.category !== "weapon" ||
+    !["weapon", "psionic-arms-and-armor"].includes(a.data.data.category ?? "") ||
     a.data.ruleset.system !== "dnd-3.5" ||
     a.data.ruleset.rulesetVersion !== 1 ||
     a.data.ruleset.sheetVersion !== 1 ||
@@ -63,7 +63,7 @@ export function reviewedWeaponProperties(raw: unknown, baseId: string): WeaponPr
     typeof enhancement !== "number" ||
     !Number.isInteger(enhancement) ||
     enhancement < 1 ||
-    enhancement > 5
+    enhancement > (a.data.extension?.dnd35EpicRecipe === true ? 20 : 5)
   )
     return null;
   return {

@@ -5339,6 +5339,180 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         crystalDef.id,
       ).first(),
     ).toMatchObject({ n: 1 });
+    const crystalInventory = await sql(
+      "SELECT id FROM character_inventory WHERE character_id=? AND item_id=?",
+      psiCrafter.id,
+      crystalDef.id,
+    ).first<{ id: string }>();
+    if (!crystalInventory) throw Error("crystal not created");
+    const attune = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: psiCrafter.id,
+      expectedRevision: 3,
+      inventoryEntryId: crystalInventory.id,
+      itemId: crystalDef.id,
+      itemRevision: 1,
+      attuneMinute: 10,
+    };
+    expect(await casts.activateItem(owner.token, campaign.id, attune, now)).toMatchObject({
+      revision: 4,
+      remaining: 0,
+      attunedMinute: 20,
+    });
+    const recharge = {
+      ...attune,
+      operationId: crypto.randomUUID(),
+      expectedRevision: 4,
+      attuneMinute: undefined,
+      rechargePoints: 1,
+      gameMinute: 19,
+    };
+    expect(await casts.activateItem(owner.token, campaign.id, recharge, now)).toBeNull();
+    const rechargeNow = { ...recharge, gameMinute: 20 };
+    const chargedPair = await Promise.all([
+      casts.activateItem(owner.token, campaign.id, rechargeNow, now),
+      casts.activateItem(owner.token, campaign.id, rechargeNow, now),
+    ]);
+    expect(chargedPair[0]).toMatchObject({ revision: 5, remaining: 1 });
+    expect(chargedPair[1]).toEqual(chargedPair[0]);
+    expect(await store.readSheet(owner.token, campaign.id, psiCrafter.id, now)).toMatchObject({
+      revision: 5,
+      sheet: { details: { psionics: { currentPowerPoints: 4 }, psionicItems: [{ remaining: 1 }] } },
+    });
+    // Complete and repair a permanent construct, atomically pairing both
+    // the paid project and the inventory entry with its stored hit points.
+    const builder = await store.createCharacter(
+      owner.token,
+      campaign.id,
+      { name: "Permanent construct maker" },
+      now,
+    );
+    if (!builder) throw Error("construct maker fixture");
+    const constructDef = {
+      ...craftDef,
+      kind: "magic-item",
+      id: "fixture-permanent-construct",
+      name: "Permanent construct fixture",
+      data: { category: "construct", price: { amount: 1000, denomination: "gp" } },
+      extension: {
+        dnd35CraftRecipe: {
+          family: "construct",
+          basePriceCopper: 100000,
+          minimumCasterLevel: 5,
+          constructHp: 30,
+          constructMaterialCopper: 50000,
+          constructExperience: 40,
+          prerequisites: [],
+        },
+      },
+    };
+    await createD20CatalogStore(binding).publish(constructDef);
+    await sql("INSERT INTO items(id,name) VALUES(?,?)", constructDef.id, constructDef.name).run();
+    await sql(
+      "INSERT INTO ruleset_catalog_items(system,ruleset_version,item_id) VALUES('dnd-3.5',1,?)",
+      constructDef.id,
+    ).run();
+    await sql(
+      "INSERT INTO character_coin_balances(character_id,denomination,balance,updated_at) VALUES(?,'gp',1000,?)",
+      builder.id,
+      at,
+    ).run();
+    expect(
+      await store.saveSheet(
+        owner.token,
+        campaign.id,
+        builder.id,
+        1,
+        {
+          ...base,
+          experience: 100,
+          details: {
+            feats: [
+              { featId: "craft-construct" },
+              { featId: "craft-magic-arms-and-armor" },
+              { featId: "craft-wondrous-item" },
+            ],
+            spellcasting: [
+              {
+                sourceId: "wizard",
+                tradition: "arcane",
+                casterLevel: 5,
+                castingMode: "prepared",
+                ability: "int",
+                slots: [],
+                spells: [],
+              },
+            ],
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const constructBuild = {
+      ...craft,
+      operationId: crypto.randomUUID(),
+      characterId: builder.id,
+      expectedRevision: 2,
+      itemId: constructDef.id,
+      sourceId: "wizard",
+      stage: "start",
+      workDay: 1,
+    };
+    const constructPair = await Promise.all([
+      casts.craftItem(owner.token, campaign.id, constructBuild, now),
+      casts.craftItem(owner.token, campaign.id, constructBuild, now),
+    ]);
+    expect(constructPair[0]).toMatchObject({
+      quantity: 1,
+      copperSpent: 50000,
+      experienceSpent: 40,
+      craftedConstruct: { maximumHp: 30 },
+    });
+    expect(constructPair[1]).toEqual(constructPair[0]);
+    const constructed = await store.readSheet(owner.token, campaign.id, builder.id, now);
+    if (!constructed || constructed.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("construct not saved");
+    const constructEntry = constructed.sheet.details?.craftedConstructs?.[0];
+    if (!constructEntry) throw Error("construct state");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...constructed.sheet,
+        details: {
+          ...constructed.sheet.details,
+          craftedConstructs: [{ ...constructEntry, currentHp: 20 }],
+        },
+      }),
+      builder.id,
+    ).run();
+    const repairCmd = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      characterId: builder.id,
+      expectedRevision: constructed.revision,
+      itemRevision: 1,
+      itemId: constructDef.id,
+      inventoryEntryId: constructEntry.inventoryEntryId,
+      repairHp: 5,
+      repairDay: 2,
+    };
+    const repairPair = await Promise.all([
+      casts.activateItem(owner.token, campaign.id, repairCmd, now),
+      casts.activateItem(owner.token, campaign.id, repairCmd, now),
+    ]);
+    expect(repairPair[0]).toMatchObject({ repaired: 5, copperSpent: 25000 });
+    expect(repairPair[1]).toEqual(repairPair[0]);
+    expect(await store.readSheet(owner.token, campaign.id, builder.id, now)).toMatchObject({
+      revision: constructed.revision + 1,
+      sheet: { details: { craftedConstructs: [{ currentHp: 25, maximumHp: 30 }] } },
+    });
+    expect(
+      await sql(
+        "SELECT balance FROM character_coin_balances WHERE character_id=? AND denomination='gp'",
+        builder.id,
+      ).first(),
+    ).toMatchObject({ balance: 250 });
     // A staged scroll pays exact mixed denominations up front; concurrent
     // replay cannot mint any additional items or debit materials.
     const scrollDef = {

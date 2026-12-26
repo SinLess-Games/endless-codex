@@ -177,6 +177,7 @@ const magicItem = item.extend({
       "psicrown",
       "psionic-arms-and-armor",
       "psionic-construct",
+      "construct",
     ])
     .optional(),
   treasureTiers: z

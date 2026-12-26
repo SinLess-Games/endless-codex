@@ -24,6 +24,8 @@ export const targetedPowerSchema = z.strictObject({
   encounterVersion: z.number().int().positive(),
   confirmed: z.literal(true),
   defensively: z.literal(true).optional(),
+  storedInventoryEntryId: id.optional(),
+  gameMinute: z.number().int().nonnegative().optional(),
   powerId: z.enum(["srd35-power-mind-thrust", "srd35-power-energy-ray"]),
   energy: z.enum(["cold", "electricity", "fire", "sonic"]).optional(),
   metalArmor: z.literal(true).optional(),
@@ -167,12 +169,38 @@ export function resolveTargetedPower(
   if (c.barrier && !bypass) return null;
   const cost = bypass?.cost ?? chainPlan?.cost ?? c.points;
   if (cost > level) return null;
-  const payment = payVolatileMind(psi, cost, wilderVolatileCost(target, c.powerId));
+  const stored = c.storedInventoryEntryId
+    ? d.psionicItems?.find(
+        (x) =>
+          x.inventoryEntryId === c.storedInventoryEntryId && x.category === "cognizance-crystal",
+      )
+    : undefined;
+  if (
+    c.storedInventoryEntryId &&
+    (!stored ||
+      stored.attunedMinute === undefined ||
+      c.gameMinute === undefined ||
+      c.gameMinute < stored.attunedMinute)
+  )
+    return null;
+  const surcharge = wilderVolatileCost(target, c.powerId);
+  const payment = stored
+    ? stored.remaining < cost
+      ? null
+      : { psionics: psi, failed: stored.remaining < cost + surcharge }
+    : payVolatileMind(psi, cost, surcharge);
   if (!payment) return null;
   const next = characterSheetSchema.safeParse({
     ...s,
     details: {
       ...d,
+      ...(stored
+        ? {
+            psionicItems: d.psionicItems?.map((x) =>
+              x === stored ? { ...x, remaining: Math.max(0, x.remaining - cost - surcharge) } : x,
+            ),
+          }
+        : {}),
       psionics: { ...payment.psionics, ...(bypass || chainPlan ? { psionicFocus: false } : {}) },
       ...(d.psion?.psicrystal
         ? { psion: { ...d.psion, psicrystal: { ...d.psion.psicrystal, heldTouch: undefined } } }

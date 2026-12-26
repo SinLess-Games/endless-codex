@@ -1,5 +1,10 @@
 import { spendPowerPoints } from "./dnd35-weapon-properties";
-import { epicCraftQuote, psionicCraftQuote } from "./dnd35-feat-fifth-sixth";
+import {
+  activeFifthSixth,
+  constructRepairQuote,
+  epicCraftQuote,
+  psionicCraftQuote,
+} from "./dnd35-feat-fifth-sixth";
 import { augmentedAlchemy, reviewedAlchemyProfile } from "./dnd35-feat-next-ten";
 import { spendCraftCopper, weights, type CraftingWallet } from "./dnd35-wallet";
 import { barbarianRage } from "./dnd35-barbarian";
@@ -31,6 +36,7 @@ export const creationCategories = [
   "staff",
   "wondrous",
   "intelligent",
+  "construct",
 ] as const;
 export type CreationCategory = (typeof creationCategories)[number];
 export const creationFeats: Record<CreationCategory, [string, number]> = {
@@ -46,6 +52,7 @@ export const creationFeats: Record<CreationCategory, [string, number]> = {
   staff: ["craft-staff", 12],
   wondrous: ["craft-wondrous-item", 3],
   intelligent: ["craft-wondrous-item", 15],
+  construct: ["craft-construct", 1],
 };
 const integer = z.number().int().min(0).max(99_999_999);
 const identifier = z.string().min(1).max(128);
@@ -71,6 +78,9 @@ export const magicCraftRecipeSchema = z.strictObject({
   extraFeats: z.array(identifier).max(8).default([]),
   minimumStrength: z.number().int().min(1).max(100).optional(),
   tradition: z.enum(["arcane", "divine"]).optional(),
+  constructHp: integer.min(1).optional(),
+  constructMaterialCopper: integer.min(1).optional(),
+  constructExperience: integer.min(1).optional(),
 });
 export {
   craftingWalletSchema,
@@ -165,6 +175,9 @@ function preservesMagicProperties(old: unknown, next: unknown) {
 export const psionicCraftRecipeSchema = z.strictObject({
   category: z.enum(["cognizance-crystal", "dorje", "psicrown", "arms-and-armor", "construct"]),
   marketCopper: integer.min(1),
+  basePriceCopper: integer.min(1).optional(),
+  constructHp: integer.min(1).optional(),
+  baseItemId: identifier.optional(),
   minimumManifester: z.number().int().min(1).max(200),
   capacity: z.number().int().min(1).max(2000).optional(),
   powers: z
@@ -195,6 +208,7 @@ export function advancePsionicCraft(
     addEnchantment?: boolean;
   },
   wallet: CraftingWallet,
+  ownedUpgrade?: { id: string; definition: unknown },
 ) {
   const a = characterSheetSchema.safeParse(raw),
     e = d20EntitySchema.safeParse(entity);
@@ -222,7 +236,6 @@ export function advancePsionicCraft(
     item.ruleset.sheetVersion !== 1 ||
     item.data.artifactRank ||
     item.data.unique ||
-    command.upgradeEntryId ||
     command.addEnchantment
   )
     return null;
@@ -242,6 +255,28 @@ export function advancePsionicCraft(
     command.sourceId !== "psionic"
   )
     return null;
+  const psionicEquipment = r.category === "arms-and-armor";
+  if (psionicEquipment !== !!command.upgradeEntryId) return null;
+  if (psionicEquipment && command.stage !== "cancel") {
+    const old = d20EntitySchema.safeParse(ownedUpgrade?.definition);
+    if (
+      !r.baseItemId ||
+      !old.success ||
+      ownedUpgrade?.id !== command.upgradeEntryId ||
+      old.data.id !== r.baseItemId ||
+      old.data.metadata.visibility !== "catalog" ||
+      !old.data.id.startsWith("srd35-masterwork-") ||
+      (old.data.kind !== "weapon" && old.data.kind !== "armor") ||
+      !old.data.data.price ||
+      r.basePriceCopper === undefined ||
+      r.marketCopper !==
+        r.basePriceCopper +
+          old.data.data.price.amount *
+            weights[old.data.data.price.denomination as keyof typeof weights]
+    )
+      return null;
+  }
+  if (r.category === "construct" && !r.constructHp) return null;
   const projects = d.magicCraftProjects ?? [],
     project = projects.find((x) => x.id === command.projectId);
   if (command.stage === "cancel") {
@@ -270,7 +305,7 @@ export function advancePsionicCraft(
       maximumCharges: undefined,
     };
   }
-  const quote = psionicCraftQuote(s, r.category, r.marketCopper),
+  const quote = psionicCraftQuote(s, r.category, r.basePriceCopper ?? r.marketCopper),
     ml = p.manifesterLevel ?? 0;
   if (
     !quote ||
@@ -303,10 +338,17 @@ export function advancePsionicCraft(
     return null;
   if (
     r.category === "dorje" &&
-    (capacity !== 50 || r.powers.length !== 1 || item.data.maximumCharges !== 50)
+    (capacity !== 50 ||
+      r.powers.length !== 1 ||
+      item.data.maximumCharges !== 50 ||
+      r.marketCopper !== 75000 * r.minimumManifester * r.powers[0].level ||
+      r.powers[0].id === "srd35-power-bestow-power")
   )
     return null;
-  if (r.category === "psicrown" && (capacity !== 50 * r.minimumManifester || !r.powers.length))
+  if (
+    r.category === "psicrown" &&
+    (capacity !== 50 * r.minimumManifester || !r.powers.length || r.minimumManifester < 8)
+  )
     return null;
   if (command.stage === "start" && (command.projectId || projects.length)) return null;
   if (
@@ -315,7 +357,8 @@ export function advancePsionicCraft(
       project.sourceId !== command.sourceId ||
       project.itemId !== item.id ||
       project.itemRevision !== item.revision ||
-      project.lastDay >= command.workDay)
+      project.lastDay >= command.workDay ||
+      project.upgradeEntryId !== command.upgradeEntryId)
   )
     return null;
   const daily = r.powers.reduce((n, x) => n + x.points, 0),
@@ -340,6 +383,9 @@ export function advancePsionicCraft(
     lastDay: command.workDay,
     craftExperience: project?.craftExperience ?? xp,
     charges: r.category === "dorje" ? 50 : 1,
+    ...(psionicEquipment
+      ? { upgradeEntryId: command.upgradeEntryId, upgradeItemId: r.baseItemId }
+      : {}),
   };
   const done = current.workedDays >= current.totalDays;
   const next = characterSheetSchema.safeParse({
@@ -375,6 +421,7 @@ export function advancePsionicCraft(
             category: r.category,
             capacity,
             remaining: r.category === "cognizance-crystal" ? 0 : capacity,
+            ...(r.constructHp ? { constructHp: r.constructHp } : {}),
           },
         }
       : {}),
@@ -435,6 +482,22 @@ export function advanceMagicCraft(
       r.basePriceCopper + r.mundaneCostCopper + r.extraMaterialCopper + 500 * r.extraExperience
   )
     return null;
+  if (r.family === "construct") {
+    if (
+      !r.constructHp ||
+      !r.constructMaterialCopper ||
+      !r.constructExperience ||
+      command.upgradeEntryId ||
+      command.addEnchantment ||
+      !activeFifthSixth(sheet, "craft-construct")
+    )
+      return null;
+    cost = {
+      copper: r.constructMaterialCopper,
+      experience: r.constructExperience,
+      days: Math.max(1, Math.ceil(r.basePriceCopper / 100000)),
+    };
+  }
   if (item.extension?.dnd35EpicRecipe === true) {
     if (command.upgradeEntryId || command.addEnchantment) return null;
     const family = r.family === "shield" ? "armor" : r.family;
@@ -766,6 +829,9 @@ export function advanceMagicCraft(
           ? { enchantmentApplied: finished, enchantedInventoryEntryId: command.upgradeEntryId }
           : {}),
         projectId: current.id,
+        ...(finished && r.family === "construct"
+          ? { craftedConstruct: { currentHp: r.constructHp!, maximumHp: r.constructHp! } }
+          : {}),
         verifiedCraftExperience:
           finished && art
             ? current.craftExperience +
@@ -1069,5 +1135,183 @@ export function quoteClassicEnchantment(raw: unknown) {
     days: Math.max(1, Math.ceil(baseCopper / 100000)),
     minimumCasterLevel: Math.max(5, 3 * q.desiredEnhancement),
     resultingPriceCopper: next,
+  };
+}
+
+export function activateCraftedPsionicItem(
+  raw: unknown,
+  entity: unknown,
+  cmd: {
+    inventoryEntryId: string;
+    rechargePoints?: number;
+    attuneMinute?: number;
+    gameMinute?: number;
+    powerId?: string;
+  },
+  quantity: number,
+  roll: (n: number) => number,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    e = d20EntitySchema.safeParse(entity);
+  if (
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !e.success ||
+    e.data.kind !== "magic-item" ||
+    quantity !== 1
+  )
+    return null;
+  const s = a.data,
+    d = s.details,
+    p = d?.psionics,
+    r = psionicCraftRecipeSchema.safeParse(e.data.extension?.dnd35PsionicCraftRecipe);
+  const i = d?.psionicItems?.find(
+    (x) => x.inventoryEntryId === cmd.inventoryEntryId && x.itemId === e.data.id,
+  );
+  if (!d || !p || !i || !r.success || i.category !== r.data.category) return null;
+  let next = { ...i },
+    psi = p,
+    healing = 0;
+  if (i.category === "cognizance-crystal") {
+    if (cmd.powerId) return null;
+    if (cmd.rechargePoints !== undefined) {
+      if (
+        !Number.isSafeInteger(cmd.rechargePoints) ||
+        cmd.rechargePoints < 1 ||
+        cmd.attuneMinute !== undefined ||
+        i.attunedMinute === undefined ||
+        cmd.gameMinute === undefined ||
+        cmd.gameMinute < i.attunedMinute ||
+        cmd.rechargePoints + i.remaining > i.capacity ||
+        cmd.rechargePoints > (p.currentPowerPoints ?? 0)
+      )
+        return null;
+      psi = { ...p, currentPowerPoints: (p.currentPowerPoints ?? 0) - cmd.rechargePoints };
+      next = { ...i, remaining: i.remaining + cmd.rechargePoints };
+    } else if (cmd.attuneMinute !== undefined) {
+      if (
+        !Number.isSafeInteger(cmd.attuneMinute) ||
+        cmd.attuneMinute < 0 ||
+        i.attunedMinute !== undefined
+      )
+        return null;
+      next = { ...i, attunedMinute: cmd.attuneMinute + 10 };
+    } else return null;
+  } else if (i.category === "dorje" || i.category === "psicrown") {
+    if (cmd.rechargePoints !== undefined || cmd.attuneMinute !== undefined || !cmd.powerId)
+      return null;
+    const power = r.data.powers.find((x) => x.id === cmd.powerId);
+    if (!power || !p.powers?.some((x) => x.powerId === power.id)) return null;
+    // Only reviewed personal Vigor/body adjustment powers use this non-combat route.
+    // Targeted powers use the existing encounter manifestation path.
+    const hp = d.combat?.hitPoints;
+    const spend = i.category === "dorje" ? 1 : power.points;
+    if (
+      i.remaining < spend ||
+      !hp ||
+      hp.current === undefined ||
+      hp.maximum === undefined ||
+      hp.current <= 0
+    )
+      return null;
+    if (power.id === "srd35-power-body-adjustment") {
+      for (let n = 0; n < 1 + Math.floor((power.points - 5) / 2); n++) {
+        const die = roll(12);
+        if (!Number.isInteger(die) || die < 1 || die > 12) return null;
+        healing += die;
+      }
+      healing = Math.min(hp.maximum - hp.current, healing);
+    } else return null;
+    next = { ...i, remaining: i.remaining - spend };
+  } else return null;
+  return {
+    sheet: characterSheetSchema.parse({
+      ...s,
+      details: {
+        ...d,
+        psionics: psi,
+        psionicItems: d.psionicItems?.map((x) => (x === i ? next : x)),
+        ...(healing && d.combat?.hitPoints
+          ? {
+              combat: {
+                ...d.combat,
+                hitPoints: {
+                  ...d.combat.hitPoints,
+                  current: (d.combat.hitPoints.current ?? 0) + healing,
+                },
+              },
+            }
+          : {}),
+      },
+    }),
+    consumed: false,
+    healing,
+    remaining: next.remaining,
+    attunedMinute: next.attunedMinute,
+  };
+}
+
+export function repairCraftedConstruct(
+  raw: unknown,
+  entity: unknown,
+  command: { inventoryEntryId: string; repairHp: number; workDay: number },
+  wallet: CraftingWallet,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    e = d20EntitySchema.safeParse(entity);
+  if (
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !e.success ||
+    e.data.kind !== "magic-item"
+  )
+    return null;
+  const s = a.data,
+    d = s.details,
+    i = d?.craftedConstructs?.find(
+      (x) => x.inventoryEntryId === command.inventoryEntryId && x.itemId === e.data.id,
+    );
+  if (
+    !d ||
+    !i ||
+    i.currentHp <= 0 ||
+    command.repairHp > i.maximumHp - i.currentHp ||
+    command.workDay < 1 ||
+    command.workDay <= (d.magicCraftLastDay ?? 0) ||
+    d.magicCraftProjects?.length ||
+    d.mundaneCraftProjects?.length ||
+    d.conditions?.length
+  )
+    return null;
+  const psionic = e.data.data.category === "psionic-construct";
+  if (!psionic && e.data.data.category !== "construct") return null;
+  const quote =
+    psionic &&
+    activeFifthSixth(s, "craft-psionic-construct") &&
+    command.repairHp > 0 &&
+    command.repairHp <= 20
+      ? { repairHp: command.repairHp, copper: command.repairHp * 5000, days: 1 }
+      : !psionic
+        ? constructRepairQuote(s, command.repairHp)
+        : null;
+  if (!quote) return null;
+  const nextWallet = spendCraftCopper(wallet, quote.copper);
+  if (!nextWallet) return null;
+  return {
+    sheet: characterSheetSchema.parse({
+      ...s,
+      details: {
+        ...d,
+        magicCraftLastDay: command.workDay,
+        craftedConstructs: d.craftedConstructs?.map((x) =>
+          x === i ? { ...x, currentHp: x.currentHp + quote.repairHp } : x,
+        ),
+      },
+    }),
+    wallet: nextWallet,
+    consumed: false,
+    healing: 0,
+    repaired: quote.repairHp,
+    copperSpent: quote.copper,
   };
 }

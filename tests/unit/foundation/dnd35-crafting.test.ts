@@ -37,6 +37,9 @@ function fixture(family: (typeof creationCategories)[number] = "ring", basePrice
         family,
         basePriceCopper,
         minimumCasterLevel: 1,
+        ...(family === "construct"
+          ? { constructHp: 30, constructMaterialCopper: 100000, constructExperience: 80 }
+          : {}),
         charges: ["wand", "staff"].includes(family) ? 50 : 1,
         prerequisites: [{ spellId: "fixture-spell", ranks: [{ sourceId: "wizard", level: 1 }] }],
       },
@@ -48,7 +51,12 @@ function sheet(family: (typeof creationCategories)[number] = "ring") {
     ...newBuiltInSheet(CampaignSystem.Dnd35),
     experience: 50000,
     details: {
-      feats: [{ featId: creationFeats[family][0] }],
+      feats: [
+        { featId: creationFeats[family][0] },
+        ...(family === "construct"
+          ? [{ featId: "craft-magic-arms-and-armor" }, { featId: "craft-wondrous-item" }]
+          : []),
+      ],
       spellcasting: [
         {
           sourceId: "wizard",
