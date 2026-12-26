@@ -3,6 +3,8 @@ import {
   epicDamageReduction,
   deathCriticalDc,
   activeSeventhEighth,
+  diehardConscious,
+  sneakAttackDamage,
 } from "./dnd35-feat-seventh-eighth";
 import { combatExpertiseAmount, immolationDamage } from "./dnd35-feat-fifth-sixth";
 import { chaoticRage, withoutOpposedPsionicInsight, bulwarkDefense } from "./dnd35-feat-fourth-ten";
@@ -72,6 +74,7 @@ type Input = {
   alignedAttack?: string;
   deepImpact?: true;
   direCharge?: true;
+  sneakAttackConfirmed?: true;
   awesomeBlow?: true;
   awesomeDirection?: { x: number; y: number };
   defending?: number;
@@ -106,6 +109,7 @@ type Result = {
   critical: boolean;
   damage: number;
   damageReduced?: number;
+  sneakAttackDamage?: number;
   nonlethalDamage?: number;
   remainingNonlethal?: number;
   temporaryAbsorbed: number;
@@ -203,6 +207,24 @@ export const classicCombat: CombatPlugin = {
         ? ad.combat.attacks?.find((x) => x.id === input.attackId)
         : undefined);
     const hp = td.combat.hitPoints;
+    const diehard = diehardConscious(attacker);
+    if (
+      diehard &&
+      (!input.encounter?.version ||
+        !input.encounter.id ||
+        input.fullAttack ||
+        input.rangerStyle ||
+        input.rangerStep ||
+        input.monkFlurryStep ||
+        input.monkMixedIndex !== undefined ||
+        input.coupDeGrace ||
+        input.direCharge ||
+        (ad.featContext?.diehardAction?.encounterId === input.encounter.id &&
+          ad.featContext.diehardAction.version === input.encounter.version) ||
+        (ad.featContext?.tacticalMove?.encounterId === input.encounter.id &&
+          ad.featContext.tacticalMove.version === input.encounter.version))
+    )
+      return null;
     if (
       (input.monkMixedIndex !== undefined &&
         !monkMixedFlurryProfile(attacker, input.attackId, input.monkMixedIndex)) ||
@@ -216,8 +238,8 @@ export const classicCombat: CombatPlugin = {
       hp.current > hp.maximum ||
       hp.current <= -10 ||
       ad.combat.hitPoints?.current === undefined ||
-      ad.combat.hitPoints.current <= 0 ||
-      (ad.combat.hitPoints.nonlethal ?? 0) > ad.combat.hitPoints.current
+      (!diehard && ad.combat.hitPoints.current <= 0) ||
+      (!diehard && (ad.combat.hitPoints.nonlethal ?? 0) > ad.combat.hitPoints.current)
     )
       return null;
     const sk = blade ? verifiedSoulknife(attacker) : null;
@@ -719,6 +741,21 @@ export const classicCombat: CombatPlugin = {
     if (hit && bane) damage += checked(6) + checked(6);
     if (hit && anarchic.bonusDice)
       for (let i = 0; i < anarchic.bonusDice; i++) damage += checked(6);
+    const rogueLevel =
+      ad.advancement?.classLevels
+        ?.filter((x) => x.classId.replace(/^srd35-class-/, "") === "rogue")
+        .reduce((n, x) => n + x.level, 0) ?? 0;
+    const sneakEligible =
+      rogueLevel > 0 &&
+      !criticalImmune(target) &&
+      !targetState.targetConcealment &&
+      (attack.mode !== "ranged" ||
+        (input.distanceFeet !== undefined && input.distanceFeet <= 30)) &&
+      (targetState.loseDex || input.sneakAttackConfirmed);
+    const sneak =
+      hit && sneakEligible ? sneakAttackDamage(attacker, Math.ceil(rogueLevel / 2), checked) : 0;
+    if (sneak === null) return null;
+    damage += sneak;
     const alignedDamage = hit && aligned ? checked(6) : 0;
     // Extra damage is not multiplied on a critical hit and shares the aligned
     // weapon hit's damage-reduction calculation.
@@ -1008,6 +1045,26 @@ export const classicCombat: CombatPlugin = {
         });
       }
     }
+    if (diehard) {
+      const current = actorAfter?.system === CampaignSystem.Dnd35 ? actorAfter : attacker,
+        combat = current.details?.combat,
+        h = combat?.hitPoints;
+      if (h?.current === undefined || !combat) return null;
+      actorAfter = characterSheetSchema.parse({
+        ...current,
+        details: {
+          ...current.details,
+          combat: {
+            ...combat,
+            hitPoints: { ...h, current: h.current - 1, stable: h.current - 1 > -10 },
+          },
+          featContext: {
+            ...current.details?.featContext,
+            diehardAction: { encounterId: input.encounter!.id, version: input.encounter!.version! },
+          },
+        },
+      });
+    }
     if (!concentration) return null;
     return {
       attackRoll,
@@ -1017,6 +1074,7 @@ export const classicCombat: CombatPlugin = {
       confirmation,
       critical,
       damage,
+      ...(sneak ? { sneakAttackDamage: sneak } : {}),
       ...(reductions.length ||
       epicDamageReduction(target) ||
       barbarianDamageReduction(target) ||
@@ -1226,7 +1284,12 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
         if (!input.fullAttack) return input.monkFlurryWeapons ? null : plugin.attack(input, roll);
         if (input.coupDeGrace) return null;
         const actor = characterSheetSchema.safeParse(input.attacker);
-        if (!actor.success || actor.data.system !== CampaignSystem.Dnd35 || input.attackIndex !== 0)
+        if (
+          !actor.success ||
+          actor.data.system !== CampaignSystem.Dnd35 ||
+          input.attackIndex !== 0 ||
+          diehardConscious(actor.data)
+        )
           return null;
         const mindProfile = soulknifeAttackProfile(actor.data, input.attackId);
         const monkProfile = monkAttackProfile(actor.data, input.attackId);

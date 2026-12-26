@@ -1,4 +1,8 @@
-import { dexterousSaveState, activeSeventhEighth } from "./dnd35-feat-seventh-eighth";
+import {
+  dexterousSaveState,
+  activeSeventhEighth,
+  diehardConscious,
+} from "./dnd35-feat-seventh-eighth";
 import { augmentSummon, automaticMetamagicRank } from "./dnd35-feat-next-ten";
 import { antipsionicMagicBonus, antipsionicDispelDc } from "./dnd35-feat-first-ten";
 import {
@@ -311,7 +315,7 @@ export const classicSpells: SpellPlugin = {
       hp.maximum === undefined ||
       hp.current <= 0 ||
       hp.current > hp.maximum ||
-      (caster.details?.combat?.hitPoints?.current ?? 0) <= 0 ||
+      ((caster.details?.combat?.hitPoints?.current ?? 0) <= 0 && !diehardConscious(caster)) ||
       (!deliver && !casterState.canCast && !grapple) ||
       (!deliver && caster.details?.combat?.concentration) ||
       ((targetState.manualCombat || targetState.unknown.length > 0) &&
@@ -1395,7 +1399,41 @@ export const classicSpells: SpellPlugin = {
         },
       },
     });
-    const casterSheet = characterSheetSchema.safeParse(input.self ? heal(casterNext) : casterNext);
+    const finalCaster = input.self ? heal(casterNext) : casterNext;
+    const activeDiehard = diehardConscious(caster);
+    if (
+      activeDiehard &&
+      (!input.encounterId ||
+        !input.encounterVersion ||
+        input.quickened ||
+        (caster.details?.featContext?.diehardAction?.encounterId === input.encounterId &&
+          caster.details.featContext.diehardAction.version === input.encounterVersion) ||
+        rules.casting?.action === "full-round")
+    )
+      return null;
+    const casterHp = finalCaster.details?.combat?.hitPoints;
+    const casterSheet = characterSheetSchema.safeParse(
+      activeDiehard && casterHp?.current !== undefined
+        ? {
+            ...finalCaster,
+            details: {
+              ...finalCaster.details,
+              combat: {
+                ...finalCaster.details?.combat,
+                hitPoints: {
+                  ...casterHp,
+                  current: casterHp.current - 1,
+                  stable: casterHp.current - 1 < 0 && casterHp.current - 1 > -10 ? true : undefined,
+                },
+              },
+              featContext: {
+                ...finalCaster.details?.featContext,
+                diehardAction: { encounterId: input.encounterId, version: input.encounterVersion },
+              },
+            },
+          }
+        : finalCaster,
+    );
     const targetSheet = characterSheetSchema.safeParse(
       input.self ? casterSheet.data : heal(target),
     );

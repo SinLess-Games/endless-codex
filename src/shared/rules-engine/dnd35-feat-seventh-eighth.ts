@@ -171,3 +171,29 @@ export function dexterousSaveState(
   if (same && previous[kind]) return null;
   return { ...(same ? previous : { encounterId, round }), [kind]: true };
 }
+
+export function sneakAttackDamage(s: Classic, dice: number, roll: (sides: number) => number) {
+  if (!Number.isSafeInteger(dice) || dice < 0 || dice > 100) return null;
+  let amount = 0;
+  const precision = activeSeventhEighth(s, "deadly-precision");
+  for (let n = 0; n < dice; n++) {
+    let die = roll(6);
+    if (!Number.isInteger(die) || die < 1 || die > 6) return null;
+    if (die === 1 && precision) {
+      die = roll(6);
+      if (!Number.isInteger(die) || die < 1 || die > 6) return null;
+    }
+    amount += die;
+  }
+  return amount;
+}
+export function diehardConscious(s: Classic) {
+  const hp = s.details?.combat?.hitPoints;
+  return (
+    activeSeventhEighth(s, "diehard") &&
+    s.details?.featContext?.diehardConscious === true &&
+    hp?.current !== undefined &&
+    hp.current < 0 &&
+    hp.current > -10
+  );
+}

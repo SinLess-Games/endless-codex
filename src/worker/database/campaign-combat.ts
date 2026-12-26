@@ -704,6 +704,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             awesomeDirection: d.awesomeDirection,
             alignedAttack: d.alignedAttack,
             deepImpact: d.deepImpact,
+            sneakAttackConfirmed: d.sneakAttackConfirmed,
             defending: d.defending,
             target: constructTarget ?? reactedTarget ?? JSON.parse(row.target),
             attackId: d.attackId,
@@ -821,6 +822,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             damage: 0,
             critical: false,
             deathCriticalSaves: undefined,
+            sneakAttackDamage: undefined,
             damageReduced: undefined,
             concentrationCheck: undefined,
             nonlethalDamage: undefined,
@@ -844,6 +846,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           concentrationCheck: _concentration,
           alignedAttack: _aligned,
           deathCriticalSaves: _deathCritical,
+          sneakAttackDamage: _sneak,
           luckyRerolled: _lucky,
           ...unchanged
         } = out;

@@ -436,6 +436,8 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
           direChargeTargetId: ref.optional(),
         })
         .optional(),
+      diehardConscious: z.boolean().optional(),
+      diehardAction: z.strictObject({ encounterId: z.uuid(), version: whole }).optional(),
       chargeDefense: z.strictObject({ encounterId: z.uuid(), expiresVersion: whole }).optional(),
       dexterousSaves: z
         .strictObject({

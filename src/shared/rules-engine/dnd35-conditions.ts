@@ -1,4 +1,4 @@
-import { activeSeventhEighth } from "./dnd35-feat-seventh-eighth";
+import { activeSeventhEighth, diehardConscious } from "./dnd35-feat-seventh-eighth";
 import { cloakDanceConcealment } from "./dnd35-feat-fourth-ten";
 import { blindFight } from "./dnd35-feat-third-ten";
 import { wilderEnervated } from "./dnd35-wilder";
@@ -105,8 +105,13 @@ export function classicConditionState(sheet: Classic) {
   if (hp?.current !== undefined) {
     if (hp.current <= -10) active.add("dead");
     else if (hp.current < 0) {
-      active.add(hp.stable ? "stable" : "dying");
-      active.add("unconscious");
+      if (diehardConscious(sheet)) {
+        active.add("stable");
+        active.add("disabled");
+      } else {
+        active.add(hp.stable ? "stable" : "dying");
+        active.add("unconscious");
+      }
     } else if (hp.current === 0) active.add("disabled");
     else if ((hp.nonlethal ?? 0) > hp.current) active.add("unconscious");
     else if ((hp.nonlethal ?? 0) === hp.current) active.add("staggered");
@@ -159,7 +164,12 @@ export function classicConditionState(sheet: Classic) {
     "blown-away",
   );
   const blocked =
-    noAction || forced || has("nauseated", "disabled") || permanentLoss > 0 || unknown.length > 0;
+    noAction ||
+    forced ||
+    has("nauseated") ||
+    (has("disabled") && !diehardConscious(sheet)) ||
+    permanentLoss > 0 ||
+    unknown.length > 0;
   const loseDex =
     has("blinded", "cowering", "helpless", "stunned") ||
     (has("flat-footed") && !barbarianUncannyDodge(sheet));

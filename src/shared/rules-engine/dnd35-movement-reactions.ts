@@ -1,4 +1,4 @@
-import { activeSeventhEighth } from "./dnd35-feat-seventh-eighth";
+import { activeSeventhEighth, diehardConscious } from "./dnd35-feat-seventh-eighth";
 import { opportunityAllowance } from "./dnd35-feat-fifth-sixth";
 import {
   CampaignSystem,
@@ -275,12 +275,18 @@ export function resolveCharacterMovement(
   const combat = sheet.details?.combat;
   const base = combat?.speed?.land;
   const hp = combat?.hitPoints?.current;
+  const diehard = diehardConscious(sheet);
   if (
     !position?.side ||
     position.encounterId !== clock.encounterId ||
     (!stationaryProvocation && base === undefined) ||
     hp === undefined ||
-    hp <= 0 ||
+    (hp <= 0 && !diehard) ||
+    (diehard &&
+      (stationaryProvocation ||
+        direChargeTargetId ||
+        (context?.diehardAction?.encounterId === clock.encounterId &&
+          context.diehardAction.version === clock.version))) ||
     state.noAction ||
     state.forced ||
     (!stationaryProvocation && state.has("grappling", "pinned", "prone")) ||
@@ -471,10 +477,14 @@ export function resolveCharacterMovement(
           hit: result.hit,
           damage: result.damage,
         });
-        if (result.remainingHp <= 0 || classicConditionState(sheet).noAction) break;
+        if (
+          (result.remainingHp <= 0 && !diehardConscious(sheet)) ||
+          classicConditionState(sheet).noAction
+        )
+          break;
       }
     if (
-      (sheet.details?.combat?.hitPoints?.current ?? 0) <= 0 ||
+      ((sheet.details?.combat?.hitPoints?.current ?? 0) <= 0 && !diehardConscious(sheet)) ||
       classicConditionState(sheet).noAction
     )
       break;
@@ -501,6 +511,9 @@ export function resolveCharacterMovement(
                     ? { direChargeTargetId }
                     : {}),
                 },
+                ...(diehard
+                  ? { diehardAction: { encounterId: clock.encounterId, version: clock.version } }
+                  : {}),
                 ...(direChargeTargetId
                   ? {
                       chargeDefense: {

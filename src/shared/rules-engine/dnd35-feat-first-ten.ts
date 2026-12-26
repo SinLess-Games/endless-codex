@@ -1,4 +1,8 @@
-import { seventhEighthIds, seventhEighthEligibility } from "./dnd35-feat-seventh-eighth";
+import {
+  seventhEighthIds,
+  seventhEighthEligibility,
+  activeSeventhEighth,
+} from "./dnd35-feat-seventh-eighth";
 import { availablePowerPoints, spendPowerPoints } from "./dnd35-weapon-properties";
 import {
   fifthSixthIds,
@@ -262,10 +266,12 @@ export const firstTenCommandSchema = z.strictObject({
     "tactical-position",
     "tactical-move",
     "catch-fire",
+    "diehard-choice",
   ]),
   confirmed: z.literal(true),
   spell: z.enum([...jauntSpells, ...extraExposureSpells, ...furtherExposureSpells]).optional(),
   fullConcealment: z.boolean().optional(),
+  diehardConscious: z.boolean().optional(),
   environmentalIgnition: z.literal(true).optional(),
   units: z.number().int().min(1).max(20).optional(),
   gameDay: z.number().int().positive().optional(),
@@ -383,10 +389,12 @@ export function updateFirstTen(
           "defensive-stance",
           "tactical-position",
           "catch-fire",
+          "diehard-choice",
         ].includes(q.data.action) ||
         q.data.encounterId !== clock.encounterId ||
         q.data.encounterVersion !== clock.version ||
-        clock.order?.[clock.turn ?? -1]?.characterId !== q.data.characterId
+        (q.data.action !== "diehard-choice" &&
+          clock.order?.[clock.turn ?? -1]?.characterId !== q.data.characterId)
       : !!q.data.encounterId ||
         !!q.data.encounterVersion ||
         [
@@ -403,6 +411,31 @@ export function updateFirstTen(
     c = q.data,
     context = d?.featContext ?? {};
   if (!d) return null;
+  if (c.action === "diehard-choice") {
+    const hp = d.combat?.hitPoints;
+    if (
+      !activeSeventhEighth(s, "diehard") ||
+      c.diehardConscious === undefined ||
+      hp?.current === undefined ||
+      hp.current <= -10 ||
+      context.diehardConscious === c.diehardConscious
+    )
+      return null;
+    return {
+      sheet: characterSheetSchema.parse({
+        ...s,
+        details: {
+          ...d,
+          featContext: { ...context, diehardConscious: c.diehardConscious },
+          combat: {
+            ...d.combat,
+            hitPoints: { ...hp, ...(hp.current < 0 ? { stable: true } : {}) },
+          },
+        },
+      }),
+      result: { diehardConscious: c.diehardConscious },
+    };
+  }
   if (c.action === "catch-fire") {
     if (
       !activeFifthSixth(s, "controlled-immolation") ||

@@ -21,6 +21,7 @@ export const combatAttackSchema = z
     awesomeDirection: z
       .strictObject({ x: z.number().int().min(-1).max(1), y: z.number().int().min(-1).max(1) })
       .optional(),
+    sneakAttackConfirmed: z.literal(true).optional(),
     deepImpact: z.literal(true).optional(),
     alignedAttack: z.enum(["chaos", "law", "good", "evil", "chaotic", "lawful"]).optional(),
     sunderTargetAttackId: id.optional(),
@@ -45,6 +46,7 @@ export const combatAttackSchema = z
   })
   .refine((v) => v.attackerId !== v.targetId, "Self attack unsupported");
 const attackOutcome = z.strictObject({
+  sneakAttackDamage: z.number().int().nonnegative().optional(),
   awesomeBlow: z
     .strictObject({
       roll: z.number().int(),

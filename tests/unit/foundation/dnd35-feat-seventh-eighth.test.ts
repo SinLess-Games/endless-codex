@@ -497,3 +497,79 @@ it("Dire Charge validates a straight first-round charge and resolves the full at
       ?.chargeDefense,
   ).toBeUndefined();
 });
+
+it("Deadly Precision rerolls only each sneak die of one, once, without multiplying on a critical", async () => {
+  const { sneakAttackDamage } = await import("@/shared/rules-engine/dnd35-feat-seventh-eighth");
+  const rogue = {
+    ...base,
+    details: {
+      ...base.details,
+      advancement: { classLevels: [{ classId: "rogue", level: 5 }] },
+      feats: [...(base.details?.feats ?? []), { featId: "deadly-precision" }],
+    },
+  } as Classic;
+  const dice = [1, 1, 1, 6, 4];
+  expect(sneakAttackDamage(rogue, 3, () => dice.shift()!)).toBe(11);
+  const foe = {
+    ...base,
+    details: { ...base.details, feats: [], conditions: [{ conditionId: "flat-footed" }] },
+  };
+  const rolls = [20, 20, 3, 3, 1, 6, 3, 4];
+  expect(
+    campaignCombatEngine.attack(
+      pin,
+      { attacker: rogue, target: foe, attackId: "sword", attackIndex: 0 },
+      () => rolls.shift() ?? 1,
+    ),
+  ).toMatchObject({ critical: true, sneakAttackDamage: 13, damage: 25 });
+});
+it("Diehard conscious choice permits one standard attack for one HP, not a full attack", async () => {
+  const { classicConditionState } = await import("@/shared/rules-engine/dnd35-conditions");
+  const enc = crypto.randomUUID();
+  const clock = {
+    status: "active",
+    encounterId: enc,
+    version: 1,
+    order: [{ characterId: "foe" }, { characterId: "hero" }],
+    turn: 0,
+  };
+  const s = {
+    ...base,
+    details: {
+      ...base.details,
+      combat: { ...base.details?.combat, hitPoints: { current: -3, maximum: 80 } },
+    },
+  } as Classic;
+  const chosen = updateFirstTen(
+    s,
+    {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      expectedRevision: 1,
+      characterId: "hero",
+      action: "diehard-choice",
+      confirmed: true,
+      diehardConscious: true,
+      encounterId: enc,
+      encounterVersion: 1,
+    },
+    clock,
+  )?.sheet as Classic;
+  expect(classicConditionState(chosen).has("disabled")).toBe(true);
+  const input = {
+    attacker: chosen,
+    target: base,
+    attackId: "sword",
+    attackIndex: 0,
+    encounter: { id: enc, round: 1, version: 2, turnCount: 2 },
+  };
+  expect(campaignCombatEngine.attack(pin, { ...input, fullAttack: true }, () => 1)).toBeNull();
+  const hit = campaignCombatEngine.attack(pin, input, () => 1);
+  expect(hit).toMatchObject({
+    hit: false,
+    attackerSheet: { details: { combat: { hitPoints: { current: -4, stable: true } } } },
+  });
+  expect(
+    campaignCombatEngine.attack(pin, { ...input, attacker: hit?.attackerSheet }, () => 1),
+  ).toBeNull();
+});
