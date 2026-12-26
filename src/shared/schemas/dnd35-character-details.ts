@@ -579,6 +579,15 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
             charges: whole.optional(),
             maximumCharges: whole.optional(),
             notes: text.optional(),
+            immovableRod: z
+              .strictObject({
+                encounterId: z.uuid(),
+                x: z.number().int().min(-10000).max(10000),
+                y: z.number().int().min(-10000).max(10000),
+                heightFeet: whole,
+                loadPounds: whole,
+              })
+              .optional(),
           }),
         )
         .max(128)

@@ -6019,6 +6019,128 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ status: "ended" });
+    // Immovable Rod activation persists its anchored position and consumes a move action.
+    const rodDef = {
+      ...wardDef,
+      id: "srd35-rod-rod-of-immovable",
+      name: "Immovable rod",
+      data: { category: "rod", price: { amount: 5000, denomination: "gp" } },
+      extension: {},
+    };
+    await createD20CatalogStore(binding).publish(rodDef);
+    await sql(
+      "INSERT INTO items(id,name) VALUES(?,?) ON CONFLICT DO NOTHING",
+      rodDef.id,
+      rodDef.name,
+    ).run();
+    const rodEntry = crypto.randomUUID();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES(?,?,?,1)",
+      rodEntry,
+      builder.id,
+      rodDef.id,
+    ).run();
+    const rodActor = await store.readSheet(owner.token, campaign.id, builder.id, now),
+      rodEnemy = await store.readSheet(owner.token, campaign.id, killTarget.id, now);
+    if (!rodActor || rodActor.sheet.system !== CampaignSystem.Dnd35 || !rodEnemy)
+      throw Error("rod fixture");
+    const rodPrior = await killerClockStore.current(owner.token, campaign.id, now);
+    if (!rodPrior) throw Error("rod prior");
+    let rodClock = await createCampaignEncounterStore(
+      binding,
+      (() => {
+        let i = 0;
+        return () => [20, 1][i++ % 2];
+      })(),
+    ).start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: rodPrior.version,
+        participants: [
+          { characterId: builder.id, sheetRevision: rodActor.revision },
+          { characterId: killTarget.id, sheetRevision: rodEnemy.revision },
+        ],
+      },
+      now,
+    );
+    if (!rodClock) throw Error("rod encounter");
+    if (rodClock.order[rodClock.turn].characterId !== builder.id)
+      rodClock = await killerClockStore.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: rodClock.version,
+          action: "advance",
+        },
+        now,
+      );
+    if (!rodClock) throw Error("rod turn");
+    const rodFresh = await store.readSheet(owner.token, campaign.id, builder.id, now);
+    if (!rodFresh || rodFresh.sheet.system !== CampaignSystem.Dnd35) throw Error("rod sheet");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...rodFresh.sheet,
+        details: {
+          ...rodFresh.sheet.details,
+          equipment: {
+            ...rodFresh.sheet.details?.equipment,
+            equipped: [{ slot: "hand", inventoryEntryId: rodEntry }],
+          },
+          featContext: {
+            ...rodFresh.sheet.details?.featContext,
+            tacticalPosition: { encounterId: rodClock.encounterId, x: 1, y: 0 },
+          },
+        },
+      }),
+      builder.id,
+    ).run();
+    const rodAction = {
+      ...wardRequest,
+      operationId: crypto.randomUUID(),
+      expectedRevision: rodFresh.revision,
+      inventoryEntryId: rodEntry,
+      itemId: rodDef.id,
+      encounterId: rodClock.encounterId,
+      encounterVersion: rodClock.version,
+      immovableRod: { action: "anchor", heightFeet: 5, confirmed: true },
+    };
+    const rodPair = await Promise.all([
+      casts.activateItem(owner.token, campaign.id, rodAction, now),
+      casts.activateItem(owner.token, campaign.id, rodAction, now),
+    ]);
+    expect(rodPair[0]).toMatchObject({ anchored: true, rod: { x: 1, y: 0, heightFeet: 5 } });
+    expect(rodPair[1]).toEqual(rodPair[0]);
+    expect(await store.readSheet(owner.token, campaign.id, builder.id, now)).toMatchObject({
+      sheet: {
+        details: {
+          equipment: {
+            itemUses: expect.arrayContaining([
+              expect.objectContaining({
+                inventoryEntryId: rodEntry,
+                immovableRod: expect.objectContaining({ heightFeet: 5 }),
+              }),
+            ]),
+          },
+        },
+      },
+    });
+    await killerClockStore.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: rodClock.version,
+        action: "end",
+      },
+      now,
+    );
     // A staged scroll pays exact mixed denominations up front; concurrent
     // replay cannot mint any additional items or debit materials.
     const scrollDef = {

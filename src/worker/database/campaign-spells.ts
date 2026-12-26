@@ -158,6 +158,7 @@ import {
 import {
   magicItemActivationSchema,
   activateEpicWardingItem,
+  activateImmovableRod,
   magicItemCraftSchema,
   craftClassicMagicItem,
   activateClassicMagicItem,
@@ -5240,7 +5241,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const d = parsed.data,
         request = JSON.stringify({
           magicItem: true,
-          ...(d.constructInjury ? { conditionAction: true } : {}),
+          ...(d.constructInjury || d.immovableRod ? { conditionAction: true } : {}),
           ...d,
         });
       const read = () =>
@@ -5351,34 +5352,43 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.constructInjury,
             roll,
           )
-        : inCombat && row.clock
-          ? activateEpicWardingItem(
+        : d.immovableRod && inCombat && row.clock
+          ? activateImmovableRod(
               JSON.parse(row.sheet),
               def,
               d,
               row.quantity,
               JSON.parse(row.clock),
+              roll,
             )
-          : d.repairHp !== undefined && d.repairDay !== undefined
-            ? repairCraftedConstruct(
+          : inCombat && row.clock
+            ? activateEpicWardingItem(
                 JSON.parse(row.sheet),
                 def,
-                {
-                  inventoryEntryId: d.inventoryEntryId,
-                  repairHp: d.repairHp,
-                  workDay: d.repairDay,
-                },
-                wallet,
+                d,
+                row.quantity,
+                JSON.parse(row.clock),
               )
-            : def.extension?.dnd35PsionicCraftRecipe
-              ? activateCraftedPsionicItem(JSON.parse(row.sheet), def, d, row.quantity, roll)
-              : activateClassicMagicItem(
+            : d.repairHp !== undefined && d.repairDay !== undefined
+              ? repairCraftedConstruct(
                   JSON.parse(row.sheet),
                   def,
-                  d.inventoryEntryId,
-                  row.quantity,
-                  roll,
-                );
+                  {
+                    inventoryEntryId: d.inventoryEntryId,
+                    repairHp: d.repairHp,
+                    workDay: d.repairDay,
+                  },
+                  wallet,
+                )
+              : def.extension?.dnd35PsionicCraftRecipe
+                ? activateCraftedPsionicItem(JSON.parse(row.sheet), def, d, row.quantity, roll)
+                : activateClassicMagicItem(
+                    JSON.parse(row.sheet),
+                    def,
+                    d.inventoryEntryId,
+                    row.quantity,
+                    roll,
+                  );
       if (!next) return null;
       const { sheet, ...effect } = next;
       const repairWallet = "wallet" in next ? next.wallet : null;
@@ -5388,7 +5398,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const proof =
         " AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)";
       const actionGuard =
-        inCombat && !d.constructInjury
+        inCombat && !d.constructInjury && !d.immovableRod
           ? " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
             branch +
             " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +

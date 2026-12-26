@@ -1,3 +1,4 @@
+import { classicConditionState } from "./dnd35-conditions";
 import { clericMagicDeviceLevel } from "./dnd35-cleric";
 import { bardMusicActive } from "./dnd35-bard";
 import { barbarianRage } from "./dnd35-barbarian";
@@ -21,6 +22,16 @@ export const magicItemActivationSchema = z.strictObject({
   itemId: z.string().min(1).max(128),
   itemRevision: z.number().int().positive(),
   rechargePoints: z.number().int().min(1).max(17).optional(),
+  immovableRod: z
+    .strictObject({
+      action: z.enum(["anchor", "release", "push", "load"]),
+      heightFeet: z.number().int().min(0).max(10000).optional(),
+      loadPounds: z.number().int().min(0).max(1000000).optional(),
+      dx: z.number().int().min(-2).max(2).optional(),
+      dy: z.number().int().min(-2).max(2).optional(),
+      confirmed: z.literal(true),
+    })
+    .optional(),
   attuneMinute: z.number().int().nonnegative().optional(),
   gameMinute: z.number().int().nonnegative().optional(),
   repairHp: z.number().int().min(1).max(20).optional(),
@@ -519,5 +530,151 @@ export function craftClassicMagicItem(
         days,
         quantity: 1,
       }
+    : null;
+}
+
+// SRD immovable rod: move-action toggle, persistent anchored location, load and strength checks.
+export function activateImmovableRod(
+  raw: unknown,
+  entity: unknown,
+  command: unknown,
+  quantity: number,
+  clock: {
+    status: string;
+    encounterId: string;
+    version: number;
+    order: { characterId: string }[];
+    turn: number;
+  },
+  roll: (sides: number) => number,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    e = d20EntitySchema.safeParse(entity),
+    q = magicItemActivationSchema.safeParse(command);
+  if (
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !e.success ||
+    e.data.kind !== "magic-item" ||
+    !q.success ||
+    quantity !== 1
+  )
+    return null;
+  const s = a.data,
+    d = s.details,
+    c = q.data,
+    act = c.immovableRod,
+    item = e.data;
+  const pos = d?.featContext?.tacticalPosition,
+    moves = d?.featContext?.tacticalMove,
+    uses = d?.equipment?.itemUses ?? [];
+  const old = uses.find((x) => x.inventoryEntryId === c.inventoryEntryId),
+    rod = old?.immovableRod;
+  if (
+    !d ||
+    !act ||
+    item.id !== "srd35-rod-rod-of-immovable" ||
+    item.data.category !== "rod" ||
+    item.metadata.visibility !== "catalog" ||
+    item.id !== c.itemId ||
+    item.revision !== c.itemRevision ||
+    clock.status !== "active" ||
+    c.encounterId !== clock.encounterId ||
+    c.encounterVersion !== clock.version ||
+    clock.order[clock.turn]?.characterId !== c.characterId ||
+    pos?.encounterId !== clock.encounterId ||
+    (d.combat?.hitPoints?.current ?? 0) <= 0 ||
+    classicConditionState(s).noAction ||
+    c.constructInjury ||
+    c.rechargePoints !== undefined ||
+    c.repairHp !== undefined ||
+    c.powerId ||
+    c.attuneMinute !== undefined ||
+    (moves?.encounterId === clock.encounterId && moves.version === clock.version)
+  )
+    return null;
+  const held = d.equipment?.equipped?.some(
+    (x) =>
+      x.inventoryEntryId === c.inventoryEntryId &&
+      ["hand", "main-hand", "off-hand"].includes(x.slot),
+  );
+  let next = rod,
+    check: { roll: number; modifier: number; dc: number; success: boolean } | undefined;
+  if (act.action === "anchor") {
+    if (
+      rod ||
+      !held ||
+      act.heightFeet === undefined ||
+      act.loadPounds !== undefined ||
+      act.dx !== undefined ||
+      act.dy !== undefined
+    )
+      return null;
+    next = {
+      encounterId: clock.encounterId,
+      x: pos.x,
+      y: pos.y,
+      heightFeet: act.heightFeet,
+      loadPounds: 0,
+    };
+  } else {
+    if (
+      !rod ||
+      rod.encounterId !== clock.encounterId ||
+      Math.max(Math.abs(pos.x - rod.x), Math.abs(pos.y - rod.y)) > 1 ||
+      act.heightFeet !== undefined
+    )
+      return null;
+    if (act.action === "release") {
+      if (act.loadPounds !== undefined || act.dx !== undefined || act.dy !== undefined) return null;
+      next = undefined;
+    } else if (act.action === "load") {
+      if (act.loadPounds === undefined || act.dx !== undefined || act.dy !== undefined) return null;
+      next = act.loadPounds > 8000 ? undefined : { ...rod, loadPounds: act.loadPounds };
+    } else {
+      if (
+        act.loadPounds !== undefined ||
+        act.dx === undefined ||
+        act.dy === undefined ||
+        (!act.dx && !act.dy) ||
+        5 *
+          (Math.max(Math.abs(act.dx), Math.abs(act.dy)) +
+            Math.floor(Math.min(Math.abs(act.dx), Math.abs(act.dy)) / 2)) >
+          10 ||
+        Math.max(Math.abs(rod.x + act.dx), Math.abs(rod.y + act.dy)) > 10000
+      )
+        return null;
+      const state = classicConditionState(s),
+        modifier = Math.floor((state.effectiveAbility("str", s.abilityScores.str) - 10) / 2),
+        die = roll(20);
+      if (!Number.isInteger(die) || die < 1 || die > 20) return null;
+      check = { roll: die, modifier, dc: 30, success: die + modifier >= 30 };
+      if (check.success) next = { ...rod, x: rod.x + act.dx, y: rod.y + act.dy };
+    }
+  }
+  const updated = characterSheetSchema.safeParse({
+    ...s,
+    details: {
+      ...d,
+      equipment: {
+        ...d.equipment,
+        itemUses: [
+          ...uses.filter((x) => x !== old),
+          { ...old, inventoryEntryId: c.inventoryEntryId, immovableRod: next },
+        ],
+      },
+      featContext: {
+        ...d.featContext,
+        tacticalMove: {
+          encounterId: clock.encounterId,
+          version: clock.version,
+          feet: 0,
+          fiveFootStep: false,
+        },
+      },
+    },
+  });
+  return updated.success
+    ? { sheet: updated.data, consumed: false, anchored: !!next, rod: next, check }
     : null;
 }

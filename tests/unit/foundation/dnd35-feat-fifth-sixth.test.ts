@@ -1412,3 +1412,91 @@ it("applies permanent construct damage reduction, magic immunity, and clay acid 
     applyCraftedConstructInjury(actor(clay.id, 5, 90), clay, "owned", injury, () => 1),
   ).toMatchObject({ destroyed: true, currentHp: 0 });
 });
+
+it("anchors an owned immovable rod and resolves release, load and DC 30 pushes", async () => {
+  const { activateImmovableRod } = await import("@/shared/rules-engine/dnd35-magic-items");
+  const item = {
+    schemaVersion: 1,
+    kind: "magic-item",
+    id: "srd35-rod-rod-of-immovable",
+    name: "Immovable Rod",
+    revision: 1,
+    ruleset: pin,
+    metadata: {
+      visibility: "catalog",
+      tags: [],
+      source: {
+        key: "fixture",
+        locator: "fixture",
+        license: "original",
+        attributionKey: "fixture",
+      },
+    },
+    data: { category: "rod", price: { amount: 5000, denomination: "gp" } },
+  };
+  const s = {
+    ...base,
+    abilityScores: { ...base.abilityScores, str: 30 },
+    details: {
+      ...base.details,
+      equipment: { equipped: [{ slot: "hand", inventoryEntryId: "rod" }] },
+      featContext: { tacticalPosition: { encounterId: clock.encounterId, x: 0, y: 0 } },
+    },
+  };
+  const cmd = {
+    operationId: crypto.randomUUID(),
+    expectedBranch: 0,
+    characterId: "hero",
+    expectedRevision: 1,
+    inventoryEntryId: "rod",
+    itemId: item.id,
+    itemRevision: 1,
+    encounterId: clock.encounterId,
+    encounterVersion: clock.version,
+  };
+  const anchor = { ...cmd, immovableRod: { action: "anchor", heightFeet: 5, confirmed: true } };
+  const got = activateImmovableRod(s, item, anchor, 1, clock, () => 20);
+  expect(got).toMatchObject({ anchored: true, rod: { x: 0, y: 0, heightFeet: 5, loadPounds: 0 } });
+  expect(activateImmovableRod(got?.sheet, item, anchor, 1, clock, () => 20)).toBeNull();
+  const later = { ...clock, version: clock.version + 2 },
+    after = { ...cmd, encounterVersion: later.version };
+  const push = { ...after, immovableRod: { action: "push", dx: 2, dy: 0, confirmed: true } };
+  expect(activateImmovableRod(got?.sheet, item, push, 1, later, () => 20)).toMatchObject({
+    rod: { x: 2 },
+    check: { dc: 30, success: true },
+  });
+  expect(activateImmovableRod(got?.sheet, item, push, 1, later, () => 1)).toMatchObject({
+    rod: { x: 0 },
+    check: { success: false },
+  });
+  expect(
+    activateImmovableRod(
+      got?.sheet,
+      item,
+      { ...after, immovableRod: { action: "load", loadPounds: 8000, confirmed: true } },
+      1,
+      later,
+      () => 1,
+    ),
+  ).toMatchObject({ anchored: true, rod: { loadPounds: 8000 } });
+  expect(
+    activateImmovableRod(
+      got?.sheet,
+      item,
+      { ...after, immovableRod: { action: "load", loadPounds: 8001, confirmed: true } },
+      1,
+      later,
+      () => 1,
+    ),
+  ).toMatchObject({ anchored: false });
+  expect(
+    activateImmovableRod(
+      got?.sheet,
+      item,
+      { ...after, immovableRod: { action: "release", confirmed: true } },
+      1,
+      later,
+      () => 1,
+    ),
+  ).toMatchObject({ anchored: false });
+});
