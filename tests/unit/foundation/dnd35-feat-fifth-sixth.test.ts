@@ -177,7 +177,7 @@ it("uses electricity damage and a bounded reaction save, and times controlled im
   expect(conductivityReaction(base, 20, 20, 0, () => 10)?.success).toBe(false);
   expect(immolationActive(base)).toBe(false);
   expect(immolationDamage(base, "melee", () => 6)).toBe(0);
-  const action = { ...cmd, action: "catch-fire" };
+  const action = { ...cmd, action: "catch-fire", environmentalIgnition: true };
   expect(updateFirstTen(bare, action, clock, () => 2)).toBeNull();
   expect(updateFirstTen(base, action, clock, () => 5)).toBeNull();
   const r = updateFirstTen(base, action, clock, () => 2)!;

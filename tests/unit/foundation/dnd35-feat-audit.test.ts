@@ -701,3 +701,38 @@ it("registers a protected special attack and applies its save-linked damage or c
     )?.result.immune,
   ).toBe(true);
 });
+
+it("triggers Controlled Immolation from actual alchemical ignition, not direct fire immunity", () => {
+  const burningTarget = {
+    ...base,
+    details: {
+      ...base.details,
+      feats: [{ featId: "controlled-immolation" }],
+      featContext: { spelltouchedEnabled: true, spellExposure: ["fireball"] },
+    },
+  };
+  const got = resolveAlchemyUse(
+    aug("alchemist-s-fire"),
+    burningTarget,
+    item("alchemist-s-fire"),
+    action("alchemist-s-fire"),
+    clock,
+    1,
+    (n) => n,
+  )!;
+  expect(got).toMatchObject({
+    damage: 12,
+    targetSheet: {
+      details: {
+        combat: { hitPoints: { current: 38 } },
+        featContext: {
+          immolation: {
+            encounterId: clock.encounterId,
+            expiresVersion: clock.version + 4 * clock.order.length,
+          },
+        },
+      },
+    },
+  });
+  expect(got.targetSheet.details?.alchemicalEffects ?? []).toEqual([]);
+});

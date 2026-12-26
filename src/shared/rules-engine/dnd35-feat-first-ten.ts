@@ -264,6 +264,7 @@ export const firstTenCommandSchema = z.strictObject({
   confirmed: z.literal(true),
   spell: z.enum([...jauntSpells, ...extraExposureSpells, ...furtherExposureSpells]).optional(),
   fullConcealment: z.boolean().optional(),
+  environmentalIgnition: z.literal(true).optional(),
   units: z.number().int().min(1).max(20).optional(),
   gameDay: z.number().int().positive().optional(),
   restHours: z.number().int().min(8).max(24).optional(),
@@ -405,7 +406,11 @@ export function updateFirstTen(
       !clock?.encounterId ||
       !clock.version ||
       !clock.order?.length ||
-      context.immolation
+      context.immolation ||
+      (!c.environmentalIgnition &&
+        !d.alchemicalEffects?.some(
+          (x) => x.kind === "burning" && x.encounterId === clock.encounterId,
+        ))
     )
       return null;
     const n = roll(4);
@@ -415,6 +420,9 @@ export function updateFirstTen(
         ...s,
         details: {
           ...d,
+          alchemicalEffects: d.alchemicalEffects?.filter(
+            (x) => x.kind !== "burning" || x.encounterId !== clock.encounterId,
+          ),
           featContext: {
             ...context,
             immolation: {

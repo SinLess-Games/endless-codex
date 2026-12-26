@@ -7,6 +7,7 @@ import {
 import { campaignRulesEngine } from "./index";
 import { classicConditionState } from "./dnd35-conditions";
 import { d20EntitySchema } from "@/shared/d20/entities";
+import { activeFifthSixth, controlledIgnition } from "./dnd35-feat-fifth-sixth";
 import { reviewedAlchemyProfile } from "./dnd35-feat-next-ten";
 type Classic = Extract<CharacterSheet, { system: CampaignSystem.Dnd35 }>;
 type Effect = NonNullable<NonNullable<Classic["details"]>["alchemicalEffects"]>[number];
@@ -203,7 +204,14 @@ export function resolveAlchemyUse(
       const applied = alchemicalDamage(target, damage, type);
       if (!applied) return null;
       target = applied;
-      if (key === "alchemist-s-fire" && !add("burning", 1, multiplier)) return null;
+      if (key === "alchemist-s-fire") {
+        if (activeFifthSixth(target, "controlled-immolation")) {
+          const ignition = controlledIgnition(target, clock, roll);
+          if (!ignition) return null;
+          target = ignition.sheet;
+          duration = ignition.rounds;
+        } else if (!add("burning", 1, multiplier)) return null;
+      }
     } else if (hit && (key === "tanglefoot-bag" || key === "thunderstone")) {
       const size = t.details?.identity?.size;
       if (key === "tanglefoot-bag" && ["huge", "gargantuan", "colossal"].includes(size ?? ""))
@@ -269,6 +277,7 @@ export function tickAlchemy(
   );
   if (!due.length) return null;
   for (const e of due) {
+    if (activeFifthSixth(s, "controlled-immolation")) continue;
     const n = roll(6);
     if (!Number.isInteger(n) || n < 1 || n > 6) return null;
     const next = alchemicalDamage(s, n * (e.amount ?? 1), "fire");
@@ -449,6 +458,7 @@ export function advanceElapsedAlchemy(raw: unknown, rounds: number, roll: (n: nu
   for (const e of rows.filter(
     (x) => !x.encounterId && x.kind === "burning" && x.expiresRound <= rounds,
   )) {
+    if (activeFifthSixth(s, "controlled-immolation")) continue;
     const n = roll(6);
     if (!Number.isInteger(n) || n < 1 || n > 6) return null;
     const next = alchemicalDamage(s, n * (e.amount ?? 1), "fire");

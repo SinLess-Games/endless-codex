@@ -167,6 +167,31 @@ export function conductivityReaction(
     success = n === 20 || (n !== 1 && n + reflex >= dc);
   return { roll: n, dc, success, damage: Math.floor(damage / (success ? 4 : 2)) };
 }
+export function controlledIgnition(
+  s: Classic,
+  clock: { encounterId: string; version: number; order: { characterId: string }[] },
+  roll: (n: number) => number,
+) {
+  if (!activeFifthSixth(s, "controlled-immolation") || !clock.order.length) return null;
+  const n = roll(4);
+  if (!Number.isInteger(n) || n < 1 || n > 4) return null;
+  return {
+    rounds: n,
+    sheet: characterSheetSchema.parse({
+      ...s,
+      details: {
+        ...s.details,
+        featContext: {
+          ...s.details?.featContext,
+          immolation: {
+            encounterId: clock.encounterId,
+            expiresVersion: clock.version + n * clock.order.length,
+          },
+        },
+      },
+    }) as Classic,
+  };
+}
 export function immolationActive(s: Classic) {
   return activeFifthSixth(s, "controlled-immolation") && !!s.details?.featContext?.immolation;
 }

@@ -11551,6 +11551,83 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     expect(
       await sql("SELECT count(*) AS count FROM character_inventory WHERE id=?", auditEntry).first(),
     ).toMatchObject({ count: 0 });
+    // Trigger the feat from a real alchemical fire hit; direct damage still applies.
+    const fireDef = {
+      ...auditAlchemy,
+      id: "srd35-equipment-alchemist-s-fire",
+      name: "Alchemist Fire",
+    };
+    await createD20CatalogStore(binding).publish(fireDef);
+    await sql(
+      "INSERT INTO items(id,name) VALUES(?,?) ON CONFLICT DO NOTHING",
+      fireDef.id,
+      fireDef.name,
+    ).run();
+    const fireEntry = crypto.randomUUID();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES(?,?,?,1)",
+      fireEntry,
+      featHero.id,
+      fireDef.id,
+    ).run();
+    const beforeFire = await store.readSheet(player.token, campaign.id, thirdFeat.id, now);
+    const fireCaster = await store.readSheet(player.token, campaign.id, featHero.id, now);
+    if (!beforeFire || beforeFire.sheet.system !== CampaignSystem.Dnd35 || !fireCaster)
+      throw Error("fire fixture");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...beforeFire.sheet,
+        details: {
+          ...beforeFire.sheet.details,
+          feats: [...(beforeFire.sheet.details?.feats ?? []), { featId: "controlled-immolation" }],
+          featContext: {
+            ...beforeFire.sheet.details?.featContext,
+            spelltouchedEnabled: true,
+            spellExposure: ["fireball"],
+          },
+        },
+      }),
+      thirdFeat.id,
+    ).run();
+    for (let i = 0; i < 3; i++) {
+      auditClock = await auditEnc.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: auditClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!auditClock) throw Error("fire turn");
+    }
+    const fireRequest = {
+      ...actionAudit,
+      operationId: crypto.randomUUID(),
+      expectedRevision: fireCaster.revision,
+      targetRevision: beforeFire.revision,
+      inventoryEntryId: fireEntry,
+      itemId: fireDef.id,
+      encounterVersion: auditClock.version,
+      splashTargets: undefined,
+    };
+    const firePair = await Promise.all([
+      auditCast.alchemyUse(owner.token, campaign.id, fireRequest, now),
+      auditCast.alchemyUse(owner.token, campaign.id, fireRequest, now),
+    ]);
+    expect(firePair[0]).toMatchObject({ hit: true, damage: 6 });
+    expect(firePair[1]).toEqual(firePair[0]);
+    expect(await store.readSheet(player.token, campaign.id, thirdFeat.id, now)).toMatchObject({
+      sheet: { details: { featContext: { immolation: { encounterId: auditClock.encounterId } } } },
+    });
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify(beforeFire.sheet),
+      thirdFeat.id,
+    ).run();
     // The next turn uses the same protected two-sheet transaction for a targeted dispel.
     const postAlchemy = await store.readSheet(player.token, campaign.id, featHero.id, now);
     const postTarget = await store.readSheet(player.token, campaign.id, thirdFeat.id, now);
