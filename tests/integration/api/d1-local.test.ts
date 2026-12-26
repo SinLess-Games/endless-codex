@@ -5738,6 +5738,70 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toBeNull();
+    const dispelTarget = await store.readSheet(owner.token, campaign.id, killTarget.id, now);
+    if (!dispelTarget || dispelTarget.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("killer dispel target");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...dispelTarget.sheet,
+        details: {
+          ...dispelTarget.sheet.details,
+          combat: {
+            ...dispelTarget.sheet.details?.combat,
+            hitPoints: { current: 100, maximum: 100 },
+          },
+          conditions: [
+            {
+              conditionId: "magic-modifier",
+              sourceId: "fixture-ward",
+              spellCasterLevel: 3,
+              spellEncounterId: killerClock.encounterId,
+              spellExpiresRound: 9,
+              spellModifier: { statistic: "armorClass.normal", type: "deflection", amount: 1 },
+            },
+          ],
+        },
+      }),
+      killTarget.id,
+    ).run();
+    for (let n = 0; n < 2; n++) {
+      killerClock = await killerClockStore.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: killerClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!killerClock) throw Error("killer dispel turn");
+    }
+    const currentDispelTarget = await store.readSheet(owner.token, campaign.id, killTarget.id, now);
+    if (!currentDispelTarget) throw Error("dispel target revision");
+    const dispelCommand = {
+      ...killerAction,
+      operationId: crypto.randomUUID(),
+      casterRevision: beforeKiller.revision + 1,
+      targetRevision: currentDispelTarget.revision,
+      encounterVersion: killerClock.version,
+      fullNaturalAttack: undefined,
+      craftedCommand: { ...killerAction.craftedCommand, dispel: true },
+    };
+    const killerDispelPair = await Promise.all([
+      killerStore.summonAttack(owner.token, campaign.id, dispelCommand, now),
+      killerStore.summonAttack(owner.token, campaign.id, dispelCommand, now),
+    ]);
+    expect(killerDispelPair[0]).toMatchObject({
+      dispelChecks: [{ sourceId: "fixture-ward", success: true }],
+      casterRevision: beforeKiller.revision + 2,
+    });
+    expect(killerDispelPair[1]).toEqual(killerDispelPair[0]);
+    expect(await store.readSheet(owner.token, campaign.id, killTarget.id, now)).toMatchObject({
+      sheet: { details: { conditions: [] } },
+    });
     const wardDef = {
       ...constructDef,
       id: "ec-epic-warding-rod",
@@ -5772,7 +5836,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       operationId: crypto.randomUUID(),
       expectedBranch: 0,
       characterId: builder.id,
-      expectedRevision: beforeKiller.revision + 1,
+      expectedRevision: beforeKiller.revision + 2,
       inventoryEntryId: wardEntry,
       itemId: wardDef.id,
       itemRevision: 1,
@@ -5783,7 +5847,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       casts.activateItem(owner.token, campaign.id, wardRequest, now),
       casts.activateItem(owner.token, campaign.id, wardRequest, now),
     ]);
-    expect(wardPair[0]).toMatchObject({ deflectionBonus: 5, revision: beforeKiller.revision + 2 });
+    expect(wardPair[0]).toMatchObject({ deflectionBonus: 5, revision: beforeKiller.revision + 3 });
     expect(wardPair[1]).toEqual(wardPair[0]);
     expect(
       await casts.activateItem(
@@ -5792,7 +5856,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         {
           ...wardRequest,
           operationId: crypto.randomUUID(),
-          expectedRevision: beforeKiller.revision + 2,
+          expectedRevision: beforeKiller.revision + 3,
         },
         now,
       ),

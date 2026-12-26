@@ -1019,6 +1019,88 @@ it("commands an owned permanent construct with its reviewed natural attack profi
     berserk: false,
     targetSheet: { details: { combat: { hitPoints: { cursedWound: 27 } } } },
   });
+  const battle = { round: 2, order: [{ characterId: "one" }, { characterId: "two" }] };
+  const prepared = resolveCraftedConstructAttack(
+    clay.actor,
+    base,
+    clay.item,
+    command,
+    (n) => (n === 20 ? 10 : n),
+    battle,
+  );
+  const hasted = resolveCraftedConstructAttack(
+    prepared?.casterSheet,
+    base,
+    clay.item,
+    {
+      ...command,
+      encounterVersion: 3,
+      fullNaturalAttack: true,
+      craftedCommand: { ...command.craftedCommand, hasteDay: 1 },
+    },
+    (n) => (n === 20 ? 10 : n),
+    battle,
+  );
+  expect(hasted).toMatchObject({
+    hasteUntilVersion: 9,
+    attacks: [{ hit: true }, { hit: true }, { hit: true }],
+  });
+  expect(
+    resolveCraftedConstructAttack(
+      hasted?.casterSheet,
+      base,
+      clay.item,
+      {
+        ...command,
+        encounterVersion: 5,
+        craftedCommand: { ...command.craftedCommand, hasteDay: 1 },
+      },
+      (n) => n,
+      battle,
+    ),
+  ).toBeNull();
+  const buffed = {
+    ...base,
+    details: {
+      ...base.details,
+      conditions: [
+        {
+          conditionId: "magic-modifier",
+          sourceId: "fixture-buff",
+          spellCasterLevel: 8,
+          spellEncounterId: command.encounterId,
+          spellExpiresRound: 5,
+          spellModifier: { statistic: "armorClass.normal", type: "deflection", amount: 1 },
+        },
+      ],
+    },
+  };
+  const dispel = resolveCraftedConstructAttack(
+    actor,
+    buffed,
+    item,
+    { ...command, craftedCommand: { ...command.craftedCommand, dispel: true } },
+    (n) => (n === 20 ? 10 : n),
+    battle,
+  );
+  expect(dispel).toMatchObject({
+    dispelChecks: [{ sourceId: "fixture-buff", dc: 19, success: true }],
+    targetSheet: { details: { conditions: [] } },
+  });
+  expect(
+    resolveCraftedConstructAttack(
+      dispel?.casterSheet,
+      buffed,
+      item,
+      {
+        ...command,
+        encounterVersion: 2,
+        craftedCommand: { ...command.craftedCommand, dispel: true },
+      },
+      (n) => n,
+      battle,
+    ),
+  ).toBeNull();
 });
 
 it("reviews the epic resistance cloak as a continuous equipped resistance effect", async () => {

@@ -598,6 +598,10 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         lastActedVersion: whole.optional(),
         berserk: z.boolean().optional(),
         combatRounds: whole.optional(),
+        hasteDay: whole.optional(),
+        hasteUntilVersion: whole.optional(),
+        dispelEncounterId: z.uuid().optional(),
+        dispelRound: whole.optional(),
       }),
     )
     .max(128)

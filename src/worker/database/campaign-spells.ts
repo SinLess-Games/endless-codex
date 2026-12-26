@@ -5894,6 +5894,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           permanentDefinition,
           d,
           roll,
+          clock,
         );
       } else if (!summon) {
         if (row.system !== "dnd-3.5" || row.rulesetVersion !== 1 || row.sheetVersion !== 1)

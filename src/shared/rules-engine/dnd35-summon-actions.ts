@@ -34,6 +34,8 @@ export const summonActionSchema = z.strictObject({
       ownerDistanceFeet: z.number().int().min(0).max(60),
       targetDistanceFeet: z.number().int().min(0).max(10),
       canSeeAndHear: z.literal(true),
+      hasteDay: z.number().int().positive().optional(),
+      dispel: z.literal(true).optional(),
     })
     .optional(),
   astralSmite: z.literal(true).optional(),
@@ -290,6 +292,7 @@ export function resolveCraftedConstructAttack(
   definition: unknown,
   command: unknown,
   roll: (n: number) => number,
+  clock?: { round: number; order: { characterId: string }[] },
 ) {
   const a = characterSheetSchema.safeParse(raw),
     t = characterSheetSchema.safeParse(target),
@@ -323,6 +326,30 @@ export function resolveCraftedConstructAttack(
     d.naturalOption !== undefined
   )
     return null;
+  const clay = e.data.id === "srd35-crafted-clay-golem",
+    killer = e.data.id === "srd35-crafted-psion-killer";
+  const hasteDay = d.craftedCommand.hasteDay;
+  if (
+    hasteDay !== undefined &&
+    (!clay ||
+      !clock?.order.length ||
+      c.lastEncounterId !== d.encounterId ||
+      !(c.combatRounds ?? 0) ||
+      hasteDay <= (c.hasteDay ?? 0))
+  )
+    return null;
+  const hasteUntilVersion =
+    hasteDay !== undefined
+      ? d.encounterVersion + 3 * clock!.order.length
+      : c.lastEncounterId === d.encounterId
+        ? c.hasteUntilVersion
+        : undefined;
+  const haste = !!hasteUntilVersion && hasteUntilVersion > d.encounterVersion;
+  if (
+    d.craftedCommand?.dispel &&
+    (!killer || !clock || (c.dispelEncounterId === d.encounterId && c.dispelRound === clock.round))
+  )
+    return null;
   const rounds = (c.lastEncounterId === d.encounterId ? (c.combatRounds ?? 0) : 0) + 1;
   const berserk = e.data.id === "srd35-crafted-clay-golem" && roll(100) <= rounds;
   const actor = {
@@ -340,7 +367,7 @@ export function resolveCraftedConstructAttack(
             id: "slam",
             label: "Slam",
             mode: "natural",
-            attackBonuses: [profile.bonus],
+            attackBonuses: [profile.bonus + (haste ? 1 : 0)],
             damage: profile.damage,
             damageType: ["bludgeoning"],
           },
@@ -351,7 +378,7 @@ export function resolveCraftedConstructAttack(
   let sheet: unknown = t.data;
   const attacks = [];
   if (!berserk)
-    for (let i = 0; i < (d.fullNaturalAttack ? 2 : 1); i++) {
+    for (let i = 0; i < (d.fullNaturalAttack ? (haste ? 3 : 2) : 1); i++) {
       const hit = campaignCombatEngine.attack(
         { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
         { attacker: actor, target: sheet, attackId: "slam", attackIndex: 0 },
@@ -374,12 +401,37 @@ export function resolveCraftedConstructAttack(
               lastActedVersion: d.encounterVersion,
               combatRounds: rounds,
               berserk,
+              ...(hasteDay !== undefined ? { hasteDay, hasteUntilVersion } : {}),
+              ...(d.craftedCommand?.dispel
+                ? { dispelEncounterId: d.encounterId, dispelRound: clock!.round }
+                : {}),
             }
           : x,
       ),
     },
   });
   let targetSheet = characterSheetSchema.parse(sheet);
+  const dispelChecks: { sourceId: string; roll: number; dc: number; success: boolean }[] = [];
+  if (d.craftedCommand?.dispel && targetSheet.system === CampaignSystem.Dnd35) {
+    const seen = new Map<string, boolean>();
+    const effects = targetSheet.details?.conditions ?? [];
+    const kept = effects.filter((x) => {
+      if (!x.sourceId || !x.spellEncounterId || x.spellCasterLevel === undefined || x.permanent)
+        return true;
+      if (!seen.has(x.sourceId)) {
+        const n = roll(20),
+          dc = 11 + x.spellCasterLevel;
+        const success = n + 10 >= dc;
+        seen.set(x.sourceId, success);
+        dispelChecks.push({ sourceId: x.sourceId, roll: n, dc, success });
+      }
+      return !seen.get(x.sourceId);
+    });
+    targetSheet = characterSheetSchema.parse({
+      ...targetSheet,
+      details: { ...targetSheet.details, conditions: kept },
+    });
+  }
   if (e.data.id === "srd35-crafted-clay-golem" && targetSheet.system === CampaignSystem.Dnd35) {
     const hp = targetSheet.details?.combat?.hitPoints,
       old = t.data.details?.combat?.hitPoints;
@@ -405,13 +457,15 @@ export function resolveCraftedConstructAttack(
   return {
     casterSheet,
     targetSheet,
-    hit: attacks.some((x) => x.hit),
+    hit: attacks.some((x) => x.hit) || dispelChecks.some((x) => x.success),
     critical: attacks.some((x) => x.critical),
     roll: attacks[0]?.attackRoll ?? 0,
     damage: attacks.reduce((n, x) => n + x.damage, 0),
     remainingHp:
       attacks[attacks.length - 1]?.remainingHp ?? t.data.details?.combat?.hitPoints?.current ?? 0,
     berserk,
+    ...(d.craftedCommand?.dispel ? { dispelChecks } : {}),
+    ...(haste ? { hasteUntilVersion } : {}),
     ...(d.fullNaturalAttack
       ? {
           attacks: attacks.map((x) => ({
