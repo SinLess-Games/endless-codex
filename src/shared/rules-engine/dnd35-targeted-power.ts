@@ -5,7 +5,7 @@ import { classicConditionState } from "./dnd35-conditions";
 import { verifiedPsion } from "./dnd35-psion";
 import { verifiedWilder, wilderVolatileCost, payVolatileMind } from "./dnd35-wilder";
 import { verifiedPsychicWarrior } from "./dnd35-psychic-warrior";
-import { psionicResistanceSave } from "./dnd35-psionic-feats";
+import { psionicContextBonus, psionicResistanceSave } from "./dnd35-psionic-feats";
 import {
   burrowingPowerCheck,
   chainPowerTargets,
@@ -53,6 +53,30 @@ export const targetedPowerSchema = z.strictObject({
     .optional(),
 });
 const pin = { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 };
+type Classic = Extract<
+  ReturnType<typeof characterSheetSchema.parse>,
+  { system: CampaignSystem.Dnd35 }
+>;
+export function grappleManifestation(s: Classic) {
+  const grappled =
+    s.details?.conditions?.some((x) => ["grappling", "pinned"].includes(x.conditionId)) ?? false;
+  if (!grappled) return null;
+  const freed = {
+    ...s,
+    details: {
+      ...s.details,
+      conditions: s.details?.conditions?.filter(
+        (x) => !["grappling", "pinned"].includes(x.conditionId),
+      ),
+    },
+  };
+  if (!classicConditionState(freed).canCast) return null;
+  const stat = campaignRulesEngine
+    .evaluate(pin, freed)
+    ?.statistics.find((x) => x.key === "skill.concentration");
+  if (!stat) return null;
+  return { modifier: stat.value + psionicContextBonus(s, "manifest-grappled"), dc: 21 };
+}
 export function resolveTargetedPower(
   raw: unknown,
   targetRaw: unknown,
@@ -68,6 +92,7 @@ export function resolveTargetedPower(
   secondaryRaw: readonly { characterId: string; sheet: unknown }[] = [],
   interrupted = false,
   itemDefinition?: unknown,
+  verifiedGrappleCheck = false,
 ) {
   const a = characterSheetSchema.safeParse(raw),
     t = characterSheetSchema.safeParse(targetRaw),
@@ -127,7 +152,7 @@ export function resolveTargetedPower(
     clock.order[clock.turn]?.characterId !== c.characterId ||
     !clock.order.some((x) => x.characterId === c.targetId) ||
     c.distanceFeet > 25 + 5 * Math.floor(level / 2) ||
-    !classicConditionState(s).canCast ||
+    (!classicConditionState(s).canCast && !(verifiedGrappleCheck && grappleManifestation(s))) ||
     (!trigger && !psi.powers?.some((x) => x.powerId === c.powerId && x.level === 1)) ||
     (trigger && !verifiedPsion(s) && !verifiedWilder(s)) ||
     (trigger && (c.chain || c.barrier || c.defensively))

@@ -9492,6 +9492,57 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         details: { psionics: { currentPowerPoints: 22 }, combat: { hitPoints: { current: 58 } } },
       },
     });
+    const grappleBefore = await store.readSheet(player.token, campaign.id, psionHero.id, now);
+    if (!grappleBefore || grappleBefore.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("grapple fixture");
+    await fixtureWrite(psionHero.id, {
+      ...grappleBefore.sheet,
+      details: {
+        ...grappleBefore.sheet.details,
+        conditions: [{ conditionId: "grappling" }],
+        feats: [...(grappleBefore.sheet.details?.feats ?? []), { featId: "combat-manifestation" }],
+        combat: {
+          ...grappleBefore.sheet.details?.combat,
+          hitPoints: { current: 58, maximum: 100 },
+        },
+      },
+    });
+    for (let n = 0; n < 2; n++) {
+      provClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: provClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!provClock) throw Error("grapple turn");
+    }
+    const grappleCaster = await store.readSheet(player.token, campaign.id, psionHero.id, now);
+    const grappleEnemy = await store.readSheet(player.token, campaign.id, figTarget.id, now);
+    if (!grappleCaster || !grappleEnemy) throw Error("grapple read");
+    psionRev = grappleCaster.revision;
+    const grappleAction = {
+      ...provPower,
+      operationId: crypto.randomUUID(),
+      expectedRevision: psionRev,
+      targetRevision: grappleEnemy.revision,
+      encounterVersion: provClock.version,
+    };
+    const grapplePair = await Promise.all([
+      crystalDiceStore.targetedPower(owner.token, campaign.id, grappleAction, now),
+      crystalDiceStore.targetedPower(owner.token, campaign.id, grappleAction, now),
+    ]);
+    expect(grapplePair[0]).toMatchObject({ revision: ++psionRev, pointsSpent: 3, damage: 0 });
+    expect(grapplePair[1]).toEqual(grapplePair[0]);
+    expect(await store.readSheet(player.token, campaign.id, psionHero.id, now)).toMatchObject({
+      sheet: {
+        details: { psionics: { currentPowerPoints: 19 }, combat: { hitPoints: { current: 58 } } },
+      },
+    });
     expect(
       await barbClock.transition(
         owner.token,

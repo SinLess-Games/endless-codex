@@ -15,6 +15,7 @@ import {
 import {
   targetedPowerSchema,
   resolveTargetedPower,
+  grappleManifestation,
 } from "@/shared/rules-engine/dnd35-targeted-power";
 import {
   alchemyUseSchema,
@@ -2327,6 +2328,11 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       )
         return null;
       const casterOriginal = characterSheetSchema.safeParse(JSON.parse(row.caster));
+      const grappling =
+        casterOriginal.success && casterOriginal.data.system === CampaignSystem.Dnd35
+          ? grappleManifestation(casterOriginal.data)
+          : null;
+      if (grappling && (d.defensively || storedDefinition)) return null;
       const mapped =
         casterOriginal.success &&
         casterOriginal.data.system === CampaignSystem.Dnd35 &&
@@ -2336,7 +2342,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const reactionsRows = mapped ? await reactionRows(campaignId, clock, args[1]) : [];
       if (!reactionsRows) return null;
       const reaction =
-        mapped && !d.defensively && !storedDefinition
+        mapped && !d.defensively && !storedDefinition && !grappling
           ? resolveActionReactions(
               JSON.parse(row.caster),
               d.characterId,
@@ -2348,7 +2354,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               roll,
             )
           : null;
-      if (mapped && !d.defensively && !storedDefinition && !reaction) return null;
+      if (mapped && !d.defensively && !storedDefinition && !grappling && !reaction) return null;
       if (d.defensively && (!mapped || storedDefinition)) return null;
 
       const conMod = reaction
@@ -2381,6 +2387,15 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           dc = 16;
         concentration.push({ roll: die, dc, modifier, success: die + modifier >= dc });
       }
+      if (grappling) {
+        const die = roll(20);
+        concentration.push({
+          roll: die,
+          dc: grappling.dc,
+          modifier: grappling.modifier,
+          success: die + grappling.modifier >= grappling.dc,
+        });
+      }
       const interrupted = !!reaction?.stopped || concentration.some((x) => !x.success);
       const changedTarget = reaction?.updates.find((x) => x.characterId === d.targetId)?.sheet;
       const changedChain = chainRows.map((x) => ({
@@ -2398,6 +2413,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         changedChain,
         interrupted,
         storedDefinition,
+        !!grappling,
       );
       if (!updated) return null;
       const { sheet: spentSheet, targetSheet: baseTarget, secondary, ...outcome } = updated;

@@ -584,6 +584,47 @@ it("manifests reviewed Mind Thrust through barriers, spends focus even on failur
         dorjeDefinition,
       ),
     ).toBeNull();
+  const { grappleManifestation } = await import("@/shared/rules-engine/dnd35-targeted-power");
+  const grappled = {
+    ...s,
+    details: {
+      ...s.details,
+      conditions: [{ conditionId: "grappling" }],
+      feats: [...(s.details?.feats ?? []), { featId: "combat-manifestation" }],
+    },
+  };
+  const without = { ...grappled, details: { ...grappled.details, feats: [] } };
+  const check = grappleManifestation(grappled);
+  expect(check).toMatchObject({
+    dc: 21,
+    modifier: (grappleManifestation(without)?.modifier ?? 0) + 4,
+  });
+  expect(resolveTargetedPower(grappled, target, action, clock, () => 1)).toBeNull();
+  expect(
+    resolveTargetedPower(
+      grappled,
+      target,
+      action,
+      clock,
+      (n) => (n === 20 ? 1 : n),
+      [],
+      false,
+      undefined,
+      true,
+    ),
+  ).toMatchObject({ damage: 30, pointsSpent: 3 });
+  expect(
+    resolveTargetedPower(grappled, target, action, clock, () => 1, [], true, undefined, true),
+  ).toMatchObject({ damage: 0, pointsSpent: 3 });
+  expect(
+    grappleManifestation({
+      ...grappled,
+      details: {
+        ...grappled.details,
+        conditions: [{ conditionId: "pinned" }, { conditionId: "stunned" }],
+      },
+    }),
+  ).toBeNull();
   expect(cast({ points: 20 }, () => 1)).toBeNull();
   expect(cast({ lineOfSight: false }, () => 1)).toBeNull();
   expect(cast({ distanceFeet: 1000 }, () => 1)).toBeNull();
