@@ -314,7 +314,7 @@ export function updatePsion(
     !d ||
     (d.psion && !b) ||
     (c.storedInventoryEntryId && !["astral-construct", "item-vigor"].includes(c.action)) ||
-    (c.usePsionicDevice && c.action !== "item-vigor")
+    (c.usePsionicDevice && !["item-vigor", "astral-construct"].includes(c.action))
   )
     return null;
   const active = clock?.status === "active";
@@ -559,142 +559,98 @@ export function updatePsion(
       },
     });
   }
-  if (!b || !psi) return null;
-  const p = psionProfile(b.level, int)!;
-  const learned = psi.powers ?? [];
-  const has = (f: string) => d.feats?.some((x) => normal(x.featId) === f);
-  const update = (psion: typeof b = b, psionics = psi) => save({ ...d, psion, psionics });
-  if (c.action === "learn") {
-    if (
-      !c.powerIds ||
-      new Set(c.powerIds).size !== c.powerIds.length ||
-      learned.filter((x) => x.sourceId !== "expanded-knowledge").length + c.powerIds.length >
-        p.powersKnown
-    )
-      return null;
-    const add = c.powerIds.map((powerId) => ({
-      powerId,
-      level: psionPowerLevel(powerId, b.discipline),
-      sourceId: "psion",
-    }));
-    if (
-      add.some(
-        (x) =>
-          x.level === null ||
-          x.level > p.maximumPowerLevel ||
-          int < 10 + x.level ||
-          learned.some((y) => y.powerId === x.powerId),
-      )
-    )
-      return null;
-    return update(b, {
-      ...psi,
-      powers: [...learned, ...add.map((x) => ({ ...x, level: x.level ?? 0 }))],
-    });
-  }
-  if (c.action === "choose-feat") {
-    const f = normal(c.featId ?? "");
-    if (
-      !c.bonusLevel ||
-      !p.bonusFeats.includes(c.bonusLevel) ||
-      b.bonusChoices.some((x) => x.level === c.bonusLevel) ||
-      !psionicFeatRule(f) ||
-      psionicFeatRule(f)?.category === "general" ||
-      (has(f) && !psionicFeatRule(f)?.repeatable) ||
-      psionicFeatEligibility(s, f, c.powerId).status !== "met"
-    )
-      return null;
-    if (f === "psicrystal-containment" && (!has("psicrystal-affinity") || b.level < 3)) return null;
-    let next = psi;
-    if (f === "expanded-knowledge") {
-      const rank = c.powerId ? psionPowerLevel(c.powerId, b.discipline, true) : null;
-      if (
-        !c.powerId ||
-        rank === null ||
-        b.level < 3 ||
-        rank >= p.maximumPowerLevel ||
-        int < 10 + rank ||
-        learned.some((x) => x.powerId === c.powerId)
-      )
-        return null;
-      next = {
-        ...psi,
-        powers: [...learned, { powerId: c.powerId, level: rank, sourceId: "expanded-knowledge" }],
-      };
-    } else if (
-      c.powerId &&
-      f !== "aligned-attack" &&
-      f !== "improved-psicrystal" &&
-      f !== "metamorphic-transfer"
-    )
-      return null;
-    if (f === "psionic-talent") {
-      const n = 2 + (d.feats ?? []).filter((x) => normal(x.featId) === f).length;
-      next = {
-        ...psi,
-        maximumPowerPoints: (psi.maximumPowerPoints ?? 0) + n,
-        currentPowerPoints: (psi.currentPowerPoints ?? 0) + n,
-        bonusPowerPoints: (psi.bonusPowerPoints ?? 0) + n,
-      };
-    }
-    const psionicCategory = new Set(
-      psionicFeatIds.filter((id) => psionicFeatRule(id)?.category === "psionic"),
+  if (c.action === "astral-construct" && c.storedInventoryEntryId) {
+    const owned = d.psionicItems?.find(
+      (x) => x.inventoryEntryId === c.storedInventoryEntryId && x.category === "psicrown",
     );
-    const hp = d.combat?.hitPoints;
-    const hpGain =
-      f === "psionic-body"
-        ? 2 * (1 + (d.feats ?? []).filter((x) => psionicCategory.has(normal(x.featId))).length)
-        : has("psionic-body") && psionicCategory.has(f)
-          ? 2
-          : 0;
+    const item = d20EntitySchema.safeParse(itemDefinition);
+    const recipe = psionicCraftRecipeSchema.safeParse(
+      item.success ? item.data.extension?.dnd35PsionicCraftRecipe : undefined,
+    );
+    const power =
+      recipe.success &&
+      recipe.data.powers.find((x) => x.id === "srd35-power-astral-construct" && x.level === 1);
+    const classList =
+      b?.discipline === "metacreativity" ||
+      !!(
+        (b || verifiedWilder(s) || verifiedPsychicWarrior(s)) &&
+        psi?.powers?.some((x) => x.powerId === "srd35-power-astral-construct")
+      );
+    const ml = recipe.success
+      ? Math.max(recipe.data.minimumManifester, psi?.manifesterLevel ?? 0)
+      : 0;
+    if (
+      !owned ||
+      !item.success ||
+      item.data.kind !== "magic-item" ||
+      item.data.id !== owned.itemId ||
+      item.data.metadata.visibility !== "catalog" ||
+      !recipe.success ||
+      recipe.data.category !== "psicrown" ||
+      !power ||
+      !active ||
+      !clock?.encounterId ||
+      !clock.round ||
+      !clock.version ||
+      !clock.order ||
+      !c.confirmed ||
+      !c.points ||
+      c.points > ml ||
+      c.points > owned.remaining ||
+      c.boostConstruct ||
+      !c.astralChoices ||
+      c.distanceFeet === undefined ||
+      c.distanceFeet > 25 + 5 * Math.floor(ml / 2) ||
+      incapacitated ||
+      !classicConditionState(s).canCast ||
+      (d.summonedCreatures?.length ?? 0) >= 20 ||
+      (!classList && !c.usePsionicDevice) ||
+      (c.usePsionicDevice &&
+        (classList ||
+          c.gameMinute === undefined ||
+          c.gameMinute < (owned.deviceLockedUntilMinute ?? 0)))
+    )
+      return null;
+    const construct = createAstralConstruct(
+      { ...s, details: { ...d, psionics: { ...psi, manifesterLevel: ml } } },
+      c.points,
+      c.astralChoices,
+      false,
+      c.operationId,
+      {
+        encounterId: clock.encounterId,
+        round: clock.round,
+        version: clock.version,
+        order: clock.order,
+      },
+    );
+    if (!construct) return null;
+    if (c.usePsionicDevice) {
+      const stat = dnd35Rules
+        .evaluate(s)
+        ?.statistics.find((x) => x.key === "skill.use-psionic-device");
+      if (!stat || stat.components.some((x) => x.key === "conditionCheckBlocked")) return null;
+      const die = roll(20);
+      if (!Number.isInteger(die) || die < 1 || die > 20) return null;
+      const check = { roll: die, modifier: stat.value, dc: 20, success: die + stat.value >= 20 };
+      onDeviceCheck?.(check);
+      if (!check.success)
+        return save({
+          ...d,
+          psionicItems: d.psionicItems?.map((x) =>
+            x === owned && die === 1
+              ? { ...x, deviceLockedUntilMinute: (c.gameMinute ?? 0) + 1440 }
+              : x,
+          ),
+        });
+    }
     return save({
       ...d,
-      ...(hpGain && hp
-        ? {
-            combat: {
-              ...d.combat,
-              hitPoints: {
-                ...hp,
-                maximum: (hp.maximum ?? 0) + hpGain,
-                current: (hp.current ?? 0) + hpGain,
-              },
-            },
-          }
-        : {}),
-      psion: {
-        ...b,
-        bonusChoices: [...b.bonusChoices, { level: c.bonusLevel, featId: f, choice: c.powerId }],
-      },
-      psionics: next,
-      feats: [...(d.feats ?? []), { featId: f, choice: c.powerId, sourceId: "psion" }],
+      psionicItems: d.psionicItems?.map((x) =>
+        x === owned ? { ...x, remaining: x.remaining - c.points! } : x,
+      ),
+      summonedCreatures: [...(d.summonedCreatures ?? []), construct],
     });
-  }
-  if (c.action === "recover") {
-    if (!c.confirmed || !c.gameDay || c.gameDay <= (b.lastRecoveryDay ?? 0)) return null;
-    return update(
-      {
-        ...b,
-        lastRecoveryDay: c.gameDay,
-        ...(b.psicrystal
-          ? {
-              psicrystal: {
-                ...b.psicrystal,
-                focus: false,
-                heldTouch: undefined,
-                temporaryHp: 0,
-                vigor: undefined,
-              },
-            }
-          : {}),
-      },
-      {
-        ...psi,
-        currentPowerPoints: psi.maximumPowerPoints,
-        temporaryPowerPoints: 0,
-        temporaryPowerExpiry: undefined,
-        psionicFocus: false,
-      },
-    );
   }
   if (
     c.action === "astral-injury" ||
@@ -847,6 +803,143 @@ export function updatePsion(
       summonedCreatures: d.summonedCreatures?.map((x) => (x === record ? next : x)),
     });
   }
+  if (!b || !psi) return null;
+  const p = psionProfile(b.level, int)!;
+  const learned = psi.powers ?? [];
+  const has = (f: string) => d.feats?.some((x) => normal(x.featId) === f);
+  const update = (psion: typeof b = b, psionics = psi) => save({ ...d, psion, psionics });
+  if (c.action === "learn") {
+    if (
+      !c.powerIds ||
+      new Set(c.powerIds).size !== c.powerIds.length ||
+      learned.filter((x) => x.sourceId !== "expanded-knowledge").length + c.powerIds.length >
+        p.powersKnown
+    )
+      return null;
+    const add = c.powerIds.map((powerId) => ({
+      powerId,
+      level: psionPowerLevel(powerId, b.discipline),
+      sourceId: "psion",
+    }));
+    if (
+      add.some(
+        (x) =>
+          x.level === null ||
+          x.level > p.maximumPowerLevel ||
+          int < 10 + x.level ||
+          learned.some((y) => y.powerId === x.powerId),
+      )
+    )
+      return null;
+    return update(b, {
+      ...psi,
+      powers: [...learned, ...add.map((x) => ({ ...x, level: x.level ?? 0 }))],
+    });
+  }
+  if (c.action === "choose-feat") {
+    const f = normal(c.featId ?? "");
+    if (
+      !c.bonusLevel ||
+      !p.bonusFeats.includes(c.bonusLevel) ||
+      b.bonusChoices.some((x) => x.level === c.bonusLevel) ||
+      !psionicFeatRule(f) ||
+      psionicFeatRule(f)?.category === "general" ||
+      (has(f) && !psionicFeatRule(f)?.repeatable) ||
+      psionicFeatEligibility(s, f, c.powerId).status !== "met"
+    )
+      return null;
+    if (f === "psicrystal-containment" && (!has("psicrystal-affinity") || b.level < 3)) return null;
+    let next = psi;
+    if (f === "expanded-knowledge") {
+      const rank = c.powerId ? psionPowerLevel(c.powerId, b.discipline, true) : null;
+      if (
+        !c.powerId ||
+        rank === null ||
+        b.level < 3 ||
+        rank >= p.maximumPowerLevel ||
+        int < 10 + rank ||
+        learned.some((x) => x.powerId === c.powerId)
+      )
+        return null;
+      next = {
+        ...psi,
+        powers: [...learned, { powerId: c.powerId, level: rank, sourceId: "expanded-knowledge" }],
+      };
+    } else if (
+      c.powerId &&
+      f !== "aligned-attack" &&
+      f !== "improved-psicrystal" &&
+      f !== "metamorphic-transfer"
+    )
+      return null;
+    if (f === "psionic-talent") {
+      const n = 2 + (d.feats ?? []).filter((x) => normal(x.featId) === f).length;
+      next = {
+        ...psi,
+        maximumPowerPoints: (psi.maximumPowerPoints ?? 0) + n,
+        currentPowerPoints: (psi.currentPowerPoints ?? 0) + n,
+        bonusPowerPoints: (psi.bonusPowerPoints ?? 0) + n,
+      };
+    }
+    const psionicCategory = new Set(
+      psionicFeatIds.filter((id) => psionicFeatRule(id)?.category === "psionic"),
+    );
+    const hp = d.combat?.hitPoints;
+    const hpGain =
+      f === "psionic-body"
+        ? 2 * (1 + (d.feats ?? []).filter((x) => psionicCategory.has(normal(x.featId))).length)
+        : has("psionic-body") && psionicCategory.has(f)
+          ? 2
+          : 0;
+    return save({
+      ...d,
+      ...(hpGain && hp
+        ? {
+            combat: {
+              ...d.combat,
+              hitPoints: {
+                ...hp,
+                maximum: (hp.maximum ?? 0) + hpGain,
+                current: (hp.current ?? 0) + hpGain,
+              },
+            },
+          }
+        : {}),
+      psion: {
+        ...b,
+        bonusChoices: [...b.bonusChoices, { level: c.bonusLevel, featId: f, choice: c.powerId }],
+      },
+      psionics: next,
+      feats: [...(d.feats ?? []), { featId: f, choice: c.powerId, sourceId: "psion" }],
+    });
+  }
+  if (c.action === "recover") {
+    if (!c.confirmed || !c.gameDay || c.gameDay <= (b.lastRecoveryDay ?? 0)) return null;
+    return update(
+      {
+        ...b,
+        lastRecoveryDay: c.gameDay,
+        ...(b.psicrystal
+          ? {
+              psicrystal: {
+                ...b.psicrystal,
+                focus: false,
+                heldTouch: undefined,
+                temporaryHp: 0,
+                vigor: undefined,
+              },
+            }
+          : {}),
+      },
+      {
+        ...psi,
+        currentPowerPoints: psi.maximumPowerPoints,
+        temporaryPowerPoints: 0,
+        temporaryPowerExpiry: undefined,
+        psionicFocus: false,
+      },
+    );
+  }
   if (c.action === "precognition") {
     const offensive = c.powerId === "srd35-power-precognition-offensive";
     if (
@@ -888,30 +981,7 @@ export function updatePsion(
     });
   }
   if (c.action === "astral-construct") {
-    const stored = c.storedInventoryEntryId
-      ? d.psionicItems?.find(
-          (x) => x.inventoryEntryId === c.storedInventoryEntryId && x.category === "psicrown",
-        )
-      : undefined;
-    const item = d20EntitySchema.safeParse(itemDefinition);
-    const recipe = psionicCraftRecipeSchema.safeParse(
-      item.success ? item.data.extension?.dnd35PsionicCraftRecipe : undefined,
-    );
-    const crown =
-      stored &&
-      item.success &&
-      item.data.kind === "magic-item" &&
-      item.data.id === stored.itemId &&
-      item.data.metadata.visibility === "catalog" &&
-      recipe.success &&
-      recipe.data.category === "psicrown" &&
-      recipe.data.powers.find((x) => x.id === "srd35-power-astral-construct" && x.level === 1);
-    const ml = crown && recipe.success ? recipe.data.minimumManifester : b.level;
-    if (
-      c.storedInventoryEntryId &&
-      (!crown || b.discipline !== "metacreativity" || c.boostConstruct)
-    )
-      return null;
+    if (c.usePsionicDevice) return null;
     if (
       !active ||
       !clock?.encounterId ||
@@ -920,23 +990,20 @@ export function updatePsion(
       !clock.order ||
       !c.confirmed ||
       !c.points ||
-      c.points > ml ||
-      (crown
-        ? c.points > crown.points || c.points > stored!.remaining
-        : c.points > availablePowerPoints(psi)) ||
+      c.points > b.level ||
+      c.points > availablePowerPoints(psi) ||
       !c.astralChoices ||
       c.distanceFeet === undefined ||
-      c.distanceFeet > 25 + 5 * Math.floor(ml / 2) ||
+      c.distanceFeet > 25 + 5 * Math.floor(b.level / 2) ||
       effectiveInt < 11 ||
       incapacitated ||
       d.conditions?.length ||
-      (!crown &&
-        !learned.some((x) => x.powerId === "srd35-power-astral-construct" && x.level === 1)) ||
+      !learned.some((x) => x.powerId === "srd35-power-astral-construct" && x.level === 1) ||
       (d.summonedCreatures?.length ?? 0) >= 20
     )
       return null;
     const construct = createAstralConstruct(
-      crown ? { ...s, details: { ...d, psionics: { ...psi, manifesterLevel: ml } } } : s,
+      s,
       c.points,
       c.astralChoices,
       !!c.boostConstruct,
@@ -951,14 +1018,7 @@ export function updatePsion(
     if (!construct) return null;
     return save({
       ...d,
-      psionics: crown ? psi : spendPowerPoints(psi, c.points),
-      ...(crown
-        ? {
-            psionicItems: d.psionicItems?.map((x) =>
-              x === stored ? { ...x, remaining: x.remaining - c.points! } : x,
-            ),
-          }
-        : {}),
+      psionics: spendPowerPoints(psi, c.points),
       summonedCreatures: [...(d.summonedCreatures ?? []), construct],
       psion: {
         ...b,

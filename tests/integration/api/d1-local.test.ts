@@ -10320,6 +10320,66 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         },
       },
     });
+    // A trained non-manifester uses the crown through the same protected action.
+    for (let i = 0; i < 3; i++) {
+      astralClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: astralClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!astralClock) throw Error("trained crown turn");
+    }
+    const trainedCrownSheet = await store.readSheet(player.token, campaign.id, shaper.id, now);
+    if (!trainedCrownSheet || trainedCrownSheet.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("trained crown fixture");
+    await fixtureWrite(shaper.id, {
+      ...trainedCrownSheet.sheet,
+      skillRankHalves: [{ skillId: "use-psionic-device", halves: 8 }],
+      details: {
+        ...trainedCrownSheet.sheet.details,
+        psion: undefined,
+        psionics: undefined,
+        advancement: undefined,
+      },
+    });
+    const trainedCrown = {
+      ...crownUse,
+      operationId: crypto.randomUUID(),
+      expectedRevision: trainedCrownSheet.revision,
+      encounterVersion: astralClock.version,
+      usePsionicDevice: true,
+      gameMinute: 30,
+    };
+    const trainedCrownStore = createCampaignSpellStore(binding, () => 20);
+    const trainedCrownPair = await Promise.all([
+      trainedCrownStore.psionAction(owner.token, campaign.id, trainedCrown, now),
+      trainedCrownStore.psionAction(owner.token, campaign.id, trainedCrown, now),
+    ]);
+    shaperRevision = trainedCrownSheet.revision + 1;
+    expect(trainedCrownPair[0]).toMatchObject({
+      revision: shaperRevision,
+      deviceCheck: { success: true, dc: 20 },
+    });
+    expect(trainedCrownPair[1]).toEqual(trainedCrownPair[0]);
+    expect(await store.readSheet(player.token, campaign.id, shaper.id, now)).toMatchObject({
+      sheet: {
+        details: {
+          psionicItems: [{ remaining: 894 }],
+          summonedCreatures: expect.arrayContaining([
+            expect.objectContaining({
+              summonId: trainedCrown.operationId,
+              astral: expect.objectContaining({ level: 2 }),
+            }),
+          ]),
+        },
+      },
+    });
     // Reset synthetic fixture for the original boosted construct scenario.
     await fixtureWrite(shaper.id, crownBefore.sheet);
     for (let i = 0; i < 3; i++) {

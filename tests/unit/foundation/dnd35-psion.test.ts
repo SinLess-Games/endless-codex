@@ -913,6 +913,19 @@ it("creates an actual boosted astral construct, waits a round, uses its slam and
       summonedCreatures: [{ expiresRound: 20, astral: { level: 2 } }],
     },
   });
+  const trainedCrownUser = {
+    ...crown,
+    skillRankHalves: [{ skillId: "use-psionic-device", halves: 8 }],
+    abilityScores: { ...crown.abilityScores, cha: 12 },
+    details: { ...crown.details, psion: undefined, psionics: undefined, advancement: undefined },
+  };
+  const deviceCrown = { ...crownAction, usePsionicDevice: true, gameMinute: 30 };
+  expect(updatePsion(trainedCrownUser, deviceCrown, clock, () => 20, crownDef)).toMatchObject({
+    details: { psionicItems: [{ remaining: 15 }], summonedCreatures: [{ astral: { level: 2 } }] },
+  });
+  expect(updatePsion(trainedCrownUser, deviceCrown, clock, () => 1, crownDef)).toMatchObject({
+    details: { psionicItems: [{ remaining: 18, deviceLockedUntilMinute: 1470 }] },
+  });
   expect(updatePsion(crown, crownAction, clock)).toBeNull();
   expect(
     updatePsion(crown, { ...crownAction, boostConstruct: true }, clock, () => 1, crownDef),
