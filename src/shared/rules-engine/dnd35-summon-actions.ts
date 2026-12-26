@@ -379,7 +379,29 @@ export function resolveCraftedConstructAttack(
       ),
     },
   });
-  const targetSheet = characterSheetSchema.parse(sheet);
+  let targetSheet = characterSheetSchema.parse(sheet);
+  if (e.data.id === "srd35-crafted-clay-golem" && targetSheet.system === CampaignSystem.Dnd35) {
+    const hp = targetSheet.details?.combat?.hitPoints,
+      old = t.data.details?.combat?.hitPoints;
+    if (
+      hp &&
+      old &&
+      hp.current !== undefined &&
+      old.current !== undefined &&
+      old.current > hp.current
+    ) {
+      targetSheet = characterSheetSchema.parse({
+        ...targetSheet,
+        details: {
+          ...targetSheet.details,
+          combat: {
+            ...targetSheet.details?.combat,
+            hitPoints: { ...hp, cursedWound: (old.cursedWound ?? 0) + old.current - hp.current },
+          },
+        },
+      });
+    }
+  }
   return {
     casterSheet,
     targetSheet,

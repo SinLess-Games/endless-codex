@@ -280,6 +280,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
           nonlethal: whole.optional(),
           stable: z.boolean().optional(),
           lastCareDay: whole.optional(),
+          cursedWound: whole.optional(),
         })
         .optional(),
       readiedCounterspell: z

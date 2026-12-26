@@ -2630,6 +2630,75 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toBeNull();
+    const curseCaster = await store.readSheet(player.token, campaign.id, a.id, now);
+    const curseTarget = await store.readSheet(owner.token, campaign.id, t.id, now);
+    if (
+      !curseCaster ||
+      curseCaster.sheet.system !== CampaignSystem.Dnd35 ||
+      !curseTarget ||
+      curseTarget.sheet.system !== CampaignSystem.Dnd35
+    )
+      throw Error("curse fixture");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...curseCaster.sheet,
+        details: {
+          ...curseCaster.sheet.details,
+          spellcasting: [
+            {
+              sourceId: "cleric",
+              tradition: "divine",
+              castingMode: "prepared",
+              ability: "wis",
+              casterLevel: 3,
+              slots: [{ level: 1, base: 2, used: 0 }],
+              spells: [{ spellId: definition.id, level: 1, prepared: 1, expended: 0 }],
+            },
+          ],
+        },
+      }),
+      a.id,
+    ).run();
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...curseTarget.sheet,
+        details: {
+          ...curseTarget.sheet.details,
+          combat: {
+            ...curseTarget.sheet.details?.combat,
+            hitPoints: { maximum: 20, current: 10, cursedWound: 10 },
+          },
+        },
+      }),
+      t.id,
+    ).run();
+    const curseRequest = {
+      ...cast,
+      operationId: crypto.randomUUID(),
+      casterRevision: curseCaster.revision,
+      targetRevision: curseTarget.revision,
+    };
+    const cursePair = await Promise.all([
+      casts.cast(owner.token, campaign.id, curseRequest, now),
+      casts.cast(owner.token, campaign.id, curseRequest, now),
+    ]);
+    expect(cursePair[0]).toMatchObject({ slotsUsed: 1, healing: 0, remainingHp: 10 });
+    expect(cursePair[1]).toEqual(cursePair[0]);
+    expect(await store.readSheet(owner.token, campaign.id, t.id, now)).toMatchObject({
+      sheet: { details: { combat: { hitPoints: { cursedWound: 10, current: 10 } } } },
+    });
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify(curseCaster.sheet),
+      a.id,
+    ).run();
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify(curseTarget.sheet),
+      t.id,
+    ).run();
     const beforeTimed = await store.readSheet(player.token, campaign.id, a.id, now);
     const beforeTarget = await store.readSheet(owner.token, campaign.id, t.id, now);
     if (!beforeTimed || !beforeTarget) throw Error("Missing timed-casting sheets");

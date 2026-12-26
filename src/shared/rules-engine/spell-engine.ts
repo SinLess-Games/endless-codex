@@ -683,12 +683,21 @@ export const classicSpells: SpellPlugin = {
       if (!Number.isInteger(n) || n < 1 || n > sides) throw Error("Invalid die");
       return n;
     };
+    let curseCleared = false;
+    const canHeal = () => {
+      if (!(hp.cursedWound ?? 0)) return true;
+      const success = checked(20) + casterLevel >= 26;
+      if (success) curseCleared = true;
+      return success;
+    };
     if (legacy) {
       if (!e.success) return null;
       let amount = e.data.modifier + Math.min(casterLevel, e.data.casterLevelCap);
       for (let i = 0; i < e.data.count; i++) amount += checked(e.data.sides);
-      remainingHp = Math.min(hp.maximum, hp.current + amount);
-      nonlethalHealed = Math.min(hp.nonlethal ?? 0, amount);
+      if (canHeal()) {
+        remainingHp = Math.min(hp.maximum, hp.current + amount);
+        nonlethalHealed = Math.min(hp.nonlethal ?? 0, amount);
+      }
     } else if (structured) {
       const mechanic = structured.effects[0];
       const concentration = rules.persistence?.mode === "concentration";
@@ -1027,8 +1036,10 @@ export const classicSpells: SpellPlugin = {
           remainingTemporary -= temporaryAbsorbed;
           remainingHp -= damage - temporaryAbsorbed;
         } else if (mechanic.kind === "healing") {
-          remainingHp = Math.min(hp.maximum, hp.current + amount);
-          nonlethalHealed = Math.min(hp.nonlethal ?? 0, amount);
+          if (amount > 0 && canHeal()) {
+            remainingHp = Math.min(hp.maximum, hp.current + amount);
+            nonlethalHealed = Math.min(hp.nonlethal ?? 0, amount);
+          }
         } else if (mechanic.kind === "temporary-hit-points") {
           temporaryGranted = amount;
           remainingTemporary += amount;
@@ -1277,6 +1288,14 @@ export const classicSpells: SpellPlugin = {
           hitPoints: {
             ...hp,
             current: remainingHp,
+            ...(curseCleared
+              ? {
+                  cursedWound: Math.max(
+                    0,
+                    (hp.cursedWound ?? 0) - (remainingHp - (hp.current ?? 0)),
+                  ),
+                }
+              : {}),
             ...(hp.stable !== undefined && (remainingHp < (hp.current ?? 0) || remainingHp >= 0)
               ? { stable: undefined }
               : {}),

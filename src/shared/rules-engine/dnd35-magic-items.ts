@@ -119,6 +119,11 @@ export function activateClassicMagicItem(
     if (!Number.isInteger(n) || n < 1 || n > 8) return null;
     amount += n;
   }
+  if (hp.cursedWound) {
+    const check = roll(20);
+    if (!Number.isInteger(check) || check < 1 || check > 20) return null;
+    if (check + spec.data.casterLevel < 26) amount = 0;
+  }
   const nextHp = Math.min(hp.maximum, hp.current + amount);
   const next = characterSheetSchema.safeParse({
     ...a.data,
@@ -126,7 +131,14 @@ export function activateClassicMagicItem(
       ...d,
       combat: {
         ...d.combat,
-        hitPoints: { ...hp, current: nextHp, nonlethal: Math.max(0, (hp.nonlethal ?? 0) - amount) },
+        hitPoints: {
+          ...hp,
+          current: nextHp,
+          ...(hp.cursedWound
+            ? { cursedWound: Math.max(0, hp.cursedWound - (nextHp - hp.current)) }
+            : {}),
+          nonlethal: Math.max(0, (hp.nonlethal ?? 0) - amount),
+        },
       },
       ...(wand
         ? {

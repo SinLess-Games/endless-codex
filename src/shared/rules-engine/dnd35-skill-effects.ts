@@ -131,7 +131,10 @@ export function applyClassicSkillEffect(input: {
     if (level < 1) return null;
     const factor = target.rest === "full-day" ? 4 : 2;
     if (!check.success) return { effect: { kind: "long-term-care", healed: 0 } };
-    const current = Math.min(hp.maximum, hp.current + level * factor);
+    const current = Math.min(
+      Math.max(hp.current, hp.maximum - (hp.cursedWound ?? 0)),
+      hp.current + level * factor,
+    );
     const damage = Object.fromEntries(
       Object.entries(d?.abilities?.damage ?? {}).map(([k, v]) => [k, Math.max(0, v - factor)]),
     );

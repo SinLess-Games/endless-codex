@@ -1013,7 +1013,12 @@ it("commands an owned permanent construct with its reviewed natural attack profi
   ).toBeNull();
   expect(
     resolveCraftedConstructAttack(clay.actor, base, clay.item, command, (n) => (n === 20 ? 10 : n)),
-  ).toMatchObject({ hit: true, damage: 27, berserk: false });
+  ).toMatchObject({
+    hit: true,
+    damage: 27,
+    berserk: false,
+    targetSheet: { details: { combat: { hitPoints: { cursedWound: 27 } } } },
+  });
 });
 
 it("reviews the epic resistance cloak as a continuous equipped resistance effect", async () => {

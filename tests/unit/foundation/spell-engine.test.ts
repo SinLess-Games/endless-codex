@@ -569,3 +569,33 @@ it("consumes the slot on deafened verbal or entangled concentration failure", ()
     ),
   ).toMatchObject({ conditionFailure: { condition: "entangled", failed: false }, damage: 4 });
 });
+
+it("requires a DC 26 caster level check to heal clay golem cursed wounds", () => {
+  const cursed = {
+    ...target,
+    details: {
+      ...target.details,
+      combat: {
+        ...target.details.combat,
+        hitPoints: { ...target.details.combat.hitPoints, cursedWound: 10 },
+      },
+    },
+  };
+  expect(campaignSpellEngine.cast(pin, { ...input, target: cursed }, () => 4)).toMatchObject({
+    slotsUsed: 1,
+    healing: 0,
+    targetSheet: { details: { combat: { hitPoints: { current: 10, cursedWound: 10 } } } },
+  });
+  const high = {
+    ...caster,
+    details: { ...caster.details, spellcasting: [{ ...source, casterLevel: 10 }] },
+  };
+  expect(
+    campaignSpellEngine.cast(pin, { ...input, caster: high, target: cursed }, (n) =>
+      n === 20 ? 20 : 4,
+    ),
+  ).toMatchObject({
+    healing: 9,
+    targetSheet: { details: { combat: { hitPoints: { current: 19, cursedWound: 1 } } } },
+  });
+});
