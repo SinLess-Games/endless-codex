@@ -13,6 +13,7 @@ import {
   expertiseDodge,
   opportunityAllowance,
   combatArcherySafe,
+  combatArcheryWeapon,
   conductivityReaction,
   immolationActive,
   immolationDamage,
@@ -128,6 +129,11 @@ it("reviews all twenty prerequisite rules and denies missing requirements", () =
     opportunityAllowance({ ...base, abilityScores: { ...base.abilityScores, dex: 6 } }, false),
   ).toBe(1);
   expect(combatArcherySafe(base, "bow")).toBe(true);
+  expect(combatArcheryWeapon("srd35-weapon-longbow-composite")).toBe(true);
+  expect(combatArcheryWeapon("shortbow")).toBe(true);
+  expect(combatArcheryWeapon("srd35-weapon-light-crossbow")).toBe(false);
+  expect(combatArcheryWeapon("fake longbow label")).toBe(false);
+  expect(combatArcheryWeapon(undefined)).toBe(false);
   expect(combatArcherySafe(base, "other")).toBe(false);
   expect(combatArcherySafe(bare, "bow")).toBe(false);
   for (const n of [0, 1.5, 6, NaN]) expect(combatExpertiseAmount(base, n)).toBeNull();

@@ -1,4 +1,8 @@
-import { combatArcherySafe } from "@/shared/rules-engine/dnd35-feat-fifth-sixth";
+import {
+  combatArcherySafe,
+  combatArcheryWeapon,
+  recordConductivity,
+} from "@/shared/rules-engine/dnd35-feat-fifth-sixth";
 import { resolveActionReactions } from "@/shared/rules-engine/dnd35-movement-reactions";
 import {
   reviewedWeaponProperties,
@@ -313,6 +317,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           : null;
       if (d.paladinSmite && !ps) return null;
       const weaponPropertiesByAttack: Record<string, WeaponProperties> = {};
+      const verifiedWeaponIds: Record<string, string> = {};
       const weaponProofs: {
         characterId: string;
         entryId: string;
@@ -356,6 +361,10 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           const exact = d20EntitySchema.safeParse(JSON.parse(owned.document));
           if (!exact.success || (await d20Fingerprint(exact.data)) !== owned.fingerprint)
             return null;
+          if (exact.data.kind === "weapon") {
+            // The inventory definition, not a user-supplied attack label, establishes bow identity.
+            verifiedWeaponIds[attackId] = exact.data.id;
+          }
           if (owned.kind === "magic-item") {
             if (!profile.weaponDefinitionId) return null;
             const props = reviewedWeaponProperties(
@@ -366,6 +375,8 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             );
             if (!props || profile.enhancement !== props.enhancement) return null;
             weaponPropertiesByAttack[attackId] = { ...props, key: profile.inventoryEntryId };
+            if (exact.data.kind === "magic-item" && exact.data.data.baseItem)
+              verifiedWeaponIds[attackId] = exact.data.data.baseItem.id;
           }
           weaponProofs.push({
             characterId: d.attackerId,
@@ -568,8 +579,10 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             !combatArcherySafe(
               actor.data as Extract<typeof actor.data, { system: CampaignSystem.Dnd35 }>,
               x.rangeKind === "projectile" &&
-                /\bbow\b|longbow|shortbow/i.test(x.weaponDefinitionId ?? x.label) &&
-                !/crossbow/i.test(x.weaponDefinitionId ?? x.label)
+                combatArcheryWeapon(
+                  verifiedWeaponIds[x.id] ??
+                    (!x.inventoryEntryId ? x.weaponDefinitionId : undefined),
+                )
                 ? "bow"
                 : "other",
             ),
@@ -771,6 +784,17 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
               ? (targetSheet.details?.combat?.hitPoints?.temporary ?? 0)
               : 0,
         };
+      }
+      // Only actual, post-resistance electrical damage triggers Conductivity.
+      // The most recent electrical strike in a full attack is the immediate trigger.
+      if (clock?.status === "active" && !reaction?.stopped && !deflected && computed.hit) {
+        const electric = (computed.fullAttack ?? [computed])
+          .filter((strike) => strike.hit && !!strike.weaponImpact?.electricityDamage)
+          .at(-1)?.weaponImpact?.electricityDamage;
+        if (electric)
+          targetSheet = characterSheetSchema.parse(
+            recordConductivity(targetSheet, electric, "electricity", clock, d.operationId),
+          );
       }
       const targetChanged = (!reaction?.stopped && computed.hit) || !!reactedTarget;
       if (destroyedEntry && targetSheet.system === CampaignSystem.Dnd35)

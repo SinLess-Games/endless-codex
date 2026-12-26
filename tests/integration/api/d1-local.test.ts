@@ -10629,6 +10629,119 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         },
       },
     });
+    // Verify the epic archery feat exempts a real bow, after a fresh turn.
+    const afterShot = await store.readSheet(player.token, campaign.id, shaper.id, now);
+    const afterEnemy = await store.readSheet(player.token, campaign.id, arcTarget.id, now);
+    if (
+      !afterShot ||
+      afterShot.sheet.system !== CampaignSystem.Dnd35 ||
+      !afterEnemy ||
+      afterEnemy.sheet.system !== CampaignSystem.Dnd35
+    )
+      throw Error("combat archery sheets");
+    const verifiedBow = {
+      ...mundane,
+      kind: "weapon",
+      id: "srd35-weapon-longbow",
+      name: "Longbow",
+      data: {
+        price: { amount: 75, denomination: "gp" },
+        damage: [{ dice: { count: 1, sides: 8 }, damageType: "piercing" }],
+        critical: { threatMinimum: 20, multiplier: 3 },
+        range: 100,
+      },
+    };
+    await createD20CatalogStore(binding).publish(verifiedBow);
+    await sql(
+      "INSERT INTO items(id,name) VALUES(?,?) ON CONFLICT DO NOTHING",
+      verifiedBow.id,
+      verifiedBow.name,
+    ).run();
+    const verifiedBowEntry = crypto.randomUUID();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES(?,?,?,1)",
+      verifiedBowEntry,
+      shaper.id,
+      verifiedBow.id,
+    ).run();
+    await writeFixture(shaper.id, {
+      ...afterShot.sheet,
+      experience: 400000,
+      details: {
+        ...afterShot.sheet.details,
+        advancement: {
+          classLevels: [
+            { classId: "fighter", level: 20 },
+            { classId: "wizard", level: 1 },
+          ],
+        },
+        feats: ["combat-archery", "dodge", "mobility", "point-blank-shot"].map((featId) => ({
+          featId,
+        })),
+        conditions: [],
+        equipment: { equipped: [{ slot: "main-hand", inventoryEntryId: verifiedBowEntry }] },
+        combat: {
+          ...afterShot.sheet.details?.combat,
+          hitPoints: { current: 100, maximum: 100 },
+          attacks: [
+            {
+              id: "bow",
+              label: "not a bow label",
+              weaponDefinitionId: "srd35-weapon-longbow",
+              inventoryEntryId: verifiedBowEntry,
+              mode: "ranged",
+              attackBonuses: [30],
+              damage: "1d8",
+              damageType: ["piercing"],
+              rangeKind: "projectile",
+              rangeIncrementFeet: 100,
+            },
+          ],
+        },
+      },
+    });
+    await writeFixture(arcTarget.id, {
+      ...afterEnemy.sheet,
+      details: {
+        ...afterEnemy.sheet.details,
+        conditions: [],
+        combat: { ...afterEnemy.sheet.details?.combat, hitPoints: { current: 100, maximum: 100 } },
+      },
+    });
+    for (let n = 0; n < astralClock.order.length; n++) {
+      astralClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: astralClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!astralClock) throw Error("combat archery turn");
+    }
+    const epicBowCaster = await store.readSheet(player.token, campaign.id, shaper.id, now);
+    const epicBowEnemy = await store.readSheet(player.token, campaign.id, arcTarget.id, now);
+    if (!epicBowCaster || !epicBowEnemy) throw Error("combat archery current");
+    const epicBow = {
+      ...provokedAttack,
+      operationId: crypto.randomUUID(),
+      attackerRevision: epicBowCaster.revision,
+      targetRevision: epicBowEnemy.revision,
+      encounterVersion: astralClock.version,
+    };
+    const epicBowPair = await Promise.all([
+      provocationStore.attack(owner.token, campaign.id, epicBow, now),
+      provocationStore.attack(owner.token, campaign.id, epicBow, now),
+    ]);
+    // Triple critical includes the +1 Point Blank Shot damage on each roll.
+    expect(epicBowPair[0]).toMatchObject({ hit: true, critical: true, damage: 27 });
+    expect(epicBowPair[1]).toEqual(epicBowPair[0]);
+    expect(await store.readSheet(player.token, campaign.id, shaper.id, now)).toMatchObject({
+      sheet: { details: { combat: { hitPoints: { current: 100 } } } },
+    });
     expect(
       await barbClock.transition(
         owner.token,
@@ -12307,6 +12420,108 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toBeNull();
+    // The same reaction must be available after a real enchanted weapon hit.
+    // The original breath used this turn's standard action; advance to the next round.
+    for (let i = 0; i < 2; i++) {
+      specialClock = await auditEnc.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: specialClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!specialClock) throw Error("shock turn");
+    }
+    const shockActor = await store.readSheet(player.token, campaign.id, featHero.id, now),
+      shockVictim = await store.readSheet(player.token, campaign.id, thirdFeat.id, now);
+    if (
+      !shockActor ||
+      shockActor.sheet.system !== CampaignSystem.Dnd35 ||
+      !shockVictim ||
+      shockVictim.sheet.system !== CampaignSystem.Dnd35
+    )
+      throw Error("shock fixture");
+    const shockDef = {
+      ...weaponDef,
+      id: "synthetic-shock-weapon",
+      extension: { enhancement: 2, properties: ["shock"] },
+    };
+    await createD20CatalogStore(binding).publish(shockDef);
+    await sql("INSERT INTO items(id,name) VALUES(?,?)", shockDef.id, shockDef.name).run();
+    const shockEntry = crypto.randomUUID();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES(?,?,?,1)",
+      shockEntry,
+      featHero.id,
+      shockDef.id,
+    ).run();
+    await writeFixture(featHero.id, {
+      ...shockActor.sheet,
+      details: {
+        ...shockActor.sheet.details,
+        conditions: [],
+        equipment: { equipped: [{ slot: "hand", inventoryEntryId: shockEntry }] },
+        combat: {
+          ...shockActor.sheet.details?.combat,
+          hitPoints: { current: 100, maximum: 100 },
+          attacks: [
+            {
+              id: "shock-sword",
+              label: "Shock sword",
+              mode: "melee",
+              inventoryEntryId: shockEntry,
+              weaponDefinitionId: propertyBase,
+              enhancement: 2,
+              attackBonuses: [30],
+              damage: "1d8",
+              damageType: ["slashing"],
+              wielding: "one-handed",
+            },
+          ],
+        },
+      },
+    });
+    await writeFixture(thirdFeat.id, {
+      ...shockVictim.sheet,
+      details: {
+        ...shockVictim.sheet.details,
+        conditions: [],
+        combat: {
+          ...shockVictim.sheet.details?.combat,
+          hitPoints: { current: 100, maximum: 100 },
+          energyResistance: [{ typeId: "electricity", amount: 2 }],
+        },
+      },
+    });
+    const shockAttack = {
+      ...propertyAttack,
+      operationId: crypto.randomUUID(),
+      attackerId: featHero.id,
+      targetId: thirdFeat.id,
+      attackerRevision: shockActor.revision,
+      targetRevision: shockVictim.revision,
+      attackId: "shock-sword",
+      encounterId: specialClock.encounterId,
+      encounterVersion: specialClock.version,
+      distanceFeet: 5,
+    };
+    const shockPair = await Promise.all([
+      propStore.attack(owner.token, campaign.id, shockAttack, now),
+      propStore.attack(owner.token, campaign.id, shockAttack, now),
+    ]);
+    expect(shockPair[0]).toMatchObject({ hit: true, weaponImpact: { electricityDamage: 4 } });
+    expect(shockPair[1]).toEqual(shockPair[0]);
+    expect(await store.readSheet(player.token, campaign.id, thirdFeat.id, now)).toMatchObject({
+      sheet: {
+        details: {
+          featContext: { conductivity: { damage: 4, operationId: shockAttack.operationId } },
+        },
+      },
+    });
     await auditEnc.transition(
       owner.token,
       campaign.id,

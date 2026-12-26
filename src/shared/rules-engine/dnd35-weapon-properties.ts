@@ -92,6 +92,7 @@ export function criticalImmune(s: Classic) {
 }
 export type WeaponImpact = {
   extraDamage: number;
+  electricityDamage?: number;
   selfDamage: number;
   constitutionDamage: number;
   wisdomDamage: number;
@@ -153,8 +154,11 @@ export function weaponImpact(
     const n = die(6),
       r = target.details?.combat?.energyResistance?.filter((x) => x.typeId === kind) ?? [];
     if (r.length > 1) return null;
-    if (!target.details?.combat?.immunities?.some((x) => x === kind || x === kind + "-damage"))
-      out.extraDamage += Math.max(0, n - (r[0]?.amount ?? 0));
+    if (!target.details?.combat?.immunities?.some((x) => x === kind || x === kind + "-damage")) {
+      const applied = Math.max(0, n - (r[0]?.amount ?? 0));
+      out.extraDamage += applied;
+      if (kind === "electricity" && applied) out.electricityDamage = applied;
+    }
   }
   const immune = criticalImmune(target),
     targetType = types(target);

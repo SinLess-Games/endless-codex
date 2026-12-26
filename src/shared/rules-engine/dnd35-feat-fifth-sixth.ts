@@ -141,6 +141,19 @@ export function opportunityAllowance(s: Classic, flatFooted: boolean) {
     (s.details?.abilities?.burn?.dex ?? 0);
   return 1 + Math.max(0, Math.floor((dex - 10) / 2));
 }
+export function combatArcheryWeapon(id: string | undefined) {
+  return (
+    !!id &&
+    [
+      "longbow",
+      "longbow-composite",
+      "shortbow",
+      "shortbow-composite",
+      "composite-longbow",
+      "composite-shortbow",
+    ].includes(id.replace(/^srd35-weapon-/, ""))
+  );
+}
 export function combatArcherySafe(s: Classic, weapon: "bow" | "other") {
   return weapon === "bow" && activeFifthSixth(s, "combat-archery");
 }

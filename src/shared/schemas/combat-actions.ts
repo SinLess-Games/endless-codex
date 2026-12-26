@@ -77,6 +77,7 @@ const attackOutcome = z.strictObject({
   weaponImpact: z
     .strictObject({
       extraDamage: z.number().int().nonnegative(),
+      electricityDamage: z.number().int().positive().optional(),
       selfDamage: z.number().int().nonnegative(),
       constitutionDamage: z.number().int().nonnegative(),
       wisdomDamage: z.number().int().nonnegative(),

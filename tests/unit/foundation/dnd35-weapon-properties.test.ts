@@ -481,3 +481,27 @@ it("rejects unsupported property and maneuver situations rather than fabricating
     applyWeaponTarget(spellTarget, effect)?.details?.conditions?.map((x) => x.conditionId),
   ).toEqual(["protected", "prone"]);
 });
+
+it("tracks only electricity that remains after resistance, not other weapon damage", () => {
+  const resistant = {
+    ...base,
+    details: {
+      ...base.details,
+      combat: { ...base.details?.combat, energyResistance: [{ typeId: "electricity", amount: 2 }] },
+    },
+  };
+  expect(apply(["flaming", "shock"], resistant)).toMatchObject({
+    extraDamage: 10,
+    electricityDamage: 4,
+  });
+  expect(
+    apply(["shock"], {
+      ...resistant,
+      details: {
+        ...resistant.details,
+        combat: { ...resistant.details.combat, immunities: ["electricity"] },
+      },
+    }),
+  ).toMatchObject({ extraDamage: 0 });
+  expect(apply(["shock"], resistant, false)?.electricityDamage).toBeUndefined();
+});
