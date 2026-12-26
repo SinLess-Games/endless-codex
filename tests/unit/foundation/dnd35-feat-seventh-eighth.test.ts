@@ -311,3 +311,189 @@ it("stabilizes Diehard automatically and prices Disguise Spell at one extra slot
   expect(classicMetamagic(caster, 1, 2, ["disguise-spell"])).toMatchObject({ disguise: true });
   expect(classicMetamagic(caster, 1, 1, ["disguise-spell"])).toBeNull();
 });
+
+it("substitutes a Reflex save for a chosen Fortitude or Will save once per round", async () => {
+  const { dexterousSaveState } = await import("@/shared/rules-engine/dnd35-feat-seventh-eighth");
+  const { campaignSpellEngine } = await import("@/shared/rules-engine/spell-engine");
+  const s = {
+    ...base,
+    details: {
+      ...base.details,
+      feats: [
+        ...(base.details?.feats ?? []),
+        { featId: "dexterous-fortitude" },
+        { featId: "dexterous-will" },
+      ],
+      combat: {
+        ...base.details?.combat,
+        savingThrows: { fortitude: { base: 0 }, reflex: { base: 15 }, will: { base: 0 } },
+      },
+    },
+  } as Classic;
+  const source = {
+    ...base,
+    details: {
+      ...base.details,
+      spellcasting: [
+        {
+          sourceId: "wizard",
+          ability: "int",
+          tradition: "arcane",
+          castingMode: "prepared",
+          casterLevel: 5,
+          slots: [{ level: 1, base: 2 }],
+          spells: [{ spellId: "fixture", level: 1, prepared: 1 }],
+        },
+      ],
+    },
+  };
+  const def = {
+    schemaVersion: 1,
+    kind: "spell",
+    id: "fixture",
+    name: "Fixture",
+    revision: 1,
+    ruleset: pin,
+    metadata: {
+      visibility: "catalog",
+      tags: [],
+      source: {
+        key: "fixture",
+        locator: "fixture",
+        license: "original",
+        attributionKey: "fixture",
+      },
+    },
+    data: {
+      level: 1,
+      traditions: ["arcane"],
+      targeting: { mode: "creature" },
+      persistence: { mode: "instantaneous" },
+      resolution: {
+        save: {
+          statistic: "save.fortitude",
+          outcomes: [
+            { degree: "success", result: "half" },
+            { degree: "failure", result: "full" },
+          ],
+        },
+        effects: [{ kind: "damage", damageType: "fire", amount: { kind: "fixed", value: 10 } }],
+      },
+    },
+  };
+  const enc = crypto.randomUUID(),
+    input = {
+      caster: source,
+      target: s,
+      definition: def,
+      spellId: "fixture",
+      spellRevision: 1,
+      sourceId: "wizard",
+      level: 1,
+      encounterId: enc,
+      encounterRound: 1,
+      self: false,
+      dexterousSave: "fortitude" as const,
+    };
+  const res = campaignSpellEngine.cast(pin, input, () => 5);
+  expect(res).toMatchObject({
+    damage: 5,
+    dexterousSave: "fortitude",
+    save: { success: true },
+    targetSheet: { details: { featContext: { dexterousSaves: { fortitude: true, round: 1 } } } },
+  });
+  expect(campaignSpellEngine.cast(pin, { ...input, target: res?.targetSheet }, () => 5)).toBeNull();
+  expect(dexterousSaveState(res?.targetSheet as Classic, "will", enc, 1)).toMatchObject({
+    fortitude: true,
+    will: true,
+  });
+  expect(dexterousSaveState(res?.targetSheet as Classic, "fortitude", enc, 2)).toMatchObject({
+    round: 2,
+    fortitude: true,
+  });
+});
+
+it("Dire Charge validates a straight first-round charge and resolves the full attack with +2", async () => {
+  const { resolveCharacterMovement } =
+    await import("@/shared/rules-engine/dnd35-movement-reactions");
+  const { expireEncounterSpellEffects } = await import("@/shared/rules-engine/spell-expiration");
+  const enc = crypto.randomUUID();
+  const mover = {
+    ...base,
+    details: {
+      ...base.details,
+      feats: [...(base.details?.feats ?? []), { featId: "dire-charge" }],
+      combat: { ...base.details?.combat, speed: { land: 30 } },
+      featContext: { tacticalPosition: { encounterId: enc, x: 0, y: 0, side: "a" } },
+    },
+  } as Classic;
+  const foe = {
+    ...base,
+    details: {
+      ...base.details,
+      featContext: { tacticalPosition: { encounterId: enc, x: 4, y: 0, side: "b" } },
+    },
+  } as Classic;
+  const clock = {
+    encounterId: enc,
+    version: 1,
+    round: 1,
+    turn: 0,
+    order: [{ characterId: "hero" }, { characterId: "foe" }],
+  };
+  const participants = [
+    { characterId: "hero", sheet: mover },
+    { characterId: "foe", sheet: foe },
+  ];
+  const path = [
+    { x: 1, y: 0 },
+    { x: 2, y: 0 },
+    { x: 3, y: 0 },
+  ];
+  const move = resolveCharacterMovement(
+    mover,
+    "hero",
+    participants,
+    path,
+    clock,
+    () => 1,
+    false,
+    false,
+    "foe",
+  );
+  expect(move?.sheet.details?.featContext).toMatchObject({
+    tacticalMove: { direChargeTargetId: "foe" },
+    chargeDefense: { expiresVersion: 3 },
+  });
+  expect(
+    resolveCharacterMovement(
+      mover,
+      "hero",
+      participants,
+      path,
+      { ...clock, round: 2 },
+      () => 1,
+      false,
+      false,
+      "foe",
+    ),
+  ).toBeNull();
+  const hit = campaignCombatEngine.attack(
+    pin,
+    {
+      attacker: move?.sheet,
+      target: foe,
+      attackId: "sword",
+      attackIndex: 0,
+      fullAttack: true,
+      direCharge: true,
+      encounter: { id: enc, round: 1, version: 1, turnCount: 2 },
+    },
+    () => 1,
+  );
+  expect(hit).toMatchObject({ fullAttack: [{ attackBonus: 12 }, { attackBonus: 7 }] });
+  expect(
+    (expireEncounterSpellEffects(move?.sheet, enc, 2, false, 3) as Classic).details?.featContext
+      ?.chargeDefense,
+  ).toBeUndefined();
+});

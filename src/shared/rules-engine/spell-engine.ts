@@ -1,3 +1,4 @@
+import { dexterousSaveState, activeSeventhEighth } from "./dnd35-feat-seventh-eighth";
 import { augmentSummon, automaticMetamagicRank } from "./dnd35-feat-next-ten";
 import { antipsionicMagicBonus, antipsionicDispelDc } from "./dnd35-feat-first-ten";
 import {
@@ -78,6 +79,7 @@ type Input = {
   conversionSpellId?: string;
   quickened?: boolean;
   verifiedGrappleCheck?: boolean;
+  dexterousSave?: "fortitude" | "will";
   gameMinute?: number;
   companionTarget?: true;
   familiarTouch?: {
@@ -135,6 +137,7 @@ type Result = {
   resistanceRoll?: number;
   resisted?: boolean;
   disguised?: true;
+  dexterousSave?: "fortitude" | "will";
   arcaneFailure?: { roll: number; chance: number; failed: boolean };
   conditionFailure?: {
     condition: "deafened" | "entangled";
@@ -714,6 +717,17 @@ export const classicSpells: SpellPlugin = {
       temporaryAbsorbed = 0,
       temporaryGranted = 0;
     let attackRoll: number | undefined, attackHit: boolean | undefined;
+    let dexterous: ReturnType<typeof dexterousSaveState> = null;
+    if (
+      input.dexterousSave &&
+      (!input.encounterId ||
+        !input.encounterRound ||
+        structured?.save?.statistic !== "save." + input.dexterousSave ||
+        input.self ||
+        input.familiarTouch ||
+        input.shareCompanion)
+    )
+      return null;
     let critical = false,
       confirmationRoll: number | undefined;
     let resistanceRoll: number | undefined, resisted: boolean | undefined;
@@ -987,9 +1001,18 @@ export const classicSpells: SpellPlugin = {
           (success === "half" && mechanic.kind !== "damage")
         )
           return null;
+        if (input.dexterousSave && factor > 0) {
+          dexterous = dexterousSaveState(
+            target,
+            input.dexterousSave,
+            input.encounterId!,
+            input.encounterRound!,
+          );
+          if (!dexterous) return null;
+        }
         const baseModifier = campaignRulesEngine
           .evaluate(this.pin, target)
-          ?.statistics.find((x) => x.key === spec.statistic)?.value;
+          ?.statistics.find((x) => x.key === (dexterous ? "save.reflex" : spec.statistic))?.value;
         if (baseModifier === undefined && !charge) return null;
         const ward = consumeDivineWard(target, input.gameMinute, 0);
         const modifier =
@@ -1330,6 +1353,9 @@ export const classicSpells: SpellPlugin = {
       details: {
         ...sheet.details,
         ...(wardConsumed ? { divineWard: undefined } : {}),
+        ...(dexterous
+          ? { featContext: { ...sheet.details?.featContext, dexterousSaves: dexterous } }
+          : {}),
         ...(nextConditions ? { conditions: nextConditions } : {}),
         combat: {
           ...sheet.details?.combat,
@@ -1344,9 +1370,11 @@ export const classicSpells: SpellPlugin = {
                   ),
                 }
               : {}),
-            ...(hp.stable !== undefined && (remainingHp < (hp.current ?? 0) || remainingHp >= 0)
-              ? { stable: undefined }
-              : {}),
+            ...(remainingHp < 0 && remainingHp > -10 && activeSeventhEighth(target, "diehard")
+              ? { stable: true }
+              : hp.stable !== undefined && (remainingHp < (hp.current ?? 0) || remainingHp >= 0)
+                ? { stable: undefined }
+                : {}),
             ...(nonlethalHealed ? { nonlethal: (hp.nonlethal ?? 0) - nonlethalHealed } : {}),
             ...(!legacy ? { temporary: remainingTemporary } : {}),
           },
@@ -1391,6 +1419,7 @@ export const classicSpells: SpellPlugin = {
         : {}),
       ...(slotLevel !== input.level ? { slotLevel } : {}),
       ...(meta.disguise ? { disguised: true as const } : {}),
+      ...(dexterous && input.dexterousSave ? { dexterousSave: input.dexterousSave } : {}),
       ...(domainCast ? { domainSlotUsed: true } : {}),
       ...(specialistCast ? { specialistSlotUsed: true } : {}),
       healing: Math.max(0, remainingHp - hp.current),
@@ -1677,7 +1706,12 @@ export const campaignSpellEngine = createSpellEngine([classicSpells]);
 export function castSpellArea(
   pin: RulesetPin,
   input: Omit<Input, "target" | "self" | "areaTargetCount" | "sharedMagnitude">,
-  targets: readonly { id: string; sheet: unknown; self: boolean }[],
+  targets: readonly {
+    id: string;
+    sheet: unknown;
+    self: boolean;
+    dexterousSave?: "fortitude" | "will";
+  }[],
   roll: Roller,
 ) {
   if (
@@ -1691,7 +1725,14 @@ export function castSpellArea(
   for (const t of targets) {
     const result = campaignSpellEngine.cast(
       pin,
-      { ...input, target: t.sheet, self: t.self, areaTargetCount: targets.length, sharedMagnitude },
+      {
+        ...input,
+        target: t.sheet,
+        self: t.self,
+        dexterousSave: t.dexterousSave,
+        areaTargetCount: targets.length,
+        sharedMagnitude,
+      },
       roll,
     );
     if (!result) return null;

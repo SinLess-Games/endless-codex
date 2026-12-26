@@ -1,3 +1,4 @@
+import { activeSeventhEighth } from "./dnd35-feat-seventh-eighth";
 import { opportunityAllowance } from "./dnd35-feat-fifth-sixth";
 import {
   CampaignSystem,
@@ -263,6 +264,7 @@ export function resolveCharacterMovement(
   roll: (sides: number) => number,
   fiveFootStep = false,
   stationaryProvocation = false,
+  direChargeTargetId?: string,
 ) {
   const parsed = characterSheetSchema.safeParse(raw);
   if (!parsed.success || parsed.data.system !== CampaignSystem.Dnd35) return null;
@@ -301,7 +303,18 @@ export function resolveCharacterMovement(
   );
   const feet = stationaryProvocation ? 0 : paladinPathFeet(position, path, false);
   if (
-    (!stationaryProvocation && (!feet || feet > speed)) ||
+    direChargeTargetId &&
+    (!activeSeventhEighth(sheet, "dire-charge") ||
+      clock.round !== 1 ||
+      fiveFootStep ||
+      stationaryProvocation ||
+      !feet ||
+      feet < 10 ||
+      path.length < 2)
+  )
+    return null;
+  if (
+    (!stationaryProvocation && (!feet || feet > speed * (direChargeTargetId ? 2 : 1))) ||
     feet === null ||
     (fiveFootStep && (feet !== 5 || path.length !== 1 || state.speedPercent < 100))
   )
@@ -313,6 +326,24 @@ export function resolveCharacterMovement(
     const pos = entry.data.details?.featContext?.tacticalPosition;
     if (!pos?.side || pos.encounterId !== clock.encounterId) return null;
     actors.push({ characterId: participant.characterId, sheet: entry.data });
+  }
+  if (direChargeTargetId) {
+    const foe = actors.find((x) => x.characterId === direChargeTargetId)?.sheet.details?.featContext
+      ?.tacticalPosition;
+    const last = path[path.length - 1],
+      first = path[0],
+      dx = first.x - position.x,
+      dy = first.y - position.y;
+    if (
+      !foe ||
+      foe.side === position.side ||
+      !last ||
+      Math.max(Math.abs(dx), Math.abs(dy)) !== 1 ||
+      path.some((p, i) => p.x !== position.x + dx * (i + 1) || p.y !== position.y + dy * (i + 1)) ||
+      tacticalGridFeet(last, foe) !== 5 ||
+      tacticalGridFeet(last, foe) >= tacticalGridFeet(position, foe)
+    )
+      return null;
   }
   for (const point of stationaryProvocation ? [] : path) {
     if (
@@ -464,7 +495,20 @@ export function resolveCharacterMovement(
                   version: clock.version,
                   feet,
                   fiveFootStep,
+                  ...(direChargeTargetId &&
+                  previous.x === path[path.length - 1]?.x &&
+                  previous.y === path[path.length - 1]?.y
+                    ? { direChargeTargetId }
+                    : {}),
                 },
+                ...(direChargeTargetId
+                  ? {
+                      chargeDefense: {
+                        encounterId: clock.encounterId,
+                        expiresVersion: clock.version + clock.order.length,
+                      },
+                    }
+                  : {}),
               }
             : {}),
         },

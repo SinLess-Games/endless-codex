@@ -214,6 +214,7 @@ export const dnd35Rules: RulesetPlugin = {
         deflection: ac.deflection ?? 0,
         miscellaneous: ac.miscellaneous ?? 0,
         temporary: ac.temporary ?? 0,
+        charge: d?.featContext?.chargeDefense ? -2 : 0,
       };
       const armor = {
         armor: ac.armor ?? 0,

@@ -484,6 +484,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               clock,
               roll,
               d.fiveFootStep,
+              false,
+              d.direChargeTargetId,
             )
           : null;
       const evaluated = moving
@@ -6735,6 +6737,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           id: t.targetId,
           sheet: currentTarget(t.targetId),
           self: t.targetId === d.casterId,
+          dexterousSave: t.dexterousSave,
         })),
         roll,
       );

@@ -300,6 +300,7 @@ export const firstTenCommandSchema = z.strictObject({
     .max(64)
     .optional(),
   fiveFootStep: z.boolean().optional(),
+  direChargeTargetId: z.string().min(1).max(128).optional(),
   failedSave: z.boolean().optional(),
   saveRequired: z.boolean().optional(),
   featId: z.string().min(1).max(128).optional(),

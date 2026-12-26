@@ -157,3 +157,17 @@ export function deathCriticalDc(
   if (t.details?.combat?.immunities?.some((x) => ["death", "death-effects"].includes(x))) return [];
   return out;
 }
+
+export function dexterousSaveState(
+  s: Classic,
+  kind: "fortitude" | "will",
+  encounterId: string,
+  round: number,
+) {
+  if (!activeSeventhEighth(s, "dexterous-" + kind) || !Number.isInteger(round) || round < 1)
+    return null;
+  const previous = s.details?.featContext?.dexterousSaves;
+  const same = previous?.encounterId === encounterId && previous.round === round;
+  if (same && previous[kind]) return null;
+  return { ...(same ? previous : { encounterId, round }), [kind]: true };
+}

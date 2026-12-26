@@ -289,6 +289,19 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         )
           return null;
       }
+      if (actor.success && actor.data.system === CampaignSystem.Dnd35) {
+        const move = actor.data.details?.featContext?.tacticalMove;
+        if (
+          move?.encounterId === d.encounterId &&
+          move?.version === d.encounterVersion &&
+          move?.direChargeTargetId &&
+          (!d.fullAttack ||
+            move.direChargeTargetId !== d.targetId ||
+            d.rangerStyle ||
+            d.monkFlurryWeapons)
+        )
+          return null;
+      }
       if (d.fullAttack && actor.success && actor.data.system === CampaignSystem.Dnd35) {
         if (
           actor.data.details?.featContext?.cloakDance?.encounterId === d.encounterId &&
@@ -299,7 +312,8 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         if (
           move?.encounterId === d.encounterId &&
           move?.version === d.encounterVersion &&
-          !move?.fiveFootStep
+          !move?.fiveFootStep &&
+          move?.direChargeTargetId !== d.targetId
         )
           return null;
         const m = paladinMountActive(actor.data);
@@ -699,6 +713,14 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             monkFlurryWeapons: d.monkFlurryWeapons,
             powerAttack: d.powerAttack,
             combatExpertise: d.combatExpertise,
+            direCharge:
+              actor.success &&
+              actor.data.system === CampaignSystem.Dnd35 &&
+              actor.data.details?.featContext?.tacticalMove?.direChargeTargetId === d.targetId &&
+              actor.data.details.featContext.tacticalMove.encounterId === d.encounterId &&
+              actor.data.details.featContext.tacticalMove.version === d.encounterVersion
+                ? true
+                : undefined,
             coupDeGrace: d.coupDeGrace,
             clericSmite: smite ? cleric?.level : undefined,
             paladinSmite: ps ? { attack: ps.attack, damage: ps.damage } : undefined,

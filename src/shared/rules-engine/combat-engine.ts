@@ -71,6 +71,7 @@ type Input = {
   gameDay?: number;
   alignedAttack?: string;
   deepImpact?: true;
+  direCharge?: true;
   awesomeBlow?: true;
   awesomeDirection?: { x: number; y: number };
   defending?: number;
@@ -253,6 +254,13 @@ export const classicCombat: CombatPlugin = {
         input.monkMixedIndex !== undefined ||
         input.coupDeGrace ||
         input.alignedAttack)
+    )
+      return null;
+    if (
+      input.direCharge &&
+      (!activeSeventhEighth(attacker, "dire-charge") ||
+        input.encounter?.round !== 1 ||
+        attack.mode !== "melee")
     )
       return null;
     const anarchic = chaoticRage(attacker, target);
@@ -485,7 +493,8 @@ export const classicCombat: CombatPlugin = {
       storedBonus === undefined
         ? undefined
         : storedBonus -
-          expertise -
+          expertise +
+          (input.direCharge ? 2 : 0) -
           defending +
           fighterBonus.attack +
           (attack.mode === "ranged" &&

@@ -18,6 +18,7 @@ export const spellCastSchema = z.strictObject({
   conversionSpellId: id.optional(),
   quickened: z.boolean().optional(),
   defensively: z.literal(true).optional(),
+  dexterousSave: z.enum(["fortitude", "will"]).optional(),
   gameMinute: z.number().int().nonnegative().optional(),
   familiarTouch: z
     .strictObject({
@@ -58,10 +59,22 @@ export const spellCastSchema = z.strictObject({
   encounterVersion: z.number().int().positive().optional(),
 });
 export const spellAreaCastSchema = spellCastSchema
-  .omit({ targetId: true, targetRevision: true, shareCompanion: true, familiarTouch: true })
+  .omit({
+    targetId: true,
+    targetRevision: true,
+    shareCompanion: true,
+    familiarTouch: true,
+    dexterousSave: true,
+  })
   .extend({
     targets: z
-      .array(z.strictObject({ targetId: id, targetRevision: z.number().int().positive() }))
+      .array(
+        z.strictObject({
+          targetId: id,
+          targetRevision: z.number().int().positive(),
+          dexterousSave: z.enum(["fortitude", "will"]).optional(),
+        }),
+      )
       .min(1)
       .max(20),
   });
@@ -156,6 +169,7 @@ export const spellCastResultSchema = z.strictObject({
   resistanceRoll: z.number().int().min(1).max(20).optional(),
   resisted: z.boolean().optional(),
   disguised: z.literal(true).optional(),
+  dexterousSave: z.enum(["fortitude", "will"]).optional(),
   conditionFailure: z
     .strictObject({
       condition: z.enum(["deafened", "entangled"]),

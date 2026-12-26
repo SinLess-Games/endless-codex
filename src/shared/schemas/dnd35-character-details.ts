@@ -433,6 +433,16 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
           version: whole,
           feet: whole,
           fiveFootStep: z.boolean(),
+          direChargeTargetId: ref.optional(),
+        })
+        .optional(),
+      chargeDefense: z.strictObject({ encounterId: z.uuid(), expiresVersion: whole }).optional(),
+      dexterousSaves: z
+        .strictObject({
+          encounterId: z.uuid(),
+          round: whole,
+          fortitude: z.boolean().optional(),
+          will: z.boolean().optional(),
         })
         .optional(),
       arrowDeflection: z.strictObject({ encounterId: z.uuid(), round: whole }).optional(),
