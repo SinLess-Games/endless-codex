@@ -9633,6 +9633,81 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         },
       },
     });
+    // A Psychic Warrior may trigger the same class-list power without knowing it.
+    const warriorDorjeEntry = crypto.randomUUID();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES(?,?,?,1)",
+      warriorDorjeEntry,
+      psionHero.id,
+      vigorDef.id,
+    ).run();
+    for (let i = 0; i < 2; i++) {
+      crystalClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: crystalClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!crystalClock) throw Error("warrior dorje turn");
+    }
+    const warriorDorjeSheet = await store.readSheet(player.token, campaign.id, psionHero.id, now);
+    if (!warriorDorjeSheet || warriorDorjeSheet.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("warrior dorje sheet");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...warriorDorjeSheet.sheet,
+        details: {
+          ...warriorDorjeSheet.sheet.details,
+          psion: undefined,
+          psychicWarrior: { level: 1, bonusChoices: [] },
+          advancement: { classLevels: [{ classId: "psychic-warrior", level: 1 }] },
+          psionics: {
+            ability: "wis",
+            manifesterLevel: 1,
+            currentPowerPoints: 0,
+            maximumPowerPoints: 0,
+          },
+          psionicItems: [
+            {
+              inventoryEntryId: warriorDorjeEntry,
+              itemId: vigorDef.id,
+              category: "dorje",
+              capacity: 50,
+              remaining: 1,
+            },
+          ],
+        },
+      }),
+      psionHero.id,
+    ).run();
+    const warriorDorje = {
+      ...vigorRequest,
+      operationId: crypto.randomUUID(),
+      expectedRevision: warriorDorjeSheet.revision,
+      encounterVersion: crystalClock.version,
+      storedInventoryEntryId: warriorDorjeEntry,
+    };
+    const warriorDorjePair = await Promise.all([
+      crystalDiceStore.psionAction(owner.token, campaign.id, warriorDorje, now),
+      crystalDiceStore.psionAction(owner.token, campaign.id, warriorDorje, now),
+    ]);
+    expect(warriorDorjePair[0]).toMatchObject({ revision: ++psionRev });
+    expect(warriorDorjePair[1]).toEqual(warriorDorjePair[0]);
+    expect(await store.readSheet(player.token, campaign.id, psionHero.id, now)).toMatchObject({
+      sheet: {
+        details: {
+          psionics: { currentPowerPoints: 0 },
+          psionicItems: [{ remaining: 0 }],
+          combat: { hitPoints: { temporary: 15 } },
+        },
+      },
+    });
     // Preserve original fixture revisions for subsequent scenarios.
     await sql(
       "UPDATE character_sheets SET sheet=? WHERE character_id=?",

@@ -3,6 +3,8 @@ import {
   createAstralConstruct,
   astralConstructProfile,
 } from "./dnd35-astral-construct";
+import { verifiedWilder } from "./dnd35-wilder";
+import { verifiedPsychicWarrior } from "./dnd35-psychic-warrior";
 import { psionicCraftRecipeSchema } from "./dnd35-psionic-item-recipe";
 import { psionicFeatEligibility, psionicFeatRule, psionicFeatIds } from "./dnd35-psionic-feats";
 import { availablePowerPoints, spendPowerPoints } from "./dnd35-weapon-properties";
@@ -474,6 +476,53 @@ export function updatePsion(
       },
     });
   }
+  if (c.action === "item-vigor") {
+    const owned = d.psionicItems?.find(
+      (x) => x.inventoryEntryId === c.storedInventoryEntryId && x.category === "dorje",
+    );
+    const item = d20EntitySchema.safeParse(itemDefinition);
+    const recipe = psionicCraftRecipeSchema.safeParse(
+      item.success ? item.data.extension?.dnd35PsionicCraftRecipe : undefined,
+    );
+    const hp = d.combat?.hitPoints;
+    if (
+      !owned ||
+      !owned.remaining ||
+      !item.success ||
+      item.data.kind !== "magic-item" ||
+      item.data.id !== owned.itemId ||
+      item.data.metadata.visibility !== "catalog" ||
+      !recipe.success ||
+      recipe.data.category !== "dorje" ||
+      recipe.data.powers.length !== 1 ||
+      recipe.data.powers[0].id !== "srd35-power-vigor" ||
+      !active ||
+      !clock?.encounterId ||
+      !clock.round ||
+      !c.confirmed ||
+      !hp ||
+      incapacitated ||
+      c.points !== undefined ||
+      !(b || verifiedWilder(s) || verifiedPsychicWarrior(s))
+    )
+      return null;
+    const temporary = recipe.data.powers[0].points * 5;
+    if ((hp.temporary ?? 0) > temporary) return null;
+    return save({
+      ...d,
+      psionicItems: d.psionicItems?.map((x) =>
+        x === owned ? { ...x, remaining: x.remaining - 1 } : x,
+      ),
+      combat: {
+        ...d.combat,
+        hitPoints: { ...hp, temporary },
+        temporarySpellHp: {
+          encounterId: clock.encounterId,
+          expiresRound: clock.round + recipe.data.minimumManifester * 10,
+        },
+      },
+    });
+  }
   if (!b || !psi) return null;
   const p = psionProfile(b.level, int)!;
   const learned = psi.powers ?? [];
@@ -800,53 +849,6 @@ export function updatePsion(
           spellModifier: { statistic, type: "insight", amount },
         })),
       ] as NonNullable<Classic["details"]>["conditions"],
-    });
-  }
-  if (c.action === "item-vigor") {
-    const owned = d.psionicItems?.find(
-      (x) => x.inventoryEntryId === c.storedInventoryEntryId && x.category === "dorje",
-    );
-    const item = d20EntitySchema.safeParse(itemDefinition);
-    const recipe = psionicCraftRecipeSchema.safeParse(
-      item.success ? item.data.extension?.dnd35PsionicCraftRecipe : undefined,
-    );
-    const hp = d.combat?.hitPoints;
-    if (
-      !owned ||
-      !owned.remaining ||
-      !item.success ||
-      item.data.kind !== "magic-item" ||
-      item.data.id !== owned.itemId ||
-      item.data.metadata.visibility !== "catalog" ||
-      !recipe.success ||
-      recipe.data.category !== "dorje" ||
-      recipe.data.powers.length !== 1 ||
-      recipe.data.powers[0].id !== "srd35-power-vigor" ||
-      !active ||
-      !clock?.encounterId ||
-      !clock.round ||
-      !c.confirmed ||
-      !hp ||
-      incapacitated ||
-      c.points !== undefined ||
-      effectiveInt < 11
-    )
-      return null;
-    const temporary = recipe.data.powers[0].points * 5;
-    if ((hp.temporary ?? 0) > temporary) return null;
-    return save({
-      ...d,
-      psionicItems: d.psionicItems?.map((x) =>
-        x === owned ? { ...x, remaining: x.remaining - 1 } : x,
-      ),
-      combat: {
-        ...d.combat,
-        hitPoints: { ...hp, temporary },
-        temporarySpellHp: {
-          encounterId: clock.encounterId,
-          expiresRound: clock.round + recipe.data.minimumManifester * 10,
-        },
-      },
     });
   }
   if (c.action === "astral-construct") {

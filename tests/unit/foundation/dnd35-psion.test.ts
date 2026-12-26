@@ -2094,6 +2094,35 @@ it("uses an owned Vigor dorje for temporary HP with its own charge and duration"
       combat: { hitPoints: { temporary: 15 }, temporarySpellHp: { expiresRound: 31 } },
     },
   });
+  // The item uses its own manifester level; neither knowing Vigor nor a high
+  // manifesting ability is required for a verified class with Vigor on its list.
+  for (const kind of ["wilder", "psychic-warrior"] as const) {
+    const user = {
+      ...s,
+      abilityScores: { ...s.abilityScores, wis: 10, cha: 10 },
+      details: {
+        ...s.details,
+        psion: undefined,
+        advancement: { classLevels: [{ classId: kind, level: 1 }] },
+        ...(kind === "wilder"
+          ? { wilder: { level: 1 } }
+          : { psychicWarrior: { level: 1, bonusChoices: [] } }),
+        psionics: {
+          manifesterLevel: 1,
+          ability: kind === "wilder" ? "cha" : "wis",
+          currentPowerPoints: 0,
+          maximumPowerPoints: 0,
+        },
+      },
+    };
+    expect(updatePsion(user, action, clock, () => 1, def)).toMatchObject({
+      details: {
+        psionics: { currentPowerPoints: 0 },
+        psionicItems: [{ remaining: 0 }],
+        combat: { hitPoints: { temporary: 15 } },
+      },
+    });
+  }
   expect(updatePsion(got, action, clock, () => 1, def)).toBeNull();
   expect(updatePsion(s, action, clock)).toBeNull();
   expect(updatePsion(s, { ...action, points: 5 }, clock, () => 1, def)).toBeNull();
