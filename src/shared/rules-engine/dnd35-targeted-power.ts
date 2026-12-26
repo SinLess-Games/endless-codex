@@ -11,6 +11,8 @@ import {
   chainPowerTargets,
   withoutOpposedPsionicInsight,
 } from "./dnd35-feat-fourth-ten";
+import { psionicCraftRecipeSchema } from "./dnd35-crafting";
+import { d20EntitySchema } from "@/shared/d20/entities";
 import { monkSpellResistance } from "./dnd35-monk";
 const id = z.string().min(1).max(128);
 export const targetedPowerSchema = z.strictObject({
@@ -65,6 +67,7 @@ export function resolveTargetedPower(
   roll: (sides: number) => number,
   secondaryRaw: readonly { characterId: string; sheet: unknown }[] = [],
   interrupted = false,
+  itemDefinition?: unknown,
 ) {
   const a = characterSheetSchema.safeParse(raw),
     t = characterSheetSchema.safeParse(targetRaw),
@@ -83,8 +86,29 @@ export function resolveTargetedPower(
     td = target.details,
     c = q.data,
     psi = d?.psionics;
-  const level =
+  const personalLevel =
     verifiedPsion(s)?.level ?? verifiedWilder(s)?.level ?? verifiedPsychicWarrior(s)?.level;
+  const stored = c.storedInventoryEntryId
+    ? d?.psionicItems?.find((x) => x.inventoryEntryId === c.storedInventoryEntryId)
+    : undefined;
+  const item = d20EntitySchema.safeParse(itemDefinition);
+  const itemRecipe = psionicCraftRecipeSchema.safeParse(
+    item.success ? item.data.extension?.dnd35PsionicCraftRecipe : undefined,
+  );
+  const trigger =
+    stored?.category === "dorje" &&
+    item.success &&
+    item.data.kind === "magic-item" &&
+    item.data.id === stored.itemId &&
+    item.data.metadata.visibility === "catalog" &&
+    itemRecipe.success &&
+    itemRecipe.data.category === "dorje" &&
+    itemRecipe.data.powers.length === 1 &&
+    itemRecipe.data.powers[0].id === c.powerId &&
+    itemRecipe.data.powers[0].points === c.points
+      ? itemRecipe.data
+      : undefined;
+  const level = trigger?.minimumManifester ?? personalLevel;
   const hp = td?.combat?.hitPoints;
   if (
     !d ||
@@ -92,6 +116,7 @@ export function resolveTargetedPower(
     !psi ||
     !level ||
     !psi.ability ||
+    !personalLevel ||
     !hp ||
     hp.current === undefined ||
     hp.current <= -10 ||
@@ -103,7 +128,9 @@ export function resolveTargetedPower(
     !clock.order.some((x) => x.characterId === c.targetId) ||
     c.distanceFeet > 25 + 5 * Math.floor(level / 2) ||
     !classicConditionState(s).canCast ||
-    !psi.powers?.some((x) => x.powerId === c.powerId && x.level === 1)
+    (!trigger && !psi.powers?.some((x) => x.powerId === c.powerId && x.level === 1)) ||
+    (trigger && !verifiedPsion(s) && !verifiedWilder(s)) ||
+    (trigger && (c.chain || c.barrier || c.defensively))
   )
     return null;
   const ray = c.powerId === "srd35-power-energy-ray";
@@ -169,25 +196,22 @@ export function resolveTargetedPower(
   if (c.barrier && !bypass) return null;
   const cost = bypass?.cost ?? chainPlan?.cost ?? c.points;
   if (cost > level) return null;
-  const stored = c.storedInventoryEntryId
-    ? d.psionicItems?.find(
-        (x) =>
-          x.inventoryEntryId === c.storedInventoryEntryId && x.category === "cognizance-crystal",
-      )
-    : undefined;
   if (
     c.storedInventoryEntryId &&
     (!stored ||
-      stored.attunedMinute === undefined ||
-      c.gameMinute === undefined ||
-      c.gameMinute < stored.attunedMinute)
+      (!trigger &&
+        (stored.category !== "cognizance-crystal" ||
+          stored.attunedMinute === undefined ||
+          c.gameMinute === undefined ||
+          c.gameMinute < stored.attunedMinute)))
   )
     return null;
   const surcharge = wilderVolatileCost(target, c.powerId);
+  const storedCost = trigger ? 1 : cost + surcharge;
   const payment = stored
-    ? stored.remaining < cost
+    ? stored.remaining < (trigger ? 1 : cost)
       ? null
-      : { psionics: psi, failed: stored.remaining < cost + surcharge }
+      : { psionics: psi, failed: trigger ? surcharge > 0 : stored.remaining < storedCost }
     : payVolatileMind(psi, cost, surcharge);
   if (!payment) return null;
   const next = characterSheetSchema.safeParse({
@@ -197,7 +221,7 @@ export function resolveTargetedPower(
       ...(stored
         ? {
             psionicItems: d.psionicItems?.map((x) =>
-              x === stored ? { ...x, remaining: Math.max(0, x.remaining - cost - surcharge) } : x,
+              x === stored ? { ...x, remaining: Math.max(0, x.remaining - storedCost) } : x,
             ),
           }
         : {}),
@@ -231,7 +255,7 @@ export function resolveTargetedPower(
     hit &&
     resistance > 0 &&
     checked(20) + level + (c.energy === "electricity" ? 2 : 0) < resistance;
-  const dc = 11 + Math.floor((ability - 10) / 2) + Math.floor((c.points - 1) / 2);
+  const dc = 11 + (trigger ? 0 : Math.floor((ability - 10) / 2)) + Math.floor((c.points - 1) / 2);
   const saveBonus = (modifier ?? 0) + psionicResistanceSave(target, true);
   const saveRoll = blocked || resisted || ray ? null : checked(20);
   const saved =
@@ -321,7 +345,8 @@ export function resolveTargetedPower(
         attackRoll,
         hit,
         secondary,
-        pointsSpent: cost,
+        pointsSpent: trigger ? 0 : cost,
+        ...(trigger ? { itemChargesSpent: 1 } : {}),
         bypass,
         immune,
         resisted,

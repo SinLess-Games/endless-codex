@@ -498,6 +498,92 @@ it("manifests reviewed Mind Thrust through barriers, spends focus even on failur
   expect(
     resolveTargetedPower(crystal, target, { ...withCrystal, points: 4 }, clock, (n) => n),
   ).toBeNull();
+  const dorje = {
+    ...s,
+    details: {
+      ...s.details,
+      psionicItems: [
+        {
+          inventoryEntryId: "dorje",
+          itemId: "fixture-dorje",
+          category: "dorje",
+          capacity: 50,
+          remaining: 2,
+        },
+      ],
+    },
+  };
+  const dorjeDefinition = {
+    schemaVersion: 1,
+    kind: "magic-item",
+    id: "fixture-dorje",
+    name: "Dorje",
+    revision: 1,
+    ruleset: { system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 },
+    metadata: {
+      visibility: "catalog",
+      tags: [],
+      source: {
+        key: "fixture",
+        locator: "fixture",
+        license: "original",
+        attributionKey: "fixture",
+      },
+    },
+    data: { category: "dorje", price: { amount: 2250, denomination: "gp" }, maximumCharges: 50 },
+    extension: {
+      dnd35PsionicCraftRecipe: {
+        category: "dorje",
+        marketCopper: 225000,
+        minimumManifester: 3,
+        capacity: 50,
+        powers: [{ id: "srd35-power-mind-thrust", level: 1, points: 3 }],
+      },
+    },
+  };
+  const use = { ...action, storedInventoryEntryId: "dorje" };
+  expect(
+    resolveTargetedPower(
+      dorje,
+      target,
+      use,
+      clock,
+      (n) => (n === 20 ? 1 : n),
+      [],
+      false,
+      dorjeDefinition,
+    ),
+  ).toMatchObject({
+    damage: 30,
+    pointsSpent: 0,
+    itemChargesSpent: 1,
+    save: { dc: 12 },
+    sheet: {
+      details: {
+        psionicItems: [{ remaining: 1 }],
+        psionics: { currentPowerPoints: s.details!.psionics!.currentPowerPoints },
+      },
+    },
+  });
+  expect(resolveTargetedPower(dorje, target, use, clock, () => 1)).toBeNull();
+  for (const extra of [
+    { points: 4 },
+    { defensively: true },
+    { barrier: { thicknessFeet: 1 } },
+    { distanceFeet: 100 },
+  ])
+    expect(
+      resolveTargetedPower(
+        dorje,
+        target,
+        { ...use, ...extra },
+        clock,
+        () => 1,
+        [],
+        false,
+        dorjeDefinition,
+      ),
+    ).toBeNull();
   expect(cast({ points: 20 }, () => 1)).toBeNull();
   expect(cast({ lineOfSight: false }, () => 1)).toBeNull();
   expect(cast({ distanceFeet: 1000 }, () => 1)).toBeNull();

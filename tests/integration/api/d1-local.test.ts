@@ -8878,6 +8878,87 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     if (!afterMind || afterMind.sheet.system !== CampaignSystem.Dnd35)
       throw Error("mind thrust saved");
     expect(afterMind.sheet.details?.psionics?.currentPowerPoints).toBe(25);
+    const dorjeDef = {
+      ...crystalDef,
+      id: "fixture-crafted-dorje",
+      name: "Crafted Mind Thrust Dorje",
+      data: { category: "dorje", price: { amount: 2250, denomination: "gp" }, maximumCharges: 50 },
+      extension: {
+        dnd35PsionicCraftRecipe: {
+          category: "dorje",
+          marketCopper: 225000,
+          minimumManifester: 3,
+          capacity: 50,
+          powers: [{ id: "srd35-power-mind-thrust", level: 1, points: 3 }],
+        },
+      },
+    };
+    await createD20CatalogStore(binding).publish(dorjeDef);
+    await sql("INSERT INTO items(id,name) VALUES(?,?)", dorjeDef.id, dorjeDef.name).run();
+    const dorjeId = crypto.randomUUID();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES(?,?,?,1)",
+      dorjeId,
+      psionHero.id,
+      dorjeDef.id,
+    ).run();
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...afterMind.sheet,
+        details: {
+          ...afterMind.sheet.details,
+          psionicItems: [
+            {
+              inventoryEntryId: dorjeId,
+              itemId: dorjeDef.id,
+              category: "dorje",
+              capacity: 50,
+              remaining: 2,
+            },
+          ],
+        },
+      }),
+      psionHero.id,
+    ).run();
+    for (let n = 0; n < 2; n++) {
+      crystalClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: crystalClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!crystalClock) throw Error("dorje turn");
+    }
+    const useDorje = {
+      ...mindThrust,
+      operationId: crypto.randomUUID(),
+      expectedRevision: psionRev,
+      encounterVersion: crystalClock.version,
+      storedInventoryEntryId: dorjeId,
+    };
+    const dorjePair = await Promise.all([
+      crystalDiceStore.targetedPower(owner.token, campaign.id, useDorje, now),
+      crystalDiceStore.targetedPower(owner.token, campaign.id, useDorje, now),
+    ]);
+    expect(dorjePair[0]).toMatchObject({
+      revision: ++psionRev,
+      pointsSpent: 0,
+      itemChargesSpent: 1,
+      damage: 0,
+    });
+    expect(dorjePair[1]).toEqual(dorjePair[0]);
+    expect(await store.readSheet(player.token, campaign.id, psionHero.id, now)).toMatchObject({
+      revision: psionRev,
+      sheet: {
+        details: { psionics: { currentPowerPoints: 25 }, psionicItems: [{ remaining: 1 }] },
+      },
+    });
 
     expect(
       await barbClock.transition(

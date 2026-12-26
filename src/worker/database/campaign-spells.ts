@@ -2261,6 +2261,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             .first<{ itemId: string }>()
         : null;
       if (d.storedInventoryEntryId && !stored) return null;
+      let storedDefinition: unknown;
       if (stored) {
         const parsed = characterSheetSchema.safeParse(JSON.parse(row.caster));
         if (
@@ -2271,6 +2272,32 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           )
         )
           return null;
+        const ledger = parsed.data.details?.psionicItems?.find(
+          (x) => x.inventoryEntryId === d.storedInventoryEntryId,
+        );
+        if (ledger?.category === "dorje") {
+          const found = await primary()
+            .prepare(
+              "SELECT revision,fingerprint FROM d20_catalog_entities WHERE system='dnd-3.5' AND ruleset_version=1 AND sheet_version=1 AND kind='magic-item' AND entity_id=? ORDER BY revision DESC LIMIT 1",
+            )
+            .bind(stored.itemId)
+            .first<{ revision: number; fingerprint: string }>();
+          if (!found) return null;
+          const pin = { system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 };
+          storedDefinition = await createD20CatalogStore(db).resolveMatch(
+            {
+              kind: "magic-item",
+              id: stored.itemId,
+              revision: found.revision,
+              ...pin,
+              fingerprint: found.fingerprint,
+              visibility: "catalog",
+            },
+            found.fingerprint,
+            pin,
+          );
+          if (!storedDefinition) return null;
+        }
       }
       const target = JSON.parse(row.target);
       const chain = d.chain ?? [];
@@ -2306,7 +2333,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const reactionsRows = mapped ? await reactionRows(campaignId, clock, args[1]) : [];
       if (!reactionsRows) return null;
       const reaction =
-        mapped && !d.defensively
+        mapped && !d.defensively && !storedDefinition
           ? resolveActionReactions(
               JSON.parse(row.caster),
               d.characterId,
@@ -2318,8 +2345,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               roll,
             )
           : null;
-      if (mapped && !d.defensively && !reaction) return null;
-      if (d.defensively && !mapped) return null;
+      if (mapped && !d.defensively && !storedDefinition && !reaction) return null;
+      if (d.defensively && (!mapped || storedDefinition)) return null;
 
       const conMod = reaction
         ? campaignRulesEngine
@@ -2367,6 +2394,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         roll,
         changedChain,
         interrupted,
+        storedDefinition,
       );
       if (!updated) return null;
       const { sheet: spentSheet, targetSheet: baseTarget, secondary, ...outcome } = updated;
