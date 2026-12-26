@@ -34,8 +34,8 @@ export const helpTopics = helpCatalogSchema.parse([
   },
   {
     title: "Privacy and data",
-    text: "The public website's optional analytics choice is separate from future account and AI training preferences. Legal agreements are pending approval.",
-    tags: "privacy consent training analytics",
+    text: "The public website does not collect optional performance analytics. Legal agreements are pending approval.",
+    tags: "privacy consent training",
   },
   {
     title: "Community and feedback",

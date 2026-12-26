@@ -1,3 +1,8 @@
+import {
+  defaultAccountPreferences,
+  type AccountPreferences,
+} from "@/shared/schemas/account-profile";
+import { builtInThemes } from "@/ui/themes/theme-engine";
 import { useAdaptiveQuality } from "@/ui/settings/use-adaptive-quality";
 import { AccessibilitySettings } from "@/ui/settings/AccessibilitySettings";
 import "@/ui/settings/settings-runtime.css";
@@ -350,9 +355,11 @@ function CommandPalette({
 function Shell({
   themeFlag,
   domainFlags,
+  accountAppearance,
 }: {
   themeFlag: FeatureFlagState | null;
   domainFlags: readonly FeatureFlagState[];
+  accountAppearance?: AccountPreferences;
 }) {
   const [settingsInitial] = useState(() => {
     try {
@@ -465,17 +472,29 @@ function Shell({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
-  const theme = resolveTheme(library, systemLight);
+  const reader = accountAppearance ?? {
+    ...defaultAccountPreferences,
+    readingWidth: settings.reading.width,
+    readingSpacing: settings.reading.spacing,
+    readingFont: settings.reading.font,
+    readingDirection: settings.direction,
+    preferCaptions: settings.reading.captions,
+  };
+  const accessibility = accountAppearance ?? library.accessibility;
+  const theme =
+    reader.themePreset === "device"
+      ? resolveTheme(library, systemLight)
+      : builtInThemes[reader.themePreset];
   const adaptiveSlow = useAdaptiveQuality(
     settings.graphics === "adaptive" &&
       !settings.visual.batterySaver &&
-      !library.accessibility.reducedMotion &&
-      !library.accessibility.lowStimulation,
+      !accessibility.reducedMotion &&
+      !accessibility.lowStimulation,
   );
   const visual = effectiveVisual(
     settings,
-    library.accessibility.reducedMotion,
-    library.accessibility.lowStimulation,
+    accessibility.reducedMotion,
+    accessibility.lowStimulation,
     adaptiveSlow,
   );
   const runtimeTheme = {
@@ -505,6 +524,7 @@ function Shell({
         entries,
         tools,
         diceMotion: visual.diceMotion,
+        reader,
         updateTools: (fn) => {
           setGameplayTools((current) => ({
             ...current,
@@ -525,15 +545,15 @@ function Shell({
       <PersonalThemeSurface
         theme={runtimeTheme}
         lang="en"
-        data-reading-width={settings.reading.width}
-        data-reading-spacing={settings.reading.spacing}
-        data-reading-font={settings.reading.font}
+        data-reading-width={reader.readingWidth}
+        data-reading-spacing={reader.readingSpacing}
+        data-reading-font={reader.readingFont}
         data-graphics-glow={visual.glow ? "on" : "off"}
         data-graphics-blur={visual.blur ? "on" : "off"}
         data-graphics-particles={visual.particles ? "on" : "off"}
         data-dice-motion={visual.diceMotion ? "on" : "off"}
         direction={settings.direction}
-        access={library.accessibility}
+        access={accessibility}
         className="player-shell"
         data-testid="player-shell"
       >
@@ -850,9 +870,11 @@ function Shell({
 export function PlayerShellPreview({
   themeFlag,
   domainFlags = [],
+  accountAppearance,
 }: {
   themeFlag: FeatureFlagState | null;
   domainFlags?: readonly FeatureFlagState[];
+  accountAppearance?: AccountPreferences;
 }) {
   if (!isFeatureEnabled(domainFlags.find((flag) => flag.key === "playerShell") ?? null, true))
     return (
@@ -860,5 +882,7 @@ export function PlayerShellPreview({
         <h1>Player application shell is disabled in this preview.</h1>
       </main>
     );
-  return <Shell themeFlag={themeFlag} domainFlags={domainFlags} />;
+  return (
+    <Shell themeFlag={themeFlag} domainFlags={domainFlags} accountAppearance={accountAppearance} />
+  );
 }

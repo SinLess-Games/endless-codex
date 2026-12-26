@@ -1,5 +1,6 @@
 // Run after pnpm build. Local bundled Worker security smoke; no live services.
 import assert from "node:assert/strict";
+import { withinRateLimitWindow } from "./rate-limit-window.mjs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
@@ -32,7 +33,7 @@ const mf = new Miniflare(
       {
         ...base,
         name: "security-local",
-        bindings: { APP_ENV: "production", LOG_LEVEL: "error" },
+        bindings: { APP_ENV: "production" },
         ratelimits: {
           ANONYMOUS_RATE_LIMITER: rate("security-anon", 10),
           HEALTH_RATE_LIMITER: rate("security-health", 60),
@@ -166,14 +167,19 @@ try {
   // Weighted limiter: two requests of five procedures use a quota of ten.
   const weighted =
     "/api/v1/trpc/" + Array(5).fill("system.ping").join("%2C") + "?batch=1&input=%7B%7D";
-  const quotaIp = "192.0.2.220";
-  await check(await request(weighted, {}, quotaIp), 200);
-  await check(await request(weighted, {}, quotaIp), 200);
-  const denied = await request(
-    "/api/v1/version",
-    { headers: { "X-Forwarded-For": "198.51.100.9" } },
-    quotaIp,
-  );
+  const { quotaIp, first, second, denied } = await withinRateLimitWindow(async (attempt) => {
+    const quotaIp = "192.0.2." + (220 + attempt);
+    const first = await request(weighted, {}, quotaIp);
+    const second = await request(weighted, {}, quotaIp);
+    const denied = await request(
+      "/api/v1/version",
+      { headers: { "X-Forwarded-For": "198.51.100.9" } },
+      quotaIp,
+    );
+    return { quotaIp, first, second, denied };
+  });
+  await check(first, 200);
+  await check(second, 200);
   assert.equal(denied.headers.get("retry-after"), "60");
   await check(denied, 429);
   await check(await request(health, {}, quotaIp), 200);

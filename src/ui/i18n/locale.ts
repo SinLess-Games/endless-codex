@@ -31,7 +31,7 @@ export const messages = {
   "settings.mediaNotice":
     "Media generation is unavailable; cost estimates require an authorized service.",
   "settings.privacyNotice":
-    "No training consent is collected here. Optional public-site analytics is a separate per-page choice.",
+    "No training consent is collected here. No optional public-site analytics is collected.",
   "settings.aiNotice": "Automatic routing only. No provider keys or manual model selection.",
   "settings.reset": "Reset general preferences",
   "settings.resetConfirm": "Restore only general settings? Themes and layouts are preserved.",

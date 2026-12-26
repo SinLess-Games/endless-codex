@@ -1,13 +1,20 @@
 import type { MiddlewareHandler } from "hono";
-import { PRODUCTION_ORIGIN, SUPPORTED_TAURI_ORIGINS } from "@/shared/constants/application";
+import {
+  DEVELOPMENT_ORIGIN,
+  PRODUCTION_ORIGIN,
+  SUPPORTED_TAURI_ORIGINS,
+} from "@/shared/constants/application";
 import { isApiPath } from "@/worker/middleware/request-context";
 import type { WorkerAppEnv } from "@/worker/types";
 
-const productionOrigins = new Set<string>([PRODUCTION_ORIGIN, ...SUPPORTED_TAURI_ORIGINS]);
+const desktopOrigins = new Set<string>(SUPPORTED_TAURI_ORIGINS);
 const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 function allowedOrigin(origin: string, requestUrl: string, environment: string): boolean {
-  if (productionOrigins.has(origin)) return true;
+  if (desktopOrigins.has(origin)) return true;
+  if (origin === (environment === "development" ? DEVELOPMENT_ORIGIN : PRODUCTION_ORIGIN)) {
+    return true;
+  }
   if (environment !== "development" && environment !== "test") return false;
   try {
     const supplied = new URL(origin);

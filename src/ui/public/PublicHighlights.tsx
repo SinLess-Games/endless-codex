@@ -1,3 +1,7 @@
+import {
+  lifetimePremiumPreview,
+  lifetimePremiumPrice,
+} from "@/shared/constants/lifetime-premium-preview";
 import { Circle } from "lucide-react";
 import { CelestialFrame } from "@/components/ui/celestial-ornament";
 import { Button } from "@/components/ui/button";
@@ -40,6 +44,12 @@ const plans = [
     term: "per year",
     description: "Save $19.89 versus twelve monthly payments at the planned base price.",
   },
+  {
+    name: lifetimePremiumPreview.name,
+    price: lifetimePremiumPrice,
+    term: lifetimePremiumPreview.term,
+    description: lifetimePremiumPreview.description,
+  },
 ] as const;
 
 export function PricingCards({ native }: { native: boolean }) {
@@ -52,7 +62,10 @@ export function PricingCards({ native }: { native: boolean }) {
             <h2 className="font-heading text-2xl font-semibold">{plan.name}</h2>
             <p className="site-price">
               {plan.price}
-              <span> USD / {plan.term.replace("per ", "")}</span>
+              <span>
+                {" "}
+                USD {plan.term === "one time" ? "one time" : "/ " + plan.term.replace("per ", "")}
+              </span>
             </p>
             <p className="text-muted-foreground leading-relaxed">{plan.description}</p>
             <p className="site-plan-status">

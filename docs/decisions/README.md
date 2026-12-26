@@ -27,3 +27,5 @@ Accepted decisions specify target behavior, not proof of implementation. See the
 - [ADR-022: Managed AI routing, transparency and immersion](ADR-022-ai-experience.md)
 - [ADR-023: Identity providers, public profiles and fixed admin roles](ADR-023-identity-and-administration.md)
 - [ADR-024: Free tier, metered AI, credits and cosmetics](ADR-024-entitlements-and-cosmetics.md)
+
+- [ADR-025: Isolated environments and automated release management](ADR-025-environment-and-release-management.md)

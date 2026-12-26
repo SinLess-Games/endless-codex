@@ -47,18 +47,18 @@ Before **any** Workers, KV, R2, D1, Durable Objects, Queues, Vectorize, Workers 
 
 **Bindings and rate limiting:** `wrangler.json` defines `ANONYMOUS_RATE_LIMITER` and `HEALTH_RATE_LIMITER` with account-scoped numeric-string `namespace_id` values. Per [Cloudflare's rate-limit binding documentation](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), these values define counter-sharing namespaces through configuration; do not invent a separate namespace creation step. Confirm identifiers do not collide with other applications in the same account before activation. Counters are approximate and location-local; use trusted edge identity only, and do not mistake local mocks for live enforcement. See ADR-002 and ADR-013.
 
-**Secrets and observability:** Store Worker secrets in Cloudflare secret bindings or ignored local `.dev.vars`, not `wrangler.json` public `vars`, `VITE_*`, source code, logs, or committed files. Keep Cloudflare observability and Grafana export intentionally separate; review external destinations for raw platform metadata, privacy, sampling, retention, and cost before enabling them. Native Grafana Cloud destinations are not active in the base configuration. Faro per-page consent and restricted Web Vitals are implemented; development Queue-to-Grafana delivery is verified, but production activation is separately gated. Read [observability architecture](docs/architecture/observability.md), [ADR-006](docs/decisions/ADR-006-observability.md), and [Grafana activation](docs/operations/grafana-cloud.md).
+**Secrets and deployment safety:** Store Worker secrets in Cloudflare secret bindings or ignored local `.dev.vars`, never in public variables or committed files. Application monitoring, telemetry export and external observability integrations are retired. Retain deployment readiness checks and security/business audit records.
 
 ## Branches and commits
 
 - Branch from `master`. Name the branch `<type>/<issue number>-<short-name>`.
-- Use Conventional Commits (`feat`, `fix`, `docs`, `chore`, `ci`, `refactor`, `test`, `perf`, `build`, `style`, `revert`). Imperative, lowercase summary, no trailing period. The PR title must be a conventional commit subject because it becomes the squash commit message. There is no commitlint config in this repository.
+- Use Conventional Commits (`feat`, `fix`, `docs`, `chore`, `ci`, `refactor`, `test`, `perf`, `build`, `style`, `revert`). Imperative, lowercase summary, no trailing period. The PR title must be a conventional commit subject because it becomes the squash commit message. See [commit hooks](.github/CONTRIBUTING.md#local-commit-hooks) to validate changes locally.
 - Do not force-push a branch someone else may have pulled, and never force-push after review has started. Push new commits instead.
 - Keep history fast-forward only. Do not rewrite published history.
 - Humans merge. Bots, contributors and reviewers never merge. PRs are squash-merged by Tim only.
 - Link an issue with `Closes #N` or `Related to #N`, or a maintainer may add `no-issue`. Do not bump dependencies by hand in a feature PR unless the change needs it.
 
-A draft `master` ruleset at `.github/rulesets/master-protection.json` would block force-pushes and require linear history (squash or rebase). It is not applied.
+The verified default-branch ruleset is recorded in `.github/rulesets/master-protection.json`. It requires squash pull requests, one approving review, resolved conversations, current required checks, and no force-pushes or bypass actors. Tim controls rule changes.
 
 ## CI and security
 

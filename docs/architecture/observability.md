@@ -1,5 +1,7 @@
 # Observability
 
+> **Retired:** The owner removed application observability and monitoring from the project on December 24, 2026. This file is historical only. Do not enable its integrations or restore old resources. Deployment readiness checks and security/business audit records remain.
+
 Phase 2.4 implements structured, provider-independent request telemetry. The original foundation did not activate external exports; the subsequent Phase 2.9 work provisioned Queue resources and verified synthetic development OTLP ingestion. Development automatic request logs and scalar duration measurements have now been independently verified in Grafana; production deployment remains pending. See [Grafana setup](../operations/grafana-cloud.md).
 
 ## Signal flow
@@ -25,3 +27,7 @@ Service name endless-codex, release version from package.json, deployment.enviro
 See [ADR-006](../decisions/ADR-006-observability.md) and [OpenTelemetry HTTP conventions](https://opentelemetry.io/docs/specs/semconv/http/).
 
 Operator credential ownership and an optional external Alloy/Cloudflare exporter template are documented in the [activation runbook](../operations/grafana-cloud.md). The Worker never handles Grafana credentials for native export. The Faro build adapter validates public Vite configuration independently of the SDK; the consent UI and restricted runtime transport additionally enforce affirmative permission. No desktop collection or persisted consent is implemented.
+
+## Phase 4.10 operational expansion
+
+The owner approved expansion of the existing Grafana architecture, privacy-preserving correlation and alerts for payment failures, queue backlogs, credit anomalies and authentication spikes. See ADR-006 for the approved signal families, redaction, separation of audit/accounting records and release gates, and ADR-004 for access boundaries. Existing signal contracts and consent restrictions remain in force. Exact dashboards, thresholds, sampling, retention, delivery and production verification are pending; this section is not evidence of live monitoring.

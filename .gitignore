@@ -207,3 +207,30 @@ playwright/.cache/
 /config/observability/grafana.env
 /config/observability/grafana.env.*
 !/config/observability/grafana.env.example
+
+# Terraform local state, plans and credentials
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
+
+# Local package and Vite caches
+.pnpm-store/
+.vite/
+.vite-temp/
+
+# Playwright reports and saved browser sessions
+/blob-report/
+/playwright/.auth/
+
+# Local editor backups
+*~
+*.swp
+*.swo
+
+# Drift metric credentials (never commit).
+/infrastructure/.drift-metrics.json

@@ -10,7 +10,8 @@ export const apiSecurityHeaders: MiddlewareHandler<WorkerAppEnv> = async (c, nex
   if (!isApiPath(c.req.path)) return next();
   await next();
   c.header("X-Content-Type-Options", "nosniff");
-  c.header("Referrer-Policy", "no-referrer");
+  // A route may choose a scoped server-defined policy for an HTML document.
+  if (!c.res.headers.has("Referrer-Policy")) c.header("Referrer-Policy", "no-referrer");
   c.header("X-Frame-Options", "DENY");
   c.header("Cross-Origin-Resource-Policy", "same-origin");
   c.header("Cache-Control", "no-store");

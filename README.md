@@ -32,19 +32,30 @@ Copy `.env.example` or `.dev.vars.example` only if you need local config, and ne
 ## Development
 
 ```bash
-pnpm dev          # web app and local Worker (http://localhost:5173)
-pnpm tauri:dev    # desktop development
+pnpm dev          # starts the Vite frontend and Hono Worker side by side
+pnpm tauri:dev    # desktop development (uses http://localhost:5173)
 pnpm tauri:build  # package the desktop app
 pnpm preview      # preview the production frontend build
 ```
+
+`scripts/dev.sh` runs two local processes and stops them together on Ctrl+C.
+The Hono Worker runs through the Cloudflare runtime at
+`http://127.0.0.1:8788`, and Vite proxies browser requests under `/api` to it.
+Open the **frontend** URL printed by Vite. The frontend defaults to
+`http://localhost:5173` or uses the HTTP loopback origin configured in
+`AUTH_OAUTH_PREVIEW_ORIGIN`, so OAuth callbacks and local email links stay on
+the same origin. In local web development, use **Sign in** and **Sign up**
+in the site navigation. The auth API still requires its exact configured origin.
+Override the frontend with `pnpm dev --host localhost --port 5173` (as Tauri does),
+or set `EC_DEV_HONO_PORT` if the Hono port is occupied.
 
 For the isolated Phase 3 interface gallery, run `pnpm exec vite --config scripts/ui/preview.config.mts`. See the [Phase 3 implementation and review](docs/ui/phase-03-final-review.md) for preview links and limitations.
 
 ## Native packages
 
-Tauri 2 package checks are configured for **Windows, Linux, macOS, Android and iOS**. Windows uses NSIS/MSI, Linux uses Debian/AppImage, macOS uses a universal DMG, and Android uses a debug APK for device testing. The iOS CI target validates an **unsigned simulator** build only; an installable iPhone IPA requires Apple Developer signing/provisioning.
+Tauri 2 package checks target **Windows x64, Linux x64 and Android ARM64** on standard GitHub-hosted runners. Windows uses NSIS/MSI, Linux uses Debian/AppImage, and Android uses a debug APK. macOS packaging is removed from active CI and iOS is deferred pending Apple-native infrastructure.
 
-See [Tauri packaging and signing](docs/operations/tauri-packaging.md) for prerequisites, local `pnpm tauri:desktop:*` and `pnpm tauri:android:*`/`pnpm tauri:ios:*` commands, GitHub Actions artifacts and verification. Packaging is triggered only by an already published release/prerelease; a separate manual workflow attaches verified test assets. Neither deploys services. Mobile gameplay and responsive UI still require separate validation.
+See the [current hosted packaging runbook](docs/operations/self-hosted-packaging.md) for prerequisites, local build commands, GitHub Actions artifacts, and release verification. The earlier [Phase 3 packaging runbook](docs/operations/tauri-packaging.md) is retained as historical reference. Packaging remains release-only; verified test assets are attached separately. Neither workflow deploys services.
 
 ## Checks
 

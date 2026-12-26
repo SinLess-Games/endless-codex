@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+
+# Inspect the index, not unstaged edits. This hook never rewrites or stages files.
+exec git diff --cached --check --

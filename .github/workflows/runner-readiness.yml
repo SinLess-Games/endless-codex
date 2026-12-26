@@ -1,0 +1,107 @@
+name: GitHub-hosted runner readiness
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - '.github/workflows/runner-readiness.yml'
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runner-readiness-${{ github.ref }}
+  cancel-in-progress: true
+
+# Every job uses an ephemeral GitHub-hosted VM.
+# Smoke checks never package, publish, deploy, or use deployment secrets.
+jobs:
+  linux:
+    name: Linux packaging prerequisites
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Install Linux packaging libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Verify native build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          git --version
+          pkg-config --modversion webkit2gtk-4.1 gtk+-3.0 librsvg-2.0
+          command -v patchelf
+          rustup toolchain install 1.90 --profile minimal
+          rustc +1.90 --version
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          printf 'fn main() { println!("linux runner ready"); }\n' > "$d/main.rs"
+          rustc +1.90 "$d/main.rs" -o "$d/smoke"
+          "$d/smoke"
+
+  android:
+    name: Android packaging prerequisites
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Install pinned Android SDK and NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdkmanager"
+          "$sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0" "ndk;28.2.13676358"
+      - name: Verify SDK, Java and ARM64 compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          git --version
+          "$JAVA_HOME_17_X64/bin/java" -version
+          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+          test -x "$ANDROID_HOME/build-tools/37.0.0/aapt2"
+          compiler="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          test -x "$compiler"
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          printf 'int smoke(void) { return 42; }\n' > "$d/smoke.c"
+          "$compiler" --target=aarch64-linux-android24 -c "$d/smoke.c" -o "$d/smoke.o"
+          file "$d/smoke.o"
+          rustup toolchain install 1.90 --profile minimal
+          rustup target add --toolchain 1.90 aarch64-linux-android
+          printf 'pub fn smoke() -> u32 { 42 }\n' > "$d/smoke.rs"
+          rustc +1.90 --crate-type lib --target aarch64-linux-android "$d/smoke.rs" -o "$d/libsmoke.rlib"
+
+  windows:
+    name: Windows packaging prerequisites
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - name: Verify Git, Rust and MSVC linker
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git --version
+          if ($LASTEXITCODE -ne 0) { throw 'Git failed' }
+          rustup toolchain install 1.90 --profile minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Rust installation failed' }
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw 'MSVC build tools not found' }
+          $d = Join-Path $env:RUNNER_TEMP ("runner-smoke-" + [guid]::NewGuid().ToString())
+          New-Item -ItemType Directory -Path $d | Out-Null
+          try {
+            $source = Join-Path $d 'main.rs'
+            $exe = Join-Path $d 'smoke.exe'
+            'fn main() { println!("windows runner ready"); }' | Set-Content -Encoding Ascii $source
+            rustc +1.90 $source -o $exe
+            if ($LASTEXITCODE -ne 0) { throw 'MSVC link test failed' }
+            & $exe
+            if ($LASTEXITCODE -ne 0) { throw 'Native execution failed' }
+          } finally {
+            Remove-Item -LiteralPath $d -Recurse -Force
+          }

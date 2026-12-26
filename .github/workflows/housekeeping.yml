@@ -26,8 +26,8 @@ on:
 #   link-issues            auto-linked issue block in the PR body
 #   require-linked-issue   fails unless the PR links an issue or has no-issue
 #
-# Forking is disabled on this private repository, so pull_request is used
-# and pull_request_target is never used. No step checks out and executes
+# The repository is public. Use pull_request, never pull_request_target.
+# No step checks out and executes
 # pull request code with write permissions. Event data is read inside
 # github-script through the context object and is never interpolated into
 # scripts. Only GITHUB_TOKEN is used.
@@ -39,7 +39,7 @@ jobs:
     if: >-
       (github.event_name == 'issues' || github.event_name == 'pull_request') &&
       contains(fromJSON('["opened", "reopened", "ready_for_review"]'), github.event.action)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
       group: auto-assign-${{ github.repository }}-${{ github.event.issue.number || github.event.pull_request.number }}
@@ -53,12 +53,22 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
+          path: _housekeeping-config
           sparse-checkout: .github/auto-assign.yml
+          sparse-checkout-cone-mode: false
           persist-credentials: false
+
+      - name: Ensure YAML parser is available
+        run: |
+          if ! command -v ruby >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ruby
+          fi
+          ruby -ryaml -rjson -e 'puts "YAML parser ready"'
 
       - name: Parse auto-assign config
         env:
-          CONFIG_PATH: .github/auto-assign.yml
+          CONFIG_PATH: _housekeeping-config/.github/auto-assign.yml
           CONFIG_JSON: ${{ runner.temp }}/auto-assign.json
         run: |
           ruby -ryaml -rjson -e 'puts JSON.generate(YAML.load_file(ARGV[0]) || {})' \
@@ -148,7 +158,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' &&
       contains(fromJSON('["opened", "reopened", "synchronize", "ready_for_review"]'), github.event.action)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
       group: label-pr-${{ github.repository }}-${{ github.event.pull_request.number }}
@@ -175,7 +185,7 @@ jobs:
       always() &&
       (github.event_name == 'issues' || github.event_name == 'pull_request') &&
       contains(fromJSON('["opened", "reopened", "labeled", "synchronize", "ready_for_review"]'), github.event.action)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
       group: assign-milestone-${{ github.repository }}-${{ github.event.issue.number || github.event.pull_request.number }}
@@ -189,12 +199,22 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
+          path: _housekeeping-config
           sparse-checkout: .github/milestones.yml
+          sparse-checkout-cone-mode: false
           persist-credentials: false
+
+      - name: Ensure YAML parser is available
+        run: |
+          if ! command -v ruby >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ruby
+          fi
+          ruby -ryaml -rjson -e 'puts "YAML parser ready"'
 
       - name: Parse milestone config
         env:
-          CONFIG_PATH: .github/milestones.yml
+          CONFIG_PATH: _housekeeping-config/.github/milestones.yml
           CONFIG_JSON: ${{ runner.temp }}/milestones.json
         run: |
           if [ -f "${CONFIG_PATH}" ]; then
@@ -263,7 +283,7 @@ jobs:
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
       github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
       group: sync-labels-${{ github.repository }}
@@ -275,13 +295,15 @@ jobs:
       - name: Check out label config
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          path: _housekeeping-config
           sparse-checkout: .github/labels.yml
+          sparse-checkout-cone-mode: false
           persist-credentials: false
 
       - name: Sync labels
         uses: EndBug/label-sync@52074158190acb45f3077f9099fea818aa43f97a # v2.3.3
         with:
-          config-file: .github/labels.yml
+          config-file: _housekeeping-config/.github/labels.yml
           delete-other-labels: false
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -291,7 +313,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
       github.event_name == 'workflow_dispatch' ||
       github.event_name == 'schedule'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
       group: sync-milestones-${{ github.repository }}
@@ -304,12 +326,22 @@ jobs:
       - name: Check out milestone config
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          path: _housekeeping-config
           sparse-checkout: .github/milestones.yml
+          sparse-checkout-cone-mode: false
           persist-credentials: false
+
+      - name: Ensure YAML parser is available
+        run: |
+          if ! command -v ruby >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ruby
+          fi
+          ruby -ryaml -rjson -e 'puts "YAML parser ready"'
 
       - name: Parse milestone config
         env:
-          CONFIG_PATH: .github/milestones.yml
+          CONFIG_PATH: _housekeeping-config/.github/milestones.yml
           CONFIG_JSON: ${{ runner.temp }}/milestones.json
         run: |
           ruby -ryaml -rjson -e 'puts JSON.generate(YAML.load_file(ARGV[0]) || {})' \
@@ -439,7 +471,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     concurrency:
       # A newer commit on a pull request or branch cancels a stale scan.
@@ -457,10 +489,18 @@ jobs:
       - name: Check out full history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Do not reuse a sparse or shallow housekeeping checkout.
+          path: _security-scan-source
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Set up pinned Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: _security-scan-source/.nvmrc
+
       - name: Audit dependencies (high and critical)
+        working-directory: _security-scan-source
         # Lockfile audit only. Corepack downloads the packageManager pnpm
         # and does not install dependencies or run package scripts.
         # --audit-level high fails on high and critical advisories.
@@ -510,14 +550,24 @@ jobs:
         # printed; secret values and file contents never reach the log.
         run: |
           set -euo pipefail
-          results="${RUNNER_TEMP}/trufflehog-results.jsonl"
+          source="${GITHUB_WORKSPACE}/_security-scan-source"
+          scratch="$(mktemp -d "${RUNNER_TEMP}/trufflehog-scan.XXXXXX")"
+          trap 'rm -rf "$scratch"' EXIT
+          # Reject incomplete history before scanning; never fetch lazily.
+          test "$(git -C "$source" rev-parse --is-shallow-repository)" = false
+          GIT_NO_LAZY_FETCH=1 git -C "$source" rev-list --objects --all HEAD --missing=print > "$scratch/objects"
+          if grep -q '^?' "$scratch/objects"; then
+            echo "::error::Full-history security checkout has missing Git objects."
+            exit 1
+          fi
+          results="$scratch/results.jsonl"
           status=0
-          trufflehog git "file://${GITHUB_WORKSPACE}" \
+          trufflehog git "file://${source}" \
             --only-verified \
             --fail \
             --no-update \
             --json \
-            > "${results}" 2> "${RUNNER_TEMP}/trufflehog.log" || status=$?
+            > "${results}" 2> "$scratch/scanner.log" || status=$?
           count=$(grep -c '"DetectorName"' "${results}" || true)
           if [ "${count}" -gt 0 ]; then
             echo "::error::trufflehog found ${count} verified secret(s). Rotate them, then remove them from history."
@@ -535,7 +585,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' &&
       contains(fromJSON('["opened", "edited", "reopened"]'), github.event.action)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
       group: link-issues-${{ github.repository }}-${{ github.event.pull_request.number }}
@@ -619,7 +669,7 @@ jobs:
     # type, so the latest result always reflects the current PR.
     needs: [link-issues]
     if: always() && github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
       group: require-linked-issue-${{ github.repository }}-${{ github.event.pull_request.number }}

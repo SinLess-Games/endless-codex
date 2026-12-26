@@ -1,0 +1,1392 @@
+{
+  "ape": {
+    "saves": {
+      "fortitude": 6,
+      "reflex": 6,
+      "will": 2
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "claws",
+          "bonus": 7,
+          "damage": "1d6+5"
+        },
+        {
+          "label": "claws",
+          "bonus": 7,
+          "damage": "1d6+5"
+        },
+        {
+          "label": "bite",
+          "bonus": 2,
+          "damage": "1d6+2"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "badger": {
+    "saves": {
+      "fortitude": 4,
+      "reflex": 5,
+      "will": 1
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "claws",
+          "bonus": 4,
+          "damage": "1d2-1"
+        },
+        {
+          "label": "claws",
+          "bonus": 4,
+          "damage": "1d2-1"
+        },
+        {
+          "label": "bite",
+          "bonus": -1,
+          "damage": "1d3-1"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "bear-black": {
+    "saves": {
+      "fortitude": 5,
+      "reflex": 4,
+      "will": 2
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "claws",
+          "bonus": 6,
+          "damage": "1d4+4"
+        },
+        {
+          "label": "claws",
+          "bonus": 6,
+          "damage": "1d4+4"
+        },
+        {
+          "label": "bite",
+          "bonus": 1,
+          "damage": "1d6+2"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "bear-brown": {
+    "saves": {
+      "fortitude": 9,
+      "reflex": 6,
+      "will": 3
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "claws",
+          "bonus": 11,
+          "damage": "1d8+8"
+        },
+        {
+          "label": "claws",
+          "bonus": 11,
+          "damage": "1d8+8"
+        },
+        {
+          "label": "bite",
+          "bonus": 6,
+          "damage": "2d6+4"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "bear-polar": {
+    "saves": {
+      "fortitude": 10,
+      "reflex": 7,
+      "will": 3
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "claws",
+          "bonus": 13,
+          "damage": "1d8+8"
+        },
+        {
+          "label": "claws",
+          "bonus": 13,
+          "damage": "1d8+8"
+        },
+        {
+          "label": "bite",
+          "bonus": 8,
+          "damage": "2d6+4"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "bison": {
+    "saves": {
+      "fortitude": 7,
+      "reflex": 4,
+      "will": 1
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Gore",
+          "bonus": 8,
+          "damage": "1d8+9"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "boar": {
+    "saves": {
+      "fortitude": 6,
+      "reflex": 3,
+      "will": 2
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Gore",
+          "bonus": 4,
+          "damage": "1d8+3"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "camel": {
+    "saves": {
+      "fortitude": 5,
+      "reflex": 6,
+      "will": 1
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 0,
+          "damage": "1d4+2"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "cheetah": {
+    "saves": {
+      "fortitude": 5,
+      "reflex": 7,
+      "will": 2
+    },
+    "finesse": true,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 6,
+          "damage": "1d6+3"
+        },
+        {
+          "label": "claws",
+          "bonus": 1,
+          "damage": "1d2+1"
+        },
+        {
+          "label": "claws",
+          "bonus": 1,
+          "damage": "1d2+1"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "constrictor-snake": {
+    "saves": {
+      "fortitude": 4,
+      "reflex": 6,
+      "will": 2
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 5,
+          "damage": "1d3+4"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "constrictor-snake-giant": {
+    "saves": {
+      "fortitude": 8,
+      "reflex": 10,
+      "will": 4
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 13,
+          "damage": "1d8+10"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "crocodile": {
+    "saves": {
+      "fortitude": 6,
+      "reflex": 4,
+      "will": 2
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 6,
+          "damage": "1d8+6"
+        }
+      ],
+      [
+        {
+          "label": "tail slap",
+          "bonus": 6,
+          "damage": "1d12+6"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "crocodile-giant": {
+    "saves": {
+      "fortitude": 9,
+      "reflex": 6,
+      "will": 3
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 11,
+          "damage": "2d8+12"
+        }
+      ],
+      [
+        {
+          "label": "tail slap",
+          "bonus": 11,
+          "damage": "1d12+12"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "deinonychus": {
+    "saves": {
+      "fortitude": 8,
+      "reflex": 6,
+      "will": 2
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Talons",
+          "bonus": 6,
+          "damage": "2d6+4"
+        },
+        {
+          "label": "foreclaws",
+          "bonus": 1,
+          "damage": "1d3+2"
+        },
+        {
+          "label": "foreclaws",
+          "bonus": 1,
+          "damage": "1d3+2"
+        },
+        {
+          "label": "bite",
+          "bonus": 1,
+          "damage": "2d4+2"
+        }
+      ]
+    ],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "dire-ape": {
+    "saves": {
+      "fortitude": 6,
+      "reflex": 6,
+      "will": 5
+    },
+    "finesse": false,
+    "dire": true,
+    "fullAttacks": [
+      [
+        {
+          "label": "claws",
+          "bonus": 8,
+          "damage": "1d6+6"
+        },
+        {
+          "label": "claws",
+          "bonus": 8,
+          "damage": "1d6+6"
+        },
+        {
+          "label": "bite",
+          "bonus": 3,
+          "damage": "1d8+3"
+        }
+      ]
+    ],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "dire-badger": {
+    "saves": {
+      "fortitude": 7,
+      "reflex": 6,
+      "will": 4
+    },
+    "finesse": false,
+    "dire": true,
+    "fullAttacks": [
+      [
+        {
+          "label": "claws",
+          "bonus": 4,
+          "damage": "1d4+2"
+        },
+        {
+          "label": "claws",
+          "bonus": 4,
+          "damage": "1d4+2"
+        },
+        {
+          "label": "bite",
+          "bonus": -1,
+          "damage": "1d6+1"
+        }
+      ]
+    ],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "dire-bat": {
+    "saves": {
+      "fortitude": 7,
+      "reflex": 10,
+      "will": 6
+    },
+    "finesse": false,
+    "dire": true,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 5,
+          "damage": "1d8+4"
+        }
+      ]
+    ],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "dire-bear": {
+    "saves": {
+      "fortitude": 12,
+      "reflex": 9,
+      "will": 9
+    },
+    "finesse": false,
+    "dire": true,
+    "fullAttacks": [
+      [
+        {
+          "label": "claws",
+          "bonus": 19,
+          "damage": "2d4+10"
+        },
+        {
+          "label": "claws",
+          "bonus": 19,
+          "damage": "2d4+10"
+        },
+        {
+          "label": "bite",
+          "bonus": 13,
+          "damage": "2d8+5"
+        }
+      ]
+    ],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "dire-boar": {
+    "saves": {
+      "fortitude": 8,
+      "reflex": 5,
+      "will": 8
+    },
+    "finesse": false,
+    "dire": true,
+    "fullAttacks": [
+      [
+        {
+          "label": "Gore",
+          "bonus": 12,
+          "damage": "1d8+12"
+        }
+      ]
+    ],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "dire-lion": {
+    "saves": {
+      "fortitude": 9,
+      "reflex": 8,
+      "will": 7
+    },
+    "finesse": false,
+    "dire": true,
+    "fullAttacks": [
+      [
+        {
+          "label": "claws",
+          "bonus": 13,
+          "damage": "1d6+7"
+        },
+        {
+          "label": "claws",
+          "bonus": 13,
+          "damage": "1d6+7"
+        },
+        {
+          "label": "bite",
+          "bonus": 7,
+          "damage": "1d8+3"
+        }
+      ]
+    ],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "dire-rat": {
+    "saves": {
+      "fortitude": 3,
+      "reflex": 5,
+      "will": 3
+    },
+    "finesse": true,
+    "dire": true,
+    "fullAttacks": [],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "dire-shark": {
+    "saves": {
+      "fortitude": 14,
+      "reflex": 13,
+      "will": 12
+    },
+    "finesse": false,
+    "dire": true,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 18,
+          "damage": "2d8+9"
+        }
+      ]
+    ],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "dire-tiger": {
+    "saves": {
+      "fortitude": 13,
+      "reflex": 12,
+      "will": 11
+    },
+    "finesse": false,
+    "dire": true,
+    "fullAttacks": [
+      [
+        {
+          "label": "claws",
+          "bonus": 20,
+          "damage": "2d4+8"
+        },
+        {
+          "label": "claws",
+          "bonus": 20,
+          "damage": "2d4+8"
+        },
+        {
+          "label": "bite",
+          "bonus": 14,
+          "damage": "2d6+4"
+        }
+      ]
+    ],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "dire-weasel": {
+    "saves": {
+      "fortitude": 3,
+      "reflex": 7,
+      "will": 4
+    },
+    "finesse": true,
+    "dire": true,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 6,
+          "damage": "1d6+3"
+        }
+      ]
+    ],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "dire-wolf": {
+    "saves": {
+      "fortitude": 8,
+      "reflex": 7,
+      "will": 6
+    },
+    "finesse": false,
+    "dire": true,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 11,
+          "damage": "1d8+10"
+        }
+      ]
+    ],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "dire-wolverine": {
+    "saves": {
+      "fortitude": 8,
+      "reflex": 7,
+      "will": 5
+    },
+    "finesse": false,
+    "dire": true,
+    "fullAttacks": [
+      [
+        {
+          "label": "claws",
+          "bonus": 8,
+          "damage": "1d6+6"
+        },
+        {
+          "label": "claws",
+          "bonus": 8,
+          "damage": "1d6+6"
+        },
+        {
+          "label": "bite",
+          "bonus": 3,
+          "damage": "1d8+3"
+        }
+      ]
+    ],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "dog": {
+    "saves": {
+      "fortitude": 4,
+      "reflex": 5,
+      "will": 1
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 2,
+          "damage": "1d4+1"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "dog-riding": {
+    "saves": {
+      "fortitude": 5,
+      "reflex": 5,
+      "will": 1
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 3,
+          "damage": "1d6+3"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "eagle": {
+    "saves": {
+      "fortitude": 3,
+      "reflex": 4,
+      "will": 2
+    },
+    "finesse": true,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "talons",
+          "bonus": 3,
+          "damage": "1d4"
+        },
+        {
+          "label": "talons",
+          "bonus": 3,
+          "damage": "1d4"
+        },
+        {
+          "label": "bite",
+          "bonus": -2,
+          "damage": "1d4"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "elasmosaurus": {
+    "saves": {
+      "fortitude": 15,
+      "reflex": 9,
+      "will": 4
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 13,
+          "damage": "2d8+12"
+        }
+      ]
+    ],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "elephant": {
+    "saves": {
+      "fortitude": 12,
+      "reflex": 7,
+      "will": 6
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Slam",
+          "bonus": 16,
+          "damage": "2d6+10"
+        },
+        {
+          "label": "stamps",
+          "bonus": 11,
+          "damage": "2d6+5"
+        },
+        {
+          "label": "stamps",
+          "bonus": 11,
+          "damage": "2d6+5"
+        }
+      ],
+      [
+        {
+          "label": "gore",
+          "bonus": 16,
+          "damage": "2d8+15"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "hawk": {
+    "saves": {
+      "fortitude": 2,
+      "reflex": 5,
+      "will": 2
+    },
+    "finesse": true,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Talons",
+          "bonus": 5,
+          "damage": "1d4-2"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "horse-heavy": {
+    "saves": {
+      "fortitude": 5,
+      "reflex": 4,
+      "will": 2
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "hooves",
+          "bonus": -1,
+          "damage": "1d6+1"
+        },
+        {
+          "label": "hooves",
+          "bonus": -1,
+          "damage": "1d6+1"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "horse-light": {
+    "saves": {
+      "fortitude": 5,
+      "reflex": 4,
+      "will": 2
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "hooves",
+          "bonus": -2,
+          "damage": "1d4+1"
+        },
+        {
+          "label": "hooves",
+          "bonus": -2,
+          "damage": "1d4+1"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "leopard": {
+    "saves": {
+      "fortitude": 5,
+      "reflex": 7,
+      "will": 2
+    },
+    "finesse": true,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 6,
+          "damage": "1d6+3"
+        },
+        {
+          "label": "claws",
+          "bonus": 1,
+          "damage": "1d3+1"
+        },
+        {
+          "label": "claws",
+          "bonus": 1,
+          "damage": "1d3+1"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "lion": {
+    "saves": {
+      "fortitude": 6,
+      "reflex": 7,
+      "will": 2
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "claws",
+          "bonus": 7,
+          "damage": "1d4+5"
+        },
+        {
+          "label": "claws",
+          "bonus": 7,
+          "damage": "1d4+5"
+        },
+        {
+          "label": "bite",
+          "bonus": 2,
+          "damage": "1d8+2"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "lizard-monitor": {
+    "saves": {
+      "fortitude": 8,
+      "reflex": 5,
+      "will": 2
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 5,
+          "damage": "1d8+4"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "megaraptor": {
+    "saves": {
+      "fortitude": 10,
+      "reflex": 8,
+      "will": 4
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Talons",
+          "bonus": 9,
+          "damage": "2d8+5"
+        },
+        {
+          "label": "foreclaws",
+          "bonus": 4,
+          "damage": "1d4+2"
+        },
+        {
+          "label": "foreclaws",
+          "bonus": 4,
+          "damage": "1d4+2"
+        },
+        {
+          "label": "bite",
+          "bonus": 4,
+          "damage": "2d6+2"
+        }
+      ]
+    ],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "octopus-giant": {
+    "saves": {
+      "fortitude": 7,
+      "reflex": 8,
+      "will": 3
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "tentacles",
+          "bonus": 10,
+          "damage": "1d4+5"
+        },
+        {
+          "label": "tentacles",
+          "bonus": 10,
+          "damage": "1d4+5"
+        },
+        {
+          "label": "tentacles",
+          "bonus": 10,
+          "damage": "1d4+5"
+        },
+        {
+          "label": "tentacles",
+          "bonus": 10,
+          "damage": "1d4+5"
+        },
+        {
+          "label": "tentacles",
+          "bonus": 10,
+          "damage": "1d4+5"
+        },
+        {
+          "label": "tentacles",
+          "bonus": 10,
+          "damage": "1d4+5"
+        },
+        {
+          "label": "tentacles",
+          "bonus": 10,
+          "damage": "1d4+5"
+        },
+        {
+          "label": "tentacles",
+          "bonus": 10,
+          "damage": "1d4+5"
+        },
+        {
+          "label": "bite",
+          "bonus": 5,
+          "damage": "1d8+2"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "orca": {
+    "saves": {
+      "fortitude": 11,
+      "reflex": 8,
+      "will": 5
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 12,
+          "damage": "2d6+12"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "owl": {
+    "saves": {
+      "fortitude": 2,
+      "reflex": 5,
+      "will": 2
+    },
+    "finesse": true,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Talons",
+          "bonus": 5,
+          "damage": "1d4-3"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "pony": {
+    "saves": {
+      "fortitude": 4,
+      "reflex": 4,
+      "will": 0
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "hooves",
+          "bonus": -3,
+          "damage": "1d3"
+        },
+        {
+          "label": "hooves",
+          "bonus": -3,
+          "damage": "1d3"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "porpoise": {
+    "saves": {
+      "fortitude": 4,
+      "reflex": 6,
+      "will": 1
+    },
+    "finesse": true,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Slam",
+          "bonus": 4,
+          "damage": "2d4"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "rhinoceros": {
+    "saves": {
+      "fortitude": 11,
+      "reflex": 6,
+      "will": 3
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Gore",
+          "bonus": 13,
+          "damage": "2d6+12"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "shark-huge": {
+    "saves": {
+      "fortitude": 11,
+      "reflex": 9,
+      "will": 4
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 10,
+          "damage": "2d6+7"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "shark-large": {
+    "saves": {
+      "fortitude": 8,
+      "reflex": 7,
+      "will": 3
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 7,
+          "damage": "1d8+4"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "shark-medium": {
+    "saves": {
+      "fortitude": 4,
+      "reflex": 5,
+      "will": 2
+    },
+    "finesse": true,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 4,
+          "damage": "1d6+1"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "snake-huge-viper": {
+    "saves": {
+      "fortitude": 6,
+      "reflex": 7,
+      "will": 3
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "snake-large-viper": {
+    "saves": {
+      "fortitude": 3,
+      "reflex": 6,
+      "will": 2
+    },
+    "finesse": true,
+    "dire": false,
+    "fullAttacks": [],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "snake-medium-viper": {
+    "saves": {
+      "fortitude": 3,
+      "reflex": 6,
+      "will": 1
+    },
+    "finesse": true,
+    "dire": false,
+    "fullAttacks": [],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "snake-small-viper": {
+    "saves": {
+      "fortitude": 2,
+      "reflex": 5,
+      "will": 1
+    },
+    "finesse": true,
+    "dire": false,
+    "fullAttacks": [],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "squid": {
+    "saves": {
+      "fortitude": 3,
+      "reflex": 6,
+      "will": 2
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "squid-giant": {
+    "saves": {
+      "fortitude": 9,
+      "reflex": 11,
+      "will": 5
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "tentacles",
+          "bonus": 15,
+          "damage": "1d6+8"
+        },
+        {
+          "label": "tentacles",
+          "bonus": 15,
+          "damage": "1d6+8"
+        },
+        {
+          "label": "tentacles",
+          "bonus": 15,
+          "damage": "1d6+8"
+        },
+        {
+          "label": "tentacles",
+          "bonus": 15,
+          "damage": "1d6+8"
+        },
+        {
+          "label": "tentacles",
+          "bonus": 15,
+          "damage": "1d6+8"
+        },
+        {
+          "label": "tentacles",
+          "bonus": 15,
+          "damage": "1d6+8"
+        },
+        {
+          "label": "tentacles",
+          "bonus": 15,
+          "damage": "1d6+8"
+        },
+        {
+          "label": "tentacles",
+          "bonus": 15,
+          "damage": "1d6+8"
+        },
+        {
+          "label": "tentacles",
+          "bonus": 15,
+          "damage": "1d6+8"
+        },
+        {
+          "label": "tentacles",
+          "bonus": 15,
+          "damage": "1d6+8"
+        },
+        {
+          "label": "bite",
+          "bonus": 10,
+          "damage": "2d8+4"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "tiger": {
+    "saves": {
+      "fortitude": 8,
+      "reflex": 7,
+      "will": 3
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "claws",
+          "bonus": 9,
+          "damage": "1d8+6"
+        },
+        {
+          "label": "claws",
+          "bonus": 9,
+          "damage": "1d8+6"
+        },
+        {
+          "label": "bite",
+          "bonus": 4,
+          "damage": "2d6+3"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "triceratops": {
+    "saves": {
+      "fortitude": 19,
+      "reflex": 9,
+      "will": 6
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Gore",
+          "bonus": 20,
+          "damage": "2d8+15"
+        }
+      ]
+    ],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "tyrannosaurus": {
+    "saves": {
+      "fortitude": 16,
+      "reflex": 12,
+      "will": 8
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 20,
+          "damage": "3d6+13"
+        }
+      ]
+    ],
+    "sourceBlob": "11ef94006ef3ea8792d66c4a5aaff8d243f21400"
+  },
+  "wolf": {
+    "saves": {
+      "fortitude": 5,
+      "reflex": 5,
+      "will": 1
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "Bite",
+          "bonus": 3,
+          "damage": "1d6+1"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  },
+  "wolverine": {
+    "saves": {
+      "fortitude": 7,
+      "reflex": 5,
+      "will": 2
+    },
+    "finesse": false,
+    "dire": false,
+    "fullAttacks": [
+      [
+        {
+          "label": "claws",
+          "bonus": 4,
+          "damage": "1d4+2"
+        },
+        {
+          "label": "claws",
+          "bonus": 4,
+          "damage": "1d4+2"
+        },
+        {
+          "label": "bite",
+          "bonus": -1,
+          "damage": "1d6+1"
+        }
+      ]
+    ],
+    "sourceBlob": "649a16d4eaa1f420a93a2aa68fc28e19b4fa6190"
+  }
+}

@@ -8,19 +8,7 @@
   "main": "./src/worker/index.ts",
   "compatibility_date": "2025-10-08",
   "compatibility_flags": ["nodejs_compat", "enable_request_signal"],
-  "observability": {
-    "enabled": true,
-    "logs": {
-      "enabled": true,
-      "invocation_logs": false,
-      "persist": true
-    },
-    "traces": {
-      "enabled": false,
-      "persist": true
-    }
-  },
-  "upload_source_maps": true,
+  "observability": { "enabled": false },
   "ratelimits": [
     {
       "name": "ANONYMOUS_RATE_LIMITER",
@@ -43,47 +31,68 @@
     }
   ],
   "kv_namespaces": [{ "binding": "KV", "id": "96793619c5bc405aaed064809a928735", "remote": false }],
-  "queues": {
-    "producers": [{ "binding": "OTLP_QUEUE", "queue": "endless-codex-otlp" }],
-    "consumers": [
-      {
-        "queue": "endless-codex-otlp",
-        "max_batch_size": 10,
-        "max_batch_timeout": 5,
-        "max_concurrency": 2,
-        "max_retries": 4,
-        "dead_letter_queue": "endless-codex-otlp-dlq"
-      }
-    ]
-  },
   "routes": [{ "pattern": "endless-codex.com", "custom_domain": true }],
   "workers_dev": false,
+  "preview_urls": false,
+  "version_metadata": { "binding": "RELEASE_VERSION" },
+  "r2_buckets": [{ "binding": "PROFILE_MEDIA", "bucket_name": "endless-codex-assets-prod" }],
+  "env": {
+    "dev": {
+      "name": "endless-codex-dev",
+      "ai": { "binding": "RULESET_EMBEDDINGS", "remote": false },
+      "vectorize": [
+        {
+          "binding": "RULESET_PLUGIN_INDEX",
+          "index_name": "endless-codex-dev-embeddings",
+          "remote": false
+        }
+      ],
+      "triggers": { "crons": ["*/10 * * * *"] },
+      "vars": {
+        "APP_ENV": "development",
+        "AUTH_ANDROID_HOSTED_DEV_ENABLED": "true",
+        "AUTH_NATIVE_HOSTED_SYNC_ENABLED": "true",
+        "AUTH_NATIVE_HOSTED_CAMPAIGN_SYNC_ENABLED": "true"
+      },
+      "r2_buckets": [{ "binding": "PROFILE_MEDIA", "bucket_name": "endless-codex-assets-dev" }],
+      "workers_dev": false,
+      "preview_urls": false,
+      "version_metadata": { "binding": "RELEASE_VERSION" },
+      "routes": [{ "pattern": "dev.endless-codex.com", "custom_domain": true }],
+      "assets": {
+        "directory": "./dist/client",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/api", "/api/*", "/.well-known/assetlinks.json"]
+      },
+      "ratelimits": [
+        {
+          "name": "ANONYMOUS_RATE_LIMITER",
+          "namespace_id": "2001",
+          "simple": { "limit": 60, "period": 60 }
+        },
+        {
+          "name": "HEALTH_RATE_LIMITER",
+          "namespace_id": "2002",
+          "simple": { "limit": 120, "period": 60 }
+        }
+      ],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "endless-codex-dev",
+          "database_id": "6e61d5e3-a4b6-44da-8db0-e3bc963ee595",
+          "migrations_dir": "migrations",
+          "remote": false
+        }
+      ],
+      "kv_namespaces": [
+        { "binding": "KV", "id": "1a8c0aa853cf497191b826587b704113", "remote": false }
+      ]
+    }
+  },
   "assets": {
     "directory": "./dist/client",
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api", "/api/*"]
   }
-  /**
-   * Smart Placement
-   * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement
-   */
-  // "placement": {  "mode": "smart" }
-  /**
-   * Bindings
-   * Bindings allow your Worker to interact with resources on the Cloudflare Developer Platform, including
-   * databases, object storage, AI inference, real-time communication and more.
-   * https://developers.cloudflare.com/workers/runtime-apis/bindings/
-   */
-  /**
-   * Environment Variables
-   * https://developers.cloudflare.com/workers/wrangler/configuration/#environment-variables
-   * Note: Use secrets to store sensitive data.
-   * https://developers.cloudflare.com/workers/configuration/secrets/
-   */
-  // "vars": {  "MY_VARIABLE": "production_value" }
-  /**
-   * Service Bindings (communicate between multiple Workers)
-   * https://developers.cloudflare.com/workers/wrangler/configuration/#service-bindings
-   */
-  // "services": [  {   "binding": "MY_SERVICE",   "service": "my-service"  } ]
 }

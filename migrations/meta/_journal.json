@@ -15,6 +15,433 @@
       "when": 1795941831916,
       "tag": "0002_feature_flags",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796272806372,
+      "tag": "0003_auth_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796273207568,
+      "tag": "0004_auth_action_tokens",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796274721836,
+      "tag": "0005_auth_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796275825779,
+      "tag": "0006_auth_totp",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796275966672,
+      "tag": "0007_auth_totp_challenges",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796276783963,
+      "tag": "0008_auth_recovery_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796276940006,
+      "tag": "0009_auth_admission",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796277503900,
+      "tag": "0010_auth_native_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796277931049,
+      "tag": "0011_auth_native_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796278709632,
+      "tag": "0012_auth_email_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796279532956,
+      "tag": "0013_auth_mfa_enrollment",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796280884016,
+      "tag": "0014_auth_passkeys",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1796281764308,
+      "tag": "0015_auth_account_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1796296242351,
+      "tag": "0016_authorization_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1796332626684,
+      "tag": "0017_campaign_authorization_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796332760622,
+      "tag": "0018_staff_authorization_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1796332813467,
+      "tag": "0019_campaign_membership_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796343601599,
+      "tag": "0020_account_profile_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796350027636,
+      "tag": "0021_account_profile_username",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796350934239,
+      "tag": "0022_profile_cosmetic_preview",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796351524047,
+      "tag": "0023_profile_blocking_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796352189429,
+      "tag": "0024_account_deletion_recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1796352515831,
+      "tag": "0025_account_deletion_cleanup",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1796353578119,
+      "tag": "0026_account_export_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1796356471125,
+      "tag": "0027_pinned_campaign_sheets",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1796356851142,
+      "tag": "0028_campaign_worlds",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1796357514536,
+      "tag": "0029_campaign_gameplay_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1796358084445,
+      "tag": "0030_campaign_material_rewards",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1796358491882,
+      "tag": "0031_campaign_checkpoints",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1796358966924,
+      "tag": "0032_campaign_restore_approvals",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1796359426408,
+      "tag": "0033_campaign_atomic_restore",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1796359785143,
+      "tag": "0034_campaign_recovery_window",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1796360090207,
+      "tag": "0035_gameplay_deletion_tombstones",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1796360390187,
+      "tag": "0036_starter_equipment_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1796362800751,
+      "tag": "0037_campaign_play_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1796363048169,
+      "tag": "0038_campaign_progress",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1796372005718,
+      "tag": "0039_billing_wallet_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1796372151161,
+      "tag": "0040_billing_grants_settlement",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1796372454641,
+      "tag": "0041_billing_recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "6",
+      "when": 1796372870734,
+      "tag": "0042_billing_purchases",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1796372972398,
+      "tag": "0043_billing_purchase_reversals",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1796373089350,
+      "tag": "0044_billing_restrictions",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "6",
+      "when": 1796374340950,
+      "tag": "0045_omniscient_dreaming_celestial",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "6",
+      "when": 1796374340951,
+      "tag": "0046_billing_adjustment_approvals",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1796374340952,
+      "tag": "0047_stripe_sandbox_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1796374340953,
+      "tag": "0048_stripe_sandbox_checkout_intents",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "6",
+      "when": 1796445875532,
+      "tag": "0049_stripe_sandbox_subscription_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1796445876519,
+      "tag": "0050_stripe_sandbox_invoice_transitions",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "6",
+      "when": 1796445877492,
+      "tag": "0051_stripe_sandbox_late_invoice_reactivations",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "6",
+      "when": 1796445878481,
+      "tag": "0052_stripe_sandbox_expired_invoice_reviews",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "6",
+      "when": 1796468386182,
+      "tag": "0053_stripe_sandbox_expired_invoice_resolutions",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "6",
+      "when": 1796493551312,
+      "tag": "0054_stripe_sandbox_pack_disputes",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "6",
+      "when": 1798112450201,
+      "tag": "0055_auth_security_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "6",
+      "when": 1798147387187,
+      "tag": "0056_authorization_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "6",
+      "when": 1798159457093,
+      "tag": "0057_d20_catalog_entities",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1798159964573,
+      "tag": "0058_campaign_memory",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "6",
+      "when": 1798160451667,
+      "tag": "0059_ai_development_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "6",
+      "when": 1798160956556,
+      "tag": "0060_campaign_action_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "6",
+      "when": 1798161832172,
+      "tag": "0061_campaign_combat_receipts",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "6",
+      "when": 1798162799973,
+      "tag": "0062_campaign_combat_encounters",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "6",
+      "when": 1798163355072,
+      "tag": "0063_campaign_spell_receipts",
+      "breakpoints": true
     }
   ]
 }

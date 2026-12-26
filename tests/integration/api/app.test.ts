@@ -120,8 +120,8 @@ describe("Hono HTTP foundation (Node request harness)", () => {
         ANONYMOUS_RATE_LIMITER: { limit: async () => ({ success: true }) },
       } as never),
     ]);
-    expect(await dev.json()).toEqual({ environment: "development", logLevel: "debug" });
-    expect(await prod.json()).toEqual({ environment: "production", logLevel: "info" });
+    expect(await dev.json()).toEqual({ environment: "development" });
+    expect(await prod.json()).toEqual({ environment: "production" });
     expect(dev.headers.get("X-Request-Id")).not.toBe("untrusted");
     expect(dev.headers.get("X-Request-Id")).not.toBe(prod.headers.get("X-Request-Id"));
   });

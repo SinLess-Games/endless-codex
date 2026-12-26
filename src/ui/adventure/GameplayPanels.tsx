@@ -151,7 +151,15 @@ export function GameplayPanel({ panel }: { panel: PanelId }) {
         <CharacterPanel />
       ) : panel === "notes" || panel === "history" || panel === "activity" || panel === "quests" ? (
         <HistoryTools
-          initial={panel === "notes" ? "notes" : panel === "quests" ? "quests" : "transcript"}
+          initial={
+            panel === "notes"
+              ? "notes"
+              : panel === "quests"
+                ? "quests"
+                : panel === "activity"
+                  ? "timeline"
+                  : undefined
+          }
         />
       ) : panel === "ai" ? (
         <p>

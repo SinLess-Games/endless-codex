@@ -64,10 +64,8 @@ export function LegalPage({ route, native }: { route: LegalRoute; native: boolea
             <>
               <h2>Development preview and privacy</h2>
               <p>
-                Account registration and gameplay are not available in this build. Optional
-                performance analytics are controlled separately through the privacy preferences.
-                Essential operational and security telemetry may be processed to operate the
-                service.
+                Account registration and gameplay are not available in this build. The application
+                does not collect optional performance analytics.
               </p>
               <p>
                 Final details about data handling, retention and privacy rights will be provided in

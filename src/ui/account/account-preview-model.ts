@@ -1,3 +1,7 @@
+import {
+  lifetimePremiumPreview,
+  lifetimePremiumPrice,
+} from "@/shared/constants/lifetime-premium-preview";
 import { isFeatureEnabled, type FeatureFlagState } from "@/shared/schemas/feature-flags";
 
 export const accountFeatureKeys = [
@@ -22,6 +26,11 @@ export const accountPlans = [
   { name: "Free", price: "$0", description: "Permanent free tier" },
   { name: "Monthly", price: "$9.99/mo", description: "Monthly subscription" },
   { name: "Annual", price: "$99.99/yr", description: "Annual subscription" },
+  {
+    name: lifetimePremiumPreview.name,
+    price: lifetimePremiumPrice,
+    description: lifetimePremiumPreview.description,
+  },
 ] as const;
 
 export const profileSections = [

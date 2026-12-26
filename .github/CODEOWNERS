@@ -21,11 +21,6 @@
 /src/worker/middleware/ @Sinless777
 /src/worker/lib/errors/ @Sinless777
 
-# --- area: observability ---
-/src/worker/lib/observability/ @Sinless777
-/src/lib/observability/ @Sinless777
-/config/observability/ @Sinless777
-
 # --- area: shared ---
 /src/shared/ @Sinless777
 

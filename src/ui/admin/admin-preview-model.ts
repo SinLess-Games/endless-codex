@@ -18,7 +18,6 @@ export const adminSectionFlags = {
   support: "adminSupport",
   feedback: "adminFeedback",
   announcements: "adminAnnouncements",
-  health: "adminMonitoring",
   configuration: "adminConfiguration",
 } as const satisfies Record<string, FeatureFlagKey>;
 
@@ -97,13 +96,6 @@ const requirements: Record<OptionalAdminSection, readonly string[]> = {
   support: ["Ticket queue", "Assigned cases", "Escalation", "Resolution history"],
   feedback: ["Feature requests", "Issue synchronization", "Triage", "Status updates"],
   announcements: ["Drafts", "Publishing approval", "Scheduling", "Publication history"],
-  health: [
-    "Worker health",
-    "Database readiness",
-    "Queue delivery",
-    "Grafana metrics",
-    "Cache diagnostics",
-  ],
   configuration: [
     "Environment configuration",
     "Integration status",

@@ -1,0 +1,37 @@
+name: Worker release preflight
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worker-release-preflight-${{ github.ref }}
+  cancel-in-progress: false
+
+# No deployment or cloud credentials. Protected environments and actual deploy
+# jobs are separate work pending ADR-025's credential and rollout gates.
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    if: github.event.deleted == false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - name: Validate protected tag and release source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD refs/remotes/origin/master
+          node scripts/infrastructure/release-target.mjs
+      - name: Test release selection
+        run: node --test scripts/infrastructure/release-target.test.mjs scripts/infrastructure/rollout.test.mjs

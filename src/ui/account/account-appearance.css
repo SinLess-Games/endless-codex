@@ -1,0 +1,52 @@
+/* Account preferences affect the local account and workspace shell only. */
+.site-root[data-account-low-stimulation="true"] {
+  background: var(--background);
+}
+
+/* Limit measure and spacing on content, not the outer workspace or forms. */
+[data-account-reader] {
+  --reading-measure: 68ch;
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: var(--reading-measure);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  justify-self: start;
+}
+
+[data-account-reader][data-reading-width="narrow"] {
+  --reading-measure: 52ch;
+}
+
+[data-account-reader][data-reading-width="wide"] {
+  --reading-measure: 90ch;
+}
+
+[data-account-reader][data-reading-spacing="relaxed"] {
+  line-height: 1.8;
+  letter-spacing: 0.015em;
+  word-spacing: 0.06em;
+  row-gap: 0.85em;
+}
+
+[data-account-reader][data-reading-font="system"] {
+  font-family: system-ui, sans-serif;
+}
+
+[data-account-reader][data-reading-font="serif"] {
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+[data-account-reader][data-reading-font="mono"] {
+  font-family: ui-monospace, monospace;
+}
+
+[data-account-reader][data-reading-font]:not([data-reading-font="theme"]) :is(.font-narrative, p) {
+  font-family: inherit;
+}
+
+.account-workspace-theme[data-personal-theme] {
+  border-radius: var(--radius);
+  color: var(--foreground);
+  background: var(--background);
+}

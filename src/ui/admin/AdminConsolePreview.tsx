@@ -1,3 +1,4 @@
+import { globalRoles as roles, globalRoleLabels } from "@/shared/auth/roles";
 import { useState, useRef, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { clearPrivateCache } from "@/ui/data/private-cache";
@@ -62,10 +63,6 @@ const sections = {
     "Draft and publishing permissions will be enforced by the server. No live publishing action exists.",
   ],
   flags: ["Feature flags", "Local flag simulation only."],
-  health: [
-    "Health and Grafana",
-    "No production health, uptime, Grafana metrics or credentials are shown.",
-  ],
   audit: [
     "Audit history",
     "Actor identity, revision, reason and timestamp require protected audit access.",
@@ -76,17 +73,6 @@ const sections = {
   ],
 } as const;
 type Section = keyof typeof sections;
-const roles = [
-  "Super Administrator",
-  "Administrator",
-  "Developer",
-  "Moderator",
-  "Support Agent",
-  "Financial Administrator",
-  "Content Manager",
-  "Analyst",
-] as const;
-
 const auditColumns: readonly TableColumn<PreviewAudit>[] = [
   { id: "key", heading: "Release control", render: (row) => featureFlagLabels[row.key] },
   { id: "enabled", heading: "Result", render: (row) => (row.enabled ? "Enabled" : "Disabled") },
@@ -272,13 +258,13 @@ function AdminConsole({ seed }: { seed: readonly FeatureFlagState[] }) {
                       onChange={(e) => setRole(e.target.value as typeof role)}
                     >
                       {roles.map((r) => (
-                        <option key={r}>{r}</option>
+                        <option key={r} value={r}>
+                          {globalRoleLabels[r]}
+                        </option>
                       ))}
                     </select>
                   </label>
-                  <p>
-                    Effective permissions: none. The proposed server role matrix remains unapproved.
-                  </p>
+                  <p>This selector is a role reference only. It grants no permission.</p>
                   <section
                     className="grid gap-2 rounded border p-3"
                     aria-label="Release control summary"

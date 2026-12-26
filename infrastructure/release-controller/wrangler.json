@@ -1,0 +1,42 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "endless-codex-release-controller",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "LEDGER",
+        "class_name": "ReleaseLedger"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["ReleaseLedger"]
+    }
+  ],
+  "observability": { "enabled": false },
+  "secrets_store_secrets": [
+    {
+      "binding": "GITHUB_READ_TOKEN",
+      "store_id": "ab6f1fdec6a246578177e0577e94f40b",
+      "secret_name": "ENDLESS_CODEX_RELEASE_GITHUB_READ_TOKEN"
+    },
+    {
+      "binding": "CLOUDFLARE_PROD_TOKEN",
+      "store_id": "ab6f1fdec6a246578177e0577e94f40b",
+      "secret_name": "ENDLESS_CODEX_RELEASE_CLOUDFLARE_PROD_TOKEN"
+    }
+  ],
+  "vars": {
+    "OWNER_PUBLIC_KEY": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAJWwlSJ73smGwUHGvRXJjHpud58GYdJIMJD1waYpBvpg=\n-----END PUBLIC KEY-----\n"
+  },
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  }
+}

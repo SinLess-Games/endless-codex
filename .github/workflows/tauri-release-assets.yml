@@ -12,7 +12,7 @@ on:
         required: true
         type: string
       runtime_verified:
-        description: I tested installation, launch and API access on all five targets and reviewed signing limitations
+        description: I tested installation, launch and API access on all three targets and reviewed signing limitations
         required: true
         type: boolean
         default: false
@@ -28,7 +28,7 @@ concurrency:
 jobs:
   attach:
     name: Attach verified test assets
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       actions: read
@@ -46,7 +46,7 @@ jobs:
           set -euo pipefail
           [[ "$RUNTIME_VERIFIED" == true ]]
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
-          # Only test prereleases may receive unsigned/debug/simulator assets.
+          # Only test prereleases may receive unsigned/debug assets.
           release="$(gh release view --json tagName,isDraft,isPrerelease -- "$RELEASE_TAG")"
           jq -e --arg tag "$RELEASE_TAG" '.tagName == $tag and .isDraft == false and .isPrerelease == true' <<< "$release"
           encoded_tag="$(jq -rn --arg tag "$RELEASE_TAG" '$tag | @uri')"
@@ -62,8 +62,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          rm -rf -- downloaded assets
           mkdir -p downloaded assets
-          for platform in windows-x64 linux-x64 macos-universal android-arm64-debug ios-arm64-simulator; do
+          for platform in windows-x64 linux-x64 android-arm64-debug; do
             gh run download "$RUN_ID" --name "endless-codex-$platform" --dir "downloaded/$platform"
           done
 
@@ -86,9 +87,7 @@ jobs:
           collect windows-x64 msi
           collect linux-x64 deb
           collect linux-x64 AppImage
-          collect macos-universal dmg
           collect android-arm64-debug apk
-          collect ios-arm64-simulator zip
           (cd assets && sha256sum -- * > SHA256SUMS.txt)
 
       - name: Attach test assets to existing prerelease

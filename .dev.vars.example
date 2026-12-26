@@ -1,33 +1,51 @@
 # Local Worker configuration. Copy into .dev.vars (ignored); merge into existing files.
 APP_ENV=development
-LOG_LEVEL=debug
-
-# No Grafana secrets are needed by the Worker for native Cloudflare OTLP export.
-# Configure Grafana OTLP authorization in Cloudflare Observability > Destinations.
-# See config/observability/grafana.env.example for OPTIONAL operator/collector credentials.
-# Never put Grafana tokens in VITE_* or send them to the frontend.
-
-# Optional direct Prometheus Remote Write transport (not wired to a producer yet).
-# Do not enable or populate real credentials until staging approval.
-# PROMETHEUS_REMOTE_WRITE_URL=https://<instance>.grafana.net/api/prom/push
-# PROMETHEUS_USERNAME=
-# PROMETHEUS_PASSWORD=
-
-# Phase 2.9 machine-only OTLP receiver and queued exporter (disabled by default).
-# These flags do not create or attach a queue. See docs/api/v1/otlp.md.
-OTLP_QUEUE_ENABLED=false
-OTLP_METRICS_ENABLED=false
-OTLP_LOGS_ENABLED=false
-OTLP_TRACES_ENABLED=false
-# Optional development/staging-only automatic request log and duration gauge.
-# Keep false unless deliberately testing; do not duplicate native exports.
-OTLP_REQUEST_MEASUREMENTS_ENABLED=false
-# Dedicated collector bearer token, 32–256 URL-safe characters.
-# OTLP_INGEST_TOKEN=
-# Worker-side credentials for the separate queued exporter, not native export.
-# GRAFANA_OTLP_ENDPOINT=
-# GRAFANA_OTLP_INSTANCE_ID=
-# GRAFANA_OTLP_TOKEN=
-
 # Optional named data-only Cache API for public build version metadata.
 CACHE_PUBLIC_VERSION_ENABLED=false
+
+# Auth.js providers (Worker-only). Use separate OAuth apps and secrets per environment.
+# Only populate provider credentials in an ignored local file or Worker secrets.
+# Preview origin is an exact local origin, such as http://localhost:5173.
+# Leave preview gates disabled until credentials and the matching D1 flags are ready.
+AUTH_DISCORD_ID=
+AUTH_DISCORD_SECRET=
+AUTH_GOOGLE_ID=
+AUTH_GOOGLE_SECRET=
+AUTH_GITHUB_ID=
+AUTH_GITHUB_SECRET=
+AUTH_SECRET=
+AUTH_OAUTH_PREVIEW_ORIGIN=
+AUTH_OAUTH_PREVIEW_ENABLED=false
+# Hosted dev additionally requires the pinned HTTPS origin and a valid Access JWT.
+AUTH_HOSTED_DEV_PREVIEW_ENABLED=false
+AUTH_ACCOUNT_LINKING_PREVIEW_ENABLED=false
+
+# Loopback auth previews. Keep disabled until the matching D1 flags and secrets are configured.
+AUTH_CREDENTIALS_PREVIEW_ENABLED=false
+AUTH_EMAIL_VERIFICATION_PREVIEW_ENABLED=false
+AUTH_RECOVERY_PREVIEW_ENABLED=false
+AUTH_EMAIL_CODE_PREVIEW_ENABLED=false
+AUTH_MFA_PREVIEW_ENABLED=false
+AUTH_MFA_ENROLLMENT_PREVIEW_ENABLED=false
+AUTH_PASSKEY_PREVIEW_ENABLED=false
+AUTH_SESSION_MANAGEMENT_PREVIEW_ENABLED=false
+# Native campaign read-only sync is loopback-only. It also requires the local
+# native sign-in and campaign persistence previews and the matching D1 flags.
+AUTH_NATIVE_SIGN_IN_PREVIEW_ENABLED=false
+AUTH_CAMPAIGN_PERSISTENCE_PREVIEW_ENABLED=false
+AUTH_NATIVE_CAMPAIGN_SYNC_LOCAL_ENABLED=false
+AUTH_AUTHORIZATION_PREVIEW_ENABLED=false
+# Product tRPC policies (loopback test/development only).
+AUTH_PRODUCT_ROUTES_ENABLED=false
+AUTH_ADMISSION_KEY=
+AUTH_EMAIL_CODE_KEY=
+AUTH_TOTP_PREVIEW_KEY=
+
+# Resend auth mail (server-only). Use a domain-restricted sending key.
+AUTH_RESEND_API_KEY=
+AUTH_EMAIL_SENDER=
+# For local auth emails, set to the exact AUTH_OAUTH_PREVIEW_ORIGIN.
+AUTH_EMAIL_PUBLIC_ORIGIN=
+# Local registration UI accepts the test policy version local-preview-2026-12-03.
+AUTH_PREVIEW_TERMS_VERSION=
+AUTH_PREVIEW_PRIVACY_VERSION=

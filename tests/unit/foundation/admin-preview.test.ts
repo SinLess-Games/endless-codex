@@ -16,8 +16,8 @@ import { clearPrivateCache, privateReadOptions } from "@/ui/data/private-cache";
 describe("administration release and audit preview", () => {
   it("defaults each module off independently and retains release and audit controls", () => {
     const state = initialAdminFlags();
-    expect(adminReleaseKeys).toHaveLength(12);
-    expect(new Set(adminReleaseKeys).size).toBe(12);
+    expect(adminReleaseKeys).toHaveLength(11);
+    expect(new Set(adminReleaseKeys).size).toBe(11);
     for (const section of Object.keys(adminSectionFlags) as OptionalAdminSection[]) {
       expect(adminSectionEnabled(section, state.flags)).toBe(false);
       const enabled = [{ ...defaultFeatureFlag(adminSectionFlags[section]), enabled: true }];

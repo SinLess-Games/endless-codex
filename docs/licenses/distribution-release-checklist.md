@@ -37,3 +37,15 @@ The [proposed declarations](../attributions.md#5-release-specific-notices-and-co
 - [ ] Obtain legal and owner approval before publishing or enabling production ingestion.
 
 No checkbox is marked complete based solely on catalog eligibility or draft assembly.
+
+### Phase 4.6 starter equipment preview
+
+The generated starter inventory uses only generic labels curated in the
+repository. It does not reproduce publisher statistics, item descriptions,
+prices, or artwork. The original D&D 3.5 import remains a review input,
+not a production seed. Before adding third-party mechanics, record the
+actual source edition, permitted material, and applicable notice for
+each selection. Keep the [Wizards 3.5 SRD reference](https://dnd-support.wizards.com/hc/en-us/articles/360000962623-Dungeons-Dragons-3rd-3-5-and-4th-Edition-Rules-Questions)
+and [Paizo's license terms](https://paizo.com/licenses) separate; neither a
+legacy Pathfinder source nor an existing upstream credit establishes
+permission for a Remaster catalog release.

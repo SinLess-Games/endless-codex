@@ -1,0 +1,14 @@
+{
+  "plugins": {
+    "deep-link": {
+      "mobile": [
+        {
+          "scheme": ["https"],
+          "host": "endless-codex.com",
+          "path": ["/auth/native/android/callback"],
+          "appLink": true
+        }
+      ]
+    }
+  }
+}

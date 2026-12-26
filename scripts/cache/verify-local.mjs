@@ -34,7 +34,7 @@ const mf = new Miniflare(
         script,
         compatibilityDate: config.compatibility_date,
         compatibilityFlags: config.compatibility_flags,
-        bindings: { APP_ENV: "test", LOG_LEVEL: "error", CACHE_PUBLIC_VERSION_ENABLED: "true" },
+        bindings: { APP_ENV: "test", CACHE_PUBLIC_VERSION_ENABLED: "true" },
         ratelimits: {
           ANONYMOUS_RATE_LIMITER: { namespace_id: "cache-anon", simple: { limit: 3, period: 60 } },
           HEALTH_RATE_LIMITER: { namespace_id: "cache-health", simple: { limit: 60, period: 60 } },

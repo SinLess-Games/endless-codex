@@ -3,7 +3,7 @@ import { createApp } from "@/worker/app";
 import { createDetailedHealthResponse } from "@/worker/routes/detailed-health";
 
 const url = "https://endless-codex.com/api/v1/health/detailed";
-const env = { APP_ENV: "test", LOG_LEVEL: "info" };
+const env = { APP_ENV: "test" };
 
 function request(bindings: Record<string, unknown> = {}, method = "GET") {
   return createApp().request(url, { method }, { ...env, ...bindings } as never);
@@ -33,6 +33,18 @@ describe("Phase 2.8 public detailed health", () => {
       "timestamp",
       "version",
     ]);
+  });
+
+  it("reports the provider's actual version rather than a caller assertion", async () => {
+    const id = "63cfac5d-3d06-4e78-b88e-6757bc5fa4ba";
+    const response = await request({ RELEASE_VERSION: { id } });
+    expect(response.headers.get("X-Endless-Codex-Worker-Version")).toBe(id);
+    expect((await request()).headers.get("X-Endless-Codex-Worker-Version")).toBeNull();
+    expect(
+      (await request({ RELEASE_VERSION: { id: "invalid" } })).headers.get(
+        "X-Endless-Codex-Worker-Version",
+      ),
+    ).toBeNull();
   });
 
   it("reports a working read-only D1 and existing KV marker", async () => {
@@ -206,7 +218,7 @@ describe("Phase 2.8 public detailed health", () => {
 
   it("treats queue binding presence as unknown, never consumer health", async () => {
     const send = vi.fn();
-    for (const binding of ["QUEUE", "OTLP_QUEUE"]) {
+    for (const binding of ["QUEUE"]) {
       const result = await createDetailedHealthResponse({ [binding]: { send } });
       expect(result.status).toBe("degraded");
       expect(result.checks.queues.status).toBe("unknown");

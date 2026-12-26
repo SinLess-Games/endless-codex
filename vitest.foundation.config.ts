@@ -5,6 +5,10 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // Node harness only: the actual Durable Object runs in Cloudflare Workers.
+      "cloudflare:workers": fileURLToPath(
+        new URL("./tests/helpers/cloudflare-workers-node.ts", import.meta.url),
+      ),
     },
   },
   test: {
@@ -16,12 +20,11 @@ export default defineConfig({
       include: [
         "src/worker/**/*.ts",
         "src/shared/**/*.ts",
-        "src/lib/observability/**/*.ts",
         "src/ui/lib/trpc.ts",
         "src/ui/public/routes.ts",
       ],
       reporter: ["text", "json-summary", "html"],
-      thresholds: { statements: 80, functions: 80, lines: 80, branches: 75 },
+      thresholds: { statements: 85, functions: 85, lines: 85, branches: 85 },
     },
     include: ["tests/unit/foundation/**/*.test.ts", "tests/integration/api/**/*.test.ts"],
   },

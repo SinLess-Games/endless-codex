@@ -1,5 +1,7 @@
 # OTLP ingestion: initial validation profile
 
+> **Retired:** The owner removed application observability and monitoring from the project on December 24, 2026. This file is historical only. Do not enable its integrations or restore old resources. Deployment readiness checks and security/business audit records remain.
+
 **Phase 2.9, development only.** This is a deliberately restricted subset of OTLP/HTTP binary Protobuf, not a general-purpose OpenTelemetry Collector. The hosted exporter remains disabled; all three signals are verified end-to-end through the local Worker and Queue consumer into Grafana Cloud. The producer and consumer are implemented, Queue resources provisioned and Wrangler bindings generated; hosted delivery is not verified. No hosted native destination is activated.
 
 ## Transport

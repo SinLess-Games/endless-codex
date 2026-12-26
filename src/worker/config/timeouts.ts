@@ -20,6 +20,7 @@ export function selectHttpTimeout(path: string, method: string): number {
   ) {
     return OPERATION_TIMEOUT_MS.health;
   }
+  if (path === "/api/v1/trpc/ai.narrate" && method === "POST") return OPERATION_TIMEOUT_MS.ai;
   return method === "GET" || method === "HEAD" || method === "OPTIONS"
     ? OPERATION_TIMEOUT_MS.query
     : OPERATION_TIMEOUT_MS.mutation;

@@ -342,3 +342,58 @@ Email: sinless.industries@gmail.com
 Website: https://endless-codex.com
 
 Legal contracting identity and contact information remain subject to confirmation before publication.
+
+## Character record backend field inventory (Phase 4.6)
+
+The expanded D&D 3.5 sheet uses original, bounded JSON record fields and
+catalog identifiers; no rules prose or third-party character sheet artwork
+is ingested. The optional version-1 details extension preserves existing
+campaign pins, saved sheets and checkpoint payloads. Older clients that omit
+details retain the existing details at the same revision; stale writes fail.
+Pathfinder remains unchanged. Inventory quantities and coin balances stay
+in existing authoritative gameplay tables, not in editable sheet fields.
+
+The record covers identity/physical description, race/type/templates,
+alignment, languages, class/multiclass levels, hit dice, level adjustment,
+XP and advancement choices, ability adjustments/damage/drain, hit points
+and nonlethal damage, AC components, initiative, saves, base attack/grapple,
+attacks/critical/range, speed/reach/senses, damage reduction, resistance and
+immunity, half-rank skill investment and modifiers, feats and class/racial
+features, proficiencies, equipment references and encumbrance, separately
+recorded spellcasting sources with slots/known/prepared/expended spells,
+psionics, epic and divine fields, conditions, limited-use resources and
+companions. Record fields do not establish legality of a combination or
+perform automatic mechanical calculations. Additional catalog entries,
+licensed rules text, full rules-engine validation, and release notices remain
+separate gates. Current serialized record capacity is 24,000 characters;
+large aggregate checkpoints retain their existing capacity guard.
+
+Owner approved considering Cloudflare Vectorize for searchable licensed SRD
+reference content. D1 remains authoritative for character/campaign state.
+Vectorize is a derived lookup index, not a permission boundary or persistence
+store; no index provisioning, paid resources, source ingestion or embeddings
+until the reference workload and existing licensing/cost/architecture gates
+are reconciled (Phase 4.14 AI service infrastructure).
+
+### Versioned rules engine (backend)
+
+The generic engine dispatches an exact system/ruleset/sheet version to a
+registered deterministic plugin. The engine has no database dependency and
+does not depend on the supported campaign-system enum; adapters validate
+their input shape. Adding a plugin does not silently enable a new system for
+campaign creation: that requires explicit schema, licensing, catalog and
+release review. Unknown versions and mismatched sheets fail closed.
+
+The protected read-only `characters.evaluateSheet` API reads the current
+owner-scoped persisted revision, uses its campaign pin rather than a
+client-supplied system, and returns the derived statistics and component
+breakdowns with explicit limitations. No persisted data is changed.
+
+D&D 3.5 v1 initially evaluates effective ability scores and modifiers,
+recorded AC breakdown (normal/touch/flat-footed), saving throws, initiative,
+basic melee/ranged attack modifiers and ranked skills when the sheet supplies
+their key ability. Recorded conditional overrides remain visible. It is not
+yet a legality checker or comprehensive stacking, class progression,
+equipment, spell/condition, or special combat engine. Pathfinder Remaster
+has its own adapter for recorded ability modifiers only. Rules and catalog
+extension must preserve old campaign pins and checkpoint compatibility.

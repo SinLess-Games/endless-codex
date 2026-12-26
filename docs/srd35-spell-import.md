@@ -1,0 +1,16 @@
+# Revised SRD 3.5 core spell reference import
+
+Development-only, operator-authorized Phase 4.6 workflow. The source is the original-format archive's Markdown conversion at commit `e5fcbdea40c970383c2824179fed3e289d571239`; the nine alphabetical core spell documents and Legal.md have individually pinned Git blob hashes in `scripts/catalog/srd35-spells.mjs`. The preserved legal RTF blob `6ea85c080bc59f7e8fca44cf5c1b09cd82739bcd` is matched separately. Each source declares OGC under OGL 1.0a. No sourcebook images, protected setting names, product branding or body prose is imported. Spell names and factual stat-block records are retained, with a conservative Product Identity term screen and per-entity source locators. The common noun in the spell name Sepia Snake Sigil is not the designated place name. Scope: 605 entries in the nine core spell-definition files; not supplementary, epic, psionic, divine or commercial sourcebooks. This is not clearance to publish the full underlying prose.
+
+The actual imported stat-block content and its transformations are identified as OGC under [the matching two-entry OGL notice](licenses/OGL-3.5-core-spells.txt). The source's complete copyright chain is recorded in that notice (not the broader Hypertext compilation chain). The rest of the application is not designated OGC. Production distribution, final publisher legal entity, source/item review and release-specific notices remain release gates.
+
+## Reproduce
+
+Run from a clean project checkout. Fetch the exact pinned Markdown files into a private working directory using the archive commit and source filenames listed in the importer. Fetch the preserved Legal.rtf by its Git blob SHA (GitHub's raw transfer may normalize line endings), name it Legal.pinned.rtf, and retain it with the source files. No network download is performed by the seed script itself.
+
+- `node --test scripts/catalog/srd35-spells.test.mjs` checks deterministic parsing and source screening.
+- `node scripts/catalog/seed-srd35-spells.mjs --validate SOURCE_DIR` verifies hashes and the complete schema without remote writes.
+- `node scripts/catalog/seed-srd35-spells.mjs --run-dev SOURCE_DIR` uses only the development D1 and Vectorize bindings. Immutable conflicts and newer revisions stop import. D1 rows are inserted in batches, verified, and then embedded in bounded batches; retrying uses the same canonical entity IDs and fingerprint vector IDs. No production target or UI route is exposed.
+- `node scripts/catalog/seed-srd35-spells.mjs --verify-dev SOURCE_DIR` checks all database records and exact vector IDs/metadata, plus semantic retrieval and wrong-version refusal. The asynchronous vector index may need time to finish.
+
+Spell schools, subschools/descriptors, class/domain levels and recorded component codes are mapped. Explicit stat-block fields are retained in the source extension; conditional components/material quantities, inherited variants, special targeting, resistance and other unresolved mechanics are not inferred. Related base spell IDs are recorded where the source explicitly indicates inheritance. Every record is marked reference-only; the importer deliberately does not create executable spell-effect rules or expose protected source prose. Rules engine support and curated derivations remain separate tasks.

@@ -1,5 +1,9 @@
 import type { MiddlewareHandler } from "hono";
-import { PRODUCTION_ORIGIN, SUPPORTED_TAURI_ORIGINS } from "@/shared/constants/application";
+import {
+  DEVELOPMENT_ORIGIN,
+  PRODUCTION_ORIGIN,
+  SUPPORTED_TAURI_ORIGINS,
+} from "@/shared/constants/application";
 import { isApiPath } from "@/worker/middleware/request-context";
 import type { WorkerAppEnv } from "@/worker/types";
 
@@ -34,7 +38,7 @@ const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
  *   Queries are GET and never reach this check. Mutations are POST; the
  *   browser sends Origin and Sec-Fetch-Site: same-origin. Dev is same-origin
  *   through Vite, so the dev/test allowlist is only the request's own
- *   loopback origin.
+ *   loopback origin in addition to the explicit hosted development origin.
  * - Packaged Tauri (desktop and mobile) uses that same fetch client against
  *   the hosted API. WebView2, WKWebView, and WebKitGTK send Origin
  *   `http://tauri.localhost` or `tauri://localhost`, both already allowlisted.
@@ -42,8 +46,7 @@ const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
  *   it. Referer is often dropped on the http→https hop, so Origin is the
  *   desktop signal; an allowlisted Referer is only a fallback. There is no
  *   native Rust HTTP client.
- * - This Worker never calls its own API. Prometheus remote write is outbound
- *   and does not pass through this middleware. A blanket non-browser bypass
+ * - This Worker never calls its own API. A blanket non-browser bypass
  *   would reopen the hole, so curl and the Hono test harness must send one
  *   of the signals above. Non-browsers can forge Origin and Sec-Fetch-Site;
  *   that is outside browser CSRF. Phase 6 tokens, plus SameSite cookies,
@@ -51,7 +54,10 @@ const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
  *   because they do not rely on ambient cookies.
  */
 function allowedOrigins(requestUrl: string, environment: string | undefined): Set<string> {
-  const allowed = new Set<string>([PRODUCTION_ORIGIN, ...SUPPORTED_TAURI_ORIGINS]);
+  const allowed = new Set<string>([
+    environment === "development" ? DEVELOPMENT_ORIGIN : PRODUCTION_ORIGIN,
+    ...SUPPORTED_TAURI_ORIGINS,
+  ]);
   if (environment !== "development" && environment !== "test") return allowed;
   try {
     const request = new URL(requestUrl);

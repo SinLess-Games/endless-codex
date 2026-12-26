@@ -1,0 +1,2513 @@
+{
+  "srd35-power-adapt-body": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 5,
+      "wilder": 5,
+      "psychic-warrior": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-affinity-field": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 9,
+      "wilder": 9
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-anchored-navigation": {
+    "school": "clairsentience",
+    "lists": {
+      "clairsentience": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-animal-affinity": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychometabolism": 2,
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-apopsi": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 9,
+      "wilder": 9
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-assimilate": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 9,
+      "wilder": 9
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-astral-caravan": {
+    "school": "psychoportation",
+    "lists": {
+      "psychoportation": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-astral-construct": {
+    "school": "metacreativity",
+    "lists": {
+      "metacreativity": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-astral-seed": {
+    "school": "metacreativity",
+    "lists": {
+      "metacreativity": 8
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-astral-traveler": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-attraction": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-aura-alteration": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 6,
+      "wilder": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-aura-sight": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-aversion": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-baleful-teleport": {
+    "school": "psychoportation",
+    "lists": {
+      "psychoportation": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-banishment-psionic": {
+    "school": "psychoportation",
+    "lists": {
+      "psychoportation": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-bend-reality": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 8,
+      "wilder": 8
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-bestow-power": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-biofeedback": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 2,
+      "wilder": 2,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": true
+  },
+  "srd35-power-bite-of-the-wolf": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-body-adjustment": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 3,
+      "wilder": 3,
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": true
+  },
+  "srd35-power-body-equilibrium": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 2,
+      "wilder": 2,
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-body-purification": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 3,
+      "wilder": 3,
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": true
+  },
+  "srd35-power-bolt": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-brain-lock": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-breath-of-the-black-dragon": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 6,
+      "wilder": 6,
+      "psychic-warrior": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-burst": {
+    "school": "psychoportation",
+    "lists": {
+      "psychoportation": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-call-to-mind": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-call-weaponry": {
+    "school": "psychoportation",
+    "lists": {
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-catapsi": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 5,
+      "wilder": 5,
+      "psychic-warrior": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-catfall": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-chameleon": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychometabolism": 2,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-charm-psionic": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-clairtangent-hand": {
+    "school": "clairsentience",
+    "lists": {
+      "clairsentience": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-clairvoyant-sense": {
+    "school": "clairsentience",
+    "lists": {
+      "clairsentience": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-claw-of-energy": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychic-warrior": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-claws-of-the-beast": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": true
+  },
+  "srd35-power-claws-of-the-vampire": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-cloud-mind": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-cloud-mind-mass": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 6,
+      "wilder": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-compression": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-conceal-thoughts": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-concealing-amorpha": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 2,
+      "wilder": 2,
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-concealing-amorpha-greater": {
+    "school": "metacreativity",
+    "lists": {
+      "metacreativity": 3,
+      "psychic-warrior": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-concussion-blast": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-contingency-psionic": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 6,
+      "wilder": 6
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-control-air": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychokinesis": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-control-body": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychokinesis": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-control-flames": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-control-light": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-control-object": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychokinesis": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-control-sound": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-co-opt-concentration": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 6,
+      "wilder": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-correspond": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-create-sound": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-crisis-of-breath": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-crisis-of-life": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 7
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-crystal-shard": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-crystallize": {
+    "school": "metacreativity",
+    "lists": {
+      "metacreativity": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-danger-sense": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 3,
+      "wilder": 3,
+      "psychic-warrior": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-darkvision-psionic": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 3,
+      "wilder": 3,
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": true
+  },
+  "srd35-power-daze-psionic": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-death-urge": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-deceleration": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-decerebrate": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-d-j-vu": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-demoralize": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-destiny-dissonance": {
+    "school": "clairsentience",
+    "lists": {
+      "clairsentience": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-detect-hostile-intent": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 2,
+      "wilder": 2,
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-detect-psionics": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-detect-remote-viewing": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-detect-teleportation": {
+    "school": "clairsentience",
+    "lists": {
+      "psychoportation": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-dimension-door-psionic": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 4,
+      "wilder": 4,
+      "psychic-warrior": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-dimension-slide": {
+    "school": "psychoportation",
+    "lists": {
+      "psychic-warrior": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-dimension-swap": {
+    "school": "psychoportation",
+    "lists": {
+      "psychoportation": 2,
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-dimensional-anchor-psionic": {
+    "school": "psychoportation",
+    "lists": {
+      "psychoportation": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-disable": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-disintegrate-psionic": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 6,
+      "wilder": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-dismissal-psionic": {
+    "school": "psychoportation",
+    "lists": {
+      "psychoportation": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-dismiss-ectoplasm": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-dispel-psionics": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-dispelling-buffer": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychokinesis": 6,
+      "psychic-warrior": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-dissipating-touch": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-dissolving-touch": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-dissolving-weapon": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-distract": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-divert-teleport": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-divination-psionic": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-dominate-psionic": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-dream-travel": {
+    "school": "psychoportation",
+    "lists": {
+      "psychoportation": 7
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-duodimensional-claw": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-ecto-protection": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-ectoplasmic-cocoon": {
+    "school": "metacreativity",
+    "lists": {
+      "metacreativity": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-ectoplasmic-cocoon-mass": {
+    "school": "metacreativity",
+    "lists": {
+      "metacreativity": 7
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-ectoplasmic-form": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychometabolism": 3,
+      "psychic-warrior": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-ectoplasmic-shambler": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-ego-whip": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-elfsight": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 2,
+      "wilder": 2,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": true
+  },
+  "srd35-power-empathic-feedback": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 4,
+      "wilder": 4,
+      "psychic-warrior": 3
+    },
+    "xp": false,
+    "variable": true
+  },
+  "srd35-power-empathic-transfer": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychometabolism": 2,
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-empathic-transfer-hostile": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 3,
+      "psychic-warrior": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-empathy": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-empty-mind": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-energy-adaptation": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 4,
+      "wilder": 4,
+      "psychic-warrior": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-energy-adaptation-specified": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 2,
+      "wilder": 2,
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-energy-ball": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychokinesis": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-energy-bolt": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-energy-burst": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-energy-cone": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychokinesis": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-energy-conversion": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-energy-current": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychokinesis": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-energy-missile": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychokinesis": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-energy-push": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-energy-ray": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-energy-retort": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-energy-stun": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-energy-wall": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-energy-wave": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-entangling-ectoplasm": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-eradicate-invisibility": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-escape-detection": {
+    "school": "clairsentience",
+    "lists": {
+      "psychic-warrior": 3,
+      "clairsentience": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-ethereal-jaunt-psionic": {
+    "school": "psychoportation",
+    "lists": {
+      "psychoportation": 7
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-etherealness-psionic": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 9,
+      "wilder": 9
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-evade-burst": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 7,
+      "wilder": 7,
+      "psychic-warrior": 3
+    },
+    "xp": false,
+    "variable": true
+  },
+  "srd35-power-exhalation-of-the-black-dragon": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-expansion": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-fabricate-psionic": {
+    "school": "metacreativity",
+    "lists": {
+      "metacreativity": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-fabricate-greater-psionic": {
+    "school": "metacreativity",
+    "lists": {
+      "metacreativity": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-false-sensory-input": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-far-hand": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-fate-link": {
+    "school": "clairsentience",
+    "lists": {
+      "clairsentience": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-fate-of-one": {
+    "school": "clairsentience",
+    "lists": {
+      "clairsentience": 7
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-feat-leech": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 2,
+      "wilder": 2,
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-fiery-discorporation": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychokinesis": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-fission": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychometabolism": 7
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-float": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-fly-psionic": {
+    "school": "psychoportation",
+    "lists": {
+      "psychoportation": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-force-screen": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-form-of-doom": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-freedom-of-movement-psionic": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 4,
+      "wilder": 4,
+      "psychic-warrior": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-fuse-flesh": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 6,
+      "wilder": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-fusion": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychometabolism": 8
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-genesis": {
+    "school": "metacreativity",
+    "lists": {
+      "metacreativity": 9
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-graft-weapon": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-grease-psionic": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-grip-of-iron": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-hail-of-crystals": {
+    "school": "metacreativity",
+    "lists": {
+      "metacreativity": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-hammer": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-hustle": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychometabolism": 3,
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": true
+  },
+  "srd35-power-hypercognition": {
+    "school": "clairsentience",
+    "lists": {
+      "clairsentience": 8
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-id-insinuation": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-identify-psionic": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-immovability": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-incarnate": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-inertial-armor": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": true
+  },
+  "srd35-power-inertial-barrier": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychokinesis": 4,
+      "psychic-warrior": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-inflict-pain": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-insanity": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-intellect-fortress": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-iron-body-psionic": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 8,
+      "wilder": 8
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-keen-edge-psionic": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 3,
+      "wilder": 3,
+      "psychic-warrior": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-knock-psionic": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-know-direction-and-location": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-leech-field": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-levitate-psionic": {
+    "school": "psychoportation",
+    "lists": {
+      "psychoportation": 2,
+      "psion": 2,
+      "wilder": 2,
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-major-creation-psionic": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-matter-agitation": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-matter-manipulation": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 8,
+      "wilder": 8
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-mental-barrier": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 3,
+      "wilder": 3,
+      "psychic-warrior": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-mental-disruption": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-metaconcert": {
+    "school": "telepathy",
+    "lists": {
+      "psychic-warrior": 5,
+      "telepathy": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-metafaculty": {
+    "school": "clairsentience",
+    "lists": {
+      "clairsentience": 9
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-metamorphosis": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychometabolism": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-metamorphosis-greater": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychometabolism": 9
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-metaphysical-claw": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-metaphysical-weapon": {
+    "school": "metacreativity",
+    "lists": {
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-microcosm": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 9,
+      "wilder": 9
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-mind-blank-personal": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 7,
+      "wilder": 7,
+      "psychic-warrior": 6
+    },
+    "xp": false,
+    "variable": true
+  },
+  "srd35-power-mind-blank-psionic": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 8,
+      "wilder": 8
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-mind-probe": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-mind-seed": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 8
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-mind-switch": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 6
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-mind-switch-true": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 9
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-mind-thrust": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-mind-trap": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-mindlink": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-mindlink-thieving": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-mindwipe": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-minor-creation-psionic": {
+    "school": "metacreativity",
+    "lists": {
+      "metacreativity": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-missive": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-missive-mass": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-modify-memory-psionic": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-moment-of-prescience-psionic": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-my-light": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-null-psionics-field": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychokinesis": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-oak-body": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 7,
+      "wilder": 7,
+      "psychic-warrior": 5
+    },
+    "xp": false,
+    "variable": true
+  },
+  "srd35-power-object-reading": {
+    "school": "clairsentience",
+    "lists": {
+      "clairsentience": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-overland-flight-psionic": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 6,
+      "wilder": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-painful-strike": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-personality-parasite": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-phase-door-psionic": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-plane-shift-psionic": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-power-leech": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-power-resistance": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-precognition": {
+    "school": "clairsentience",
+    "lists": {
+      "clairsentience": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-precognition-defensive": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-precognition-greater": {
+    "school": "clairsentience",
+    "lists": {
+      "clairsentience": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-precognition-offensive": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-prescience-offensive": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-prevenom": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-prevenom-weapon": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-prowess": {
+    "school": "clairsentience",
+    "lists": {
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-psionic-blast": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-psionic-lion-s-charge": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-psionic-lock": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-psionic-repair-damage": {
+    "school": "metacreativity",
+    "lists": {
+      "metacreativity": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-psionic-revivify": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychometabolism": 5
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-psionic-scent": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-psychic-chirurgery": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 9
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-psychic-crush": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-psychic-reformation": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-psychic-vampire": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychometabolism": 4,
+      "psychic-warrior": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-psychofeedback": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychometabolism": 5,
+      "psychic-warrior": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-quintessence": {
+    "school": "metacreativity",
+    "lists": {
+      "metacreativity": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-read-thoughts": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-reality-revision": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 9,
+      "wilder": 9
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-recall-agony": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-recall-death": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 8,
+      "wilder": 8
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-reddopsi": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychokinesis": 7
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-remote-view-trap": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 6,
+      "wilder": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-remote-viewing": {
+    "school": "clairsentience",
+    "lists": {
+      "clairsentience": 4
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-restoration-psionic": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychometabolism": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-restore-extremity": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychometabolism": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-retrieve": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 6,
+      "wilder": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-schism": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-second-chance": {
+    "school": "clairsentience",
+    "lists": {
+      "clairsentience": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-sense-link": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-sense-link-forced": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-sensitivity-to-psychic-impressions": {
+    "school": "clairsentience",
+    "lists": {
+      "clairsentience": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-sequester-psionic": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-shadow-body": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 8,
+      "wilder": 8
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-share-pain": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-share-pain-forced": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-shatter-mind-blank": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-skate": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-solicit-psicrystal": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-steadfast-perception": {
+    "school": "clairsentience",
+    "lists": {
+      "psychic-warrior": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-stomp": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-strength-of-my-enemy": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-suggestion-psionic": {
+    "school": "telepathy",
+    "lists": {
+      "telepathy": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-suspend-life": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 6,
+      "wilder": 6,
+      "psychic-warrior": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-sustenance": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 2,
+      "wilder": 2,
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-swarm-of-crystals": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-synesthete": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-telekinetic-force": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-telekinetic-maneuver": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-telekinetic-sphere-psionic": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychokinesis": 8
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-telekinetic-thrust": {
+    "school": "psychokinesis",
+    "lists": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-telempathic-projection": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-teleport-psionic": {
+    "school": "psychoportation",
+    "lists": {
+      "psychoportation": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-teleport-psionic-greater": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 8,
+      "wilder": 8
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-teleportation-circle-psionic": {
+    "school": "psychoportation",
+    "lists": {
+      "psychoportation": 9
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-teleport-trigger": {
+    "school": "psychoportation",
+    "lists": {
+      "psychoportation": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-temporal-acceleration": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 6,
+      "wilder": 6
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-thicken-skin": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychometabolism": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-thought-shield": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 2,
+      "wilder": 2,
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-time-hop": {
+    "school": "psychoportation",
+    "lists": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-time-hop-mass": {
+    "school": "psychoportation",
+    "lists": {
+      "psychoportation": 8
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-time-regression": {
+    "school": "psychoportation",
+    "lists": {
+      "psychoportation": 9
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-tongues-psionic": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-tornado-blast": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychokinesis": 9
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-touchsight": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-tower-of-iron-will": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-trace-teleport": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-true-creation": {
+    "school": "metacreativity",
+    "lists": {
+      "metacreativity": 9
+    },
+    "xp": true,
+    "variable": true
+  },
+  "srd35-power-true-metabolism": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 8,
+      "wilder": 8
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-true-seeing-psionic": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-truevenom": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-truevenom-weapon": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-ubiquitous-vision": {
+    "school": "clairsentience",
+    "lists": {
+      "psion": 3,
+      "wilder": 3,
+      "psychic-warrior": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-ultrablast": {
+    "school": "telepathy",
+    "lists": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-vampiric-blade": {
+    "school": "psychometabolism",
+    "lists": {
+      "psychic-warrior": 3
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-vigor": {
+    "school": "psychometabolism",
+    "lists": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic-warrior": 1
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-wall-of-ectoplasm": {
+    "school": "metacreativity",
+    "lists": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-wall-walker": {
+    "school": "psychoportation",
+    "lists": {
+      "psychic-warrior": 2
+    },
+    "xp": false,
+    "variable": false
+  },
+  "srd35-power-weapon-of-energy": {
+    "school": "psychokinesis",
+    "lists": {
+      "psychic-warrior": 4
+    },
+    "xp": false,
+    "variable": false
+  }
+}

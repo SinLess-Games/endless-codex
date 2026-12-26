@@ -54,7 +54,7 @@ const mf = new Miniflare(
         script,
         compatibilityDate: config.compatibility_date,
         compatibilityFlags: config.compatibility_flags,
-        bindings: { APP_ENV: "test", LOG_LEVEL: "error" },
+        bindings: { APP_ENV: "test" },
         ratelimits: {
           ANONYMOUS_RATE_LIMITER: { namespace_id: "trpc-anon", simple: { limit: 60, period: 60 } },
           HEALTH_RATE_LIMITER: { namespace_id: "trpc-health", simple: { limit: 120, period: 60 } },
@@ -134,8 +134,11 @@ try {
   });
   for (const packaged of [false, true]) {
     const context = await browser.newContext({ serviceWorkers: "block" });
-    const pageOrigin = packaged ? desktop : local;
-    const apiOrigin = packaged ? production : local;
+    // Use the public hostname for the browser surface, not loopback: loopback
+    // deliberately enables account previews. Every request is intercepted below
+    // and dispatched to Miniflare; no request reaches the live public website.
+    const pageOrigin = packaged ? desktop : production;
+    const apiOrigin = production;
     if (packaged)
       await context.addInitScript(() => {
         globalThis.isTauri = true;
@@ -455,11 +458,11 @@ try {
       }
       if (path === "pricing") {
         const plans = page.locator(".site-price-card");
-        assert.equal(await plans.count(), 3);
-        for (const price of ["$0", "$9.99", "$99.99"]) {
+        assert.equal(await plans.count(), 4);
+        for (const price of ["$0", "$9.99", "$99.99", "$399.99"]) {
           await plans.getByText(price, { exact: false }).first().waitFor();
         }
-        assert.equal(await plans.getByText("Not available for purchase").count(), 3);
+        assert.equal(await plans.getByText("Not available for purchase").count(), 4);
       }
       if (path === "licenses") {
         const notice = page

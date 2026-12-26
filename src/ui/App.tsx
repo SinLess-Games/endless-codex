@@ -1,3 +1,28 @@
+import { SignOutButton } from "@/ui/account/SignOutButton";
+import { RecoverAccountDeletionPreview } from "@/ui/account/AccountDeletionPreview";
+import { PublicProfilePreview } from "@/ui/account/PublicProfilePreview";
+import { HostedDevPreferences } from "@/ui/account/HostedDevPreferences";
+import { NativeAndroidSignIn } from "@/ui/account/NativeAndroidSignIn";
+import { NativeDesktopSignIn } from "@/ui/account/NativeDesktopSignIn";
+import { useAccountAppearance } from "@/ui/account/use-account-appearance";
+import { AccountProfilePreview } from "@/ui/account/AccountProfilePreview";
+import { SignInDialog } from "@/ui/account/SignInDialog";
+import { AccountHome } from "@/ui/account/AccountHome";
+import { useAccountNavigation } from "@/ui/account/use-account-navigation";
+import { AuthEmailPreview } from "@/ui/account/AuthEmailPreview";
+import {
+  authEmailPreviewRoutes,
+  isAuthEmailPreviewPath,
+} from "@/ui/account/auth-email-preview-routes";
+import { AuthorizationPreview } from "@/ui/account/AuthorizationPreview";
+import { ConnectionsPreview } from "@/ui/account/ConnectionsPreview";
+import { SessionsPreview } from "@/ui/account/SessionsPreview";
+import { PasskeyPreview } from "@/ui/account/PasskeyPreview";
+import { AuthenticatorEnrollmentPreview } from "@/ui/account/AuthenticatorEnrollmentPreview";
+import {
+  lifetimePremiumPreview,
+  lifetimePremiumPrice,
+} from "@/shared/constants/lifetime-premium-preview";
 import { HelpSearch } from "@/ui/support/HelpSearch";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import {
@@ -18,7 +43,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { CelestialDivider, CelestialFrame } from "@/components/ui/celestial-ornament";
 import { DesignSurface } from "@/ui/design/DesignSurface";
-import { TelemetryConsent } from "@/ui/TelemetryConsent";
 import { ApiDiagnostic } from "./public/ApiDiagnostic";
 import { LegalPage } from "./public/LegalPage";
 import { PublicHighlights, PricingCards } from "./public/PublicHighlights";
@@ -37,6 +61,7 @@ import landscapeMedium from "@/ui/assets/brand/celestial-realm-1280.webp";
 import landscapeLarge from "@/ui/assets/brand/celestial-realm-1672.webp";
 import "./public/public-site.css";
 import "./public/home-page.css";
+import "./account/account-appearance.css";
 
 const discordInvite = "https://discord.gg/q8YePmsK3r";
 const githubRepository = "https://github.com/SinLess-Games/endless-codex";
@@ -119,6 +144,10 @@ const pageContent: Partial<
       },
       { title: "Monthly · $9.99 USD", text: "Planned base monthly subscription price." },
       { title: "Annual · $99.99 USD", text: "Planned base annual subscription price." },
+      {
+        title: lifetimePremiumPreview.name + " · " + lifetimePremiumPrice + " USD one time",
+        text: lifetimePremiumPreview.description,
+      },
       {
         title: "Additional AI credits",
         text: "Optional purchased AI credits will not expire. Pack pricing and usage allowances remain undecided.",
@@ -271,7 +300,17 @@ function SiteLink({
   );
 }
 
-function SiteHeader({ route, native }: { route: PublicRoute | null; native: boolean }) {
+function SiteHeader({
+  route,
+  native,
+  hostedAuth,
+  signedIn,
+}: {
+  route: PublicRoute | null;
+  native: boolean;
+  hostedAuth: boolean;
+  signedIn: boolean | null;
+}) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
   return (
@@ -315,6 +354,21 @@ function SiteHeader({ route, native }: { route: PublicRoute | null; native: bool
             {publicRoutes[path]}
           </SiteLink>
         ))}
+        {!native &&
+          (hostedAuth || ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)) &&
+          (signedIn === true ? (
+            <>
+              <Button asChild variant="outline">
+                <a href="/account">My account</a>
+              </Button>
+              <SignOutButton />
+            </>
+          ) : signedIn === false ? (
+            <>
+              <SignInDialog />
+              <a href="/account/register-preview">Sign up</a>
+            </>
+          ) : null)}
         <Button
           asChild
           variant="celestial"
@@ -532,7 +586,6 @@ function HomeUtilities({ native }: { native: boolean }) {
             </SiteLink>
           </Button>
         </nav>
-        <TelemetryConsent />
       </DialogContent>
     </Dialog>
   );
@@ -654,6 +707,58 @@ function PublicPage({ route, native }: { route: PublicRoute | null; native: bool
 
 export default function App() {
   const native = isTauri();
+  const localAccountPreview =
+    !native && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+  const [hostedAuth, setHostedAuth] = useState(false);
+  const [hostedAuthorization, setHostedAuthorization] = useState(false);
+  const [hostedProfile, setHostedProfile] = useState(false);
+  const [hostedExport, setHostedExport] = useState(false);
+  useEffect(() => {
+    if (native || window.location.origin !== "https://dev.endless-codex.com") return;
+    const controller = new AbortController();
+    void fetch("/api/v1/auth/hosted-preview", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => (response.ok ? await response.json() : null))
+      .then((value: unknown) => {
+        if (
+          !controller.signal.aborted &&
+          value &&
+          typeof value === "object" &&
+          "enabled" in value &&
+          value.enabled === true
+        ) {
+          setHostedAuth(true);
+          setHostedAuthorization("authorization" in value && value.authorization === true);
+          setHostedProfile("profile" in value && value.profile === true);
+          setHostedExport("accountExport" in value && value.accountExport === true);
+        }
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [native]);
+  const authPreview = localAccountPreview || hostedAuth;
+  const signedIn = useAccountNavigation(authPreview);
+  const path = window.location.pathname;
+  const accountHome = authPreview && path === "/account";
+  const emailPreviewTitle =
+    authPreview && isAuthEmailPreviewPath(path) ? authEmailPreviewRoutes[path] : null;
+  const localAuthorizationPreview =
+    localAccountPreview && window.location.pathname === "/account/authorization-preview";
+  const localAuthenticatorPreview =
+    authPreview && window.location.pathname === "/account/authenticator-preview";
+  const localPasskeyPreview =
+    authPreview && window.location.pathname === "/account/passkey-preview";
+  const localSessionsPreview =
+    authPreview && window.location.pathname === "/account/sessions-preview";
+  const localProfilePreview =
+    (localAccountPreview || (hostedProfile && signedIn === true)) &&
+    path === "/account/profile-preview";
+  const sharedUsername =
+    localAccountPreview || (hostedProfile && signedIn === true)
+      ? /^\/players\/([A-Za-z][A-Za-z0-9_]{2,23})$/.exec(path)?.[1]
+      : undefined;
+
+  const localConnectionsPreview =
+    authPreview && window.location.pathname === "/account/connections-preview";
   const [route, setRoute] = useState(() =>
     resolvePublicRoute(window.location.pathname, window.location.hash, native),
   );
@@ -667,6 +772,12 @@ export default function App() {
       window.removeEventListener("popstate", update);
     };
   }, [native]);
+  const appearance = useAccountAppearance(
+    (localAccountPreview || (hostedProfile && signedIn === true)) &&
+      ((path.startsWith("/account/") && !emailPreviewTitle) ||
+        route === "/app" ||
+        route === "/admin"),
+  );
   const previous = useRef(route);
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -675,13 +786,61 @@ export default function App() {
       window.scrollTo(0, 0);
       previous.current = route;
     }
-    document.title =
-      route === "/"
-        ? "Endless Codex | Forge Infinite Adventures"
-        : (route ? publicRoutes[route] : "Page not found") + " | Endless Codex";
-  }, [route]);
+    document.title = accountHome
+      ? "My account | Endless Codex"
+      : localProfilePreview
+        ? "Profile and preferences | Endless Codex"
+        : emailPreviewTitle
+          ? emailPreviewTitle + " | Endless Codex"
+          : localAuthorizationPreview
+            ? "Campaign access | Endless Codex"
+            : localAuthenticatorPreview
+              ? "Authenticator setup | Endless Codex"
+              : localPasskeyPreview
+                ? "Passkey setup | Endless Codex"
+                : localSessionsPreview
+                  ? "Active sessions | Endless Codex"
+                  : localConnectionsPreview
+                    ? "Connected accounts | Endless Codex"
+                    : route === "/"
+                      ? "Endless Codex | Forge Infinite Adventures"
+                      : (route ? publicRoutes[route] : "Page not found") + " | Endless Codex";
+  }, [
+    route,
+    accountHome,
+    emailPreviewTitle,
+    localAuthorizationPreview,
+    localAuthenticatorPreview,
+    localPasskeyPreview,
+    localSessionsPreview,
+    localConnectionsPreview,
+    localProfilePreview,
+  ]);
+  if (authPreview && isAuthEmailPreviewPath(path)) {
+    return (
+      <DesignSurface surface="cinematic" className="site-root min-h-screen">
+        <main>
+          <AuthEmailPreview key={path} path={path} />
+        </main>
+      </DesignSurface>
+    );
+  }
   return (
-    <DesignSurface surface="cinematic" className="site-root min-h-screen" data-home={route === "/"}>
+    <DesignSurface
+      surface="cinematic"
+      className="site-root min-h-screen"
+      data-home={route === "/"}
+      data-account-art={accountHome || localProfilePreview || undefined}
+      data-campaign-workspace={
+        route === "/app" && (localAccountPreview || (hostedAuthorization && signedIn))
+          ? true
+          : undefined
+      }
+      highContrast={appearance?.highContrast}
+      reducedMotion={appearance && (appearance.reducedMotion || appearance.lowStimulation)}
+      data-account-low-stimulation={appearance?.lowStimulation || undefined}
+      style={appearance ? { fontSize: `${appearance.textScale}%` } : undefined}
+    >
       <a
         className="site-skip"
         href="#site-main"
@@ -694,9 +853,62 @@ export default function App() {
         Skip to main content
       </a>
       <div className="site-container">
-        <SiteHeader key={route ?? "missing"} route={route} native={native} />
+        {!(route === "/app" && (localAccountPreview || (hostedAuthorization && signedIn))) && (
+          <SiteHeader
+            key={route ?? "missing"}
+            route={route}
+            native={native}
+            hostedAuth={hostedAuth}
+            signedIn={signedIn}
+          />
+        )}
         <main ref={main} id="site-main" tabIndex={-1} className="site-main">
-          {route === "/" ? (
+          {native &&
+            import.meta.env.VITE_DESKTOP_DEV_HOSTED === "true" &&
+            /Linux/i.test(navigator.userAgent) &&
+            !/Android/i.test(navigator.userAgent) && <NativeDesktopSignIn hosted />}
+
+          {native &&
+            import.meta.env.VITE_ANDROID_SIGN_IN_PREVIEW === "true" &&
+            /Android/i.test(navigator.userAgent) && <NativeAndroidSignIn />}
+          {native &&
+            import.meta.env.DEV &&
+            import.meta.env.VITE_DESKTOP_DEV_HOSTED !== "true" &&
+            window.location.origin === "http://localhost:5173" &&
+            /Linux/i.test(navigator.userAgent) &&
+            !/Android/i.test(navigator.userAgent) && <NativeDesktopSignIn />}
+          {window.location.origin === "https://dev.endless-codex.com" &&
+          path === "/account/dev-preferences" ? (
+            <HostedDevPreferences />
+          ) : accountHome ? (
+            <AccountHome
+              signedIn={signedIn}
+              profileEnabled={localAccountPreview || hostedProfile}
+            />
+          ) : (localAccountPreview || (hostedAuthorization && signedIn)) &&
+            (route === "/app" || route === "/admin") ? (
+            <AuthorizationPreview
+              key={route}
+              surface={route === "/admin" ? "staff" : "campaigns"}
+              appearance={appearance}
+            />
+          ) : localAuthorizationPreview ? (
+            <AuthorizationPreview appearance={appearance} />
+          ) : localAuthenticatorPreview ? (
+            <AuthenticatorEnrollmentPreview />
+          ) : localPasskeyPreview ? (
+            <PasskeyPreview />
+          ) : localSessionsPreview ? (
+            <SessionsPreview />
+          ) : localAccountPreview && path === "/account/recover-deletion-preview" ? (
+            <RecoverAccountDeletionPreview />
+          ) : sharedUsername ? (
+            <PublicProfilePreview key={sharedUsername} username={sharedUsername} />
+          ) : localProfilePreview ? (
+            <AccountProfilePreview hosted={!localAccountPreview} hostedExport={hostedExport} />
+          ) : localConnectionsPreview ? (
+            <ConnectionsPreview />
+          ) : route === "/" ? (
             <Home key="home" native={native} />
           ) : (
             <PublicPage route={route} native={native} />
@@ -707,29 +919,29 @@ export default function App() {
             </div>
           )}
         </main>
-        {route !== "/" && (
-          <footer className="site-footer">
-            <nav aria-label="Footer navigation">
-              {footerLinks.map((path) => (
-                <SiteLink key={path} path={path} native={native} current={route === path}>
-                  {publicRoutes[path]}
-                </SiteLink>
-              ))}
-              {native ? (
-                <SiteLink path="/community" native={native} current={route === "/community"}>
-                  Community
-                </SiteLink>
-              ) : (
-                <>
-                  <CommunityLink href={discordInvite}>Discord</CommunityLink>
-                  <CommunityLink href={githubRepository}>GitHub (access required)</CommunityLink>
-                </>
-              )}
-            </nav>
-            <p>Endless Codex · SinLess Games · Development preview</p>
-            <TelemetryConsent />
-          </footer>
-        )}
+        {route !== "/" &&
+          !(route === "/app" && (localAccountPreview || (hostedAuthorization && signedIn))) && (
+            <footer className="site-footer">
+              <nav aria-label="Footer navigation">
+                {footerLinks.map((path) => (
+                  <SiteLink key={path} path={path} native={native} current={route === path}>
+                    {publicRoutes[path]}
+                  </SiteLink>
+                ))}
+                {native ? (
+                  <SiteLink path="/community" native={native} current={route === "/community"}>
+                    Community
+                  </SiteLink>
+                ) : (
+                  <>
+                    <CommunityLink href={discordInvite}>Discord</CommunityLink>
+                    <CommunityLink href={githubRepository}>GitHub (access required)</CommunityLink>
+                  </>
+                )}
+              </nav>
+              <p>Endless Codex · SinLess Games · Development preview</p>
+            </footer>
+          )}
       </div>
     </DesignSurface>
   );

@@ -30,3 +30,9 @@ The November 28, 2026 npm advisory audit reported 20 low/moderate findings befor
 - Keep authentication, trusted identity, CSRF tokens and secure cookies in the separately approved Phase 6 scope.
 
 Official references: [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [native rate limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), [Cloudflare HTTP headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/), [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/). No live configuration was changed.
+
+## Phase 4.11 hardening and incident response requirements
+
+The owner approved edge rate limiting, bot protection, API abuse monitoring, regular dependency updates and incident response runbooks. Preserve the existing private GitHub security advisory channel, authentication and authorization requirements, and privacy-safe observability. These are target requirements, not confirmation of live edge enforcement or an exercised incident response process.
+
+The proposed runbook structure for implementation is: detect and triage; assign an authorized incident lead; contain and preserve minimal necessary evidence; remediate and verify; recover through approved release procedures; assess required notifications; and record a post-incident review with corrective actions. Include scenarios for suspected credential compromise, abusive API traffic, dependency vulnerabilities, unauthorized data access and billing/credit anomalies. Do not publish vulnerability details or personal information in ordinary public bug reports. Finalize incident ownership, severity criteria, contact paths, response targets, notification requirements and exercise procedures before release. Preserve the existing published security reporting policy.
