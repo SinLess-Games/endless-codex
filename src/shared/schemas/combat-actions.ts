@@ -12,6 +12,7 @@ export const combatAttackSchema = z
     encounterId: z.uuid().optional(),
     encounterVersion: z.number().int().positive().optional(),
     attackId: z.string().min(1).max(128),
+    targetConstructEntryId: id.optional(),
     attackIndex: z.number().int().min(0).max(19).default(0),
     distanceFeet: z.number().int().min(1).max(10000).optional(),
     fullAttack: z.literal(true).optional(),
@@ -152,6 +153,7 @@ export const combatAttackResultSchema = attackOutcome.extend({
     })
     .optional(),
   deflected: z.literal(true).optional(),
+  targetConstructEntryId: id.optional(),
   provoked: z
     .array(
       z.strictObject({

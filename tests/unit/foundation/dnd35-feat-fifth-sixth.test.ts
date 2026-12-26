@@ -1585,3 +1585,68 @@ it("uses a held Staff of Charming with real save, charges, immunity and long dur
     ),
   ).toMatchObject({ result: { charmed: false, chargesRemaining: 48, save: { success: true } } });
 });
+
+it("resolves weapon attacks against permanent constructs at their own AC and HP", async () => {
+  const { craftedConstructCombatTarget, persistCraftedConstructTarget } =
+    await import("@/shared/rules-engine/dnd35-crafting");
+  for (const [kind, hp, ac] of [
+    ["clay-golem", 90, 22],
+    ["psion-killer", 112, 28],
+  ] as const) {
+    const item = {
+      schemaVersion: 1,
+      kind: "magic-item",
+      id: "srd35-crafted-" + kind,
+      name: kind,
+      revision: 1,
+      ruleset: pin,
+      metadata: {
+        visibility: "catalog",
+        tags: [],
+        source: {
+          key: "fixture",
+          locator: "fixture",
+          license: "original",
+          attributionKey: "fixture",
+        },
+      },
+      data: { category: kind === "clay-golem" ? "construct" : "psionic-construct" },
+    };
+    const owner = {
+      ...base,
+      details: {
+        ...base.details,
+        craftedConstructs: [
+          { inventoryEntryId: "construct", itemId: item.id, currentHp: hp, maximumHp: hp },
+        ],
+      },
+    };
+    const target = craftedConstructCombatTarget(owner, item, "construct");
+    const attacker = {
+      ...base,
+      details: {
+        ...base.details,
+        combat: {
+          ...base.details?.combat,
+          attacks: [{ ...base.details!.combat!.attacks![0], attackBonuses: [30], damage: "2d8+5" }],
+        },
+      },
+    };
+    const input = { attacker, target, attackId: "sword", attackIndex: 0 };
+    const hit = campaignCombatEngine.attack(pin, input, (n) => n);
+    expect(hit).toMatchObject({
+      hit: true,
+      critical: false,
+      armorClass: ac,
+      damage: 11,
+      damageReduced: 10,
+    });
+    expect(persistCraftedConstructTarget(owner, "construct", hit?.targetSheet)).toMatchObject({
+      details: {
+        craftedConstructs: [{ currentHp: hp - 11 }],
+        combat: { hitPoints: { current: 80 } },
+      },
+    });
+    expect(craftedConstructCombatTarget(owner, item, "unknown")).toBeNull();
+  }
+});

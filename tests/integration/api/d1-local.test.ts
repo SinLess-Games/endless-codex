@@ -6019,6 +6019,131 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toMatchObject({ status: "ended" });
+    // A normal weapon attack may target an actual owned permanent construct,
+    // without damaging the owner or bypassing the construct's armor and DR.
+    const constructOwner = await store.readSheet(owner.token, campaign.id, builder.id, now),
+      constructAttacker = await store.readSheet(owner.token, campaign.id, killTarget.id, now);
+    if (
+      !constructOwner ||
+      !constructAttacker ||
+      constructAttacker.sheet.system !== CampaignSystem.Dnd35 ||
+      constructOwner.sheet.system !== CampaignSystem.Dnd35
+    )
+      throw Error("construct target fixture");
+    const constructPrior = await killerClockStore.current(owner.token, campaign.id, now);
+    if (!constructPrior) throw Error("construct prior");
+    let constructClock = await createCampaignEncounterStore(
+      binding,
+      (() => {
+        let i = 0;
+        return () => [20, 1][i++ % 2];
+      })(),
+    ).start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: constructPrior.version,
+        participants: [
+          { characterId: killTarget.id, sheetRevision: constructAttacker.revision },
+          { characterId: builder.id, sheetRevision: constructOwner.revision },
+        ],
+      },
+      now,
+    );
+    if (!constructClock) throw Error("construct target encounter");
+    if (constructClock.order[constructClock.turn].characterId !== killTarget.id)
+      constructClock = await killerClockStore.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: constructClock.version,
+          action: "advance",
+        },
+        now,
+      );
+    if (!constructClock) throw Error("construct target turn");
+    const ownerNow = await store.readSheet(owner.token, campaign.id, builder.id, now),
+      attackNow = await store.readSheet(owner.token, campaign.id, killTarget.id, now);
+    if (
+      !ownerNow ||
+      !attackNow ||
+      attackNow.sheet.system !== CampaignSystem.Dnd35 ||
+      ownerNow.sheet.system !== CampaignSystem.Dnd35
+    )
+      throw Error("construct revisions");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...attackNow.sheet,
+        details: {
+          ...attackNow.sheet.details,
+          combat: {
+            ...attackNow.sheet.details?.combat,
+            attacks: [
+              {
+                id: "construct-test",
+                label: "Test sword",
+                mode: "melee",
+                attackBonuses: [30],
+                damage: "2d8+5",
+                damageType: ["slashing"],
+                wielding: "one-handed",
+              },
+            ],
+          },
+        },
+      }),
+      killTarget.id,
+    ).run();
+    const constructHit = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      attackerId: killTarget.id,
+      targetId: builder.id,
+      attackerRevision: attackNow.revision,
+      targetRevision: ownerNow.revision,
+      attackId: "construct-test",
+      targetConstructEntryId: killerEntry,
+      encounterId: constructClock.encounterId,
+      encounterVersion: constructClock.version,
+      distanceFeet: 5,
+    };
+    const constructCombat = createCampaignCombatStore(binding, (n) => n);
+    const constructTargetAttackPair = await Promise.all([
+      constructCombat.attack(owner.token, campaign.id, constructHit, now),
+      constructCombat.attack(owner.token, campaign.id, constructHit, now),
+    ]);
+    expect(constructTargetAttackPair[0]).toMatchObject({
+      targetConstructEntryId: killerEntry,
+      armorClass: 28,
+      critical: false,
+      damage: 11,
+      damageReduced: 10,
+    });
+    expect(constructTargetAttackPair[1]).toEqual(constructTargetAttackPair[0]);
+    expect(await store.readSheet(owner.token, campaign.id, builder.id, now)).toMatchObject({
+      sheet: {
+        details: {
+          craftedConstructs: [{ currentHp: 25 }, { currentHp: 86 }],
+          combat: { hitPoints: ownerNow.sheet.details?.combat?.hitPoints },
+        },
+      },
+    });
+    await killerClockStore.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: constructClock.version,
+        action: "end",
+      },
+      now,
+    );
     // Immovable Rod activation persists its anchored position and consumes a move action.
     const rodDef = {
       ...wardDef,

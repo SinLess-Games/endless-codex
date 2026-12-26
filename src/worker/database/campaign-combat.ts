@@ -1,4 +1,8 @@
 import {
+  craftedConstructCombatTarget,
+  persistCraftedConstructTarget,
+} from "@/shared/rules-engine/dnd35-crafting";
+import {
   combatArcherySafe,
   combatArcheryWeapon,
   recordConductivity,
@@ -63,6 +67,17 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         request = JSON.stringify(d);
       if (
         d.attackIndex !== 0 ||
+        (!!d.targetConstructEntryId &&
+          (!d.encounterId ||
+            d.distanceFeet === undefined ||
+            d.monkStrike ||
+            d.paladinSmite ||
+            d.sunderTargetAttackId ||
+            d.cleaveFrom ||
+            d.awesomeBlow ||
+            d.coupDeGrace ||
+            d.deflect ||
+            d.alignedAttack)) ||
         (!!d.awesomeBlow &&
           (!d.encounterId ||
             !!d.fullAttack ||
@@ -326,6 +341,30 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         fingerprint: string;
         document: string;
       }[] = [];
+      let constructTarget: unknown;
+      if (d.targetConstructEntryId) {
+        if (!victim.success || victim.data.system !== CampaignSystem.Dnd35 || smite) return null;
+        const entry = d.targetConstructEntryId;
+        const owned = await primary()
+          .prepare(
+            "SELECT i.item_id AS itemId,def.revision,def.fingerprint,def.document FROM character_inventory i JOIN d20_catalog_entities def ON def.entity_id=i.item_id AND def.system=? AND def.ruleset_version=? AND def.sheet_version=? AND def.kind='magic-item' WHERE i.id=? AND i.character_id=? AND i.quantity=1 AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision)",
+          )
+          .bind(row.system, row.rulesetVersion, row.sheetVersion, entry, d.targetId)
+          .first<{ itemId: string; revision: number; fingerprint: string; document: string }>();
+        if (!owned) return null;
+        const exact = d20EntitySchema.safeParse(JSON.parse(owned.document));
+        if (!exact.success || (await d20Fingerprint(exact.data)) !== owned.fingerprint) return null;
+        constructTarget = craftedConstructCombatTarget(victim.data, exact.data, entry);
+        if (!constructTarget) return null;
+        weaponProofs.push({
+          characterId: d.targetId,
+          entryId: entry,
+          itemId: owned.itemId,
+          revision: owned.revision,
+          fingerprint: owned.fingerprint,
+          document: owned.document,
+        });
+      }
       if (actor.success && actor.data.system === CampaignSystem.Dnd35) {
         const profiles = actor.data.details?.combat?.attacks ?? [];
         for (const attackId of new Set(
@@ -639,7 +678,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             awesomeDirection: d.awesomeDirection,
             alignedAttack: d.alignedAttack,
             defending: d.defending,
-            target: reactedTarget ?? JSON.parse(row.target),
+            target: constructTarget ?? reactedTarget ?? JSON.parse(row.target),
             attackId: d.attackId,
             attackIndex: d.attackIndex,
             distanceFeet: d.distanceFeet,
@@ -822,6 +861,15 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           });
         }
       }
+      if (d.targetConstructEntryId && !reaction?.stopped) {
+        const saved = persistCraftedConstructTarget(
+          reactedTarget ?? JSON.parse(row.target),
+          d.targetConstructEntryId,
+          targetSheet,
+        );
+        if (!saved) return null;
+        targetSheet = saved;
+      }
       const targetChanged =
         (!reaction?.stopped && (computed.hit || charmBroken)) || !!reactedTarget;
       if (destroyedEntry && targetSheet.system === CampaignSystem.Dnd35)
@@ -850,6 +898,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         targetId: d.targetId,
         attackId: d.attackId,
         targetRevision: d.targetRevision + Number(targetChanged),
+        ...(d.targetConstructEntryId ? { targetConstructEntryId: d.targetConstructEntryId } : {}),
         ...(reaction
           ? { provoked: reaction.reactions, ...(reaction.stopped ? { interrupted: true } : {}) }
           : {}),

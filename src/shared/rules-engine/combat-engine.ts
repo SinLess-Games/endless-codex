@@ -714,6 +714,13 @@ export const classicCombat: CombatPlugin = {
     if (properties && !impact) return null;
     damage += impact?.extraDamage ?? 0;
     damage += strikeDamage;
+    if (
+      attack.nonlethal &&
+      ["construct", "undead"].includes(
+        td.identity?.creatureTypeId?.replace(/^srd35-creature-type-/, "") ?? "",
+      )
+    )
+      damage = 0;
     const nonlethal = attack.nonlethal ? damage : 0;
     const lethal = attack.nonlethal ? 0 : damage;
     let temporaryAbsorbed = Math.min(hp.temporary ?? 0, lethal),

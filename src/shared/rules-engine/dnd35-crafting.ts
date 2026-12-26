@@ -1497,3 +1497,73 @@ export function applyCraftedConstructInjury(
     destroyed: currentHp === 0,
   };
 }
+
+export function craftedConstructCombatTarget(raw: unknown, definition: unknown, entryId: string) {
+  const a = characterSheetSchema.safeParse(raw),
+    e = d20EntitySchema.safeParse(definition);
+  if (
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !e.success ||
+    e.data.kind !== "magic-item" ||
+    e.data.metadata.visibility !== "catalog"
+  )
+    return null;
+  const c = a.data.details?.craftedConstructs?.find(
+    (x) => x.inventoryEntryId === entryId && x.itemId === e.data.id,
+  );
+  const clay = e.data.id === "srd35-crafted-clay-golem",
+    killer = e.data.id === "srd35-crafted-psion-killer";
+  if (!c || (!clay && !killer) || c.currentHp <= 0 || c.maximumHp !== (clay ? 90 : 112))
+    return null;
+  return characterSheetSchema.parse({
+    system: CampaignSystem.Dnd35,
+    sheetVersion: 1,
+    experience: 0,
+    abilityScores: { str: clay ? 25 : 31, dex: clay ? 9 : 10, con: 10, int: 1, wis: 11, cha: 1 },
+    skillRankHalves: [],
+    details: {
+      identity: { creatureTypeId: "construct", size: "large" },
+      combat: {
+        armorClass: { natural: clay ? 14 : 19 },
+        hitPoints: { current: c.currentHp, maximum: c.maximumHp, temporary: c.temporaryHp ?? 0 },
+        savingThrows: {
+          fortitude: { base: clay ? 3 : 5 },
+          reflex: { base: clay ? 2 : 5 },
+          will: { base: clay ? 3 : 5 },
+        },
+        physicalDamageReduction: [
+          {
+            amount: 10,
+            bypass: clay ? ["adamantine", "bludgeoning"] : ["adamantine"],
+            match: "all",
+          },
+        ],
+      },
+    },
+  });
+}
+export function persistCraftedConstructTarget(raw: unknown, entryId: string, target: unknown) {
+  const a = characterSheetSchema.safeParse(raw),
+    t = characterSheetSchema.safeParse(target);
+  if (
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !t.success ||
+    t.data.system !== CampaignSystem.Dnd35
+  )
+    return null;
+  const c = a.data.details?.craftedConstructs?.find((x) => x.inventoryEntryId === entryId),
+    hp = t.data.details?.combat?.hitPoints;
+  if (!c || hp?.current === undefined || hp.maximum !== c.maximumHp || hp.current > hp.maximum)
+    return null;
+  return characterSheetSchema.parse({
+    ...a.data,
+    details: {
+      ...a.data.details,
+      craftedConstructs: a.data.details?.craftedConstructs?.map((x) =>
+        x === c ? { ...x, currentHp: Math.max(0, hp.current!), temporaryHp: hp.temporary ?? 0 } : x,
+      ),
+    },
+  });
+}
