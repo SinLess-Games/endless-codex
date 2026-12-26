@@ -3,7 +3,14 @@ import { z } from "zod";
 const integer = z.number().int().min(0).max(99_999_999);
 const identifier = z.string().min(1).max(128);
 export const psionicCraftRecipeSchema = z.strictObject({
-  category: z.enum(["cognizance-crystal", "dorje", "psicrown", "arms-and-armor", "construct"]),
+  category: z.enum([
+    "cognizance-crystal",
+    "dorje",
+    "psicrown",
+    "arms-and-armor",
+    "construct",
+    "universal",
+  ]),
   marketCopper: integer.min(1),
   basePriceCopper: integer.min(1).optional(),
   constructHp: integer.min(1).optional(),
@@ -20,6 +27,10 @@ export const psionicCraftRecipeSchema = z.strictObject({
       }),
     )
     .max(16),
+  skillPrerequisites: z
+    .array(z.strictObject({ skillId: identifier, ranks: z.number().int().min(1).max(200) }))
+    .max(16)
+    .default([]),
   extraMaterialCopper: integer.default(0),
   extraExperience: integer.default(0),
 });

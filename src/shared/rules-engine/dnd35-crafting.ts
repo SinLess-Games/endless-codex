@@ -303,8 +303,12 @@ export function advancePsionicCraft(
   )
     return null;
   const psionicEquipment = r.category === "arms-and-armor";
-  if (psionicEquipment !== !!command.upgradeEntryId) return null;
-  if (command.mend && !psionicEquipment) return null;
+  if (
+    (psionicEquipment || (r.category === "universal" && !!command.mend)) !==
+    !!command.upgradeEntryId
+  )
+    return null;
+  if (command.mend && !psionicEquipment && r.category !== "universal") return null;
   if (command.mend && command.stage !== "cancel") {
     if (!canMendEquipment(s, item.id, command, ownedUpgrade)) return null;
   } else if (psionicEquipment && command.stage !== "cancel") {
@@ -364,6 +368,12 @@ export function advancePsionicCraft(
     command.workDay < 1 ||
     command.workDay <= (d.magicCraftLastDay ?? 0) ||
     ml < r.minimumManifester ||
+    r.skillPrerequisites.some(
+      (x) =>
+        !s.skillRankHalves.some(
+          (y) => y.skillId.replace(/^srd35-skill-/, "") === x.skillId && y.halves >= 2 * x.ranks,
+        ),
+    ) ||
     d.conditions?.length ||
     d.combat?.concentration ||
     d.mundaneCraftProjects?.length ||
@@ -443,8 +453,11 @@ export function advancePsionicCraft(
     lastDay: command.workDay,
     craftExperience: project?.craftExperience ?? xp,
     charges: r.category === "dorje" ? 50 : 1,
-    ...(psionicEquipment
-      ? { upgradeEntryId: command.upgradeEntryId, upgradeItemId: r.baseItemId }
+    ...(psionicEquipment || command.mend
+      ? {
+          upgradeEntryId: command.upgradeEntryId,
+          upgradeItemId: command.mend ? item.id : r.baseItemId,
+        }
       : {}),
   };
   const done = current.workedDays >= current.totalDays;
@@ -598,7 +611,7 @@ export function advanceMagicCraft(
       days: Math.max(1, Math.ceil(r.basePriceCopper / 100000)),
     };
   }
-  if (command.mend && !["weapon", "armor", "shield"].includes(r.family)) return null;
+  if (command.mend && !["weapon", "armor", "shield", "wondrous"].includes(r.family)) return null;
   if (item.extension?.dnd35EpicRecipe === true) {
     if ((command.upgradeEntryId && !command.mend) || command.addEnchantment) return null;
     const family = r.family === "shield" ? "armor" : r.family;

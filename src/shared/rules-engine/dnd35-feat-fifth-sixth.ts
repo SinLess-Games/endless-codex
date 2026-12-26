@@ -241,7 +241,8 @@ export function epicCraftQuote(
 }
 export function psionicCraftQuote(
   s: Classic,
-  category: "cognizance-crystal" | "dorje" | "psicrown" | "arms-and-armor" | "construct",
+  category:
+    "cognizance-crystal" | "dorje" | "psicrown" | "arms-and-armor" | "construct" | "universal",
   marketCopper: number,
 ) {
   const feat = (
@@ -251,11 +252,14 @@ export function psionicCraftQuote(
       psicrown: "craft-psicrown",
       "arms-and-armor": "craft-psionic-arms-and-armor",
       construct: "craft-psionic-construct",
+      universal: "craft-universal-item",
     } as const
   )[category];
   if (
     !feat ||
-    !activeFifthSixth(s, feat) ||
+    !(feat === "craft-universal-item"
+      ? has(s, feat) && psionicFeatEligibility(s, feat).status === "met"
+      : activeFifthSixth(s, feat)) ||
     !Number.isSafeInteger(marketCopper) ||
     marketCopper <= 0
   )

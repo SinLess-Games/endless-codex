@@ -5412,6 +5412,81 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       now,
     );
     if (!psiCrafter) throw Error("psionic crafting fixture");
+    const universalCrafter = await store.createCharacter(
+      owner.token,
+      campaign.id,
+      { name: "Universal crafting fixture" },
+      now,
+    );
+    if (!universalCrafter) throw Error("universal crafting fixture");
+    const universalDef = {
+      ...craftDef,
+      kind: "magic-item",
+      id: "fixture-universal-creation",
+      name: "Universal fixture",
+      data: { category: "universal", price: { amount: 1000, denomination: "gp" } },
+      extension: {
+        dnd35PsionicCraftRecipe: {
+          category: "universal",
+          marketCopper: 100000,
+          minimumManifester: 3,
+          powers: [],
+          skillPrerequisites: [{ skillId: "search", ranks: 10 }],
+        },
+      },
+    };
+    await createD20CatalogStore(binding).publish(universalDef);
+    await sql("INSERT INTO items(id,name) VALUES(?,?)", universalDef.id, universalDef.name).run();
+    await sql(
+      "INSERT INTO ruleset_catalog_items(system,ruleset_version,item_id) VALUES('dnd-3.5',1,?)",
+      universalDef.id,
+    ).run();
+    await sql(
+      "INSERT INTO character_coin_balances(character_id,denomination,balance,updated_at) VALUES(?,'gp',1000,?)",
+      universalCrafter.id,
+      at,
+    ).run();
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...base,
+        experience: 100,
+        skillRankHalves: [{ skillId: "search", halves: 20 }],
+        details: {
+          feats: [{ featId: "craft-universal-item" }],
+          psionics: { manifesterLevel: 3, currentPowerPoints: 5, maximumPowerPoints: 5 },
+        },
+      }),
+      universalCrafter.id,
+    ).run();
+    const universalCraft = {
+      ...craft,
+      characterId: universalCrafter.id,
+      expectedRevision: 1,
+      operationId: crypto.randomUUID(),
+      itemId: universalDef.id,
+      sourceId: "psionic",
+      stage: "start",
+      workDay: 1,
+    };
+    const universalPair = await Promise.all([
+      casts.craftItem(owner.token, campaign.id, universalCraft, now),
+      casts.craftItem(owner.token, campaign.id, universalCraft, now),
+    ]);
+    expect(universalPair[0]).toMatchObject({
+      quantity: 1,
+      experienceSpent: 40,
+      copperSpent: 50000,
+      psionicItem: { category: "universal" },
+    });
+    expect(universalPair[1]).toEqual(universalPair[0]);
+    expect(
+      await sql(
+        "SELECT count(*) AS n FROM character_inventory WHERE character_id=? AND item_id=?",
+        universalCrafter.id,
+        universalDef.id,
+      ).first(),
+    ).toMatchObject({ n: 1 });
     const crystalDef = {
       ...craftDef,
       kind: "magic-item",

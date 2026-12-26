@@ -630,6 +630,7 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
           "psicrown",
           "arms-and-armor",
           "construct",
+          "universal",
         ]),
         capacity: whole,
         remaining: whole,

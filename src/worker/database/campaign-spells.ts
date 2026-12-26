@@ -5108,6 +5108,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             "psicrown",
             "arms-and-armor",
             "construct",
+            "universal",
           ]),
           capacity: z.number().int().positive(),
           remaining: z.number().int().nonnegative(),

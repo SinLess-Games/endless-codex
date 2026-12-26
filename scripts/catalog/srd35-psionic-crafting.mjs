@@ -42,7 +42,13 @@ export function psionicCraftRecords(dir) {
       },
     },
   });
-  const records = [];
+  const records = [
+    item("srd35-crystal-mask-of-detection", "Crystal Mask of Detection", "universal", 10000, {
+      minimumManifester: 7,
+      powers: [],
+      skillPrerequisites: [{ skillId: "search", ranks: 10 }],
+    }),
+  ];
   for (let n = 1; n <= 17; n += 2)
     records.push(
       item(

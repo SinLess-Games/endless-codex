@@ -195,3 +195,92 @@ it("Devastating Critical uses the chosen weapon and a real Fortitude save", () =
     "unmet",
   );
 });
+
+it("creates and mends reviewed universal items and mends wondrous items for half cost", async () => {
+  const { advanceMagicCraft, advancePsionicCraft } =
+    await import("@/shared/rules-engine/dnd35-crafting");
+  const s = {
+    ...base,
+    details: {
+      ...base.details,
+      feats: [
+        ...(base.details?.feats ?? []),
+        { featId: "craft-universal-item" },
+        { featId: "craft-wondrous-item" },
+      ],
+      weaponDamage: [{ key: "owned", damage: 2 }],
+    },
+    skillRankHalves: [...base.skillRankHalves, { skillId: "search", halves: 20 }],
+  };
+  const def = {
+    schemaVersion: 1,
+    kind: "magic-item",
+    id: "fixture-universal",
+    name: "Fixture",
+    revision: 1,
+    ruleset: pin,
+    metadata: {
+      visibility: "catalog",
+      tags: [],
+      source: {
+        key: "fixture",
+        locator: "fixture",
+        license: "original",
+        attributionKey: "fixture",
+      },
+    },
+    data: { category: "universal", price: { amount: 1000, denomination: "gp" } },
+    extension: {
+      dnd35PsionicCraftRecipe: {
+        category: "universal",
+        marketCopper: 100000,
+        minimumManifester: 3,
+        powers: [],
+        skillPrerequisites: [{ skillId: "search", ranks: 10 }],
+      },
+    },
+  };
+  const cmd = {
+    operationId: crypto.randomUUID(),
+    itemId: def.id,
+    itemRevision: 1,
+    sourceId: "psionic",
+    stage: "start" as const,
+    workDay: 1,
+  };
+  const wallet = { cp: 0, sp: 0, gp: 10000, pp: 0 };
+  expect(advancePsionicCraft(s, def, cmd, wallet)).toMatchObject({
+    quantity: 1,
+    copperSpent: 50000,
+    experienceSpent: 40,
+    days: 1,
+  });
+  expect(advancePsionicCraft({ ...s, skillRankHalves: [] }, def, cmd, wallet)).toBeNull();
+  expect(
+    advancePsionicCraft(s, def, { ...cmd, upgradeEntryId: "owned", mend: true }, wallet, {
+      id: "owned",
+      definition: def,
+    }),
+  ).toMatchObject({ quantity: 0, mended: true, copperSpent: 25000, experienceSpent: 20 });
+  const wondrous = {
+    ...def,
+    data: { ...def.data, category: "wondrous" },
+    extension: {
+      dnd35CraftRecipe: {
+        family: "wondrous",
+        basePriceCopper: 100000,
+        minimumCasterLevel: 3,
+        prerequisites: [],
+      },
+    },
+  };
+  expect(
+    advanceMagicCraft(
+      s,
+      wondrous,
+      { ...cmd, sourceId: "wizard", upgradeEntryId: "owned", mend: true },
+      wallet,
+      { id: "owned", definition: wondrous },
+    ),
+  ).toMatchObject({ quantity: 0, mended: true, copperSpent: 25000, experienceSpent: 20 });
+});
