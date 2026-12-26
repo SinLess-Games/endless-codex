@@ -3508,6 +3508,107 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       now,
     );
     if (!endedAreaProv) throw Error("area provocation end");
+    const defensiveCaster = await store.readSheet(
+      player.token,
+      campaign.id,
+      threatenedCaster.id,
+      now,
+    );
+    const defensiveEnemy = await store.readSheet(player.token, campaign.id, threatEnemy.id, now);
+    if (!defensiveCaster || !defensiveEnemy) throw Error("defensive casting fixtures");
+    await writeSpellFixture(threatenedCaster.id, {
+      ...casterTemplate,
+      details: { ...casterTemplate.details, feats: [{ featId: "combat-casting" }] },
+    });
+    await writeSpellFixture(threatEnemy.id, enemyTemplate);
+    let defensiveClock = await createCampaignEncounterStore(
+      binding,
+      (() => {
+        let n = 0;
+        return () => [20, 1][n++ % 2];
+      })(),
+    ).start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: endedAreaProv.version,
+        participants: [
+          { characterId: threatenedCaster.id, sheetRevision: defensiveCaster.revision },
+          { characterId: threatEnemy.id, sheetRevision: defensiveEnemy.revision },
+        ],
+      },
+      now,
+    );
+    if (!defensiveClock) throw Error("defensive casting clock");
+    for (
+      let i = 0;
+      i < 2 && defensiveClock.order[defensiveClock.turn].characterId !== threatenedCaster.id;
+      i++
+    ) {
+      defensiveClock = await currentOrder.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedVersion: defensiveClock.version,
+          expectedBranch: 0,
+          action: "advance",
+        },
+        now,
+      );
+      if (!defensiveClock) throw Error("defensive casting turn");
+    }
+    const defenseId = defensiveClock.encounterId;
+    await writeSpellFixture(threatenedCaster.id, {
+      ...casterTemplate,
+      details: {
+        ...casterTemplate.details,
+        feats: [{ featId: "combat-casting" }],
+        featContext: { tacticalPosition: { encounterId: defenseId, side: "party", x: 0, y: 0 } },
+      },
+    });
+    await writeSpellFixture(threatEnemy.id, {
+      ...enemyTemplate,
+      details: {
+        ...enemyTemplate.details,
+        featContext: { tacticalPosition: { encounterId: defenseId, side: "enemy", x: 1, y: 0 } },
+      },
+    });
+    const defenseStore = createCampaignSpellStore(binding, () => 12);
+    const defended = {
+      ...doomedCast,
+      operationId: crypto.randomUUID(),
+      casterRevision: defensiveCaster.revision,
+      targetRevision: defensiveCaster.revision,
+      encounterId: defenseId,
+      encounterVersion: defensiveClock.version,
+      defensively: true,
+    };
+    const defensePair = await Promise.all([
+      defenseStore.cast(owner.token, campaign.id, defended, now),
+      defenseStore.cast(owner.token, campaign.id, defended, now),
+    ]);
+    expect(defensePair[0]).toMatchObject({
+      interrupted: false,
+      slotsUsed: 1,
+      provoked: [],
+      castingConcentration: [{ roll: 12, dc: 16, modifier: 4, success: true }],
+    });
+    expect(defensePair[1]).toEqual(defensePair[0]);
+    const endedDefensive = await currentOrder.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedVersion: defensiveClock.version,
+        expectedBranch: 0,
+        action: "end",
+      },
+      now,
+    );
+    if (!endedDefensive) throw Error("defensive casting end");
     const summonCreature = {
       schemaVersion: 1,
       kind: "creature",
@@ -3590,7 +3691,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       {
         operationId: crypto.randomUUID(),
         expectedBranch: 0,
-        expectedVersion: endedAreaProv.version,
+        expectedVersion: endedDefensive.version,
         participants: [
           { characterId: a.id, sheetRevision: sr.revision + 1 },
           { characterId: t.id, sheetRevision: tr.revision + 1 },
@@ -5151,6 +5252,93 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         details: { spellcasting: [{ slots: [{ used: 1 }], spells: [{ expended: 1 }] }] },
       },
     });
+    const psiCrafter = await store.createCharacter(
+      owner.token,
+      campaign.id,
+      { name: "Psionic crafting fixture" },
+      now,
+    );
+    if (!psiCrafter) throw Error("psionic crafting fixture");
+    const crystalDef = {
+      ...craftDef,
+      kind: "magic-item",
+      id: "fixture-cognizance-crystal",
+      name: "Fixture cognizance crystal",
+      data: { category: "cognizance-crystal", price: { amount: 1000, denomination: "gp" } },
+      extension: {
+        dnd35PsionicCraftRecipe: {
+          category: "cognizance-crystal",
+          marketCopper: 100000,
+          minimumManifester: 1,
+          capacity: 1,
+          powers: [],
+        },
+      },
+    };
+    await createD20CatalogStore(binding).publish(crystalDef);
+    await sql("INSERT INTO items(id,name) VALUES(?,?)", crystalDef.id, crystalDef.name).run();
+    await sql(
+      "INSERT INTO ruleset_catalog_items(system,ruleset_version,item_id) VALUES('dnd-3.5',1,?)",
+      crystalDef.id,
+    ).run();
+    await sql(
+      "INSERT INTO character_coin_balances(character_id,denomination,balance,updated_at) VALUES(?,'gp',1000,?)",
+      psiCrafter.id,
+      at,
+    ).run();
+    expect(
+      await store.saveSheet(
+        owner.token,
+        campaign.id,
+        psiCrafter.id,
+        1,
+        {
+          ...base,
+          experience: 100,
+          details: {
+            feats: [{ featId: "craft-cognizance-crystal" }],
+            psionics: { manifesterLevel: 3, currentPowerPoints: 5, maximumPowerPoints: 5 },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    const psiCraft = {
+      ...craft,
+      characterId: psiCrafter.id,
+      expectedRevision: 2,
+      operationId: crypto.randomUUID(),
+      itemId: crystalDef.id,
+      sourceId: "psionic",
+      stage: "start",
+      workDay: 1,
+    };
+    const psiCraftPair = await Promise.all([
+      casts.craftItem(owner.token, campaign.id, psiCraft, now),
+      casts.craftItem(owner.token, campaign.id, psiCraft, now),
+    ]);
+    expect(psiCraftPair[0]).toMatchObject({
+      quantity: 1,
+      revision: 3,
+      experienceSpent: 40,
+      copperSpent: 50000,
+      psionicItem: { capacity: 1, remaining: 0 },
+    });
+    expect(psiCraftPair[1]).toEqual(psiCraftPair[0]);
+    expect(await store.readSheet(owner.token, campaign.id, psiCrafter.id, now)).toMatchObject({
+      revision: 3,
+      sheet: {
+        experience: 60,
+        details: { psionicItems: [{ itemId: crystalDef.id, capacity: 1, remaining: 0 }] },
+      },
+    });
+    expect(
+      await sql(
+        "SELECT count(*) AS n FROM character_inventory WHERE character_id=? AND item_id=?",
+        psiCrafter.id,
+        crystalDef.id,
+      ).first(),
+    ).toMatchObject({ n: 1 });
     // A staged scroll pays exact mixed denominations up front; concurrent
     // replay cannot mint any additional items or debit materials.
     const scrollDef = {
@@ -10860,6 +11048,63 @@ describe("Phase 2.7 real local D1 repository integration", () => {
     const specialFresh = await store.readSheet(player.token, campaign.id, featHero.id, now),
       victimFresh = await store.readSheet(player.token, campaign.id, thirdFeat.id, now);
     if (!specialFresh || !victimFresh) throw Error("special revisions");
+    // Convert the synthetic registered breath to electricity for this test,
+    // and enable Conductivity on the victim with a qualifying recorded exposure.
+    if (
+      specialFresh.sheet.system !== CampaignSystem.Dnd35 ||
+      victimFresh.sheet.system !== CampaignSystem.Dnd35
+    )
+      throw Error("conductivity fixture");
+    const electricEnc = specialClock.encounterId;
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...specialFresh.sheet,
+        details: {
+          ...specialFresh.sheet.details,
+          featContext: {
+            ...specialFresh.sheet.details?.featContext,
+            tacticalPosition: { encounterId: electricEnc, side: "a", x: 0, y: 0 },
+          },
+          combat: { ...specialFresh.sheet.details?.combat, savingThrows: { reflex: { base: 0 } } },
+          features: specialFresh.sheet.details?.features?.map((f) =>
+            f.featureId === "audit-breath"
+              ? {
+                  ...f,
+                  specialSave: {
+                    ...f.specialSave!,
+                    effect: {
+                      kind: "damage",
+                      type: "electricity",
+                      count: 2,
+                      sides: 6,
+                      halfOnSave: false,
+                    },
+                  },
+                }
+              : f,
+          ),
+        },
+      }),
+      featHero.id,
+    ).run();
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...victimFresh.sheet,
+        details: {
+          ...victimFresh.sheet.details,
+          feats: [...(victimFresh.sheet.details?.feats ?? []), { featId: "conductivity" }],
+          featContext: {
+            ...victimFresh.sheet.details?.featContext,
+            spelltouchedEnabled: true,
+            spellExposure: ["lightning-bolt"],
+            tacticalPosition: { encounterId: electricEnc, side: "b", x: 1, y: 0 },
+          },
+        },
+      }),
+      thirdFeat.id,
+    ).run();
     const specialAction = {
       operationId: crypto.randomUUID(),
       expectedBranch: 0,
@@ -10883,6 +11128,37 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       targetRevision: victimFresh.revision + 1,
     });
     expect(specialPair[1]).toEqual(specialPair[0]);
+    const reflected = {
+      ...specialAction,
+      operationId: crypto.randomUUID(),
+      characterId: thirdFeat.id,
+      targetId: featHero.id,
+      expectedRevision: victimFresh.revision + 1,
+      targetRevision: specialFresh.revision + 1,
+      featureId: "conductivity",
+    };
+    const reflectedPair = await Promise.all([
+      specialCast.specialAttack(owner.token, campaign.id, reflected, now),
+      specialCast.specialAttack(owner.token, campaign.id, reflected, now),
+    ]);
+    expect(reflectedPair[0]).toMatchObject({
+      sourceOperationId: specialAction.operationId,
+      damage: 6,
+    });
+    expect(reflectedPair[1]).toEqual(reflectedPair[0]);
+    expect(
+      await specialCast.specialAttack(
+        owner.token,
+        campaign.id,
+        {
+          ...reflected,
+          operationId: crypto.randomUUID(),
+          expectedRevision: reflected.expectedRevision + 1,
+          targetRevision: reflected.targetRevision + 1,
+        },
+        now,
+      ),
+    ).toBeNull();
     await auditEnc.transition(
       owner.token,
       campaign.id,

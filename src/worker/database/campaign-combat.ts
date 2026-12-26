@@ -1,3 +1,4 @@
+import { combatArcherySafe } from "@/shared/rules-engine/dnd35-feat-fifth-sixth";
 import { resolveActionReactions } from "@/shared/rules-engine/dnd35-movement-reactions";
 import {
   reviewedWeaponProperties,
@@ -388,6 +389,16 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         return null;
       let cleaveGuard = "",
         cleaveParams: (string | number)[] = [];
+      if (
+        d.combatExpertise !== undefined &&
+        (d.cleaveFrom ||
+          d.sunderTargetAttackId ||
+          d.monkStrike ||
+          d.paladinSmite ||
+          d.deflect ||
+          smite)
+      )
+        return null;
       if (d.cleaveFrom) {
         if (!actor.success || actor.data.system !== CampaignSystem.Dnd35) return null;
         const sk = isMindBlade(d.attackId) ? verifiedSoulknife(actor.data) : null;
@@ -551,7 +562,17 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         actor.data.details?.featContext?.tacticalPosition?.encounterId === clock.encounterId &&
         !!actor.data.details?.featContext?.tacticalPosition?.side &&
         actor.data.details?.combat?.attacks?.some(
-          (x) => x.id === d.attackId && x.mode === "ranged",
+          (x) =>
+            x.id === d.attackId &&
+            x.mode === "ranged" &&
+            !combatArcherySafe(
+              actor.data as Extract<typeof actor.data, { system: CampaignSystem.Dnd35 }>,
+              x.rangeKind === "projectile" &&
+                /\bbow\b|longbow|shortbow/i.test(x.weaponDefinitionId ?? x.label) &&
+                !/crossbow/i.test(x.weaponDefinitionId ?? x.label)
+                ? "bow"
+                : "other",
+            ),
         );
       const reactionRows = provoking
         ? (
@@ -600,7 +621,12 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             weaponPropertiesByAttack,
             encounter:
               clock?.status === "active"
-                ? { id: clock.encounterId, round: clock.round }
+                ? {
+                    id: clock.encounterId,
+                    round: clock.round,
+                    version: clock.version,
+                    turnCount: clock.order.length,
+                  }
                 : undefined,
             lucky: d.lucky,
             gameDay: d.gameDay,
@@ -615,6 +641,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             fullAttack: d.fullAttack,
             monkFlurryWeapons: d.monkFlurryWeapons,
             powerAttack: d.powerAttack,
+            combatExpertise: d.combatExpertise,
             coupDeGrace: d.coupDeGrace,
             clericSmite: smite ? cleric?.level : undefined,
             paladinSmite: ps ? { attack: ps.attack, damage: ps.damage } : undefined,

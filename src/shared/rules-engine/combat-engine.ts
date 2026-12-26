@@ -1,3 +1,4 @@
+import { combatExpertiseAmount, immolationDamage } from "./dnd35-feat-fifth-sixth";
 import { chaoticRage, withoutOpposedPsionicInsight, bulwarkDefense } from "./dnd35-feat-fourth-ten";
 import {
   baneEnemy,
@@ -58,7 +59,8 @@ type Input = {
   attacker: unknown;
   weaponProperties?: WeaponProperties;
   weaponPropertiesByAttack?: Record<string, WeaponProperties>;
-  encounter?: { id: string; round: number };
+  encounter?: { id: string; round: number; version?: number; turnCount?: number };
+  combatExpertise?: number;
   lucky?: { gameDay: number };
   gameDay?: number;
   alignedAttack?: string;
@@ -356,6 +358,19 @@ export const classicCombat: CombatPlugin = {
         td.combat.damageReduction?.length)
     )
       return null;
+    const expertise =
+      input.combatExpertise === undefined
+        ? 0
+        : combatExpertiseAmount(attacker, input.combatExpertise);
+    if (
+      expertise === null ||
+      (expertise &&
+        (!input.encounter?.version ||
+          !input.encounter.turnCount ||
+          coup ||
+          !["melee", "natural"].includes(attack.mode)))
+    )
+      return null;
     const power = input.powerAttack ?? 0;
     if (power) {
       const feat = ad.feats?.some((f) => f.featId.replace(/^srd35-feat-/, "") === "power-attack");
@@ -435,6 +450,7 @@ export const classicCombat: CombatPlugin = {
       storedBonus === undefined
         ? undefined
         : storedBonus -
+          expertise -
           defending +
           fighterBonus.attack +
           (attack.mode === "ranged" &&
@@ -858,6 +874,62 @@ export const classicCombat: CombatPlugin = {
             : {}),
         },
       });
+    }
+    if (expertise && input.encounter?.version && input.encounter.turnCount) {
+      const current = actorAfter?.system === CampaignSystem.Dnd35 ? actorAfter : attacker;
+      actorAfter = characterSheetSchema.parse({
+        ...current,
+        details: {
+          ...current.details,
+          featContext: {
+            ...current.details?.featContext,
+            expertise: {
+              amount: expertise,
+              encounterId: input.encounter.id,
+              expiresVersion: input.encounter.version + input.encounter.turnCount,
+            },
+          },
+        },
+      });
+    }
+    if (
+      hit &&
+      input.encounter &&
+      target.details?.featContext?.immolation?.encounterId === input.encounter.id &&
+      (!input.encounter.version ||
+        target.details.featContext.immolation.expiresVersion > input.encounter.version)
+    ) {
+      const rawFire = immolationDamage(target, attack.mode, roll);
+      if (rawFire === null) return null;
+      if (rawFire > 0) {
+        const current = actorAfter?.system === CampaignSystem.Dnd35 ? actorAfter : attacker;
+        const combat = current.details?.combat,
+          hp = combat?.hitPoints;
+        if (!hp || hp.current === undefined || !combat) return null;
+        const immune = combat.immunities?.some((x) => ["fire", "fire-damage"].includes(x));
+        const resist = Math.max(
+          0,
+          ...(combat.energyResistance ?? [])
+            .filter((x) => ["fire", "fire-damage"].includes(x.typeId))
+            .map((x) => x.amount),
+        );
+        const fire = immune ? 0 : Math.max(0, rawFire - resist);
+        const absorbed = Math.min(fire, hp.temporary ?? 0);
+        actorAfter = characterSheetSchema.parse({
+          ...current,
+          details: {
+            ...current.details,
+            combat: {
+              ...combat,
+              hitPoints: {
+                ...hp,
+                current: hp.current - (fire - absorbed),
+                temporary: (hp.temporary ?? 0) - absorbed,
+              },
+            },
+          },
+        });
+      }
     }
     if (!concentration) return null;
     return {

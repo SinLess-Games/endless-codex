@@ -1,4 +1,11 @@
 import { availablePowerPoints, spendPowerPoints } from "./dnd35-weapon-properties";
+import {
+  fifthSixthIds,
+  fifthSixthEligibility,
+  furtherExposureSpells,
+  activeFifthSixth,
+  conductivityReaction,
+} from "./dnd35-feat-fifth-sixth";
 import { fourthTenIds, fourthTenEligibility } from "./dnd35-feat-fourth-ten";
 import {
   thirdTenIds,
@@ -67,7 +74,8 @@ export function firstTenEligibility(s: Classic, raw: string, choice?: string) {
     return (
       nextTenEligibility(s, raw, armorProficient(s, "light")) ??
       thirdTenEligibility(s, raw, choice) ??
-      fourthTenEligibility(s, raw)
+      fourthTenEligibility(s, raw) ??
+      fifthSixthEligibility(s, raw)
     );
   return { status: missing.length ? ("unmet" as const) : ("met" as const), missing };
 }
@@ -251,9 +259,10 @@ export const firstTenCommandSchema = z.strictObject({
     "defensive-stance",
     "tactical-position",
     "tactical-move",
+    "catch-fire",
   ]),
   confirmed: z.literal(true),
-  spell: z.enum([...jauntSpells, ...extraExposureSpells]).optional(),
+  spell: z.enum([...jauntSpells, ...extraExposureSpells, ...furtherExposureSpells]).optional(),
   fullConcealment: z.boolean().optional(),
   units: z.number().int().min(1).max(20).optional(),
   gameDay: z.number().int().positive().optional(),
@@ -364,17 +373,25 @@ export function updateFirstTen(
     a.data.system !== CampaignSystem.Dnd35 ||
     !q.success ||
     (clock?.status === "active"
-      ? !["blinding-speed", "cloak-dance", "defensive-stance", "tactical-position"].includes(
-          q.data.action,
-        ) ||
+      ? ![
+          "blinding-speed",
+          "cloak-dance",
+          "defensive-stance",
+          "tactical-position",
+          "catch-fire",
+        ].includes(q.data.action) ||
         q.data.encounterId !== clock.encounterId ||
         q.data.encounterVersion !== clock.version ||
         clock.order?.[clock.turn ?? -1]?.characterId !== q.data.characterId
       : !!q.data.encounterId ||
         !!q.data.encounterVersion ||
-        ["blinding-speed", "cloak-dance", "defensive-stance", "tactical-position"].includes(
-          q.data.action,
-        ))
+        [
+          "blinding-speed",
+          "cloak-dance",
+          "defensive-stance",
+          "tactical-position",
+          "catch-fire",
+        ].includes(q.data.action))
   )
     return null;
   const s = a.data,
@@ -382,6 +399,34 @@ export function updateFirstTen(
     c = q.data,
     context = d?.featContext ?? {};
   if (!d) return null;
+  if (c.action === "catch-fire") {
+    if (
+      !activeFifthSixth(s, "controlled-immolation") ||
+      !clock?.encounterId ||
+      !clock.version ||
+      !clock.order?.length ||
+      context.immolation
+    )
+      return null;
+    const n = roll(4);
+    if (!Number.isInteger(n) || n < 1 || n > 4) return null;
+    return {
+      sheet: {
+        ...s,
+        details: {
+          ...d,
+          featContext: {
+            ...context,
+            immolation: {
+              encounterId: clock.encounterId,
+              expiresVersion: clock.version + n * clock.order.length,
+            },
+          },
+        },
+      },
+      result: { rounds: n, fireDamage: 0 },
+    };
+  }
   if (c.action === "tactical-position") {
     if (!c.tacticalPosition || !clock?.encounterId || context.defensiveStanceActive) return null;
     return {
@@ -768,9 +813,14 @@ export function updateFirstTen(
   }
   const feat = norm(c.featId ?? "");
   if (
-    ![...firstTenIds, ...nextTenIds, ...thirdTenIds, ...fourthTenIds, "gargantuan-wild-shape"].some(
-      (x) => x === feat,
-    )
+    ![
+      ...firstTenIds,
+      ...nextTenIds,
+      ...thirdTenIds,
+      ...fourthTenIds,
+      ...fifthSixthIds,
+      "gargantuan-wild-shape",
+    ].some((x) => x === feat)
   )
     return null;
   const repeat =
@@ -1006,11 +1056,76 @@ export function resolveSpecialAttack(
     clock.status !== "active" ||
     clock.encounterId !== c.encounterId ||
     clock.version !== c.encounterVersion ||
-    clock.order[clock.turn]?.characterId !== c.characterId ||
+    (c.featureId !== "conductivity" && clock.order[clock.turn]?.characterId !== c.characterId) ||
     !clock.order.some((x) => x.characterId === c.targetId) ||
     d.conditions?.length
   )
     return null;
+  if (c.featureId === "conductivity") {
+    const trigger = d.featContext?.conductivity,
+      pos = d.featContext?.tacticalPosition,
+      other = target.details?.featContext?.tacticalPosition;
+    if (
+      !trigger ||
+      trigger.encounterId !== clock.encounterId ||
+      trigger.version !== clock.version ||
+      pos?.encounterId !== clock.encounterId ||
+      other?.encounterId !== clock.encounterId
+    )
+      return null;
+    const dx = Math.abs(pos.x - other.x),
+      dy = Math.abs(pos.y - other.y),
+      distance = 5 * Math.max(dx, dy) + 5 * Math.floor(Math.min(dx, dy) / 2);
+    const modifier = saveModifier(target, "reflex"),
+      combat = target.details?.combat,
+      hp = combat?.hitPoints;
+    if (
+      modifier === undefined ||
+      !combat ||
+      hp?.current === undefined ||
+      hp.current <= -10 ||
+      !distance
+    )
+      return null;
+    const result = conductivityReaction(s, trigger.damage, distance, modifier, roll);
+    if (!result) return null;
+    const resistance = Math.max(
+      0,
+      ...(combat.energyResistance ?? [])
+        .filter((x) => x.typeId === "electricity")
+        .map((x) => x.amount),
+    );
+    const damage = combat.immunities?.some((x) => ["electricity", "electricity-damage"].includes(x))
+      ? 0
+      : Math.max(0, result.damage - resistance);
+    const absorbed = Math.min(hp.temporary ?? 0, damage);
+    return {
+      sheet: characterSheetSchema.parse({
+        ...s,
+        details: { ...d, featContext: { ...d.featContext, conductivity: undefined } },
+      }),
+      targetSheet: characterSheetSchema.parse({
+        ...target,
+        details: {
+          ...target.details,
+          combat: {
+            ...combat,
+            hitPoints: {
+              ...hp,
+              current: hp.current - damage + absorbed,
+              temporary: (hp.temporary ?? 0) - absorbed,
+            },
+          },
+        },
+      }),
+      result: {
+        ...result,
+        damage,
+        targetChanged: damage > 0,
+        sourceOperationId: trigger.operationId,
+      },
+    };
+  }
   const f = d.features?.find(
     (x) => x.featureId === c.featureId && x.specialAttack && x.specialSave,
   );

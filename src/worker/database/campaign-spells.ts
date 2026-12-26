@@ -1,4 +1,9 @@
 import {
+  recordConductivity,
+  combatCastingBonus,
+} from "@/shared/rules-engine/dnd35-feat-fifth-sixth";
+import { psionicContextBonus } from "@/shared/rules-engine/dnd35-psionic-feats";
+import {
   resolveCharacterMovement,
   resolveActionReactions,
   resolveConstructMovementReactions,
@@ -81,7 +86,11 @@ import {
 } from "@/shared/rules-engine/dnd35-bard";
 import { campaignRulesEngine } from "@/shared/rules-engine";
 import { barbarianCommandSchema, updateBarbarian } from "@/shared/rules-engine/dnd35-barbarian";
-import { advanceMagicCraft, advanceMundaneCraft } from "@/shared/rules-engine/dnd35-crafting";
+import {
+  advanceMagicCraft,
+  advanceMundaneCraft,
+  advancePsionicCraft,
+} from "@/shared/rules-engine/dnd35-crafting";
 import {
   artificerWorkshopSchema,
   artificerWorkshop,
@@ -1861,6 +1870,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const d = parsed.data,
         request = JSON.stringify({
           specialAttack: true,
+          conditionAction: d.featureId === "conductivity",
           ...d,
         });
       const read = () =>
@@ -1912,7 +1922,11 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         .first<{ caster: string; target: string; clock: string | null }>();
       if (!row) return null;
       const clock = row.clock ? JSON.parse(row.clock) : null;
-      if (clock?.status === "active" && clock.order[clock.turn]?.characterId !== d.characterId)
+      if (
+        d.featureId !== "conductivity" &&
+        clock?.status === "active" &&
+        clock.order[clock.turn]?.characterId !== d.characterId
+      )
         return null;
       if (!clock) return null;
       const target = JSON.parse(row.target);
@@ -1928,6 +1942,24 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             ?.statistics.find((x) => x.key === "save." + kind)?.value,
       );
       if (!updated) return null;
+      const source = characterSheetSchema.safeParse(JSON.parse(row.caster));
+      const damageType =
+        source.success && source.data.system === CampaignSystem.Dnd35
+          ? source.data.details?.features?.find((x) => x.featureId === d.featureId)?.specialSave
+              ?.effect
+          : undefined;
+      const recordedTarget =
+        updated.result.targetChanged &&
+        (d.featureId === "conductivity" ||
+          (damageType?.kind === "damage" && damageType.type === "electricity"))
+          ? recordConductivity(
+              updated.targetSheet,
+              updated.result.damage,
+              "electricity",
+              clock,
+              d.operationId,
+            )
+          : updated.targetSheet;
       const result = {
         operationId: d.operationId,
         revision: d.expectedRevision + 1,
@@ -1935,11 +1967,13 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         ...updated.result,
       };
       const channelGate =
-        " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
-        branch +
-        " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
-        branch +
-        " AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)";
+        d.featureId === "conductivity"
+          ? ""
+          : " AND NOT EXISTS(SELECT 1 FROM campaign_combat_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+            branch +
+            " AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?) AND NOT EXISTS(SELECT 1 FROM campaign_spell_receipts r WHERE r.campaign_id=c.id AND r.branch=" +
+            branch +
+            " AND coalesce(json_extract(r.request,'$.conditionAction'),0)=0 AND json_extract(r.request,'$.encounterId')=? AND json_extract(r.request,'$.encounterVersion')=?)";
       const commit = crypto.randomUUID(),
         p = primary(),
         proof =
@@ -1968,10 +2002,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             row.caster,
             row.target,
             row.clock,
-            d.encounterId,
-            d.encounterVersion,
-            d.encounterId,
-            d.encounterVersion,
+            ...(channelGate
+              ? [d.encounterId, d.encounterVersion, d.encounterId, d.encounterVersion]
+              : []),
           ),
         p
           .prepare(
@@ -1995,7 +2028,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
                     proof,
                 )
                 .bind(
-                  JSON.stringify(updated.targetSheet),
+                  JSON.stringify(recordedTarget),
                   args[1],
                   d.targetId,
                   d.targetRevision,
@@ -2250,16 +2283,21 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         !!casterOriginal.data.details?.featContext?.tacticalPosition?.side;
       const reactionsRows = mapped ? await reactionRows(campaignId, clock, args[1]) : [];
       if (!reactionsRows) return null;
-      const reaction = mapped
-        ? resolveActionReactions(
-            JSON.parse(row.caster),
-            d.characterId,
-            reactionsRows.map((x) => ({ characterId: x.characterId, sheet: JSON.parse(x.sheet) })),
-            clock,
-            roll,
-          )
-        : null;
-      if (mapped && !reaction) return null;
+      const reaction =
+        mapped && !d.defensively
+          ? resolveActionReactions(
+              JSON.parse(row.caster),
+              d.characterId,
+              reactionsRows.map((x) => ({
+                characterId: x.characterId,
+                sheet: JSON.parse(x.sheet),
+              })),
+              clock,
+              roll,
+            )
+          : null;
+      if (mapped && !d.defensively && !reaction) return null;
+      if (d.defensively && !mapped) return null;
 
       const conMod = reaction
         ? campaignRulesEngine
@@ -2274,6 +2312,23 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             modifier = conMod ?? 0;
           return { roll: die, dc, modifier, success: die + modifier >= dc };
         });
+      if (
+        d.defensively &&
+        casterOriginal.success &&
+        casterOriginal.data.system === CampaignSystem.Dnd35
+      ) {
+        const modifier =
+          (campaignRulesEngine
+            .evaluate(
+              { system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 },
+              casterOriginal.data,
+            )
+            ?.statistics.find((x) => x.key === "skill.concentration")?.value ?? 0) +
+          psionicContextBonus(casterOriginal.data, "manifest-defensively");
+        const die = roll(20),
+          dc = 16;
+        concentration.push({ roll: die, dc, modifier, success: die + modifier >= dc });
+      }
       const interrupted = !!reaction?.stopped || concentration.some((x) => !x.success);
       const changedTarget = reaction?.updates.find((x) => x.characterId === d.targetId)?.sheet;
       const changedChain = chainRows.map((x) => ({
@@ -2292,7 +2347,11 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         interrupted,
       );
       if (!updated) return null;
-      const { sheet: spentSheet, targetSheet, secondary, ...outcome } = updated;
+      const { sheet: spentSheet, targetSheet: baseTarget, secondary, ...outcome } = updated;
+      const targetSheet =
+        d.energy === "electricity" && updated.damage
+          ? recordConductivity(baseTarget, updated.damage, "electricity", clock, d.operationId)
+          : baseTarget;
       const sheet =
         reaction?.stopped && spentSheet.system === CampaignSystem.Dnd35
           ? characterSheetSchema.parse({
@@ -2314,9 +2373,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         operationId: d.operationId,
         revision: d.expectedRevision + 1,
         targetRevision: d.targetRevision + Number(targetChanged),
-        ...(reaction
+        ...(reaction || d.defensively
           ? {
-              provoked: reaction.reactions,
+              provoked: reaction?.reactions ?? [],
               interrupted,
               concentration,
             }
@@ -2414,7 +2473,11 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
                   proof,
               )
               .bind(
-                JSON.stringify(x.sheet),
+                JSON.stringify(
+                  d.energy === "electricity" && x.damage
+                    ? recordConductivity(x.sheet, x.damage, "electricity", clock, d.operationId)
+                    : x.sheet,
+                ),
                 args[1],
                 x.characterId,
                 chainRows.find((y) => y.characterId === x.characterId)!.revision,
@@ -4782,15 +4845,22 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
                 wallet,
                 () => roll(20),
               )
-            : advanceMagicCraft(
-                JSON.parse(row.sheet),
-                def,
-                { ...d, stage: d.stage, workDay: d.workDay },
-                wallet,
-                d.upgradeEntryId && upgradeDefinition
-                  ? { id: d.upgradeEntryId, definition: upgradeDefinition }
-                  : undefined,
-              )
+            : def.extension?.dnd35PsionicCraftRecipe
+              ? advancePsionicCraft(
+                  JSON.parse(row.sheet),
+                  def,
+                  { ...d, stage: d.stage, workDay: d.workDay },
+                  wallet,
+                )
+              : advanceMagicCraft(
+                  JSON.parse(row.sheet),
+                  def,
+                  { ...d, stage: d.stage, workDay: d.workDay },
+                  wallet,
+                  d.upgradeEntryId && upgradeDefinition
+                    ? { id: d.upgradeEntryId, definition: upgradeDefinition }
+                    : undefined,
+                )
           : craftClassicMagicItem(JSON.parse(row.sheet), def, d, row.balance);
       const updatedWallet = next && "wallet" in next ? next.wallet : null;
       if (!next) return null;
@@ -4834,7 +4904,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               })
               .safeParse(paid.augmentedAlchemy)
           : undefined;
-      const sheet =
+      let sheet =
         alchemyInstance?.success &&
         paid.quantity === 1 &&
         craftedSheet.system === CampaignSystem.Dnd35
@@ -4853,6 +4923,22 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               },
             })
           : craftedSheet;
+      if (
+        "psionicItem" in paid &&
+        paid.psionicItem &&
+        paid.quantity === 1 &&
+        sheet.system === CampaignSystem.Dnd35
+      )
+        sheet = characterSheetSchema.parse({
+          ...sheet,
+          details: {
+            ...sheet.details,
+            psionicItems: [
+              ...(sheet.details?.psionicItems ?? []),
+              { inventoryEntryId, itemId: d.itemId, ...paid.psionicItem },
+            ],
+          },
+        });
       const result = {
           ...paid,
           ...(paid.quantity === 1 ? { inventoryEntryId } : {}),
@@ -6165,16 +6251,18 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         !!original.data.details?.featContext?.tacticalPosition?.side;
       const rows = mapped ? await reactionRows(campaignId, clock, args[1]) : [];
       if (!rows) return null;
-      const reaction = mapped
-        ? resolveActionReactions(
-            JSON.parse(row.caster),
-            d.casterId,
-            rows.map((x) => ({ characterId: x.characterId, sheet: JSON.parse(x.sheet) })),
-            clock,
-            roll,
-          )
-        : null;
-      if (mapped && !reaction) return null;
+      const reaction =
+        mapped && !d.defensively
+          ? resolveActionReactions(
+              JSON.parse(row.caster),
+              d.casterId,
+              rows.map((x) => ({ characterId: x.characterId, sheet: JSON.parse(x.sheet) })),
+              clock,
+              roll,
+            )
+          : null;
+      if (mapped && !d.defensively && !reaction) return null;
+      if (d.defensively && !mapped) return null;
       const modifier = reaction
         ? (campaignRulesEngine
             .evaluate(pin, reaction.sheet)
@@ -6187,6 +6275,16 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             dc = 10 + x.damage + d.level;
           return { roll: die, dc, modifier, success: die + modifier >= dc };
         });
+      if (d.defensively && original.success && original.data.system === CampaignSystem.Dnd35) {
+        const modifier =
+          (campaignRulesEngine
+            .evaluate(pin, original.data)
+            ?.statistics.find((x) => x.key === "skill.concentration")?.value ?? 0) +
+          combatCastingBonus(original.data, "cast-defensively");
+        const die = roll(20),
+          dc = 15 + d.level;
+        castingConcentration.push({ roll: die, dc, modifier, success: die + modifier >= dc });
+      }
       const interrupted = !!reaction?.stopped || castingConcentration.some((x) => !x.success);
       const reacted = (id: string) => reaction?.updates.find((x) => x.characterId === id)?.sheet;
       const currentTarget = (id: string) =>
@@ -6216,11 +6314,14 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       if (!computed) return null;
       const spent = computed.casterSheet;
       const casterSheet =
-        interrupted && reaction && spent.system === CampaignSystem.Dnd35
+        interrupted && (reaction || original.success) && spent.system === CampaignSystem.Dnd35
           ? characterSheetSchema.parse({
-              ...reaction.sheet,
+              ...(reaction?.sheet ?? original.data),
               details: {
-                ...reaction.sheet.details,
+                ...(reaction?.sheet?.details ??
+                  (original.success && original.data.system === CampaignSystem.Dnd35
+                    ? original.data.details
+                    : undefined)),
                 spellcasting: spent.details?.spellcasting,
                 resources: spent.details?.resources,
               },
@@ -6237,7 +6338,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         void unused;
         void unusedSlots;
         void unusedMagnitude;
-        const targetSheet = interrupted
+        let targetSheet = interrupted
           ? t.self
             ? casterSheet
             : characterSheetSchema.parse(currentTarget(t.id))
@@ -6249,6 +6350,18 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         const out = interrupted
           ? { healing: 0, damage: 0, previousHp: hp, remainingHp: hp }
           : computedOut;
+        const effect =
+          definition.kind === "spell" ? definition.data.resolution?.effects[0] : undefined;
+        if (
+          !interrupted &&
+          !t.self &&
+          effect?.kind === "damage" &&
+          effect.damageType === "electricity" &&
+          out.damage
+        )
+          targetSheet = characterSheetSchema.parse(
+            recordConductivity(targetSheet, out.damage, "electricity", clock, d.operationId),
+          );
         const revision = d.targets.find((x) => x.targetId === t.id)?.targetRevision ?? 0;
         const changed =
           !!reacted(t.id) ||
@@ -6285,7 +6398,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         spellRevision: d.spellRevision,
         level: d.level,
         slotsUsed: computed.slotsUsed,
-        ...(reaction ? { provoked: reaction.reactions, interrupted, castingConcentration } : {}),
+        ...(reaction || d.defensively
+          ? { provoked: reaction?.reactions ?? [], interrupted, castingConcentration }
+          : {}),
         targets: updated.map((t) => t.result),
       });
       if (JSON.stringify(result).length >= 4000 || request.length >= 4000) return null;
@@ -6589,16 +6704,18 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         !!casterOriginal.data.details?.featContext?.tacticalPosition?.side;
       const rows = provoking ? await reactionRows(campaignId, clock, args[1]) : [];
       if (!rows) return null;
-      const reaction = provoking
-        ? resolveActionReactions(
-            JSON.parse(row.caster),
-            d.casterId,
-            rows.map((x) => ({ characterId: x.characterId, sheet: JSON.parse(x.sheet) })),
-            clock,
-            roll,
-          )
-        : null;
-      if (provoking && !reaction) return null;
+      const reaction =
+        provoking && !d.defensively
+          ? resolveActionReactions(
+              JSON.parse(row.caster),
+              d.casterId,
+              rows.map((x) => ({ characterId: x.characterId, sheet: JSON.parse(x.sheet) })),
+              clock,
+              roll,
+            )
+          : null;
+      if (provoking && !d.defensively && !reaction) return null;
+      if (d.defensively && !provoking) return null;
       const reactedTarget = reaction?.updates.find((x) => x.characterId === d.targetId)?.sheet;
       const modifier = reaction
         ? (campaignRulesEngine
@@ -6612,6 +6729,20 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             dc = 10 + x.damage + d.level;
           return { roll: die, dc, modifier, success: die + modifier >= dc };
         });
+      if (
+        d.defensively &&
+        casterOriginal.success &&
+        casterOriginal.data.system === CampaignSystem.Dnd35
+      ) {
+        const modifier =
+          (campaignRulesEngine
+            .evaluate(pin, casterOriginal.data)
+            ?.statistics.find((x) => x.key === "skill.concentration")?.value ?? 0) +
+          combatCastingBonus(casterOriginal.data, "cast-defensively");
+        const die = roll(20),
+          dc = 15 + d.level;
+        castingConcentration.push({ roll: die, dc, modifier, success: die + modifier >= dc });
+      }
       const interrupted = !!reaction?.stopped || castingConcentration.some((x) => !x.success);
       // For a lost spell, validate the declared spell and calculate its actual
       // expenditure using the pre-injury caster, but discard its effects.
@@ -6787,11 +6918,15 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         }
       }
       if (interrupted) {
-        if (!reaction || casterSheet.system !== CampaignSystem.Dnd35) return null;
+        if ((!reaction && !casterOriginal.success) || casterSheet.system !== CampaignSystem.Dnd35)
+          return null;
         casterSheet = characterSheetSchema.parse({
-          ...reaction.sheet,
+          ...(reaction?.sheet ?? casterOriginal.data),
           details: {
-            ...reaction.sheet.details,
+            ...(reaction?.sheet?.details ??
+              (casterOriginal.success && casterOriginal.data.system === CampaignSystem.Dnd35
+                ? casterOriginal.data.details
+                : undefined)),
             spellcasting: casterSheet.details?.spellcasting,
             resources: casterSheet.details?.resources,
           },
@@ -6813,6 +6948,20 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           previousHp: hp,
           remainingHp: hp,
         };
+      }
+      const damageEffect =
+        definition.kind === "spell" ? definition.data.resolution?.effects[0] : undefined;
+      if (
+        clock?.status === "active" &&
+        !interrupted &&
+        out.damage &&
+        damageEffect?.kind === "damage" &&
+        damageEffect.damageType === "electricity"
+      ) {
+        targetSheet = characterSheetSchema.parse(
+          recordConductivity(targetSheet, out.damage, "electricity", clock, d.operationId),
+        );
+        if (self) casterSheet = targetSheet;
       }
       const targetChanged =
         !!reactedTarget ||
@@ -6838,7 +6987,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         targetRevision:
           d.targetRevision + (self || targetChanged || counterUpdate?.id === d.targetId ? 1 : 0),
         ...out,
-        ...(reaction ? { provoked: reaction.reactions, interrupted, castingConcentration } : {}),
+        ...(reaction || d.defensively
+          ? { provoked: reaction?.reactions ?? [], interrupted, castingConcentration }
+          : {}),
         ...(counterUpdate ? { counterspell: counterUpdate.result } : {}),
       });
       const commit = crypto.randomUUID(),

@@ -5,11 +5,19 @@ import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { getPlatformProxy } from "wrangler";
 import { pin } from "./srd35-spells.mjs";
+import { psionicCraftRecords } from "./srd35-psionic-crafting.mjs";
 import { craftingRecords } from "./srd35-crafting.mjs";
 const [mode, source] = process.argv.slice(2);
 assert.ok(
-  ["--run-dev", "--validate", "--masterwork-dev", "--extra-dev", "--wondrous-dev"].includes(mode) &&
-    source,
+  [
+    "--run-dev",
+    "--validate",
+    "--masterwork-dev",
+    "--extra-dev",
+    "--wondrous-dev",
+    "--psionic-dev",
+    "--psionic-validate",
+  ].includes(mode) && source,
 );
 const require = createRequire(import.meta.url),
   { build } = createRequire(require.resolve("wrangler/package.json"))("esbuild");
@@ -40,7 +48,9 @@ try {
     entitySearchFromEnv,
     createPluginEmbedder,
   } = await import("file://" + file);
-  const records = craftingRecords(source)
+  const records = (
+    mode.startsWith("--psionic-") ? psionicCraftRecords(source) : craftingRecords(source)
+  )
     .filter((r) =>
       mode === "--masterwork-dev"
         ? r.id.startsWith("srd35-masterwork-")
@@ -57,7 +67,7 @@ try {
     .map((r) => d20EntitySchema.parse(r));
   const metas = await Promise.all(records.map(d20VectorMetadata));
   console.log("Validated", records.length, "crafting recipes");
-  if (mode !== "--validate") {
+  if (!["--validate", "--psionic-validate"].includes(mode)) {
     const configPath = join(temp, "wrangler.json");
     await writeFile(
       configPath,

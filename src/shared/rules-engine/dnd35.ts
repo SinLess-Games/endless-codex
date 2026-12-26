@@ -1,3 +1,4 @@
+import { expertiseDodge, opportunityAllowance } from "./dnd35-feat-fifth-sixth";
 import { bulwarkDefense } from "./dnd35-feat-fourth-ten";
 import { blindingSpeedActive, blindsightRange } from "./dnd35-feat-third-ten";
 import { armorSkinBonus } from "./dnd35-feat-next-ten";
@@ -181,6 +182,11 @@ export const dnd35Rules: RulesetPlugin = {
           }),
         );
     }
+    statistics.push(
+      statistic("combat.opportunity-attacks", {
+        maximum: opportunityAllowance(sheet, state.has("flat-footed")),
+      }),
+    );
     const c = d?.combat;
     const ac = c?.armorClass;
     if (ac) {
@@ -222,7 +228,10 @@ export const dnd35Rules: RulesetPlugin = {
           dexterity: dex,
           dodge: state.loseDex
             ? 0
-            : (ac.dodge ?? 0) + Number(blindingSpeedActive(sheet)) + (bulwark?.dodge ?? 0),
+            : (ac.dodge ?? 0) +
+              Number(blindingSpeedActive(sheet)) +
+              (bulwark?.dodge ?? 0) +
+              expertiseDodge(sheet),
         }),
       );
       statistics.push(
@@ -235,7 +244,10 @@ export const dnd35Rules: RulesetPlugin = {
                 dexterity: dex,
                 dodge: state.loseDex
                   ? 0
-                  : (ac.dodge ?? 0) + Number(blindingSpeedActive(sheet)) + (bulwark?.dodge ?? 0),
+                  : (ac.dodge ?? 0) +
+                    Number(blindingSpeedActive(sheet)) +
+                    (bulwark?.dodge ?? 0) +
+                    expertiseDodge(sheet),
               }
             : { recordedOverride: ac.touchOverride },
         ),

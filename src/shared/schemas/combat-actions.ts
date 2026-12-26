@@ -39,6 +39,7 @@ export const combatAttackSchema = z
       .optional(),
     coupDeGrace: z.literal(true).optional(),
     powerAttack: z.number().int().min(1).max(20).optional(),
+    combatExpertise: z.number().int().min(1).max(5).optional(),
   })
   .refine((v) => v.attackerId !== v.targetId, "Self attack unsupported");
 const attackOutcome = z.strictObject({

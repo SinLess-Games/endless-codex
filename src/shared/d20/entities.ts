@@ -172,6 +172,11 @@ const magicItem = item.extend({
       "legacy",
       "enhancement",
       "intelligent",
+      "cognizance-crystal",
+      "dorje",
+      "psicrown",
+      "psionic-arms-and-armor",
+      "psionic-construct",
     ])
     .optional(),
   treasureTiers: z

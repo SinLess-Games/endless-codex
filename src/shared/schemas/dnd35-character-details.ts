@@ -437,6 +437,18 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
       movementReactions: z
         .strictObject({ encounterId: z.uuid(), round: whole, used: whole })
         .optional(),
+      expertise: z
+        .strictObject({ encounterId: z.uuid(), expiresVersion: whole, amount: whole })
+        .optional(),
+      immolation: z.strictObject({ encounterId: z.uuid(), expiresVersion: whole }).optional(),
+      conductivity: z
+        .strictObject({
+          encounterId: z.uuid(),
+          version: whole,
+          damage: whole,
+          operationId: z.uuid(),
+        })
+        .optional(),
       cloakDance: z
         .strictObject({
           encounterId: z.uuid(),
@@ -574,6 +586,24 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
     .optional(),
   spellRulesMode: z.enum(["recorded", "core-class"]).optional(),
   spellcasting: z.array(casting).max(32).optional(),
+  psionicItems: z
+    .array(
+      z.strictObject({
+        inventoryEntryId: ref,
+        itemId: ref,
+        category: z.enum([
+          "cognizance-crystal",
+          "dorje",
+          "psicrown",
+          "arms-and-armor",
+          "construct",
+        ]),
+        capacity: whole,
+        remaining: whole,
+      }),
+    )
+    .max(500)
+    .optional(),
   psionics: z
     .strictObject({
       manifesterLevel: whole.optional(),

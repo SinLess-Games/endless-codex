@@ -23,6 +23,7 @@ export const targetedPowerSchema = z.strictObject({
   encounterId: z.uuid(),
   encounterVersion: z.number().int().positive(),
   confirmed: z.literal(true),
+  defensively: z.literal(true).optional(),
   powerId: z.enum(["srd35-power-mind-thrust", "srd35-power-energy-ray"]),
   energy: z.enum(["cold", "electricity", "fire", "sonic"]).optional(),
   metalArmor: z.literal(true).optional(),

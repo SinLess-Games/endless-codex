@@ -1,4 +1,5 @@
 import { withoutOpposedPsionicInsight } from "./dnd35-feat-fourth-ten";
+import { combatCastingBonus } from "./dnd35-feat-fifth-sixth";
 import { psionicContextBonus } from "./dnd35-psionic-feats";
 import { availablePowerPoints } from "./dnd35-weapon-properties";
 import { familiarMasterBonus } from "./dnd35-sorcerer";
@@ -175,6 +176,8 @@ const table: Readonly<Record<string, Readonly<Record<string, Task>>>> = {
   },
   concentration: {
     "cast-defensively": spell(15, { retry: false }),
+    "cast-grappled": spell(20, { retry: false }),
+    "cast-pinned": spell(20, { retry: false }),
     distracted: ctx({ retry: false }),
     "manifest-defensively": power(15, { retry: false, take10: false }),
     "manifest-without-display": power(15, { retry: false }),
@@ -448,7 +451,8 @@ export function resolveClassicSkillAction(
       d.context.psionicDiscipline
   )
     modifier += 2;
-  if (s.key === "concentration") modifier += psionicContextBonus(a.data, d.task);
+  if (s.key === "concentration")
+    modifier += psionicContextBonus(a.data, d.task) + combatCastingBonus(a.data, d.task);
   if (
     s.key === "concentration" &&
     d.task === "gain-psionic-focus" &&

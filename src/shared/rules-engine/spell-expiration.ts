@@ -58,6 +58,8 @@ export function expireEncounterSpellEffects(
     !!x &&
     (encounterId === null || x.encounterId === encounterId) &&
     (ended || (version !== undefined && version >= x.expiresVersion));
+  const expertiseExpired = featTimed(details.featContext?.expertise),
+    immolationExpired = featTimed(details.featContext?.immolation);
   const cloakExpired = featTimed(details.featContext?.cloakDance),
     stanceExpired = featTimed(details.featContext?.defensiveStanceActive);
   const bsExpired =
@@ -105,6 +107,8 @@ export function expireEncounterSpellEffects(
     !!temp && (expired(temp.encounterId, temp.expiresRound) || concentrationExpired);
   if (
     JSON.stringify(summons) === JSON.stringify(nextSummons) &&
+    !expertiseExpired &&
+    !immolationExpired &&
     !bsExpired &&
     !cloakExpired &&
     !stanceExpired &&
@@ -152,12 +156,14 @@ export function expireEncounterSpellEffects(
     details: {
       ...details,
       ...(alchemy ? { alchemicalEffects: nextAlchemy } : {}),
-      ...(bsExpired || cloakExpired || stanceExpired
+      ...(bsExpired || cloakExpired || stanceExpired || expertiseExpired || immolationExpired
         ? {
             featContext: {
               ...details.featContext,
               ...(bsExpired ? { blindingSpeed: { ...bs, active: undefined } } : {}),
               ...(cloakExpired ? { cloakDance: undefined } : {}),
+              ...(expertiseExpired ? { expertise: undefined } : {}),
+              ...(immolationExpired ? { immolation: undefined } : {}),
               ...(stanceExpired ? { defensiveStanceActive: undefined } : {}),
             },
           }

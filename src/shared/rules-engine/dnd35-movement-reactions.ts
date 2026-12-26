@@ -1,3 +1,4 @@
+import { opportunityAllowance } from "./dnd35-feat-fifth-sixth";
 import {
   CampaignSystem,
   characterSheetSchema,
@@ -138,14 +139,7 @@ export function resolveConstructMovementReactions(
           (!reflexes && (state.has("flat-footed") || (clock.round === 1 && index > clock.turn)))
         )
           continue;
-        const budget =
-          1 +
-          (reflexes
-            ? Math.max(
-                0,
-                Math.floor((state.effectiveAbility("dex", actor.abilityScores.dex) - 10) / 2),
-              )
-            : 0);
+        const budget = opportunityAllowance(actor, false);
         const ledger = actor.details?.featContext?.movementReactions;
         const used =
           ledger?.encounterId === clock.encounterId && ledger.round === clock.round
@@ -374,14 +368,7 @@ export function resolveCharacterMovement(
             (enemyState.has("flat-footed") || (clock.round === 1 && index > clock.turn)))
         )
           continue;
-        const budget =
-          1 +
-          (reflexes
-            ? Math.max(
-                0,
-                Math.floor((enemyState.effectiveAbility("dex", actor.abilityScores.dex) - 10) / 2),
-              )
-            : 0);
+        const budget = opportunityAllowance(actor, false);
         const ledger = actor.details?.featContext?.movementReactions;
         const used =
           ledger?.encounterId === clock.encounterId && ledger.round === clock.round

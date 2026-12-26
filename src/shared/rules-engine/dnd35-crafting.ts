@@ -1,3 +1,5 @@
+import { spendPowerPoints } from "./dnd35-weapon-properties";
+import { epicCraftQuote, psionicCraftQuote } from "./dnd35-feat-fifth-sixth";
 import { augmentedAlchemy, reviewedAlchemyProfile } from "./dnd35-feat-next-ten";
 import { spendCraftCopper, weights, type CraftingWallet } from "./dnd35-wallet";
 import { barbarianRage } from "./dnd35-barbarian";
@@ -160,6 +162,225 @@ function preservesMagicProperties(old: unknown, next: unknown) {
     b = propertyIds.safeParse(next ?? []);
   return a.success && b.success && a.data.every((id) => b.data.includes(id));
 }
+export const psionicCraftRecipeSchema = z.strictObject({
+  category: z.enum(["cognizance-crystal", "dorje", "psicrown", "arms-and-armor", "construct"]),
+  marketCopper: integer.min(1),
+  minimumManifester: z.number().int().min(1).max(200),
+  capacity: z.number().int().min(1).max(2000).optional(),
+  powers: z
+    .array(
+      z.strictObject({
+        id: identifier,
+        level: z.number().int().min(1).max(9),
+        points: z.number().int().min(1).max(200),
+        xp: integer.default(0),
+      }),
+    )
+    .max(16),
+  extraMaterialCopper: integer.default(0),
+  extraExperience: integer.default(0),
+});
+export function advancePsionicCraft(
+  raw: unknown,
+  entity: unknown,
+  command: {
+    operationId: string;
+    itemId: string;
+    itemRevision: number;
+    sourceId: string;
+    stage: z.infer<typeof craftingStages>;
+    workDay: number;
+    projectId?: string;
+    upgradeEntryId?: string;
+    addEnchantment?: boolean;
+  },
+  wallet: CraftingWallet,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    e = d20EntitySchema.safeParse(entity);
+  if (
+    !a.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    !e.success ||
+    e.data.kind !== "magic-item"
+  )
+    return null;
+  const s = a.data,
+    d = s.details,
+    p = d?.psionics,
+    item = e.data,
+    rp = psionicCraftRecipeSchema.safeParse(item.extension?.dnd35PsionicCraftRecipe);
+  if (
+    !d ||
+    !p ||
+    !rp.success ||
+    item.id !== command.itemId ||
+    item.revision !== command.itemRevision ||
+    item.metadata.visibility !== "catalog" ||
+    item.ruleset.system !== s.system ||
+    item.ruleset.rulesetVersion !== 1 ||
+    item.ruleset.sheetVersion !== 1 ||
+    item.data.artifactRank ||
+    item.data.unique ||
+    command.upgradeEntryId ||
+    command.addEnchantment
+  )
+    return null;
+  const r = rp.data,
+    cat =
+      r.category === "arms-and-armor"
+        ? "psionic-arms-and-armor"
+        : r.category === "construct"
+          ? "psionic-construct"
+          : r.category;
+  if (
+    item.data.category !== cat ||
+    !item.data.price ||
+    !Object.prototype.hasOwnProperty.call(weights, item.data.price.denomination) ||
+    item.data.price.amount * weights[item.data.price.denomination as keyof typeof weights] !==
+      r.marketCopper ||
+    command.sourceId !== "psionic"
+  )
+    return null;
+  const projects = d.magicCraftProjects ?? [],
+    project = projects.find((x) => x.id === command.projectId);
+  if (command.stage === "cancel") {
+    if (
+      !project ||
+      project.sourceId !== "psionic" ||
+      project.itemId !== item.id ||
+      project.itemRevision !== item.revision
+    )
+      return null;
+    return {
+      sheet: characterSheetSchema.parse({
+        ...s,
+        details: { ...d, magicCraftProjects: projects.filter((x) => x !== project) },
+      }),
+      wallet,
+      goldRemaining: wallet.gp,
+      goldSpent: 0,
+      copperSpent: 0,
+      experienceSpent: 0,
+      craftReserveSpent: 0,
+      days: 0,
+      quantity: 0,
+      projectId: project.id,
+      verifiedCraftExperience: undefined,
+      maximumCharges: undefined,
+    };
+  }
+  const quote = psionicCraftQuote(s, r.category, r.marketCopper),
+    ml = p.manifesterLevel ?? 0;
+  if (
+    !quote ||
+    !Number.isSafeInteger(command.workDay) ||
+    command.workDay < 1 ||
+    command.workDay <= (d.magicCraftLastDay ?? 0) ||
+    ml < r.minimumManifester ||
+    d.conditions?.length ||
+    d.combat?.concentration ||
+    d.mundaneCraftProjects?.length ||
+    new Set(r.powers.map((x) => x.id)).size !== r.powers.length ||
+    r.powers.some(
+      (x) =>
+        x.points > ml ||
+        x.points < 2 * x.level - 1 ||
+        !p.powers?.some((y) => y.powerId === x.id && y.level === x.level),
+    )
+  )
+    return null;
+  const capacity = r.capacity ?? 1;
+  if (
+    r.category === "cognizance-crystal" &&
+    (capacity < 1 ||
+      capacity > 17 ||
+      capacity % 2 === 0 ||
+      r.powers.length ||
+      r.minimumManifester < capacity ||
+      r.marketCopper !== 100000 * ((capacity + 1) / 2) ** 2)
+  )
+    return null;
+  if (
+    r.category === "dorje" &&
+    (capacity !== 50 || r.powers.length !== 1 || item.data.maximumCharges !== 50)
+  )
+    return null;
+  if (r.category === "psicrown" && (capacity !== 50 * r.minimumManifester || !r.powers.length))
+    return null;
+  if (command.stage === "start" && (command.projectId || projects.length)) return null;
+  if (
+    command.stage === "work" &&
+    (!project ||
+      project.sourceId !== command.sourceId ||
+      project.itemId !== item.id ||
+      project.itemRevision !== item.revision ||
+      project.lastDay >= command.workDay)
+  )
+    return null;
+  const daily = r.powers.reduce((n, x) => n + x.points, 0),
+    extraXp =
+      r.extraExperience +
+      r.powers.reduce(
+        (n, x) => n + x.xp * (["dorje", "psicrown"].includes(r.category) ? 50 : 1),
+        0,
+      );
+  if (daily > (p.currentPowerPoints ?? 0)) return null;
+  const xp = command.stage === "start" ? quote.experience + extraXp : 0,
+    copper = command.stage === "start" ? quote.materialCopper + r.extraMaterialCopper : 0;
+  const nextWallet = spendCraftCopper(wallet, copper);
+  if (!nextWallet || !classicCanSpendExperience(s, xp)) return null;
+  const current = {
+    id: project?.id ?? command.operationId,
+    itemId: item.id,
+    itemRevision: item.revision,
+    sourceId: "psionic",
+    totalDays: project?.totalDays ?? quote.days,
+    workedDays: (project?.workedDays ?? 0) + 1,
+    lastDay: command.workDay,
+    craftExperience: project?.craftExperience ?? xp,
+    charges: r.category === "dorje" ? 50 : 1,
+  };
+  const done = current.workedDays >= current.totalDays;
+  const next = characterSheetSchema.safeParse({
+    ...s,
+    experience: s.experience - xp,
+    details: {
+      ...d,
+      psionics: {
+        ...spendPowerPoints({ ...p, temporaryPowerPoints: 0 }, daily),
+        temporaryPowerPoints: p.temporaryPowerPoints,
+      },
+      magicCraftLastDay: command.workDay,
+      magicCraftProjects: [...projects.filter((x) => x !== project), ...(done ? [] : [current])],
+    },
+  });
+  if (!next.success) return null;
+  return {
+    sheet: next.data,
+    wallet: nextWallet,
+    goldRemaining: nextWallet.gp,
+    goldSpent: wallet.gp - nextWallet.gp,
+    copperSpent: copper,
+    experienceSpent: xp,
+    craftReserveSpent: 0,
+    days: current.totalDays,
+    quantity: done ? 1 : 0,
+    projectId: current.id,
+    verifiedCraftExperience: undefined,
+    maximumCharges: undefined,
+    ...(done
+      ? {
+          psionicItem: {
+            category: r.category,
+            capacity,
+            remaining: r.category === "cognizance-crystal" ? 0 : capacity,
+          },
+        }
+      : {}),
+  };
+}
+
 export const craftingStages = z.enum(["start", "work", "cancel"]);
 export function advanceMagicCraft(
   raw: unknown,
@@ -214,6 +435,25 @@ export function advanceMagicCraft(
       r.basePriceCopper + r.mundaneCostCopper + r.extraMaterialCopper + 500 * r.extraExperience
   )
     return null;
+  if (item.extension?.dnd35EpicRecipe === true) {
+    if (command.upgradeEntryId || command.addEnchantment) return null;
+    const family = r.family === "shield" ? "armor" : r.family;
+    if (!(
+      family === "armor" ||
+      family === "weapon" ||
+      family === "rod" ||
+      family === "staff" ||
+      family === "wondrous"
+    ))
+      return null;
+    const quote = epicCraftQuote(sheet, family, r.basePriceCopper);
+    if (!quote) return null;
+    cost = {
+      copper: quote.materialCopper + r.mundaneCostCopper + r.extraMaterialCopper,
+      experience: quote.experience + r.extraExperience,
+      days: quote.days,
+    };
+  }
   const { stage, workDay } = command;
   if (
     !Number.isSafeInteger(workDay) ||
