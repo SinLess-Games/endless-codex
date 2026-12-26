@@ -3223,6 +3223,291 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       now,
     );
     if (!endedCounter) throw Error("counter encounter not ended");
+    // A threatened caster loses the prepared spell after a failed
+    // concentration check without granting the effect or rerolling damage.
+    const threatenedCaster = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Threatened caster fixture" },
+      now,
+    );
+    const threatEnemy = await store.createCharacter(
+      player.token,
+      campaign.id,
+      { name: "Threatening creature fixture" },
+      now,
+    );
+    if (!threatenedCaster || !threatEnemy) throw Error("spell provocation fixtures");
+    const writeSpellFixture = (id: string, sheet: unknown) =>
+      sql(
+        "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+        JSON.stringify(sheet),
+        id,
+      ).run();
+    const casterTemplate = {
+      ...spellFixture,
+      details: {
+        ...spellFixture.details,
+        combat: { armorClass: {}, hitPoints: { current: 100, maximum: 100 } },
+      },
+    };
+    const enemyTemplate = {
+      ...base,
+      details: {
+        identity: { creatureTypeId: "humanoid" },
+        feats: [{ featId: "combat-reflexes" }],
+        combat: {
+          armorClass: {},
+          hitPoints: { current: 100, maximum: 100 },
+          attacks: [
+            {
+              id: "claw",
+              label: "Claw",
+              mode: "natural",
+              attackBonuses: [30],
+              damage: "1d6+15",
+              damageType: ["slashing"],
+            },
+          ],
+        },
+      },
+    };
+    await writeSpellFixture(threatenedCaster.id, casterTemplate);
+    await writeSpellFixture(threatEnemy.id, enemyTemplate);
+    let castingClock = await createCampaignEncounterStore(
+      binding,
+      (() => {
+        let n = 0;
+        return () => [20, 1][n++ % 2];
+      })(),
+    ).start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: endedCounter.version,
+        participants: [
+          { characterId: threatenedCaster.id, sheetRevision: 1 },
+          { characterId: threatEnemy.id, sheetRevision: 1 },
+        ],
+      },
+      now,
+    );
+    if (!castingClock) throw Error("spell provocation clock");
+    for (
+      let i = 0;
+      i < 2 && castingClock.order[castingClock.turn].characterId !== threatenedCaster.id;
+      i++
+    ) {
+      castingClock = await currentOrder.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedVersion: castingClock.version,
+          expectedBranch: 0,
+          action: "advance",
+        },
+        now,
+      );
+      if (!castingClock) throw Error("spell provocation turn");
+    }
+    const castEnc = castingClock.encounterId;
+    await writeSpellFixture(threatenedCaster.id, {
+      ...casterTemplate,
+      details: {
+        ...casterTemplate.details,
+        featContext: { tacticalPosition: { encounterId: castEnc, side: "party", x: 0, y: 0 } },
+      },
+    });
+    await writeSpellFixture(threatEnemy.id, {
+      ...enemyTemplate,
+      details: {
+        ...enemyTemplate.details,
+        featContext: { tacticalPosition: { encounterId: castEnc, side: "enemy", x: 1, y: 0 } },
+      },
+    });
+    const doomedCast = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      casterId: threatenedCaster.id,
+      targetId: threatenedCaster.id,
+      casterRevision: 1,
+      targetRevision: 1,
+      sourceId: "wizard",
+      spellId: incomingId,
+      spellRevision: 1,
+      level: 1,
+      encounterId: castEnc,
+      encounterVersion: castingClock.version,
+    };
+    const provokedSpellStore = createCampaignSpellStore(binding, (n) => n);
+    const spellPair = await Promise.all([
+      provokedSpellStore.cast(owner.token, campaign.id, doomedCast, now),
+      provokedSpellStore.cast(owner.token, campaign.id, doomedCast, now),
+    ]);
+    expect(spellPair[0]).toMatchObject({
+      interrupted: true,
+      healing: 0,
+      slotsUsed: 1,
+      provoked: [{ characterId: threatEnemy.id, damage: 42 }],
+      castingConcentration: [{ dc: 53, success: false }],
+    });
+    expect(spellPair[1]).toEqual(spellPair[0]);
+    expect(
+      await store.readSheet(player.token, campaign.id, threatenedCaster.id, now),
+    ).toMatchObject({
+      revision: 2,
+      sheet: {
+        details: {
+          combat: { hitPoints: { current: 58 } },
+          spellcasting: [{ slots: [{ used: 1 }], spells: [{ expended: 1 }] }],
+        },
+      },
+    });
+    const endedProvoked = await currentOrder.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedVersion: castingClock.version,
+        expectedBranch: 0,
+        action: "end",
+      },
+      now,
+    );
+    if (!endedProvoked) throw Error("spell provocation end");
+    const areaProvCaster = await store.readSheet(
+      player.token,
+      campaign.id,
+      threatenedCaster.id,
+      now,
+    );
+    const areaProvEnemy = await store.readSheet(player.token, campaign.id, threatEnemy.id, now);
+    if (!areaProvCaster || !areaProvEnemy) throw Error("area provocation fixture");
+    const areaCasterTemplate = {
+      ...casterTemplate,
+      abilityScores: { ...casterTemplate.abilityScores, wis: 18 },
+      details: {
+        ...casterTemplate.details,
+        spellcasting: [
+          {
+            sourceId: "cleric",
+            tradition: "divine",
+            ability: "wis",
+            castingMode: "spontaneous",
+            casterLevel: 3,
+            slots: [{ level: 1, base: 2 }],
+            spells: [{ spellId: areaId, level: 1, known: true }],
+          },
+        ],
+      },
+    };
+    await writeSpellFixture(threatenedCaster.id, areaCasterTemplate);
+    await writeSpellFixture(threatEnemy.id, enemyTemplate);
+    let areaProvClock = await createCampaignEncounterStore(
+      binding,
+      (() => {
+        let n = 0;
+        return () => [20, 1][n++ % 2];
+      })(),
+    ).start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: endedProvoked.version,
+        participants: [
+          { characterId: threatenedCaster.id, sheetRevision: areaProvCaster.revision },
+          { characterId: threatEnemy.id, sheetRevision: areaProvEnemy.revision },
+        ],
+      },
+      now,
+    );
+    if (!areaProvClock) throw Error("area provocation clock");
+    for (
+      let i = 0;
+      i < 2 && areaProvClock.order[areaProvClock.turn].characterId !== threatenedCaster.id;
+      i++
+    ) {
+      areaProvClock = await currentOrder.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedVersion: areaProvClock.version,
+          expectedBranch: 0,
+          action: "advance",
+        },
+        now,
+      );
+      if (!areaProvClock) throw Error("area provocation turn");
+    }
+    const areaProvId = areaProvClock.encounterId;
+    await writeSpellFixture(threatenedCaster.id, {
+      ...areaCasterTemplate,
+      details: {
+        ...areaCasterTemplate.details,
+        featContext: { tacticalPosition: { encounterId: areaProvId, side: "party", x: 0, y: 0 } },
+      },
+    });
+    await writeSpellFixture(threatEnemy.id, {
+      ...enemyTemplate,
+      details: {
+        ...enemyTemplate.details,
+        combat: { ...enemyTemplate.details.combat, savingThrows: { reflex: { base: 0 } } },
+        featContext: { tacticalPosition: { encounterId: areaProvId, side: "enemy", x: 1, y: 0 } },
+      },
+    });
+    const areaProvCast = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      casterId: threatenedCaster.id,
+      casterRevision: areaProvCaster.revision,
+      sourceId: "cleric",
+      spellId: areaId,
+      spellRevision: 1,
+      level: 1,
+      encounterId: areaProvId,
+      encounterVersion: areaProvClock.version,
+      targets: [{ targetId: threatEnemy.id, targetRevision: areaProvEnemy.revision }],
+    };
+    const areaProvPair = await Promise.all([
+      provokedSpellStore.castArea(owner.token, campaign.id, areaProvCast, now),
+      provokedSpellStore.castArea(owner.token, campaign.id, areaProvCast, now),
+    ]);
+    expect(areaProvPair[0]).toMatchObject({
+      interrupted: true,
+      slotsUsed: 1,
+      provoked: [{ characterId: threatEnemy.id, damage: 42 }],
+      targets: [{ damage: 0, remainingHp: 100, targetRevision: areaProvEnemy.revision + 1 }],
+    });
+    expect(areaProvPair[1]).toEqual(areaProvPair[0]);
+    expect(
+      await store.readSheet(player.token, campaign.id, threatenedCaster.id, now),
+    ).toMatchObject({
+      revision: areaProvCaster.revision + 1,
+      sheet: {
+        details: {
+          combat: { hitPoints: { current: 58 } },
+          spellcasting: [{ slots: [{ used: 1 }] }],
+        },
+      },
+    });
+    const endedAreaProv = await currentOrder.transition(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedVersion: areaProvClock.version,
+        expectedBranch: 0,
+        action: "end",
+      },
+      now,
+    );
+    if (!endedAreaProv) throw Error("area provocation end");
     const summonCreature = {
       schemaVersion: 1,
       kind: "creature",
@@ -3305,7 +3590,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       {
         operationId: crypto.randomUUID(),
         expectedBranch: 0,
-        expectedVersion: endedCounter.version,
+        expectedVersion: endedAreaProv.version,
         participants: [
           { characterId: a.id, sheetRevision: sr.revision + 1 },
           { characterId: t.id, sheetRevision: tr.revision + 1 },
@@ -8246,6 +8531,139 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       ),
     ).toMatchObject({ status: "ended" });
 
+    // Targeted manifestation provokes a nearby enemy, fails concentration,
+    // spends points once, and does not damage the chosen target.
+    const provPsiBefore = await store.readSheet(player.token, campaign.id, psionHero.id, now);
+    const provPsiEnemy = await store.readSheet(player.token, campaign.id, figTarget.id, now);
+    if (
+      !provPsiBefore ||
+      provPsiBefore.sheet.system !== CampaignSystem.Dnd35 ||
+      !provPsiEnemy ||
+      provPsiEnemy.sheet.system !== CampaignSystem.Dnd35
+    )
+      throw Error("psionic reaction fixture");
+    const provPrior = await barbClock.current(owner.token, campaign.id, now);
+    if (!provPrior) throw Error("psionic reaction prior");
+    let provClock = await createCampaignEncounterStore(
+      binding,
+      (() => {
+        let n = 0;
+        return () => [20, 1][n++ % 2];
+      })(),
+    ).start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: provPrior.version,
+        participants: [
+          { characterId: psionHero.id, sheetRevision: provPsiBefore.revision },
+          { characterId: figTarget.id, sheetRevision: provPsiEnemy.revision },
+        ],
+      },
+      now,
+    );
+    if (!provClock) throw Error("psionic reaction encounter");
+    for (let i = 0; i < 2 && provClock.order[provClock.turn].characterId !== psionHero.id; i++) {
+      provClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: provClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!provClock) throw Error("psionic reaction turn");
+    }
+    // Combat Reflexes lets a flat-footed foe threaten in round one.
+    const provId = provClock.encounterId;
+    const fixtureWrite = (id: string, sheet: unknown) =>
+      sql(
+        "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+        JSON.stringify(sheet),
+        id,
+      ).run();
+    await fixtureWrite(psionHero.id, {
+      ...provPsiBefore.sheet,
+      details: {
+        ...provPsiBefore.sheet.details,
+        featContext: { tacticalPosition: { encounterId: provId, side: "party", x: 0, y: 0 } },
+        combat: {
+          ...provPsiBefore.sheet.details?.combat,
+          armorClass: {},
+          hitPoints: { current: 100, maximum: 100 },
+        },
+      },
+    });
+    await fixtureWrite(figTarget.id, {
+      ...provPsiEnemy.sheet,
+      details: {
+        ...provPsiEnemy.sheet.details,
+        conditions: [],
+        feats: [{ featId: "combat-reflexes" }],
+        featContext: { tacticalPosition: { encounterId: provId, side: "enemy", x: 1, y: 0 } },
+        combat: {
+          ...provPsiEnemy.sheet.details?.combat,
+          attacks: [
+            {
+              id: "claw",
+              label: "Claw",
+              mode: "natural",
+              damage: "1d6+15",
+              damageType: ["slashing"],
+              attackBonuses: [30],
+            },
+          ],
+        },
+      },
+    });
+    const provPower = {
+      ...mindThrust,
+      operationId: crypto.randomUUID(),
+      expectedRevision: provPsiBefore.revision,
+      targetRevision: provPsiEnemy.revision,
+      encounterId: provId,
+      encounterVersion: provClock.version,
+      distanceFeet: 5,
+    };
+    const psiReactionPair = await Promise.all([
+      crystalDiceStore.targetedPower(owner.token, campaign.id, provPower, now),
+      crystalDiceStore.targetedPower(owner.token, campaign.id, provPower, now),
+    ]);
+    expect(psiReactionPair[0]).toMatchObject({
+      revision: ++psionRev,
+      pointsSpent: 3,
+      damage: 0,
+      interrupted: true,
+      provoked: [{ characterId: figTarget.id, hit: true, damage: 42 }],
+    });
+    expect(psiReactionPair[1]).toEqual(psiReactionPair[0]);
+    expect(await store.readSheet(player.token, campaign.id, psionHero.id, now)).toMatchObject({
+      revision: psionRev,
+      sheet: {
+        details: { psionics: { currentPowerPoints: 22 }, combat: { hitPoints: { current: 58 } } },
+      },
+    });
+    expect(
+      await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: provClock.version,
+          action: "end",
+        },
+        now,
+      ),
+    ).toMatchObject({ status: "ended" });
+    // Reset synthetic fixture content for the independent chain scenario.
+    await fixtureWrite(psionHero.id, provPsiBefore.sheet);
+    await fixtureWrite(figTarget.id, provPsiEnemy.sheet);
     // A fresh encounter verifies both secondary damage and the focus charge.
     expect(
       await createCampaignGameplayStore(binding).grantExperience(
@@ -8873,6 +9291,85 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         now,
       ),
     ).toBeNull();
+    // A ranged attack provokes even after a normal move; a lethal reaction
+    // prevents the ranged damage and stores the hostile reaction exactly once.
+    const arch = await store.readSheet(player.token, campaign.id, shaper.id, now);
+    const enemy = await store.readSheet(player.token, campaign.id, arcTarget.id, now);
+    if (
+      !arch ||
+      arch.sheet.system !== CampaignSystem.Dnd35 ||
+      !enemy ||
+      enemy.sheet.system !== CampaignSystem.Dnd35
+    )
+      throw Error("provocation fixture");
+    await writeFixture(shaper.id, {
+      ...arch.sheet,
+      details: {
+        ...arch.sheet.details,
+        featContext: { tacticalPosition: { encounterId, side: "party", x: 3, y: -1 } },
+        combat: {
+          armorClass: {},
+          hitPoints: { current: 5, maximum: 100 },
+          speed: { land: 30 },
+          attacks: [
+            {
+              id: "bow",
+              label: "Bow",
+              mode: "ranged",
+              attackBonuses: [20],
+              damage: "1d6",
+              damageType: ["piercing"],
+              rangeKind: "projectile",
+              rangeIncrementFeet: 100,
+            },
+          ],
+        },
+      },
+    });
+    await writeFixture(arcTarget.id, {
+      ...enemy.sheet,
+      details: {
+        ...enemy.sheet.details,
+        featContext: { tacticalPosition: { encounterId, side: "enemy", x: 3, y: 0 } },
+      },
+    });
+    const provokedAttack = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      attackerId: shaper.id,
+      targetId: arcTarget.id,
+      attackerRevision: arch.revision,
+      targetRevision: enemy.revision,
+      encounterId,
+      encounterVersion: astralClock.version,
+      attackId: "bow",
+      distanceFeet: 5,
+    };
+    const provocationStore = createCampaignCombatStore(binding, (n) => n);
+    const shots = await Promise.all([
+      provocationStore.attack(owner.token, campaign.id, provokedAttack, now),
+      provocationStore.attack(owner.token, campaign.id, provokedAttack, now),
+    ]);
+    expect(shots[0]).toMatchObject({
+      interrupted: true,
+      hit: false,
+      damage: 0,
+      provoked: [{ characterId: arcTarget.id, hit: true, damage: 42 }],
+    });
+    expect(shots[1]).toEqual(shots[0]);
+    expect(await store.readSheet(player.token, campaign.id, shaper.id, now)).toMatchObject({
+      revision: arch.revision + 1,
+      sheet: { details: { combat: { hitPoints: { current: -37 } } } },
+    });
+    expect(await store.readSheet(player.token, campaign.id, arcTarget.id, now)).toMatchObject({
+      revision: enemy.revision + 1,
+      sheet: {
+        details: {
+          combat: { hitPoints: { current: enemy.sheet.details?.combat?.hitPoints?.current } },
+          featContext: { movementReactions: { used: 1 } },
+        },
+      },
+    });
     expect(
       await barbClock.transition(
         owner.token,

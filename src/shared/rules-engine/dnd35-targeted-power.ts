@@ -6,7 +6,11 @@ import { verifiedPsion } from "./dnd35-psion";
 import { verifiedWilder, wilderVolatileCost, payVolatileMind } from "./dnd35-wilder";
 import { verifiedPsychicWarrior } from "./dnd35-psychic-warrior";
 import { psionicResistanceSave } from "./dnd35-psionic-feats";
-import { burrowingPowerCheck, chainPowerTargets } from "./dnd35-feat-fourth-ten";
+import {
+  burrowingPowerCheck,
+  chainPowerTargets,
+  withoutOpposedPsionicInsight,
+} from "./dnd35-feat-fourth-ten";
 import { monkSpellResistance } from "./dnd35-monk";
 const id = z.string().min(1).max(128);
 export const targetedPowerSchema = z.strictObject({
@@ -57,6 +61,7 @@ export function resolveTargetedPower(
   },
   roll: (sides: number) => number,
   secondaryRaw: readonly { characterId: string; sheet: unknown }[] = [],
+  interrupted = false,
 ) {
   const a = characterSheetSchema.safeParse(raw),
     t = characterSheetSchema.safeParse(targetRaw),
@@ -122,8 +127,14 @@ export function resolveTargetedPower(
   )
     return null;
   if (!chain && secondaryRaw.length) return null;
-  const stats = campaignRulesEngine.evaluate(pin, s)?.statistics,
-    targetStats = campaignRulesEngine.evaluate(pin, target)?.statistics;
+  const stats = campaignRulesEngine.evaluate(
+      pin,
+      withoutOpposedPsionicInsight(s, target),
+    )?.statistics,
+    targetStats = campaignRulesEngine.evaluate(
+      pin,
+      withoutOpposedPsionicInsight(target, s),
+    )?.statistics;
   const ability = stats?.find((x) => x.key === "ability." + psi.ability + ".effective")?.value;
   const modifier = targetStats?.find((x) => x.key === "save.will")?.value;
   const touch = targetStats?.find((x) => x.key === "armorClass.touch")?.value;
@@ -179,7 +190,7 @@ export function resolveTargetedPower(
     td.combat?.powerResistance ?? 0,
     monkSpellResistance(target),
   );
-  const blocked = payment.failed || bypass?.success === false || immune;
+  const blocked = interrupted || payment.failed || bypass?.success === false || immune;
   const attackRoll = !blocked && ray ? checked(20) : null;
   const attack = (attackBonus ?? 0) + (c.metalArmor ? 3 : 0);
   const hit =

@@ -1,4 +1,4 @@
-import { chaoticRage, chaoticMindBlocksInsight, bulwarkDefense } from "./dnd35-feat-fourth-ten";
+import { chaoticRage, withoutOpposedPsionicInsight, bulwarkDefense } from "./dnd35-feat-fourth-ten";
 import {
   baneEnemy,
   bladeproofSkin,
@@ -163,22 +163,9 @@ export const classicCombat: CombatPlugin = {
       input.distanceFeet !== undefined &&
       input.distanceFeet > 0 &&
       input.distanceFeet <= blindsightRange(sheet);
-    const withoutPsionicInsight = (sheet: typeof attacker, opponent: typeof target) =>
-      chaoticMindBlocksInsight(opponent, "psionic")
-        ? {
-            ...sheet,
-            details: {
-              ...sheet.details,
-              conditions: sheet.details?.conditions?.filter(
-                (c) =>
-                  !(c.spellModifier?.type === "insight" && c.sourceId?.startsWith("srd35-power-")),
-              ),
-            },
-          }
-        : sheet;
     const psychicAttackInsight = Math.max(
       0,
-      ...(withoutPsionicInsight(attacker, target).details?.conditions ?? [])
+      ...(withoutOpposedPsionicInsight(attacker, target).details?.conditions ?? [])
         .filter(
           (c) =>
             c.sourceId?.startsWith("srd35-power-") &&
@@ -508,12 +495,15 @@ export const classicCombat: CombatPlugin = {
             ...target,
             details: {
               ...td,
-              conditions: withoutPsionicInsight(target, attacker).details?.conditions?.filter(
+              conditions: withoutOpposedPsionicInsight(
+                target,
+                attacker,
+              ).details?.conditions?.filter(
                 (x) => x.conditionId.replace(/^srd35-condition-/, "") !== "blinded",
               ),
             },
           }
-        : withoutPsionicInsight(target, attacker),
+        : withoutOpposedPsionicInsight(target, attacker),
     );
     const baseAc = evalTarget?.statistics.find(
       (x) => x.key === (attack.mode === "touch" ? "armorClass.touch" : "armorClass.normal"),
@@ -1032,6 +1022,7 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
               })),
             ];
           }
+          if (blindingSpeedActive(s)) steps.push({ ...steps[0] });
           let target = input.target,
             attacker: unknown = input.attacker,
             final: Result | null = null;
@@ -1118,7 +1109,7 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
         let attacker: unknown = input.attacker;
         const results: Omit<Result, "targetSheet" | "fullAttack">[] = [];
         let final: Result | null = null;
-        for (let i = 0; i < count + Number(blindingSpeedActive(actor.data) && !mixed); i++) {
+        for (let i = 0; i < count + Number(blindingSpeedActive(actor.data)); i++) {
           const step = plugin.attack(
             {
               ...input,
@@ -1127,7 +1118,9 @@ export function createCombatEngine(plugins: readonly CombatPlugin[]) {
                 input.attackId.startsWith("monk-flurry") && verifiedMonk(actor.data)
                   ? true
                   : undefined,
-              ...(mixed ? { attackId: mixed[i], monkMixedIndex: i } : {}),
+              ...(mixed
+                ? { attackId: mixed[i === count ? 0 : i], monkMixedIndex: i === count ? 0 : i }
+                : {}),
               attackIndex: mixed || i === count ? 0 : i,
               attacker,
               target,

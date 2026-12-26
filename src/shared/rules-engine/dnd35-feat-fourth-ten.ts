@@ -144,6 +144,22 @@ export function chaoticMindBlocksInsight(target: Classic, source: "psionic" | "m
   );
 }
 
+// Chaotic Mind suppresses an opposing character's psionic insight,
+// not ordinary magical insight or the chaotic character's own benefits.
+export function withoutOpposedPsionicInsight(s: Classic, opponent: Classic): Classic {
+  return chaoticMindBlocksInsight(opponent, "psionic")
+    ? {
+        ...s,
+        details: {
+          ...s.details,
+          conditions: s.details?.conditions?.filter(
+            (c) => !(c.spellModifier?.type === "insight" && c.sourceId?.startsWith("srd35-power-")),
+          ),
+        },
+      }
+    : s;
+}
+
 export function gargantuanWildShape(s: Classic) {
   return (
     has(s, "gargantuan-wild-shape") &&

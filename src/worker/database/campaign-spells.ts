@@ -1,5 +1,6 @@
 import {
   resolveCharacterMovement,
+  resolveActionReactions,
   resolveConstructMovementReactions,
 } from "@/shared/rules-engine/dnd35-movement-reactions";
 import {
@@ -2240,26 +2241,93 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         )
       )
         return null;
+      const casterOriginal = characterSheetSchema.safeParse(JSON.parse(row.caster));
+      const mapped =
+        casterOriginal.success &&
+        casterOriginal.data.system === CampaignSystem.Dnd35 &&
+        casterOriginal.data.details?.featContext?.tacticalPosition?.encounterId ===
+          clock.encounterId &&
+        !!casterOriginal.data.details?.featContext?.tacticalPosition?.side;
+      const reactionsRows = mapped ? await reactionRows(campaignId, clock, args[1]) : [];
+      if (!reactionsRows) return null;
+      const reaction = mapped
+        ? resolveActionReactions(
+            JSON.parse(row.caster),
+            d.characterId,
+            reactionsRows.map((x) => ({ characterId: x.characterId, sheet: JSON.parse(x.sheet) })),
+            clock,
+            roll,
+          )
+        : null;
+      if (mapped && !reaction) return null;
+
+      const conMod = reaction
+        ? campaignRulesEngine
+            .evaluate({ system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 }, reaction.sheet)
+            ?.statistics.find((x) => x.key === "skill.concentration")?.value
+        : undefined;
+      const concentration = (reaction?.reactions ?? [])
+        .filter((x) => x.damage > 0)
+        .map((x) => {
+          const die = roll(20),
+            dc = 11 + x.damage,
+            modifier = conMod ?? 0;
+          return { roll: die, dc, modifier, success: die + modifier >= dc };
+        });
+      const interrupted = !!reaction?.stopped || concentration.some((x) => !x.success);
+      const changedTarget = reaction?.updates.find((x) => x.characterId === d.targetId)?.sheet;
+      const changedChain = chainRows.map((x) => ({
+        ...x,
+        sheet:
+          reaction?.updates.find((y) => y.characterId === x.characterId)?.sheet ??
+          JSON.parse(x.sheet),
+      }));
       const updated = resolveTargetedPower(
-        JSON.parse(row.caster),
-        target,
+        reaction?.stopped ? JSON.parse(row.caster) : (reaction?.sheet ?? JSON.parse(row.caster)),
+        changedTarget ?? target,
         d,
         clock,
         roll,
-        chainRows.map((x) => ({ ...x, sheet: JSON.parse(x.sheet) })),
+        changedChain,
+        interrupted,
       );
       if (!updated) return null;
-      const { sheet, targetSheet, secondary, ...outcome } = updated;
+      const { sheet: spentSheet, targetSheet, secondary, ...outcome } = updated;
+      const sheet =
+        reaction?.stopped && spentSheet.system === CampaignSystem.Dnd35
+          ? characterSheetSchema.parse({
+              ...reaction.sheet,
+              details: { ...reaction.sheet.details, psionics: spentSheet.details?.psionics },
+            })
+          : spentSheet;
+      const targetChanged = updated.damage > 0 || !!changedTarget;
+      const chainUpdates = changedChain.map((x) => ({
+        characterId: x.characterId,
+        sheet: secondary.find((y) => y.characterId === x.characterId)?.sheet ?? x.sheet,
+        damage: secondary.find((y) => y.characterId === x.characterId)?.damage ?? 0,
+        changed:
+          !!reaction?.updates.find((y) => y.characterId === x.characterId) ||
+          !!secondary.find((y) => y.characterId === x.characterId && y.damage > 0),
+      }));
+
       const result = {
         operationId: d.operationId,
         revision: d.expectedRevision + 1,
-        targetRevision: d.targetRevision + Number(updated.damage > 0),
+        targetRevision: d.targetRevision + Number(targetChanged),
+        ...(reaction
+          ? {
+              provoked: reaction.reactions,
+              interrupted,
+              concentration,
+            }
+          : {}),
         ...outcome,
         secondary: secondary.map((x) => ({
           characterId: x.characterId,
           damage: x.damage,
           revision:
-            chainRows.find((y) => y.characterId === x.characterId)!.revision + Number(x.damage > 0),
+            chainRows.find((y) => y.characterId === x.characterId)!.revision +
+            Number(chainUpdates.find((y) => y.characterId === x.characterId)?.changed),
         })),
       };
       const channelGate =
@@ -2283,6 +2351,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               encounter +
               " IS ? AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000" +
               channelGate +
+              reactionGuard +
               " ON CONFLICT DO NOTHING",
           )
           .bind(
@@ -2301,6 +2370,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             ...(channelGate
               ? [d.encounterId, d.encounterVersion, d.encounterId, d.encounterVersion]
               : []),
+            JSON.stringify(reactionsRows),
+            args[1],
           ),
         p
           .prepare(
@@ -2316,7 +2387,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.operationId,
             commit,
           ),
-        ...(updated.damage > 0
+        ...(targetChanged
           ? [
               p
                 .prepare(
@@ -2334,8 +2405,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
                 ),
             ]
           : []),
-        ...secondary
-          .filter((x) => x.damage > 0)
+        ...chainUpdates
+          .filter((x) => x.changed)
           .map((x) =>
             p
               .prepare(
@@ -2347,6 +2418,28 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
                 args[1],
                 x.characterId,
                 chainRows.find((y) => y.characterId === x.characterId)!.revision,
+                campaignId,
+                d.operationId,
+                commit,
+              ),
+          ),
+        ...(reaction?.updates ?? [])
+          .filter(
+            (x) =>
+              x.characterId !== d.targetId &&
+              !chainRows.some((y) => y.characterId === x.characterId),
+          )
+          .map((x) =>
+            p
+              .prepare(
+                "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=?" +
+                  proof,
+              )
+              .bind(
+                JSON.stringify(x.sheet),
+                args[1],
+                x.characterId,
+                reactionsRows.find((y) => y.characterId === x.characterId)!.revision,
                 campaignId,
                 d.operationId,
                 commit,
@@ -6063,11 +6156,51 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         else materials.push({ id: artificerReagentId, amount: 1 });
       }
       const verifiedMaterialIds = materials.map((m) => m.id);
+      const original = characterSheetSchema.safeParse(JSON.parse(row.caster));
+      const mapped =
+        !d.quickened &&
+        original.success &&
+        original.data.system === CampaignSystem.Dnd35 &&
+        original.data.details?.featContext?.tacticalPosition?.encounterId === clock.encounterId &&
+        !!original.data.details?.featContext?.tacticalPosition?.side;
+      const rows = mapped ? await reactionRows(campaignId, clock, args[1]) : [];
+      if (!rows) return null;
+      const reaction = mapped
+        ? resolveActionReactions(
+            JSON.parse(row.caster),
+            d.casterId,
+            rows.map((x) => ({ characterId: x.characterId, sheet: JSON.parse(x.sheet) })),
+            clock,
+            roll,
+          )
+        : null;
+      if (mapped && !reaction) return null;
+      const modifier = reaction
+        ? (campaignRulesEngine
+            .evaluate(pin, reaction.sheet)
+            ?.statistics.find((x) => x.key === "skill.concentration")?.value ?? 0)
+        : 0;
+      const castingConcentration = (reaction?.reactions ?? [])
+        .filter((x) => x.damage > 0)
+        .map((x) => {
+          const die = roll(20),
+            dc = 10 + x.damage + d.level;
+          return { roll: die, dc, modifier, success: die + modifier >= dc };
+        });
+      const interrupted = !!reaction?.stopped || castingConcentration.some((x) => !x.success);
+      const reacted = (id: string) => reaction?.updates.find((x) => x.characterId === id)?.sheet;
+      const currentTarget = (id: string) =>
+        id === d.casterId && reaction && !interrupted
+          ? reaction.sheet
+          : (reacted(id) ??
+            JSON.parse(targetRows.find((r) => r.characterId === id)?.sheet ?? "null"));
       const computed = castSpellArea(
         pin,
         {
           ...d,
-          caster: JSON.parse(row.caster),
+          caster: interrupted
+            ? JSON.parse(row.caster)
+            : (reaction?.sheet ?? JSON.parse(row.caster)),
           definition,
           encounterRound: clock.round,
           verifiedFocusIds,
@@ -6075,25 +6208,50 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         },
         d.targets.map((t) => ({
           id: t.targetId,
-          sheet: JSON.parse(targetRows.find((r) => r.characterId === t.targetId)?.sheet ?? "null"),
+          sheet: currentTarget(t.targetId),
           self: t.targetId === d.casterId,
         })),
         roll,
       );
       if (!computed) return null;
+      const spent = computed.casterSheet;
+      const casterSheet =
+        interrupted && reaction && spent.system === CampaignSystem.Dnd35
+          ? characterSheetSchema.parse({
+              ...reaction.sheet,
+              details: {
+                ...reaction.sheet.details,
+                spellcasting: spent.details?.spellcasting,
+                resources: spent.details?.resources,
+              },
+            })
+          : spent;
       const updated = computed.targets.map((t) => {
         const {
           casterSheet: unused,
-          targetSheet,
+          targetSheet: computedTarget,
           slotsUsed: unusedSlots,
           rawMagnitude: unusedMagnitude,
-          ...out
+          ...computedOut
         } = t.result;
         void unused;
         void unusedSlots;
         void unusedMagnitude;
+        const targetSheet = interrupted
+          ? t.self
+            ? casterSheet
+            : characterSheetSchema.parse(currentTarget(t.id))
+          : computedTarget;
+        const hp =
+          targetSheet.system === CampaignSystem.Dnd35
+            ? (targetSheet.details?.combat?.hitPoints?.current ?? computedOut.previousHp)
+            : computedOut.previousHp;
+        const out = interrupted
+          ? { healing: 0, damage: 0, previousHp: hp, remainingHp: hp }
+          : computedOut;
         const revision = d.targets.find((x) => x.targetId === t.id)?.targetRevision ?? 0;
         const changed =
+          !!reacted(t.id) ||
           (targetSheet.system === CampaignSystem.Dnd35 &&
             JSON.parse(targetRows.find((r) => r.characterId === t.id)?.sheet ?? "{}").details
               ?.divineWard !== undefined &&
@@ -6127,6 +6285,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         spellRevision: d.spellRevision,
         level: d.level,
         slotsUsed: computed.slotsUsed,
+        ...(reaction ? { provoked: reaction.reactions, interrupted, castingConcentration } : {}),
         targets: updated.map((t) => t.result),
       });
       if (JSON.stringify(result).length >= 4000 || request.length >= 4000) return null;
@@ -6156,6 +6315,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               turnGuard(d.quickened) +
               " AND a.sheet=? AND def.fingerprint=? AND def.document=? AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 AND NOT EXISTS(SELECT 1 FROM campaign_memories WHERE campaign_id=c.id AND operation_id=?)" +
               allGuard +
+              reactionGuard +
               focusGuard +
               materialGuard +
               " ON CONFLICT DO NOTHING",
@@ -6174,8 +6334,27 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.operationId,
             JSON.stringify(targetRows),
             args[1],
+            JSON.stringify(rows),
+            args[1],
             JSON.stringify(verifiedFocusIds),
             JSON.stringify(materials),
+          ),
+        ...(reaction?.updates ?? [])
+          .filter((x) => !d.targets.some((t) => t.targetId === x.characterId))
+          .map((x) =>
+            p
+              .prepare(
+                "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+              )
+              .bind(
+                JSON.stringify(x.sheet),
+                args[1],
+                x.characterId,
+                rows.find((y) => y.characterId === x.characterId)!.revision,
+                campaignId,
+                d.operationId,
+                commit,
+              ),
           ),
         ...materials.flatMap((m) => [
           p
@@ -6194,7 +6373,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
           )
           .bind(
-            JSON.stringify(computed.casterSheet),
+            JSON.stringify(casterSheet),
             args[1],
             d.casterId,
             d.casterRevision,
@@ -6398,12 +6577,55 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           };
         }
       }
+      const casterOriginal = characterSheetSchema.safeParse(JSON.parse(row.caster));
+      const provoking =
+        clock?.status === "active" &&
+        !d.quickened &&
+        !delivery &&
+        casterOriginal.success &&
+        casterOriginal.data.system === CampaignSystem.Dnd35 &&
+        casterOriginal.data.details?.featContext?.tacticalPosition?.encounterId ===
+          clock.encounterId &&
+        !!casterOriginal.data.details?.featContext?.tacticalPosition?.side;
+      const rows = provoking ? await reactionRows(campaignId, clock, args[1]) : [];
+      if (!rows) return null;
+      const reaction = provoking
+        ? resolveActionReactions(
+            JSON.parse(row.caster),
+            d.casterId,
+            rows.map((x) => ({ characterId: x.characterId, sheet: JSON.parse(x.sheet) })),
+            clock,
+            roll,
+          )
+        : null;
+      if (provoking && !reaction) return null;
+      const reactedTarget = reaction?.updates.find((x) => x.characterId === d.targetId)?.sheet;
+      const modifier = reaction
+        ? (campaignRulesEngine
+            .evaluate(pin, reaction.sheet)
+            ?.statistics.find((x) => x.key === "skill.concentration")?.value ?? 0)
+        : 0;
+      const castingConcentration = (reaction?.reactions ?? [])
+        .filter((x) => x.damage > 0)
+        .map((x) => {
+          const die = roll(20),
+            dc = 10 + x.damage + d.level;
+          return { roll: die, dc, modifier, success: die + modifier >= dc };
+        });
+      const interrupted = !!reaction?.stopped || castingConcentration.some((x) => !x.success);
+      // For a lost spell, validate the declared spell and calculate its actual
+      // expenditure using the pre-injury caster, but discard its effects.
       const computed = campaignSpellEngine.cast(
         pin,
         {
           ...d,
-          caster: JSON.parse(row.caster),
-          target: JSON.parse(row.target),
+          caster: interrupted
+            ? JSON.parse(row.caster)
+            : (reaction?.sheet ?? JSON.parse(row.caster)),
+          target:
+            self && reaction && !interrupted
+              ? reaction.sheet
+              : (reactedTarget ?? JSON.parse(row.target)),
           definition,
           verifiedFocusIds,
           verifiedMaterialIds,
@@ -6439,7 +6661,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             };
           }
         | undefined;
-      if (d.counterspell) {
+      if (d.counterspell && !interrupted) {
+        if (reaction?.updates.some((x) => x.characterId === d.counterspell?.characterId))
+          return null;
         const v = d.counterspell;
         if (
           !d.encounterId ||
@@ -6562,7 +6786,36 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
           };
         }
       }
+      if (interrupted) {
+        if (!reaction || casterSheet.system !== CampaignSystem.Dnd35) return null;
+        casterSheet = characterSheetSchema.parse({
+          ...reaction.sheet,
+          details: {
+            ...reaction.sheet.details,
+            spellcasting: casterSheet.details?.spellcasting,
+            resources: casterSheet.details?.resources,
+          },
+        });
+        targetSheet = self
+          ? casterSheet
+          : (reactedTarget ?? characterSheetSchema.parse(JSON.parse(row.target)));
+        const hp =
+          targetSheet.system === CampaignSystem.Dnd35
+            ? (targetSheet.details?.combat?.hitPoints?.current ?? out.previousHp)
+            : out.previousHp;
+        out = {
+          slotsUsed: out.slotsUsed,
+          slotLevel: out.slotLevel,
+          domainSlotUsed: out.domainSlotUsed,
+          specialistSlotUsed: out.specialistSlotUsed,
+          healing: 0,
+          damage: 0,
+          previousHp: hp,
+          remainingHp: hp,
+        };
+      }
       const targetChanged =
+        !!reactedTarget ||
         (targetSheet.system === CampaignSystem.Dnd35 &&
           JSON.parse(row.target).details?.divineWard !== undefined &&
           targetSheet.details?.divineWard === undefined) ||
@@ -6585,6 +6838,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         targetRevision:
           d.targetRevision + (self || targetChanged || counterUpdate?.id === d.targetId ? 1 : 0),
         ...out,
+        ...(reaction ? { provoked: reaction.reactions, interrupted, castingConcentration } : {}),
         ...(counterUpdate ? { counterspell: counterUpdate.result } : {}),
       });
       const commit = crypto.randomUUID(),
@@ -6612,6 +6866,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               " AND a.sheet=? AND t.sheet=? AND def.fingerprint=? AND def.document=? AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_spell_receipts WHERE campaign_id=c.id)<5000 AND NOT EXISTS(SELECT 1 FROM campaign_memories WHERE campaign_id=c.id AND operation_id=?)" +
               focusGuard +
               materialGuard +
+              reactionGuard +
               " AND (? IS NULL OR EXISTS(SELECT 1 FROM characters cc JOIN character_sheets ss ON ss.character_id=cc.id JOIN campaign_members cm ON cm.campaign_id=cc.campaign_id AND cm.user_id=cc.owner_id WHERE cc.campaign_id=c.id AND cc.id=? AND cc.deleted_at IS NULL AND ss.revision=? AND ss.sheet=? AND cm.joined_at<=?)) AND (? IS NULL OR EXISTS(SELECT 1 FROM d20_catalog_entities cd WHERE cd.system=p.system AND cd.ruleset_version=p.ruleset_version AND cd.sheet_version=p.sheet_version AND cd.kind='spell' AND cd.entity_id=? AND cd.revision=? AND cd.fingerprint=? AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=cd.system AND n.ruleset_version=cd.ruleset_version AND n.sheet_version=cd.sheet_version AND n.kind=cd.kind AND n.entity_id=cd.entity_id AND n.revision>cd.revision)))" +
               " AND (? IS NULL OR EXISTS(SELECT 1 FROM d20_catalog_entities sd WHERE sd.system=p.system AND sd.ruleset_version=p.ruleset_version AND sd.sheet_version=p.sheet_version AND sd.kind='creature' AND sd.entity_id=? AND sd.revision=? AND sd.fingerprint=? AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=sd.system AND n.ruleset_version=sd.ruleset_version AND n.sheet_version=sd.sheet_version AND n.kind=sd.kind AND n.entity_id=sd.entity_id AND n.revision>sd.revision))) ON CONFLICT DO NOTHING",
           )
@@ -6630,6 +6885,8 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             d.operationId,
             JSON.stringify(verifiedFocusIds),
             JSON.stringify(materials),
+            JSON.stringify(rows),
+            args[1],
             counterUpdate?.id ?? null,
             counterUpdate?.id ?? null,
             counterUpdate?.revision ?? null,
@@ -6661,6 +6918,23 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
                 ),
             ]
           : []),
+        ...(reaction?.updates ?? [])
+          .filter((x) => x.characterId !== d.targetId && x.characterId !== counterUpdate?.id)
+          .map((x) =>
+            p
+              .prepare(
+                "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_spell_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+              )
+              .bind(
+                JSON.stringify(x.sheet),
+                args[1],
+                x.characterId,
+                rows.find((y) => y.characterId === x.characterId)!.revision,
+                campaignId,
+                d.operationId,
+                commit,
+              ),
+          ),
         ...materials.flatMap((m) => [
           p
             .prepare(

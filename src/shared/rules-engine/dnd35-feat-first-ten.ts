@@ -804,8 +804,28 @@ export function updateFirstTen(
               ),
             }
           : {}),
+        ...(feat === "bonus-domain" && c.choice === "war" && d.cleric?.favoredWeapon
+          ? {
+              proficiencies: {
+                ...d.proficiencies,
+                weaponIds: [
+                  ...new Set([...(d.proficiencies?.weaponIds ?? []), d.cleric.favoredWeapon]),
+                ],
+              },
+            }
+          : {}),
         feats: [
           ...(d.feats ?? []),
+          ...(feat === "bonus-domain" &&
+          c.choice === "war" &&
+          d.cleric?.favoredWeapon &&
+          !d.feats?.some(
+            (x) =>
+              x.featId.replace(/^srd35-feat-/, "") === "weapon-focus" &&
+              x.choice === d.cleric?.favoredWeapon,
+          )
+            ? [{ featId: "weapon-focus", choice: d.cleric.favoredWeapon, sourceId: "cleric" }]
+            : []),
           { featId: feat, choice: c.choice, sourceId: "dm-confirmed-feat" },
         ],
       },

@@ -420,4 +420,31 @@ it("Deflect Arrows requires awareness, free hand and ordinary projectile; mixed 
     (n) => n,
   );
   expect(result?.fullAttack).toHaveLength(4);
+  const fast = {
+    ...armed,
+    details: {
+      ...armed.details,
+      featContext: {
+        blindingSpeed: {
+          day: 1,
+          used: 1,
+          active: { encounterId: "10000000-0000-4000-8000-000000000002", expiresVersion: 10 },
+        },
+      },
+    },
+  };
+  expect(
+    campaignCombatEngine.attack(
+      pin,
+      {
+        attacker: fast,
+        target,
+        attackId: "monk-flurry",
+        attackIndex: 0,
+        fullAttack: true,
+        monkFlurryWeapons: ["monk-unarmed", "kama", "monk-unarmed", "kama"],
+      },
+      (n) => (n === 20 ? 10 : 2),
+    )?.fullAttack,
+  ).toHaveLength(5);
 });

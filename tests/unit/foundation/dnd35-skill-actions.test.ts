@@ -122,6 +122,37 @@ it("resolves an opposed roll only with exact two-character task data", () => {
   expect(run({ skillId: "bluff", task: "deceive" })).toBeNull();
 });
 
+it("blocks psionic insight (but not magical insight) against Chaotic Mind in opposed skills", () => {
+  const cmd = { skillId: "bluff", task: "deceive", opponent: { characterId: "two", revision: 1 } };
+  const enc = "00000000-0000-4000-8000-000000000001";
+  const insight = (sourceId: string) => ({
+    ...sheet,
+    details: {
+      ...sheet.details,
+      conditions: [
+        {
+          conditionId: "insight",
+          sourceId,
+          spellEncounterId: enc,
+          spellExpiresRound: 5,
+          spellModifier: { statistic: "skill.bluff", type: "insight", amount: 5 },
+        },
+      ],
+    },
+  });
+  const chaotic = {
+    ...sheet,
+    abilityScores: { ...sheet.abilityScores, cha: 16 },
+    details: {
+      ...sheet.details,
+      identity: { alignment: "cg" },
+      feats: [{ featId: "chaotic-mind" }],
+    },
+  };
+  expect(run(cmd, insight("srd35-power-precognition"), sheet)?.modifier).toBe(10);
+  expect(run(cmd, insight("srd35-power-precognition"), chaotic)?.modifier).toBe(5);
+  expect(run(cmd, insight("srd35-spell-foresight"), chaotic)?.modifier).toBe(10);
+});
 it("resolves psionic tasks, synergy, and focus without trusting a client die", () => {
   const psion = {
     ...sheet,

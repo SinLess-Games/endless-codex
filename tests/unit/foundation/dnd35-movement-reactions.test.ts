@@ -3,6 +3,7 @@ import { CampaignSystem, newBuiltInSheet } from "@/shared/schemas/campaign-persi
 import {
   resolveConstructMovementReactions,
   resolveCharacterMovement,
+  resolveActionReactions,
   movementProvokes,
   tacticalGridFeet,
 } from "@/shared/rules-engine/dnd35-movement-reactions";
@@ -313,3 +314,29 @@ it.each([
     });
   },
 );
+
+it("provoking a stationary action spends the shared reaction budget without using movement or Mobility", () => {
+  const mover = actor("party", 0, 0);
+  const raw = { ...mover, details: { ...mover.details, feats: [{ featId: "mobility" }] } };
+  const result = resolveActionReactions(raw, "owner", participants, { ...clock, version: 5 }, dice);
+  expect(result).toMatchObject({
+    reactions: [
+      { characterId: "target", damage: 6 },
+      { characterId: "other", damage: 6 },
+    ],
+    sheet: {
+      details: {
+        combat: { hitPoints: { current: 88 } },
+        featContext: { tacticalPosition: { x: 0, y: 0 } },
+      },
+    },
+  });
+  expect(result?.sheet.details?.featContext?.tacticalMove).toBeUndefined();
+  const spent = participants.map((p) => ({
+    characterId: p.characterId,
+    sheet: result?.updates.find((x) => x.characterId === p.characterId)?.sheet ?? p.sheet,
+  }));
+  expect(
+    resolveActionReactions(raw, "owner", spent, { ...clock, version: 5 }, dice)?.reactions,
+  ).toEqual([]);
+});

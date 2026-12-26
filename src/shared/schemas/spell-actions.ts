@@ -76,6 +76,28 @@ export const spellCastResultSchema = z.strictObject({
   casterRevision: z.number().int().positive(),
   targetRevision: z.number().int().positive(),
   slotsUsed: z.number().int().nonnegative(),
+  provoked: z
+    .array(
+      z.strictObject({
+        characterId: id,
+        attackId: z.string(),
+        roll: z.number().int().min(1).max(20),
+        hit: z.boolean(),
+        damage: z.number().int().nonnegative(),
+      }),
+    )
+    .optional(),
+  interrupted: z.boolean().optional(),
+  castingConcentration: z
+    .array(
+      z.strictObject({
+        roll: z.number().int().min(1).max(20),
+        dc: z.number().int(),
+        modifier: z.number().int(),
+        success: z.boolean(),
+      }),
+    )
+    .optional(),
   familiarTouch: z
     .strictObject({
       familiarId: z.uuid(),
@@ -199,6 +221,9 @@ export const spellAreaCastResultSchema = z.strictObject({
   spellRevision: z.number().int().positive(),
   level: z.number().int().min(0).max(9),
   slotsUsed: z.number().int().positive(),
+  provoked: spellCastResultSchema.shape.provoked,
+  interrupted: spellCastResultSchema.shape.interrupted,
+  castingConcentration: spellCastResultSchema.shape.castingConcentration,
   targets: z
     .array(
       spellCastResultSchema.omit({

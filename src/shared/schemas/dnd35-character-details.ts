@@ -629,16 +629,19 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
         antipsionicDispel: z.literal(true).optional(),
         spellModifier: z
           .strictObject({
-            statistic: z.enum([
-              "armorClass.normal",
-              "armorClass.touch",
-              "armorClass.flatFooted",
-              "save.fortitude",
-              "save.reflex",
-              "save.will",
-              "initiative",
-              "attack.melee",
-              "attack.ranged",
+            statistic: z.union([
+              z.enum([
+                "armorClass.normal",
+                "armorClass.touch",
+                "armorClass.flatFooted",
+                "save.fortitude",
+                "save.reflex",
+                "save.will",
+                "initiative",
+                "attack.melee",
+                "attack.ranged",
+              ]),
+              z.string().regex(/^skill\.[a-z][a-z0-9-]{0,95}$/),
             ]),
             type: z.enum([
               "armor",

@@ -1,3 +1,4 @@
+import { resolveActionReactions } from "@/shared/rules-engine/dnd35-movement-reactions";
 import {
   reviewedWeaponProperties,
   cleaveAllowance,
@@ -543,6 +544,45 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         if (!sunder) return null;
         if (sunder.sunder.destroyed && !mind) destroyedEntry = object.key;
       }
+      const provoking =
+        clock?.status === "active" &&
+        actor.success &&
+        actor.data.system === CampaignSystem.Dnd35 &&
+        actor.data.details?.featContext?.tacticalPosition?.encounterId === clock.encounterId &&
+        !!actor.data.details?.featContext?.tacticalPosition?.side &&
+        actor.data.details?.combat?.attacks?.some(
+          (x) => x.id === d.attackId && x.mode === "ranged",
+        );
+      const reactionRows = provoking
+        ? (
+            await primary()
+              .prepare(
+                "SELECT ch.id AS characterId,a.revision,a.sheet FROM characters ch JOIN character_sheets a ON a.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=ch.campaign_id AND cm.user_id=ch.owner_id WHERE ch.campaign_id=? AND ch.deleted_at IS NULL AND cm.joined_at<=? AND a.revision<2147483647 AND ch.id IN(SELECT value FROM json_each(?))",
+              )
+              .bind(
+                campaignId,
+                args[1],
+                JSON.stringify(clock.order.map((x: { characterId: string }) => x.characterId)),
+              )
+              .all<{ characterId: string; revision: number; sheet: string }>()
+          ).results
+        : [];
+      if (provoking && reactionRows.length !== clock.order.length) return null;
+      const reaction = provoking
+        ? resolveActionReactions(
+            JSON.parse(row.attacker),
+            d.attackerId,
+            reactionRows.map((x) => ({ characterId: x.characterId, sheet: JSON.parse(x.sheet) })),
+            clock,
+            roll,
+          )
+        : null;
+      if (provoking && !reaction) return null;
+      const reactedTarget = reaction?.updates.find((x) => x.characterId === d.targetId)?.sheet;
+      // Resolve an interrupted attack against the original sheet only to verify
+      // admission; no hypothetical damage or resource use is persisted.
+      const admittedActor =
+        reaction && !reaction.stopped ? reaction.sheet : JSON.parse(row.attacker);
       const computed:
         | (NonNullable<ReturnType<typeof campaignCombatEngine.attack>> & {
             sunder?: NonNullable<typeof sunder>["sunder"];
@@ -556,7 +596,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             sheetVersion: row.sheetVersion,
           },
           {
-            attacker: JSON.parse(row.attacker),
+            attacker: admittedActor,
             weaponPropertiesByAttack,
             encounter:
               clock?.status === "active"
@@ -568,7 +608,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             awesomeDirection: d.awesomeDirection,
             alignedAttack: d.alignedAttack,
             defending: d.defending,
-            target: JSON.parse(row.target),
+            target: reactedTarget ?? JSON.parse(row.target),
             attackId: d.attackId,
             attackIndex: d.attackIndex,
             distanceFeet: d.distanceFeet,
@@ -590,7 +630,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
       if (!computed) return null;
       const { attackerSheet: computedActor, ...computedOutcome } = computed;
       let { targetSheet, ...out } = computedOutcome;
-      let attackerSheet: unknown = computedActor ?? ps?.sheet,
+      let attackerSheet: unknown = computedActor ?? reaction?.sheet ?? ps?.sheet,
         strikeResult: unknown,
         deflected = false;
       if (smite && cleric && actor.success && actor.data.system === CampaignSystem.Dnd35)
@@ -650,7 +690,12 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         d.encounterId &&
         actor.data.details?.combat?.attacks?.find((x) => x.id === d.attackId)?.mode === "ranged"
       ) {
-        const result = monkDeflect(victim.data, d.deflect, d.encounterId, clock.round);
+        const result = monkDeflect(
+          reactedTarget ?? victim.data,
+          d.deflect,
+          d.encounterId,
+          clock.round,
+        );
         if (result) {
           targetSheet = result;
           deflected = true;
@@ -669,6 +714,38 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         }
       }
 
+      if (reaction?.stopped) {
+        deflected = false;
+        strikeResult = undefined;
+        attackerSheet = reaction.sheet;
+        targetSheet = reactedTarget ?? characterSheetSchema.parse(JSON.parse(row.target));
+        const {
+          fullAttack: _full,
+          weaponImpact: _impact,
+          psychicStrike: _psychic,
+          concentrationCheck: _concentration,
+          alignedAttack: _aligned,
+          luckyRerolled: _lucky,
+          ...unchanged
+        } = out;
+        out = {
+          ...unchanged,
+          hit: false,
+          critical: false,
+          confirmation: null,
+          damage: 0,
+          damageReduced: undefined,
+          nonlethalDamage: undefined,
+          remainingNonlethal: undefined,
+          temporaryAbsorbed: 0,
+          remainingHp: out.previousHp,
+          remainingTemporary:
+            targetSheet.system === CampaignSystem.Dnd35
+              ? (targetSheet.details?.combat?.hitPoints?.temporary ?? 0)
+              : 0,
+        };
+      }
+      const targetChanged = (!reaction?.stopped && computed.hit) || !!reactedTarget;
       if (destroyedEntry && targetSheet.system === CampaignSystem.Dnd35)
         targetSheet = characterSheetSchema.parse({
           ...targetSheet,
@@ -694,7 +771,10 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
         attackerId: d.attackerId,
         targetId: d.targetId,
         attackId: d.attackId,
-        targetRevision: d.targetRevision + (computed.hit ? 1 : 0),
+        targetRevision: d.targetRevision + Number(targetChanged),
+        ...(reaction
+          ? { provoked: reaction.reactions, ...(reaction.stopped ? { interrupted: true } : {}) }
+          : {}),
         ...out,
         ...(attackerSheet
           ? {
@@ -717,9 +797,11 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
           ? sunder.sunder.destroyed
             ? "An approved sunder destroyed the target weapon."
             : "An approved sunder was resolved."
-          : computed.hit
-            ? "An approved attack hit its target."
-            : "An approved attack missed its target.",
+          : reaction?.stopped
+            ? "A provoked attack interrupted the action."
+            : computed.hit
+              ? "An approved attack hit its target."
+              : "An approved attack missed its target.",
         characterId: d.targetId,
       });
       const document = JSON.stringify(memory),
@@ -735,7 +817,7 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
               pair +
               guard +
               cleaveGuard +
-              " AND a.sheet=? AND t.sheet=? AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM character_inventory wi JOIN d20_catalog_entities def ON def.entity_id=wi.item_id AND def.system=p.system AND def.ruleset_version=p.ruleset_version AND def.sheet_version=p.sheet_version WHERE wi.character_id=json_extract(j.value,'$.characterId') AND wi.id=json_extract(j.value,'$.entryId') AND wi.item_id=json_extract(j.value,'$.itemId') AND wi.quantity>0 AND def.revision=json_extract(j.value,'$.revision') AND def.fingerprint=json_extract(j.value,'$.fingerprint') AND def.document=json_extract(j.value,'$.document') AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision))) AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_combat_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT(campaign_id,operation_id) DO NOTHING",
+              " AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM characters ch JOIN character_sheets sh ON sh.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=ch.campaign_id AND cm.user_id=ch.owner_id WHERE ch.campaign_id=c.id AND ch.deleted_at IS NULL AND cm.joined_at<=? AND ch.id=json_extract(j.value,'$.characterId') AND sh.revision=json_extract(j.value,'$.revision') AND sh.sheet=json_extract(j.value,'$.sheet'))) AND a.sheet=? AND t.sheet=? AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM character_inventory wi JOIN d20_catalog_entities def ON def.entity_id=wi.item_id AND def.system=p.system AND def.ruleset_version=p.ruleset_version AND def.sheet_version=p.sheet_version WHERE wi.character_id=json_extract(j.value,'$.characterId') AND wi.id=json_extract(j.value,'$.entryId') AND wi.item_id=json_extract(j.value,'$.itemId') AND wi.quantity>0 AND def.revision=json_extract(j.value,'$.revision') AND def.fingerprint=json_extract(j.value,'$.fingerprint') AND def.document=json_extract(j.value,'$.document') AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=def.system AND n.ruleset_version=def.ruleset_version AND n.sheet_version=def.sheet_version AND n.kind=def.kind AND n.entity_id=def.entity_id AND n.revision>def.revision))) AND (SELECT count(*) FROM campaign_memories WHERE campaign_id=c.id)<5000 AND (SELECT count(*) FROM campaign_combat_receipts WHERE campaign_id=c.id)<5000 ON CONFLICT(campaign_id,operation_id) DO NOTHING",
           )
           .bind(
             d.operationId,
@@ -746,6 +828,8 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             args[1],
             ...params,
             ...cleaveParams,
+            JSON.stringify(reactionRows),
+            args[1],
             row.attacker,
             row.target,
             JSON.stringify(weaponProofs),
@@ -759,10 +843,27 @@ export function createCampaignCombatStore(db: D1Database, roll = secureDie) {
             args[1],
             d.targetId,
             d.targetRevision,
-            computed.hit ? 1 : 0,
+            targetChanged ? 1 : 0,
             campaignId,
             d.operationId,
             commitId,
+          ),
+        ...(reaction?.updates ?? [])
+          .filter((x) => x.characterId !== d.targetId)
+          .map((x) =>
+            p
+              .prepare(
+                "UPDATE character_sheets SET sheet=?,revision=revision+1,saved_at=? WHERE character_id=? AND revision=? AND EXISTS(SELECT 1 FROM campaign_combat_receipts WHERE campaign_id=? AND operation_id=? AND commit_id=?)",
+              )
+              .bind(
+                JSON.stringify(x.sheet),
+                args[1],
+                x.characterId,
+                reactionRows.find((y) => y.characterId === x.characterId)!.revision,
+                campaignId,
+                d.operationId,
+                commitId,
+              ),
           ),
         ...(destroyedEntry
           ? [

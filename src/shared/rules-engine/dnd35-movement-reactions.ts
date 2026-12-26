@@ -268,6 +268,7 @@ export function resolveCharacterMovement(
   clock: Clock & { version: number },
   roll: (sides: number) => number,
   fiveFootStep = false,
+  stationaryProvocation = false,
 ) {
   const parsed = characterSheetSchema.safeParse(raw);
   if (!parsed.success || parsed.data.system !== CampaignSystem.Dnd35) return null;
@@ -281,31 +282,33 @@ export function resolveCharacterMovement(
   if (
     !position?.side ||
     position.encounterId !== clock.encounterId ||
-    base === undefined ||
+    (!stationaryProvocation && base === undefined) ||
     hp === undefined ||
     hp <= 0 ||
     state.noAction ||
     state.forced ||
-    state.has("grappling", "pinned", "prone") ||
+    (!stationaryProvocation && state.has("grappling", "pinned", "prone")) ||
     clock.order[clock.turn]?.characterId !== moverId ||
-    (context?.tacticalMove?.encounterId === clock.encounterId &&
-      context.tacticalMove.version === clock.version) ||
-    (context?.cloakDance?.encounterId === clock.encounterId && context.cloakDance.percent === 20)
+    (!stationaryProvocation &&
+      ((context?.tacticalMove?.encounterId === clock.encounterId &&
+        context.tacticalMove.version === clock.version) ||
+        (context?.cloakDance?.encounterId === clock.encounterId &&
+          context.cloakDance.percent === 20)))
   )
     return null;
   const speed = Math.floor(
-    ((base +
+    (((base ?? 0) +
       barbarianFastMovement(sheet) +
       monkSpeedBonus(sheet) +
       soulknifeSpeedBonus(sheet) +
-      (blindingSpeedActive(sheet) ? Math.min(30, base) : 0)) *
+      (blindingSpeedActive(sheet) ? Math.min(30, base ?? 0) : 0)) *
       state.speedPercent) /
       100,
   );
-  const feet = paladinPathFeet(position, path, false);
+  const feet = stationaryProvocation ? 0 : paladinPathFeet(position, path, false);
   if (
-    !feet ||
-    feet > speed ||
+    (!stationaryProvocation && (!feet || feet > speed)) ||
+    feet === null ||
     (fiveFootStep && (feet !== 5 || path.length !== 1 || state.speedPercent < 100))
   )
     return null;
@@ -317,7 +320,7 @@ export function resolveCharacterMovement(
     if (!pos?.side || pos.encounterId !== clock.encounterId) return null;
     actors.push({ characterId: participant.characterId, sheet: entry.data });
   }
-  for (const point of path) {
+  for (const point of stationaryProvocation ? [] : path) {
     if (
       actors.some((p) => {
         const pos = p.sheet.details!.featContext!.tacticalPosition!;
@@ -351,7 +354,7 @@ export function resolveCharacterMovement(
   }[] = [];
   let previous: Point = position;
   const seen = new Set<string>();
-  for (const point of path) {
+  for (const point of stationaryProvocation ? [position] : path) {
     if (!fiveFootStep)
       for (const enemy of actors) {
         const actor = enemy.sheet,
@@ -395,12 +398,16 @@ export function resolveCharacterMovement(
               a.weaponDefinitionId ?? "",
             ) ||
               fighterHasFeat(actor, "improved-unarmed-strike")) &&
-            movementProvokes(
-              previous,
-              point,
-              pos,
-              a.reachFeet ?? actor.details?.combat?.reachFeet ?? 5,
-            ),
+            (stationaryProvocation
+              ? tacticalGridFeet(previous, pos) > 0 &&
+                tacticalGridFeet(previous, pos) <=
+                  (a.reachFeet ?? actor.details?.combat?.reachFeet ?? 5)
+              : movementProvokes(
+                  previous,
+                  point,
+                  pos,
+                  a.reachFeet ?? actor.details?.combat?.reachFeet ?? 5,
+                )),
         );
         if (!attack) continue;
         seen.add(enemy.characterId);
@@ -413,7 +420,7 @@ export function resolveCharacterMovement(
             attackIndex: 0,
             distanceFeet: tacticalGridFeet(previous, pos),
             encounter: { id: clock.encounterId, round: clock.round },
-            ...(fighterHasFeat(sheet, "mobility")
+            ...(!stationaryProvocation && fighterHasFeat(sheet, "mobility")
               ? { movementReactionMobility: true as const }
               : {}),
           },
@@ -463,17 +470,36 @@ export function resolveCharacterMovement(
         featContext: {
           ...sheet.details?.featContext,
           tacticalPosition: { ...position, ...previous },
-          tacticalMove: {
-            encounterId: clock.encounterId,
-            version: clock.version,
-            feet,
-            fiveFootStep,
-          },
+          ...(!stationaryProvocation
+            ? {
+                tacticalMove: {
+                  encounterId: clock.encounterId,
+                  version: clock.version,
+                  feet,
+                  fiveFootStep,
+                },
+              }
+            : {}),
         },
       },
     }) as Classic,
     updates,
     reactions,
-    stopped: previous.x !== path[path.length - 1]?.x || previous.y !== path[path.length - 1]?.y,
+    stopped: stationaryProvocation
+      ? (sheet.details?.combat?.hitPoints?.current ?? 0) <= 0 ||
+        !classicConditionState(sheet).canAttack
+      : previous.x !== path[path.length - 1]?.x || previous.y !== path[path.length - 1]?.y,
   };
+}
+
+// Provoking actions use the same ledger as movement, but Mobility and
+// five-foot-step suppression never apply to a stationary provocation.
+export function resolveActionReactions(
+  raw: unknown,
+  actorId: string,
+  participants: readonly Participant[],
+  clock: Clock & { version: number },
+  roll: (sides: number) => number,
+) {
+  return resolveCharacterMovement(raw, actorId, participants, [], clock, roll, false, true);
 }

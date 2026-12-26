@@ -206,6 +206,25 @@ it("resolves archery extra shots, manyshot and dual wielding, rejects wrong choi
       () => 2,
     ),
   ).toBeNull();
+  const haste = (a: Classic) => ({
+    ...a,
+    details: {
+      ...a.details,
+      featContext: {
+        blindingSpeed: { day: 1, used: 1, active: { encounterId: enc, expiresVersion: 10 } },
+      },
+    },
+  });
+  const fast = campaignCombatEngine.attack(pin, { ...rapid, attacker: haste(s) }, (n) =>
+    n === 20 ? 10 : 2,
+  );
+  expect(fast?.fullAttack?.map((x) => x.attackBonus)).toEqual([19, 19, 14, 9, 19]);
+  const fastMany = campaignCombatEngine.attack(
+    pin,
+    { ...rapid, attacker: haste(s), fullAttack: undefined, rangerStyle: "manyshot" },
+    (n) => (n === 20 ? 10 : 2),
+  );
+  expect(fastMany?.fullAttack).toBeUndefined();
   const heavy = updateRanger(s, { ...cmd, action: "gear", armor: "medium" });
   expect(campaignCombatEngine.attack(pin, { ...rapid, attacker: heavy }, () => 2)).toBeNull();
   const twf = {
@@ -219,6 +238,11 @@ it("resolves archery extra shots, manyshot and dual wielding, rejects wrong choi
   };
   const w = campaignCombatEngine.attack(pin, twf, (sides) => (sides === 20 ? 10 : 2));
   expect(w?.fullAttack).toHaveLength(7);
+  expect(
+    campaignCombatEngine.attack(pin, { ...twf, attacker: haste(twf.attacker) }, (n) =>
+      n === 20 ? 10 : 2,
+    )?.fullAttack,
+  ).toHaveLength(8);
   expect(w?.fullAttack?.map((x) => x.attackBonus)).toEqual([18, 13, 8, 3, 18, 13, 8]);
   expect(campaignCombatEngine.attack(pin, { ...twf, rangerOffhandId: "bow" }, () => 2)).toBeNull();
 });

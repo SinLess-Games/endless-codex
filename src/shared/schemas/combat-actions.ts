@@ -150,5 +150,17 @@ export const combatAttackResultSchema = attackOutcome.extend({
     })
     .optional(),
   deflected: z.literal(true).optional(),
+  provoked: z
+    .array(
+      z.strictObject({
+        characterId: id,
+        attackId: z.string(),
+        roll: z.number().int().min(1).max(20),
+        hit: z.boolean(),
+        damage: z.number().int().nonnegative(),
+      }),
+    )
+    .optional(),
+  interrupted: z.literal(true).optional(),
   fullAttack: z.array(attackOutcome).min(1).max(20).optional(),
 });

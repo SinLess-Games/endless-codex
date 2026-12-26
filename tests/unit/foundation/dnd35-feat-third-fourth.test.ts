@@ -437,6 +437,26 @@ it("verifies positive epic domain and favored enemy admission and defensive stan
   } as Classic;
   expect(grant(cleric, "bonus-domain", "fire").details?.cleric?.domains).toContain("fire");
   expect(grant(cleric, "bonus-domain", "war")).toBeUndefined();
+  const war = grant(
+    {
+      ...cleric,
+      details: {
+        ...cleric.details,
+        cleric: { ...cleric.details!.cleric!, favoredWeapon: "longsword" },
+      },
+    },
+    "bonus-domain",
+    "war",
+  );
+  expect(war?.details).toMatchObject({
+    proficiencies: { weaponIds: ["longsword"] },
+    cleric: { domains: ["good", "sun", "war"] },
+  });
+  expect(war?.details?.feats).toContainEqual({
+    featId: "weapon-focus",
+    choice: "longsword",
+    sourceId: "cleric",
+  });
   const ranger = {
     ...base,
     details: {

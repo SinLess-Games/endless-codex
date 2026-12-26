@@ -1,3 +1,4 @@
+import { withoutOpposedPsionicInsight } from "./dnd35-feat-fourth-ten";
 import { psionicContextBonus } from "./dnd35-psionic-feats";
 import { availablePowerPoints } from "./dnd35-weapon-properties";
 import { familiarMasterBonus } from "./dnd35-sorcerer";
@@ -417,8 +418,13 @@ export function resolveClassicSkillAction(
     (!task.synergy && d.context.specialtyMatched)
   )
     return null;
+  const opposedSheet = task.opposed ? characterSheetSchema.safeParse(other) : undefined;
+  const evaluatedActor =
+    opposedSheet?.success && opposedSheet.data.system === CampaignSystem.Dnd35
+      ? withoutOpposedPsionicInsight(a.data, opposedSheet.data)
+      : a.data;
   const stat = campaignRulesEngine
-    .evaluate(pin, a.data)
+    .evaluate(pin, evaluatedActor)
     ?.statistics.find((x) => x.key === "skill." + s.key);
   if (!stat || stat.components.some((c) => c.key === "conditionCheckBlocked")) return null;
   let modifier = stat.value;
@@ -526,7 +532,7 @@ export function resolveClassicSkillAction(
     )
       return null;
     const opp = campaignRulesEngine
-      .evaluate(pin, b.data)
+      .evaluate(pin, withoutOpposedPsionicInsight(b.data, a.data))
       ?.statistics.find((x) => x.key === "skill." + task.opposed);
     if (
       !opp ||
