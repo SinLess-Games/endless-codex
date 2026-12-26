@@ -502,6 +502,7 @@ it("manifests reviewed Mind Thrust through barriers, spends focus even on failur
     ...s,
     details: {
       ...s.details,
+      equipment: { equipped: [{ slot: "hand", inventoryEntryId: "dorje" }] },
       psionicItems: [
         {
           inventoryEntryId: "dorje",
@@ -676,6 +677,18 @@ it("manifests reviewed Mind Thrust through barriers, spends focus even on failur
     ),
   ).toBeNull();
   expect(resolveTargetedPower(dorje, target, use, clock, () => 1)).toBeNull();
+  expect(
+    resolveTargetedPower(
+      { ...dorje, details: { ...dorje.details, equipment: undefined } },
+      target,
+      use,
+      clock,
+      () => 20,
+      [],
+      false,
+      dorjeDefinition,
+    ),
+  ).toBeNull();
   for (const extra of [
     { points: 4 },
     { defensively: true },
@@ -861,6 +874,7 @@ it("creates an actual boosted astral construct, waits a round, uses its slam and
     ...shaper,
     details: {
       ...shaper.details,
+      equipment: { equipped: [{ slot: "head", inventoryEntryId: "crown" }] },
       psionicItems: [
         {
           inventoryEntryId: "crown",
@@ -927,6 +941,15 @@ it("creates an actual boosted astral construct, waits a round, uses its slam and
     details: { psionicItems: [{ remaining: 18, deviceLockedUntilMinute: 1470 }] },
   });
   expect(updatePsion(crown, crownAction, clock)).toBeNull();
+  expect(
+    updatePsion(
+      { ...crown, details: { ...crown.details, equipment: undefined } },
+      crownAction,
+      clock,
+      () => 20,
+      crownDef,
+    ),
+  ).toBeNull();
   expect(
     updatePsion(crown, { ...crownAction, boostConstruct: true }, clock, () => 1, crownDef),
   ).toBeNull();
@@ -2154,6 +2177,7 @@ it("uses an owned Vigor dorje for temporary HP with its own charge and duration"
     ...a,
     details: {
       ...a.details,
+      equipment: { equipped: [{ slot: "hand", inventoryEntryId: "vigor" }] },
       psionicItems: [
         {
           inventoryEntryId: "vigor",

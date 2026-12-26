@@ -16,7 +16,7 @@ import {
   chainPowerTargets,
   withoutOpposedPsionicInsight,
 } from "./dnd35-feat-fourth-ten";
-import { psionicCraftRecipeSchema } from "./dnd35-psionic-item-recipe";
+import { psionicCraftRecipeSchema, psionicDeviceEquipped } from "./dnd35-psionic-item-recipe";
 import { d20EntitySchema } from "@/shared/d20/entities";
 import { monkSpellResistance } from "./dnd35-monk";
 const id = z.string().min(1).max(128);
@@ -128,6 +128,7 @@ export function resolveTargetedPower(
   );
   const trigger =
     stored?.category === "dorje" &&
+    psionicDeviceEquipped(s, stored.inventoryEntryId, "dorje") &&
     item.success &&
     item.data.kind === "magic-item" &&
     item.data.id === stored.itemId &&

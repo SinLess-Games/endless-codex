@@ -1,3 +1,4 @@
+import type { CharacterSheet, CampaignSystem } from "@/shared/schemas/campaign-persistence";
 import { z } from "zod";
 const integer = z.number().int().min(0).max(99_999_999);
 const identifier = z.string().min(1).max(128);
@@ -22,3 +23,17 @@ export const psionicCraftRecipeSchema = z.strictObject({
   extraMaterialCopper: integer.default(0),
   extraExperience: integer.default(0),
 });
+
+export function psionicDeviceEquipped(
+  s: Extract<CharacterSheet, { system: CampaignSystem.Dnd35 }>,
+  entryId: string,
+  category: "dorje" | "psicrown",
+) {
+  const slots =
+    category === "dorje" ? ["hand", "main-hand", "off-hand", "left-hand", "right-hand"] : ["head"];
+  return (
+    s.details?.equipment?.equipped?.some(
+      (x) => x.inventoryEntryId === entryId && slots.includes(x.slot),
+    ) === true
+  );
+}

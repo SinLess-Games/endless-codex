@@ -7,7 +7,7 @@ import { dnd35Rules } from "./dnd35";
 import { classicConditionState } from "./dnd35-conditions";
 import { verifiedWilder } from "./dnd35-wilder";
 import { verifiedPsychicWarrior } from "./dnd35-psychic-warrior";
-import { psionicCraftRecipeSchema } from "./dnd35-psionic-item-recipe";
+import { psionicCraftRecipeSchema, psionicDeviceEquipped } from "./dnd35-psionic-item-recipe";
 import { psionicFeatEligibility, psionicFeatRule, psionicFeatIds } from "./dnd35-psionic-feats";
 import { availablePowerPoints, spendPowerPoints } from "./dnd35-weapon-properties";
 import { paladinPathFeet } from "./dnd35-paladin";
@@ -499,6 +499,7 @@ export function updatePsion(
     const classList = !!(b || verifiedWilder(s) || verifiedPsychicWarrior(s));
     if (
       !owned ||
+      !psionicDeviceEquipped(s, owned.inventoryEntryId, "dorje") ||
       !owned.remaining ||
       !item.success ||
       item.data.kind !== "magic-item" ||
@@ -581,6 +582,7 @@ export function updatePsion(
       : 0;
     if (
       !owned ||
+      !psionicDeviceEquipped(s, owned.inventoryEntryId, "psicrown") ||
       !item.success ||
       item.data.kind !== "magic-item" ||
       item.data.id !== owned.itemId ||

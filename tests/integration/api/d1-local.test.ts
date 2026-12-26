@@ -9495,6 +9495,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         ...afterMind.sheet,
         details: {
           ...afterMind.sheet.details,
+          equipment: { equipped: [{ slot: "hand", inventoryEntryId: dorjeId }] },
           psionicItems: [
             {
               inventoryEntryId: dorjeId,
@@ -9637,6 +9638,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         ...vigorBefore.sheet,
         details: {
           ...vigorBefore.sheet.details,
+          equipment: { equipped: [{ slot: "hand", inventoryEntryId: vigorEntry }] },
           psionicItems: [
             ...(vigorBefore.sheet.details?.psionicItems ?? []),
             {
@@ -9731,6 +9733,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
             currentPowerPoints: 0,
             maximumPowerPoints: 0,
           },
+          equipment: { equipped: [{ slot: "hand", inventoryEntryId: warriorDorjeEntry }] },
           psionicItems: [
             {
               inventoryEntryId: warriorDorjeEntry,
@@ -9795,6 +9798,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
           psychicWarrior: undefined,
           psionics: undefined,
           advancement: undefined,
+          equipment: { equipped: [{ slot: "hand", inventoryEntryId: warriorDorjeEntry }] },
           psionicItems: [
             {
               inventoryEntryId: warriorDorjeEntry,
@@ -10281,6 +10285,7 @@ describe("Phase 2.7 real local D1 repository integration", () => {
       ...crownBefore.sheet,
       details: {
         ...crownBefore.sheet.details,
+        equipment: { equipped: [{ slot: "head", inventoryEntryId: crownEntry }] },
         psionicItems: [
           {
             inventoryEntryId: crownEntry,
