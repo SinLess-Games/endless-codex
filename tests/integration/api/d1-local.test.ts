@@ -9766,6 +9766,69 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         },
       },
     });
+    // The trained device path also works for self-targeted Vigor. A failed natural
+    // one locks this exact item for a day without charging it or increasing HP.
+    for (let i = 0; i < 2; i++) {
+      crystalClock = await barbClock.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: crystalClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!crystalClock) throw Error("device vigor turn");
+    }
+    const deviceVigorSheet = await store.readSheet(player.token, campaign.id, psionHero.id, now);
+    if (!deviceVigorSheet || deviceVigorSheet.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("device vigor fixture");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...deviceVigorSheet.sheet,
+        skillRankHalves: [{ skillId: "use-psionic-device", halves: 8 }],
+        details: {
+          ...deviceVigorSheet.sheet.details,
+          psychicWarrior: undefined,
+          psionics: undefined,
+          advancement: undefined,
+          psionicItems: [
+            {
+              inventoryEntryId: warriorDorjeEntry,
+              itemId: vigorDef.id,
+              category: "dorje",
+              capacity: 50,
+              remaining: 1,
+            },
+          ],
+        },
+      }),
+      psionHero.id,
+    ).run();
+    const failVigor = {
+      ...warriorDorje,
+      operationId: crypto.randomUUID(),
+      expectedRevision: psionRev,
+      encounterVersion: crystalClock.version,
+      usePsionicDevice: true,
+      gameMinute: 30,
+    };
+    const failVigorStore = createCampaignSpellStore(binding, () => 1);
+    const failVigorPair = await Promise.all([
+      failVigorStore.psionAction(owner.token, campaign.id, failVigor, now),
+      failVigorStore.psionAction(owner.token, campaign.id, failVigor, now),
+    ]);
+    expect(failVigorPair[0]).toMatchObject({
+      revision: ++psionRev,
+      deviceCheck: { success: false, roll: 1, dc: 20 },
+    });
+    expect(failVigorPair[1]).toEqual(failVigorPair[0]);
+    expect(await store.readSheet(player.token, campaign.id, psionHero.id, now)).toMatchObject({
+      sheet: { details: { psionicItems: [{ remaining: 1, deviceLockedUntilMinute: 1470 }] } },
+    });
     // Preserve original fixture revisions for subsequent scenarios.
     await sql(
       "UPDATE character_sheets SET sheet=? WHERE character_id=?",

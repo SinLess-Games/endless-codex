@@ -3069,11 +3069,14 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               bookContext,
             )
           : null;
+      let deviceCheck: { roll: number; modifier: number; dc: number; success: boolean } | undefined;
       let updated =
         kind === "sorcerer" || kind === "wizard"
           ? sorcerer?.sheet
           : kind === "psion"
-            ? updatePsion(rawSheet, d, clock, roll, crownDefinition)
+            ? updatePsion(rawSheet, d, clock, roll, crownDefinition, (check) => {
+                deviceCheck = check;
+              })
             : (kind === "wilder"
                 ? updateWilder
                 : kind === "soulknife"
@@ -3137,6 +3140,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         operationId: d.operationId,
         revision: d.expectedRevision + 1,
         [kind]: updated.details?.[kind],
+        ...(deviceCheck ? { deviceCheck } : {}),
         ...(reaction
           ? { movementReactions: reaction.reactions, movementStopped: reaction.stopped }
           : {}),

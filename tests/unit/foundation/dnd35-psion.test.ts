@@ -2233,6 +2233,21 @@ it("uses an owned Vigor dorje for temporary HP with its own charge and duration"
       },
     });
   }
+  const trained = {
+    ...s,
+    skillRankHalves: [{ skillId: "use-psionic-device", halves: 8 }],
+    abilityScores: { ...s.abilityScores, cha: 12 },
+    details: { ...s.details, psion: undefined, psionics: undefined, advancement: undefined },
+  };
+  const attempt = { ...action, usePsionicDevice: true, gameMinute: 30 };
+  expect(updatePsion(trained, attempt, clock, () => 20, def)).toMatchObject({
+    details: { psionicItems: [{ remaining: 0 }], combat: { hitPoints: { temporary: 15 } } },
+  });
+  const failed = updatePsion(trained, attempt, clock, () => 1, def);
+  expect(failed).toMatchObject({
+    details: { psionicItems: [{ remaining: 1, deviceLockedUntilMinute: 1470 }] },
+  });
+  expect(updatePsion(failed, attempt, clock, () => 20, def)).toBeNull();
   expect(updatePsion(got, action, clock, () => 1, def)).toBeNull();
   expect(updatePsion(s, action, clock)).toBeNull();
   expect(updatePsion(s, { ...action, points: 5 }, clock, () => 1, def)).toBeNull();

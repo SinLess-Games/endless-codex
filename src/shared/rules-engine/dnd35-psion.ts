@@ -3,6 +3,8 @@ import {
   createAstralConstruct,
   astralConstructProfile,
 } from "./dnd35-astral-construct";
+import { dnd35Rules } from "./dnd35";
+import { classicConditionState } from "./dnd35-conditions";
 import { verifiedWilder } from "./dnd35-wilder";
 import { verifiedPsychicWarrior } from "./dnd35-psychic-warrior";
 import { psionicCraftRecipeSchema } from "./dnd35-psionic-item-recipe";
@@ -200,6 +202,8 @@ export const psionCommandSchema = z.strictObject({
   points: z.number().int().min(1).max(100).optional(),
   astralChoices: astralChoicesSchema.optional(),
   storedInventoryEntryId: id.optional(),
+  usePsionicDevice: z.literal(true).optional(),
+  gameMinute: z.number().int().nonnegative().optional(),
   boostConstruct: z.literal(true).optional(),
   astralCharge: z.literal(true).optional(),
   astralFiveFootStep: z.literal(true).optional(),
@@ -292,6 +296,12 @@ export function updatePsion(
   },
   roll: (sides: number) => number = () => 1,
   itemDefinition?: unknown,
+  onDeviceCheck?: (result: {
+    roll: number;
+    modifier: number;
+    dc: number;
+    success: boolean;
+  }) => void,
 ) {
   const a = characterSheetSchema.safeParse(raw),
     q = psionCommandSchema.safeParse(command);
@@ -303,7 +313,8 @@ export function updatePsion(
   if (
     !d ||
     (d.psion && !b) ||
-    (c.storedInventoryEntryId && !["astral-construct", "item-vigor"].includes(c.action))
+    (c.storedInventoryEntryId && !["astral-construct", "item-vigor"].includes(c.action)) ||
+    (c.usePsionicDevice && c.action !== "item-vigor")
   )
     return null;
   const active = clock?.status === "active";
@@ -485,6 +496,7 @@ export function updatePsion(
       item.success ? item.data.extension?.dnd35PsionicCraftRecipe : undefined,
     );
     const hp = d.combat?.hitPoints;
+    const classList = !!(b || verifiedWilder(s) || verifiedPsychicWarrior(s));
     if (
       !owned ||
       !owned.remaining ||
@@ -503,11 +515,35 @@ export function updatePsion(
       !hp ||
       incapacitated ||
       c.points !== undefined ||
-      !(b || verifiedWilder(s) || verifiedPsychicWarrior(s))
+      !classicConditionState(s).canCast ||
+      (!classList && !c.usePsionicDevice) ||
+      (c.usePsionicDevice &&
+        (classList ||
+          c.gameMinute === undefined ||
+          c.gameMinute < (owned.deviceLockedUntilMinute ?? 0)))
     )
       return null;
     const temporary = recipe.data.powers[0].points * 5;
     if ((hp.temporary ?? 0) > temporary) return null;
+    if (c.usePsionicDevice) {
+      const stat = dnd35Rules
+        .evaluate(s)
+        ?.statistics.find((x) => x.key === "skill.use-psionic-device");
+      if (!stat || stat.components.some((x) => x.key === "conditionCheckBlocked")) return null;
+      const die = roll(20);
+      if (!Number.isInteger(die) || die < 1 || die > 20) return null;
+      const check = { roll: die, modifier: stat.value, dc: 20, success: die + stat.value >= 20 };
+      onDeviceCheck?.(check);
+      if (!check.success)
+        return save({
+          ...d,
+          psionicItems: d.psionicItems?.map((x) =>
+            x === owned && die === 1
+              ? { ...x, deviceLockedUntilMinute: (c.gameMinute ?? 0) + 1440 }
+              : x,
+          ),
+        });
+    }
     return save({
       ...d,
       psionicItems: d.psionicItems?.map((x) =>
