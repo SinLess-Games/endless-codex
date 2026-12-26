@@ -588,7 +588,16 @@ export const dnd35CharacterDetailsSchema = z.strictObject({
   spellcasting: z.array(casting).max(32).optional(),
   craftedConstructs: z
     .array(
-      z.strictObject({ inventoryEntryId: ref, itemId: ref, currentHp: whole, maximumHp: whole }),
+      z.strictObject({
+        inventoryEntryId: ref,
+        itemId: ref,
+        currentHp: whole,
+        maximumHp: whole,
+        lastEncounterId: z.uuid().optional(),
+        lastActedVersion: whole.optional(),
+        berserk: z.boolean().optional(),
+        combatRounds: whole.optional(),
+      }),
     )
     .max(128)
     .optional(),

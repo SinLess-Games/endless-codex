@@ -148,6 +148,7 @@ import {
   summonActionSchema,
   resolveSummonAttack,
   resolveArtificerConstructAttack,
+  resolveCraftedConstructAttack,
   resolveDruidCompanionAttack,
 } from "@/shared/rules-engine/dnd35-summon-actions";
 import {
@@ -5569,6 +5570,35 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
       const caster = characterSheetSchema.safeParse(JSON.parse(row.caster));
       if (!caster.success || caster.data.system !== CampaignSystem.Dnd35) return null;
       const summon = caster.data.details?.summonedCreatures?.find((x) => x.summonId === d.summonId);
+      const permanent = d.craftedCommand
+        ? caster.data.details?.craftedConstructs?.find((x) => x.inventoryEntryId === d.summonId)
+        : undefined;
+      if (d.craftedCommand && (!permanent || summon)) return null;
+      let permanentDefinition: unknown;
+      let permanentRow: { itemId: string; revision: number; fingerprint: string } | null = null;
+      if (permanent) {
+        permanentRow = await primary()
+          .prepare(
+            "SELECT iv.item_id AS itemId,def.revision,def.fingerprint FROM character_inventory iv JOIN d20_catalog_entities def ON def.entity_id=iv.item_id AND def.system='dnd-3.5' AND def.ruleset_version=1 AND def.sheet_version=1 AND def.kind='magic-item' WHERE iv.character_id=? AND iv.id=? AND iv.quantity=1 ORDER BY def.revision DESC LIMIT 1",
+          )
+          .bind(d.casterId, d.summonId)
+          .first<{ itemId: string; revision: number; fingerprint: string }>();
+        if (!permanentRow || permanentRow.itemId !== permanent.itemId) return null;
+        const pin = { system: "dnd-3.5", rulesetVersion: 1, sheetVersion: 1 };
+        permanentDefinition = await createD20CatalogStore(db).resolveMatch(
+          {
+            kind: "magic-item",
+            id: permanentRow.itemId,
+            revision: permanentRow.revision,
+            ...pin,
+            fingerprint: permanentRow.fingerprint,
+            visibility: "catalog",
+          },
+          permanentRow.fingerprint,
+          pin,
+        );
+        if (!permanentDefinition) return null;
+      }
       if (
         (d.astralSmite ||
           d.astralTrip ||
@@ -5589,6 +5619,7 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
         return null;
       if (
         d.fullNaturalAttack &&
+        !permanent &&
         ((summon && !summon.astral) ||
           (!summon?.astral &&
             !caster.data.details?.ranger?.companion &&
@@ -5767,6 +5798,14 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             }
           }
         }
+      } else if (permanent) {
+        resolved = resolveCraftedConstructAttack(
+          caster.data,
+          JSON.parse(row.target),
+          permanentDefinition,
+          d,
+          roll,
+        );
       } else if (!summon) {
         if (row.system !== "dnd-3.5" || row.rulesetVersion !== 1 || row.sheetVersion !== 1)
           return null;
@@ -5852,7 +5891,11 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
               joins +
               gate +
               reactionGuard +
-              " AND a.sheet=? AND t.sheet=? AND a.revision<2147483647 AND t.revision<2147483647 AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM characters ch JOIN character_sheets sh ON sh.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id WHERE ch.campaign_id=c.id AND ch.deleted_at IS NULL AND cm.joined_at<=? AND ch.id=json_extract(j.value,'$.characterId') AND sh.revision=json_extract(j.value,'$.revision') AND sh.sheet=json_extract(j.value,'$.sheet'))) ON CONFLICT DO NOTHING",
+              " AND a.sheet=? AND t.sheet=? AND a.revision<2147483647 AND t.revision<2147483647 AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM characters ch JOIN character_sheets sh ON sh.character_id=ch.id JOIN campaign_members cm ON cm.campaign_id=c.id AND cm.user_id=ch.owner_id WHERE ch.campaign_id=c.id AND ch.deleted_at IS NULL AND cm.joined_at<=? AND ch.id=json_extract(j.value,'$.characterId') AND sh.revision=json_extract(j.value,'$.revision') AND sh.sheet=json_extract(j.value,'$.sheet')))" +
+              (permanentRow
+                ? " AND EXISTS(SELECT 1 FROM character_inventory vi JOIN d20_catalog_entities ve ON ve.entity_id=vi.item_id AND ve.system=p.system AND ve.ruleset_version=p.ruleset_version AND ve.sheet_version=p.sheet_version AND ve.kind='magic-item' WHERE vi.character_id=caster.id AND vi.id=? AND vi.item_id=? AND vi.quantity=1 AND ve.revision=? AND ve.fingerprint=? AND NOT EXISTS(SELECT 1 FROM d20_catalog_entities n WHERE n.system=ve.system AND n.ruleset_version=ve.ruleset_version AND n.sheet_version=ve.sheet_version AND n.kind=ve.kind AND n.entity_id=ve.entity_id AND n.revision>ve.revision))"
+                : "") +
+              " ON CONFLICT DO NOTHING",
           )
           .bind(
             d.operationId,
@@ -5868,6 +5911,9 @@ export function createCampaignSpellStore(db: D1Database, roll = secureDie) {
             row.target,
             JSON.stringify(secondaryRows),
             args[1],
+            ...(permanentRow
+              ? [d.summonId, permanentRow.itemId, permanentRow.revision, permanentRow.fingerprint]
+              : []),
           ),
         p
           .prepare(

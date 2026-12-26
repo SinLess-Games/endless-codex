@@ -911,3 +911,107 @@ it("refuses invalid crystal recharging and unauthorized construct repairs withou
     ),
   ).toBeNull();
 });
+
+it("commands an owned permanent construct with its reviewed natural attack profile", async () => {
+  const { resolveCraftedConstructAttack } =
+    await import("@/shared/rules-engine/dnd35-summon-actions");
+  const id = crypto.randomUUID();
+  const make = (itemId: string, category: string, hp: number) => ({
+    actor: {
+      ...base,
+      details: {
+        ...base.details,
+        craftedConstructs: [{ inventoryEntryId: id, itemId, currentHp: hp, maximumHp: hp }],
+      },
+    },
+    item: {
+      schemaVersion: 1,
+      kind: "magic-item",
+      name: "Construct",
+      id: itemId,
+      revision: 1,
+      ruleset: pin,
+      metadata: {
+        visibility: "catalog",
+        tags: [],
+        source: {
+          key: "fixture",
+          locator: "fixture",
+          license: "original",
+          attributionKey: "fixture",
+        },
+      },
+      data: { category, price: { amount: 1000, denomination: "gp" } },
+    },
+  });
+  const command = {
+    operationId: crypto.randomUUID(),
+    expectedBranch: 0,
+    casterId: "one",
+    casterRevision: 1,
+    targetId: "two",
+    targetRevision: 1,
+    summonId: id,
+    encounterId: crypto.randomUUID(),
+    encounterVersion: 1,
+    craftedCommand: { ownerDistanceFeet: 60, targetDistanceFeet: 10, canSeeAndHear: true },
+  };
+  const { actor, item } = make("srd35-crafted-psion-killer", "psionic-construct", 112);
+  const strike = resolveCraftedConstructAttack(
+    actor,
+    base,
+    item,
+    { ...command, fullNaturalAttack: true },
+    (n) => (n === 20 ? 10 : n),
+  );
+  expect(strike).toMatchObject({
+    hit: true,
+    damage: 60,
+    remainingHp: 20,
+    casterSheet: { details: { craftedConstructs: [{ lastActedVersion: 1, combatRounds: 1 }] } },
+  });
+  expect(
+    resolveCraftedConstructAttack(strike?.casterSheet, base, item, command, () => 1),
+  ).toBeNull();
+  expect(
+    resolveCraftedConstructAttack(
+      actor,
+      base,
+      item,
+      { ...command, craftedCommand: undefined },
+      () => 1,
+    ),
+  ).toBeNull();
+  expect(
+    resolveCraftedConstructAttack(
+      actor,
+      base,
+      item,
+      { ...command, craftedCommand: { ...command.craftedCommand, ownerDistanceFeet: 61 } },
+      () => 1,
+    ),
+  ).toBeNull();
+  expect(
+    resolveCraftedConstructAttack(actor, base, { ...item, id: "fake" }, command, () => 1),
+  ).toBeNull();
+  const clay = make("srd35-crafted-clay-golem", "construct", 90);
+  const lost = resolveCraftedConstructAttack(clay.actor, base, clay.item, command, () => 1);
+  expect(lost).toMatchObject({
+    berserk: true,
+    hit: false,
+    damage: 0,
+    casterSheet: { details: { craftedConstructs: [{ berserk: true }] } },
+  });
+  expect(
+    resolveCraftedConstructAttack(
+      lost?.casterSheet,
+      base,
+      clay.item,
+      { ...command, encounterVersion: 2 },
+      () => 20,
+    ),
+  ).toBeNull();
+  expect(
+    resolveCraftedConstructAttack(clay.actor, base, clay.item, command, (n) => (n === 20 ? 10 : n)),
+  ).toMatchObject({ hit: true, damage: 27, berserk: false });
+});

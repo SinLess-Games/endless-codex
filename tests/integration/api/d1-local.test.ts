@@ -5513,6 +5513,153 @@ describe("Phase 2.7 real local D1 repository integration", () => {
         builder.id,
       ).first(),
     ).toMatchObject({ balance: 250 });
+    // Command an owned permanent construct in a fresh encounter with atomic replay protection.
+    const killerDef = {
+      ...constructDef,
+      id: "srd35-crafted-psion-killer",
+      name: "Fixture Psion-Killer",
+      data: { category: "psionic-construct", price: { amount: 150000, denomination: "gp" } },
+    };
+    await createD20CatalogStore(binding).publish(killerDef);
+    await sql("INSERT INTO items(id,name) VALUES(?,?)", killerDef.id, killerDef.name).run();
+    const killerEntry = crypto.randomUUID();
+    await sql(
+      "INSERT INTO character_inventory(id,character_id,item_id,quantity) VALUES(?,?,?,1)",
+      killerEntry,
+      builder.id,
+      killerDef.id,
+    ).run();
+    const beforeKiller = await store.readSheet(owner.token, campaign.id, builder.id, now);
+    if (!beforeKiller || beforeKiller.sheet.system !== CampaignSystem.Dnd35)
+      throw Error("killer sheet");
+    await sql(
+      "UPDATE character_sheets SET sheet=? WHERE character_id=?",
+      JSON.stringify({
+        ...beforeKiller.sheet,
+        details: {
+          ...beforeKiller.sheet.details,
+          combat: {
+            ...beforeKiller.sheet.details?.combat,
+            hitPoints: { current: 30, maximum: 30 },
+            initiative: {},
+          },
+          craftedConstructs: [
+            ...(beforeKiller.sheet.details?.craftedConstructs ?? []),
+            { inventoryEntryId: killerEntry, itemId: killerDef.id, currentHp: 112, maximumHp: 112 },
+          ],
+        },
+      }),
+      builder.id,
+    ).run();
+    const killTarget = await store.createCharacter(
+      owner.token,
+      campaign.id,
+      { name: "Permanent construct target" },
+      now,
+    );
+    if (!killTarget) throw Error("killer target");
+    expect(
+      await store.saveSheet(
+        owner.token,
+        campaign.id,
+        killTarget.id,
+        1,
+        {
+          ...base,
+          details: {
+            combat: { hitPoints: { current: 100, maximum: 100 }, armorClass: {}, initiative: {} },
+          },
+        },
+        now,
+      ),
+    ).toMatchObject({ state: "saved" });
+    let killerDie = 0;
+    const killerClockStore = createCampaignEncounterStore(binding, () =>
+      ++killerDie === 1 ? 20 : 1,
+    );
+    const oldKillerClock = await killerClockStore.current(owner.token, campaign.id, now);
+    if (!oldKillerClock) throw Error("killer old clock");
+    let killerClock = await killerClockStore.start(
+      owner.token,
+      campaign.id,
+      {
+        operationId: crypto.randomUUID(),
+        expectedBranch: 0,
+        expectedVersion: oldKillerClock.version,
+        participants: [
+          { characterId: builder.id, sheetRevision: beforeKiller.revision },
+          { characterId: killTarget.id, sheetRevision: 2 },
+        ],
+      },
+      now,
+    );
+    if (!killerClock) throw Error("killer encounter");
+    if (killerClock.order[killerClock.turn].characterId !== builder.id) {
+      killerClock = await killerClockStore.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: killerClock.version,
+          action: "advance",
+        },
+        now,
+      );
+      if (!killerClock) throw Error("killer turn");
+    }
+    const killerStore = createCampaignSpellStore(binding, (n) => (n === 20 ? 10 : n));
+    const killerAction = {
+      operationId: crypto.randomUUID(),
+      expectedBranch: 0,
+      casterId: builder.id,
+      casterRevision: beforeKiller.revision,
+      targetId: killTarget.id,
+      targetRevision: 2,
+      summonId: killerEntry,
+      encounterId: killerClock.encounterId,
+      encounterVersion: killerClock.version,
+      fullNaturalAttack: true,
+      craftedCommand: { ownerDistanceFeet: 60, targetDistanceFeet: 10, canSeeAndHear: true },
+    };
+    const killerPair = await Promise.all([
+      killerStore.summonAttack(owner.token, campaign.id, killerAction, now),
+      killerStore.summonAttack(owner.token, campaign.id, killerAction, now),
+    ]);
+    expect(killerPair[0]).toMatchObject({
+      hit: true,
+      damage: 60,
+      remainingHp: 40,
+      casterRevision: beforeKiller.revision + 1,
+      targetRevision: 3,
+    });
+    expect(killerPair[1]).toEqual(killerPair[0]);
+    expect(
+      await killerStore.summonAttack(
+        owner.token,
+        campaign.id,
+        {
+          ...killerAction,
+          operationId: crypto.randomUUID(),
+          casterRevision: beforeKiller.revision + 1,
+          targetRevision: 3,
+        },
+        now,
+      ),
+    ).toBeNull();
+    expect(
+      await killerClockStore.transition(
+        owner.token,
+        campaign.id,
+        {
+          operationId: crypto.randomUUID(),
+          expectedBranch: 0,
+          expectedVersion: killerClock.version,
+          action: "end",
+        },
+        now,
+      ),
+    ).toMatchObject({ status: "ended" });
     // A staged scroll pays exact mixed denominations up front; concurrent
     // replay cannot mint any additional items or debit materials.
     const scrollDef = {

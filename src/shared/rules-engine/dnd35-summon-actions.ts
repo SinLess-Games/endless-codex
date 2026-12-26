@@ -29,6 +29,13 @@ export const summonActionSchema = z.strictObject({
   targetRevision: z.number().int().positive(),
   summonId: z.uuid(),
   fullNaturalAttack: z.literal(true).optional(),
+  craftedCommand: z
+    .strictObject({
+      ownerDistanceFeet: z.number().int().min(0).max(60),
+      targetDistanceFeet: z.number().int().min(0).max(10),
+      canSeeAndHear: z.literal(true),
+    })
+    .optional(),
   astralSmite: z.literal(true).optional(),
   astralPowerAttack: z.number().int().min(1).max(19).optional(),
   astralBullRush: z
@@ -266,6 +273,133 @@ export function resolveArtificerConstructAttack(
     roll: resolved.attackRoll,
     damage: resolved.damage,
     remainingHp: resolved.remainingHp,
+  };
+}
+
+// A permanent construct uses an owned inventory entry, never an ephemeral summon.
+const permanentProfiles: Record<
+  string,
+  { bonus: number; damage: string; str: number; dex: number; hp: number }
+> = {
+  "srd35-crafted-clay-golem": { bonus: 14, damage: "2d10+7", str: 25, dex: 9, hp: 90 },
+  "srd35-crafted-psion-killer": { bonus: 20, damage: "2d10+10", str: 31, dex: 10, hp: 112 },
+};
+export function resolveCraftedConstructAttack(
+  raw: unknown,
+  target: unknown,
+  definition: unknown,
+  command: unknown,
+  roll: (n: number) => number,
+) {
+  const a = characterSheetSchema.safeParse(raw),
+    t = characterSheetSchema.safeParse(target),
+    q = summonActionSchema.safeParse(command),
+    e = d20EntitySchema.safeParse(definition);
+  if (
+    !a.success ||
+    !t.success ||
+    !q.success ||
+    !e.success ||
+    a.data.system !== CampaignSystem.Dnd35 ||
+    t.data.system !== CampaignSystem.Dnd35 ||
+    e.data.kind !== "magic-item"
+  )
+    return null;
+  const d = q.data,
+    c = a.data.details?.craftedConstructs?.find((x) => x.inventoryEntryId === d.summonId),
+    profile = permanentProfiles[e.data.id];
+  if (
+    !d.craftedCommand ||
+    d.casterId === d.targetId ||
+    !c ||
+    c.itemId !== e.data.id ||
+    !profile ||
+    c.maximumHp !== profile.hp ||
+    c.currentHp <= 0 ||
+    c.berserk ||
+    e.data.metadata.visibility !== "catalog" ||
+    !["construct", "psionic-construct"].includes(e.data.data.category ?? "") ||
+    (c.lastEncounterId === d.encounterId && c.lastActedVersion === d.encounterVersion) ||
+    d.naturalOption !== undefined
+  )
+    return null;
+  const rounds = (c.lastEncounterId === d.encounterId ? (c.combatRounds ?? 0) : 0) + 1;
+  const berserk = e.data.id === "srd35-crafted-clay-golem" && roll(100) <= rounds;
+  const actor = {
+    system: CampaignSystem.Dnd35,
+    sheetVersion: 1,
+    experience: 0,
+    abilityScores: { str: profile.str, dex: profile.dex, con: 10, int: 1, wis: 11, cha: 1 },
+    skillRankHalves: [],
+    details: {
+      identity: { creatureTypeId: "construct", size: "large" },
+      combat: {
+        hitPoints: { current: c.currentHp, maximum: c.maximumHp },
+        attacks: [
+          {
+            id: "slam",
+            label: "Slam",
+            mode: "natural",
+            attackBonuses: [profile.bonus],
+            damage: profile.damage,
+            damageType: ["bludgeoning"],
+          },
+        ],
+      },
+    },
+  };
+  let sheet: unknown = t.data;
+  const attacks = [];
+  if (!berserk)
+    for (let i = 0; i < (d.fullNaturalAttack ? 2 : 1); i++) {
+      const hit = campaignCombatEngine.attack(
+        { system: CampaignSystem.Dnd35, rulesetVersion: 1, sheetVersion: 1 },
+        { attacker: actor, target: sheet, attackId: "slam", attackIndex: 0 },
+        roll,
+      );
+      if (!hit) return null;
+      attacks.push(hit);
+      sheet = hit.targetSheet;
+      if (hit.remainingHp <= -10) break;
+    }
+  const casterSheet = characterSheetSchema.parse({
+    ...a.data,
+    details: {
+      ...a.data.details,
+      craftedConstructs: a.data.details?.craftedConstructs?.map((x) =>
+        x === c
+          ? {
+              ...x,
+              lastEncounterId: d.encounterId,
+              lastActedVersion: d.encounterVersion,
+              combatRounds: rounds,
+              berserk,
+            }
+          : x,
+      ),
+    },
+  });
+  const targetSheet = characterSheetSchema.parse(sheet);
+  return {
+    casterSheet,
+    targetSheet,
+    hit: attacks.some((x) => x.hit),
+    critical: attacks.some((x) => x.critical),
+    roll: attacks[0]?.attackRoll ?? 0,
+    damage: attacks.reduce((n, x) => n + x.damage, 0),
+    remainingHp:
+      attacks[attacks.length - 1]?.remainingHp ?? t.data.details?.combat?.hitPoints?.current ?? 0,
+    berserk,
+    ...(d.fullNaturalAttack
+      ? {
+          attacks: attacks.map((x) => ({
+            hit: x.hit,
+            damage: x.damage,
+            critical: x.critical,
+            roll: x.attackRoll,
+          })),
+        }
+      : {}),
   };
 }
 
